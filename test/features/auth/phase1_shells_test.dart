@@ -4,11 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
+import 'package:servio_mobile/core/theme/app_spacing.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+import 'package:servio_mobile/shared/widgets/glass_container.dart';
 import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
 
 void main() {
@@ -105,6 +107,38 @@ void main() {
 
       expect(destination, RouteNames.login);
       expect(session.isGuest, isTrue);
+    },
+  );
+
+  testWidgets(
+    'CustomerPhase1AccountTab respects top SafeArea inset on notched devices',
+    (tester) async {
+      final session = AppSessionController();
+      final themeController = ThemeController();
+      const topInset = 44.0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.only(top: topInset, bottom: 20.0),
+            ),
+            child: child!,
+          ),
+          home: CustomerPhase1ShellScreen(
+            session: session,
+            themeController: themeController,
+            initialTabIndex: 4,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final profileCardTopLeft = tester.getTopLeft(
+        find.byType(GlassContainer).first,
+      );
+      expect(profileCardTopLeft.dy, greaterThanOrEqualTo(topInset + AppSpacing.lg));
     },
   );
 }
