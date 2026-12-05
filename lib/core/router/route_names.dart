@@ -1,0 +1,89 @@
+/// Centralized route path constants and bottom-bar visibility helpers.
+class RouteNames {
+  const RouteNames._();
+
+  // Onboarding & Auth (Bottom Bar Hidden)
+  static const String splash = '/splash';
+  static const String onboarding = '/onboarding';
+  static const String login = '/auth/login';
+  static const String register = '/auth/register';
+  static const String forgotPassword = '/auth/forgot-password';
+  static const String workerInvitation = '/auth/invitation';
+  static const String workerActivate = '/worker/activate';
+
+  // Customer Shell & Primary Tabs
+  static const String customerHome = '/';
+  static const String smartDiscovery = '/smart-discovery';
+  static const String customerOrders = '/orders';
+  static const String notifications = '/notifications';
+  static const String customerAccount = '/account';
+
+  // Customer Discovery, Transaction & Account Sub-pages (Bottom Bar Hidden)
+  static const String search = '/search';
+  static const String services = '/services';
+  static const String products = '/products';
+  static const String categories = '/categories';
+  static const String cart = '/cart';
+  static const String checkoutProducts = '/checkout/products';
+  static const String chat = '/chat';
+  static const String bookingsNew = '/bookings/new';
+  static const String spay = '/spay';
+  static const String loyalty = '/loyalty';
+  static const String warranties = '/warranties';
+  static const String maintenance = '/maintenance';
+  static const String history = '/history';
+  static const String favorites = '/favorites';
+  static const String recommendations = '/recommendations';
+  static const String customerProfile = '/profile';
+  static const String security = '/security';
+  static const String support = '/support';
+  static const String howItWorks = '/how-it-works';
+  static const String faq = '/faq';
+  static const String contact = '/contact';
+
+  // Worker Shell & Sub-pages
+  static const String workerDashboard = '/worker/dashboard';
+  static const String workerJobs = '/worker/jobs';
+  static const String workerChat = '/worker/chat';
+  static const String workerProfile = '/worker/profile';
+  static const String workerGuide = '/worker/guide';
+
+  /// Dynamic detail route path for a Worker job execution page.
+  static String workerJobDetail(String jobId) => '/worker/jobs/$jobId';
+
+  /// Routes that display the Customer floating Telegram bottom bar (`navigasi-menu.md` 3).
+  static const Set<String> customerShellRoutes = {
+    customerHome,
+    smartDiscovery,
+    customerOrders,
+    notifications,
+    customerAccount,
+  };
+
+  /// Routes that display the Worker floating Telegram bottom bar (`navigasi-menu.md` 3).
+  static const Set<String> workerShellRoutes = {
+    workerDashboard,
+    workerJobs,
+    workerChat,
+    workerProfile,
+  };
+
+  /// Returns `true` when the floating bottom bar should be visible for [routePath].
+  static bool showsBottomBar(String routePath) {
+    final normalized = extractPath(routePath);
+    return customerShellRoutes.contains(normalized) ||
+        workerShellRoutes.contains(normalized);
+  }
+
+  /// Extracts the normalized path portion from a raw route name (stripping query params).
+  static String extractPath(String? rawRouteName) {
+    if (rawRouteName == null || rawRouteName.trim().isEmpty) {
+      return splash;
+    }
+    final parsed = Uri.tryParse(rawRouteName.trim());
+    if (parsed == null || parsed.path.isEmpty) {
+      return rawRouteName.trim();
+    }
+    return parsed.path;
+  }
+}
