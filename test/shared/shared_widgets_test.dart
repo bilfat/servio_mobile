@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/shared/layouts/customer_shell_scaffold.dart';
@@ -15,6 +16,7 @@ import 'package:servio_mobile/shared/widgets/servio_button.dart';
 import 'package:servio_mobile/shared/widgets/servio_text_field.dart';
 import 'package:servio_mobile/shared/widgets/shopee_top_header.dart';
 import 'package:servio_mobile/shared/widgets/status_badge.dart';
+import 'package:servio_mobile/shared/widgets/telegram_bottom_bar.dart';
 import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
 import 'package:servio_mobile/shared/widgets/worker_top_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -279,6 +281,125 @@ void main() {
       );
       expect(find.text('Detail Pesanan'), findsOneWidget);
       expect(find.text('Focused Body'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ServioButton.workerHighContrast selects high-contrast foreground for warning and dark success tones',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Column(
+              children: [
+                ServioButton.workerHighContrast(
+                  label: 'Primary Worker',
+                  workerTone: WorkerButtonTone.primary,
+                  onPressed: () {},
+                ),
+                ServioButton.workerHighContrast(
+                  label: 'Success Worker',
+                  workerTone: WorkerButtonTone.success,
+                  onPressed: () {},
+                ),
+                ServioButton.workerHighContrast(
+                  label: 'Warning Worker',
+                  workerTone: WorkerButtonTone.warning,
+                  onPressed: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final primaryText = tester.widget<Text>(find.text('Primary Worker'));
+      final successText = tester.widget<Text>(find.text('Success Worker'));
+      final warningText = tester.widget<Text>(find.text('Warning Worker'));
+
+      expect(primaryText.style?.color, ServioColorTokens.onPrimary);
+      expect(successText.style?.color, ServioColorTokens.light.textPrimary);
+      expect(warningText.style?.color, ServioColorTokens.light.textPrimary);
+    },
+  );
+
+  testWidgets(
+    'FloatingToast guards against double-tap and cancels exit timer on dispose',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => FloatingToast.show(
+                  context,
+                  message: 'Tap twice test',
+                  type: ToastType.info,
+                ),
+                child: const Text('Show Toast'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Show Toast'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Tap twice test'), findsOneWidget);
+
+      await tester.tap(find.text('Tap twice test'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Tap twice test'), warnIfMissed: false);
+
+      // Unmount mid-exit animation; _exitTimer & _autoDismissTimer must be cancelled cleanly.
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CustomerShellScaffold and WorkerShellScaffold clear FAB above TelegramBottomBar',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: CustomerShellScaffold(
+            currentIndex: 0,
+            onTabTap: (_) {},
+            floatingActionButton: FloatingActionButton(
+              onPressed: () {},
+              child: const Icon(PhosphorIconsRegular.plus),
+            ),
+            body: const SizedBox.expand(),
+          ),
+        ),
+      );
+
+      final customerFabRect = tester.getRect(find.byType(FloatingActionButton));
+      final customerBarRect = tester.getRect(find.byType(TelegramBottomBar));
+      expect(customerFabRect.bottom, lessThanOrEqualTo(customerBarRect.top));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: WorkerShellScaffold(
+            currentIndex: 0,
+            onTabTap: (_) {},
+            floatingActionButton: FloatingActionButton(
+              onPressed: () {},
+              child: const Icon(PhosphorIconsRegular.plus),
+            ),
+            body: const SizedBox.expand(),
+          ),
+        ),
+      );
+
+      final workerFabRect = tester.getRect(find.byType(FloatingActionButton));
+      final workerBarRect = tester.getRect(find.byType(TelegramBottomBar));
+      expect(workerFabRect.bottom, lessThanOrEqualTo(workerBarRect.top));
     },
   );
 }

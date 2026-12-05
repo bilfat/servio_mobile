@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../widgets/telegram_bottom_bar.dart';
 
@@ -59,10 +60,20 @@ class WorkerShellScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = navItems ?? defaultNavItems();
+    final resolvedFab = floatingActionButton == null
+        ? null
+        : (showBottomBar
+              ? Padding(
+                  padding: const EdgeInsets.only(
+                    bottom: AppSpacing.floatingBarHeight + AppSpacing.sm,
+                  ),
+                  child: floatingActionButton,
+                )
+              : floatingActionButton);
 
     return Scaffold(
       backgroundColor: context.servioColors.background,
-      floatingActionButton: floatingActionButton,
+      floatingActionButton: resolvedFab,
       body: Stack(
         children: [
           Column(

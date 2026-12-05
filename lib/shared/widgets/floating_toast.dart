@@ -86,8 +86,10 @@ class _FloatingToastOverlay extends StatefulWidget {
 }
 
 class _FloatingToastOverlayState extends State<_FloatingToastOverlay> {
-  Timer? _timer;
+  Timer? _autoDismissTimer;
+  Timer? _exitTimer;
   bool _visible = false;
+  bool _isDismissing = false;
 
   @override
   void initState() {
@@ -97,18 +99,22 @@ class _FloatingToastOverlayState extends State<_FloatingToastOverlay> {
         setState(() => _visible = true);
       }
     });
-    _timer = Timer(widget.duration, _dismiss);
+    _autoDismissTimer = Timer(widget.duration, _dismiss);
   }
 
   void _dismiss() {
-    if (!mounted) return;
+    if (!mounted || _isDismissing) return;
+    _isDismissing = true;
+    _autoDismissTimer?.cancel();
+    _autoDismissTimer = null;
     setState(() => _visible = false);
     final exitDelay = AppMotion.resolveDuration(context, AppMotion.fast);
     if (exitDelay == Duration.zero) {
       widget.onDismissed();
       return;
     }
-    Timer(exitDelay, () {
+    _exitTimer?.cancel();
+    _exitTimer = Timer(exitDelay, () {
       if (mounted) {
         widget.onDismissed();
       }
@@ -117,7 +123,8 @@ class _FloatingToastOverlayState extends State<_FloatingToastOverlay> {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _autoDismissTimer?.cancel();
+    _exitTimer?.cancel();
     super.dispose();
   }
 
