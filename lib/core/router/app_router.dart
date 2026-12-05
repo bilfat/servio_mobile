@@ -59,7 +59,7 @@ class ServioRouteBuilders {
       RouteNames.forgotPassword => forgotPassword,
       RouteNames.workerInvitation || RouteNames.workerActivate =>
         workerInvitation,
-      RouteNames.customerHome => customerHome,
+      RouteNames.customerHome || RouteNames.customerShell => customerHome,
       RouteNames.workerDashboard => workerDashboard,
       _ => extraBuilders[path],
     };

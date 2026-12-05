@@ -22,6 +22,7 @@ class RouteGuards {
 
   static const Set<String> _guestAllowedCustomerRoutes = {
     RouteNames.customerHome,
+    RouteNames.customerShell,
     RouteNames.smartDiscovery,
     RouteNames.customerAccount,
     RouteNames.search,

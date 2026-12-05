@@ -13,6 +13,9 @@ class RouteNames {
 
   // Customer Shell & Primary Tabs
   static const String customerHome = '/';
+
+  /// Dedicated route constant for entering the Customer Shell from Onboarding/Guest flows.
+  static const String customerShell = '/customer';
   static const String smartDiscovery = '/smart-discovery';
   static const String customerOrders = '/orders';
   static const String notifications = '/notifications';
@@ -54,6 +57,7 @@ class RouteNames {
   /// Routes that display the Customer floating Telegram bottom bar (`navigasi-menu.md` 3).
   static const Set<String> customerShellRoutes = {
     customerHome,
+    customerShell,
     smartDiscovery,
     customerOrders,
     notifications,
