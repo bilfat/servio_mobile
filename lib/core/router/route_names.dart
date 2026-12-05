@@ -45,6 +45,8 @@ class RouteNames {
   static const String contact = '/contact';
 
   // Worker Shell & Sub-pages
+  /// Dedicated route constant for entering the Worker Shell from Auth flows.
+  static const String workerShell = '/worker';
   static const String workerDashboard = '/worker/dashboard';
   static const String workerJobs = '/worker/jobs';
   static const String workerChat = '/worker/chat';
@@ -66,6 +68,7 @@ class RouteNames {
 
   /// Routes that display the Worker floating Telegram bottom bar (`navigasi-menu.md` 3).
   static const Set<String> workerShellRoutes = {
+    workerShell,
     workerDashboard,
     workerJobs,
     workerChat,

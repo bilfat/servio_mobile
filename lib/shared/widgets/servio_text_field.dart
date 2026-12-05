@@ -27,6 +27,7 @@ class ServioTextField extends StatefulWidget {
     this.validator,
     this.onChanged,
     this.onFieldSubmitted,
+    this.onTap,
     this.enabled = true,
     this.readOnly = false,
     this.maxLines = 1,
@@ -52,6 +53,7 @@ class ServioTextField extends StatefulWidget {
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
+  final VoidCallback? onTap;
   final bool enabled;
   final bool readOnly;
   final int maxLines;
@@ -125,6 +127,7 @@ class _ServioTextFieldState extends State<ServioTextField> {
           validator: widget.validator,
           onChanged: widget.onChanged,
           onFieldSubmitted: widget.onFieldSubmitted,
+          onTap: widget.onTap,
           enabled: widget.enabled,
           readOnly: widget.readOnly,
           maxLines: (widget.enableObscureToggle || widget.obscureText)

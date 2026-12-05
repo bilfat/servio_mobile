@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+
+import 'core/constants/app_constants.dart';
+import 'core/router/app_router.dart';
+import 'core/router/route_names.dart';
+import 'core/state/app_session_controller.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
+import 'features/auth/screens/forgot_password_screen.dart';
+import 'features/auth/screens/login_screen.dart';
+import 'features/auth/screens/register_customer_screen.dart';
+import 'features/auth/screens/worker_invitation_screen.dart';
+import 'features/customer_home/screens/customer_phase1_shell_screen.dart';
+import 'features/onboarding/screens/onboarding_screen.dart';
+import 'features/splash/screens/splash_screen.dart';
+import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+
+/// Root application widget wiring [ThemeController], [AppSessionController], and [AppRouter].
+class ServioApp extends StatefulWidget {
+  const ServioApp({
+    super.key,
+    this.themeController,
+    this.sessionController,
+  });
+
+  final ThemeController? themeController;
+  final AppSessionController? sessionController;
+
+  @override
+  State<ServioApp> createState() => _ServioAppState();
+}
+
+class _ServioAppState extends State<ServioApp> {
+  late final ThemeController _themeController;
+  late final AppSessionController _sessionController;
+  late final AppRouter _router;
+  late final bool _ownsThemeController;
+  late final bool _ownsSessionController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsThemeController = widget.themeController == null;
+    _ownsSessionController = widget.sessionController == null;
+    _themeController = widget.themeController ?? ThemeController();
+    _sessionController = widget.sessionController ?? AppSessionController();
+
+    if (_ownsThemeController) {
+      _themeController.load();
+    }
+
+    _router = AppRouter(
+      sessionController: _sessionController,
+      themeController: _themeController,
+      builders: ServioRouteBuilders(
+        splash: (_, _) => SplashScreen(session: _sessionController),
+        onboarding: (_, _) => OnboardingScreen(session: _sessionController),
+        login: (_, args) => LoginScreen(
+          session: _sessionController,
+          returnUrl: args.queryParameters['returnUrl'],
+        ),
+        register: (_, _) =>
+            RegisterCustomerScreen(session: _sessionController),
+        forgotPassword: (_, _) =>
+            ForgotPasswordScreen(session: _sessionController),
+        workerInvitation: (_, args) => WorkerInvitationScreen(
+          session: _sessionController,
+          initialToken:
+              args.queryParameters['token'] ??
+              (args.extra is String ? args.extra as String : null),
+        ),
+        customerHome: (_, _) => CustomerPhase1ShellScreen(
+          session: _sessionController,
+          themeController: _themeController,
+        ),
+        workerDashboard: (_, _) => WorkerPhase1ShellScreen(
+          session: _sessionController,
+          themeController: _themeController,
+        ),
+        extraBuilders: {
+          RouteNames.smartDiscovery: (_, _) => CustomerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 1,
+          ),
+          RouteNames.customerOrders: (_, _) => CustomerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 2,
+          ),
+          RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 3,
+          ),
+          RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 4,
+          ),
+          RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 1,
+          ),
+          RouteNames.workerChat: (_, _) => WorkerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 2,
+          ),
+          RouteNames.workerProfile: (_, _) => WorkerPhase1ShellScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            initialTabIndex: 3,
+          ),
+        },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    if (_ownsThemeController) {
+      _themeController.dispose();
+    }
+    if (_ownsSessionController) {
+      _sessionController.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: AppConstants.brandName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: _themeController.themeMode,
+          initialRoute: RouteNames.splash,
+          onGenerateRoute: _router.onGenerateRoute,
+        );
+      },
+    );
+  }
+}

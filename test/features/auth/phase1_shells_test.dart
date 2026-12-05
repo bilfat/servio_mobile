@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/state/app_session_controller.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/core/theme/theme_controller.dart';
+import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
+import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets(
+    'CustomerPhase1ShellScreen displays 5 tabs, Gojek categories, and live ThemeSwitcherTile in Akun',
+    (tester) async {
+      final session = AppSessionController();
+      final themeController = ThemeController();
+
+      await tester.pumpWidget(
+        ListenableBuilder(
+          listenable: themeController,
+          builder: (context, _) => MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: themeController.themeMode,
+            home: CustomerPhase1ShellScreen(
+              session: session,
+              themeController: themeController,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Tanya AI'), findsWidgets);
+      expect(find.text('Pesanan'), findsOneWidget);
+      expect(find.text('Notif'), findsOneWidget);
+      expect(find.text('Akun'), findsOneWidget);
+      expect(find.text('Repair & Teknis'), findsOneWidget);
+      expect(find.text('Sparepart Asli'), findsOneWidget);
+
+      await tester.tap(find.text('Akun'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ThemeSwitcherTile), findsOneWidget);
+      await tester.tap(find.text('Gelap'));
+      await tester.pumpAndSettle();
+      expect(themeController.themeMode, ThemeMode.dark);
+    },
+  );
+
+  testWidgets(
+    'WorkerPhase1ShellScreen toggles readiness status and logs out from Profil',
+    (tester) async {
+      final session = AppSessionController();
+      await session.loginDemoRole(ServioRole.worker);
+      final themeController = ThemeController();
+      String? destination;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          onGenerateRoute: (settings) {
+            destination = settings.name;
+            return MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text('LoginScreen')),
+            );
+          },
+          home: WorkerPhase1ShellScreen(
+            session: session,
+            themeController: themeController,
+          ),
+        ),
+      );
+
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Pekerjaan'), findsOneWidget);
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
+      expect(find.text('Siap Bertugas'), findsOneWidget);
+
+      await tester.tap(find.text('Siap Bertugas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Istirahat'), findsOneWidget);
+      expect(find.text('Status diubah ke Istirahat.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ThemeSwitcherTile), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      final logoutBtn = find.text('Keluar Akun');
+      await tester.tap(logoutBtn);
+      await tester.pumpAndSettle();
+
+      expect(destination, RouteNames.login);
+      expect(session.isGuest, isTrue);
+    },
+  );
+}

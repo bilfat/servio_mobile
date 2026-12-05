@@ -60,7 +60,7 @@ class ServioRouteBuilders {
       RouteNames.workerInvitation || RouteNames.workerActivate =>
         workerInvitation,
       RouteNames.customerHome || RouteNames.customerShell => customerHome,
-      RouteNames.workerDashboard => workerDashboard,
+      RouteNames.workerDashboard || RouteNames.workerShell => workerDashboard,
       _ => extraBuilders[path],
     };
   }
