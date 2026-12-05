@@ -1,0 +1,48 @@
+# 01 — Analisis Ekosistem 11 Role Web Servio & Nilai Manfaatnya bagi Customer
+
+Dokumen ini menganalisis keseluruhan proyek web `servio_web_13` across **seluruh 11 role dan fiturnya**, untuk menjawab satu pertanyaan kunci sebelum merancang Onboarding & Registrasi:  
+**"Mengapa aplikasi Servio ini ada, bagaimana seluruh sistem bekerja di balik layar, dan apa tujuan, manfaat, serta keuntungan nyata yang dirasakan Customer?"**
+
+---
+
+## 1. Gambaran Besar: Apa Masalah yang Diselesaikan Servio?
+
+Dalam kehidupan sehari-hari saat membutuhkan perbaikan rumah/elektronik/kendaraan atau membeli suku cadang, pelanggan sering mengalami **5 ketakutan utama**:
+1. **Salah diagnosa & ditipu harga:** Tidak tahu kerusakan sebenarnya, lalu diberi harga seenaknya oleh teknisi setelah datang.
+2. **Teknisi tidak jelas / tidak kompeten / telat tanpa kabar:** Tidak tahu identitas teknisi, riwayat kerjanya, atau posisi perjalanannya.
+3. **Sparepart palsu atau mark-up tinggi:** Disuruh beli sparepart tanpa tahu kecocokan unit atau keasliannya.
+4. **Uang hilang saat pekerjaan gagal:** Sudah bayar di muka, pekerjaan tidak beres, penjual/teknisi kabur.
+5. **Tidak ada pertanggungjawaban setelah selesai:** Baru dipakai beberapa hari rusak lagi, tapi tidak ada garansi resmi atau tempat mengadu.
+
+**Tujuan Utama Servio bagi Customer:** Menjadi satu aplikasi terpadu (*all-in-one*) untuk **diagnosa masalah dengan AI, pemesanan jasa teknisi terstandar, dan pembelian suku cadang asli**, di mana seluruh ekosistem di balik layar menjamin **transparansi harga, keamanan dana (Escrow S-Pay), keaslian barang, dan perlindungan garansi resmi 30–90 hari**.
+
+---
+
+## 2. Peta 11 Role di `servio_web_13` & Manfaat Langsungnya bagi Customer
+
+| No | Role / Portal | Fitur Utama pada Web (`servio_web_13`) | Manfaat & Keuntungan Langsung bagi Customer |
+| :-: | :--- | :--- | :--- |
+| 1 | **`CUSTOMER`** (`/`, `/services`, `/products`, `/smart-discovery`, `/bookings/new`, `/cart`, `/checkout/products`, `/orders`, `/spay`, `/warranties`, `/chat`, `/maintenance`, `/loyalty`, `/history`, `/profile`) | Discovery jasa & produk berbasis jarak GPS/kota, AI Diagnosa keluhan (teks/foto/video), Booking wizard 4-tahap, Keranjang & Checkout multi-toko, Pelacakan live teknisi & kurir, Persetujuan/tolak kuotasi diagnosa, Pilih sumber sparepart, Dompet refund S-Pay, Chat realtime, Garansi & Retur, Perawatan rutin & Logbook servis. | **Satu aplikasi serba bisa:** Dari cari tahu kerusakan lewat AI, panggil teknisi, beli sparepart, pantau pengerjaan transparan, sampai klaim garansi & pencairan refund — semua rapi tercatat dalam satu riwayat. |
+| 2 | **`WORKER_TECHNICIAN`** (`/worker/*`) | Menerima/menolak tugas dalam SLA 30 menit, update status OTW & tiba di lokasi, input hasil diagnosa & foto kerusakan, catat persetujuan lisan atau kirim pengajuan remote ke Customer, eksekusi SOP K3, upload bukti foto *Before–After* + hasil uji, kerjakan ulang (*rework*) klaim garansi Rp0, chat langsung dengan Customer. | **Pekerjaan profesional & akuntabel:** Customer dilayani oleh teknisi terikat SOP resmi, wajib menyerahkan bukti foto sebelum-sesudah, dan tidak bisa menagih biaya tambahan tanpa persetujuan Customer. |
+| 3 | **`SERVICE_PROVIDER`** (`/provider/*`) | Mengatur katalog layanan, harga & biaya survei transparan, cakupan wilayah & jam buka, menugaskan teknisi yang sesuai kompetensinya, memantau performa & rating teknisi, mengelola preset garansi & klaim servis, membalas ulasan, mencairkan dana setelah selesai (*Held Funds*). | **Penanggung jawab resmi:** Customer tidak berurusan dengan pekerja lepas tanpa naungan; ada badan usaha penyedia jasa yang mengawasi kualitas teknisi, mengelola garansi ulang, dan dananya ditahan sampai Customer puas. |
+| 4 | **`MERCHANT`** (`/merchant/*`) | Mengelola katalog produk & varian, foto umum/varian, stok berbasis FIFO batch (mencegah kadaluarsa/stok fiktif), ongkos kirim transparan berbasis tier jarak (`maxRadiusKm`), pemenuhan order + foto Proof of Delivery (POD), inspeksi retur & preset garansi barang. | **Sparepart asli, stok akurat & ongkir adil:** Customer mendapat suku cadang berkualitas yang terjamin ketersediaannya, ongkos kirim terhitung jelas sesuai jarak, dan bisa retur/tukar barang bila cacat. |
+| 5 | **`SUPPLIER`** (`/supplier/*`) | Distributor B2B pemasok barang ke Merchant: katalog grosir terhubung produk resmi, manajemen gudang multi-zona, pemenuhan kargo & QC pra-kirim (uji kebocoran/tekanan, segel ISO), pengiriman kargo berat, serta retur B2B. | **Rantai pasok teruji kualitasnya:** Kontrol kualitas dari hulu (distributor) memastikan sparepart yang sampai ke Merchant dan dipasang di rumah Customer bukan barang rusak atau palsu. |
+| 6 | **`ADMIN_OPERATIONS`** (`/admin/*`) | Menyeleksi pendaftaran mitra baru (KYC PIC, NIB, NPWP, revisi dokumen), mengelola taksonomi kategori/merek, memoderasi layanan & produk bermasalah (`INACTIVE`/`ARCHIVED`), memantau order global & SLA After-Sales, memoderasi ulasan spam, menangguhkan akun nakal. | **Kurasi & penjaga kualitas:** Hanya mitra bisnis berizin dan terverifikasi yang boleh tampil; produk/layanan nakal serta ulasan palsu dibersihkan agar Customer aman bertransaksi. |
+| 7 | **`FINANCE_PAYMENT_OPS`** (`/finance/*`) | Mengelola Payment Gateway (QRIS, berbagai VA Bank), menahan dana **Escrow** (`BARANG_05A`, `JASA_DIAGNOSIS`, `JASA_PENGERJAAN`), memproses antrean **Refund** ke S-Pay Customer, memverifikasi rekening bank & payout, rekonsiliasi bank, dan audit kesesuaian biaya (*fee mismatch detection*). | **Keamanan uang 100% (Escrow):** Uang Customer tidak langsung masuk ke kantong mitra sebelum pekerjaan selesai atau barang diterima. Jika batal/klaim disetujui, refund diproses resmi dan bisa ditarik ke rekening bank Customer. |
+| 8 | **`CUSTOMER_SUPPORT`** (`/support/*`, `/ops/support/*`) | Pusat komando SLA respon pertama, antrean kasus & sengketa mendesak, ruang **Mediasi 3 Pihak** (Customer + Mitra + Mediator), audit bukti 360°, pembekuan escrow ke Finance, dan penerbitan **putusan mengikat** (`FREE_REWORK` atau `PARTIAL/FULL_REFUND`). | **Pembela & penengah yang adil:** Saat terjadi perselisihan dengan teknisi atau toko, Customer tidak sendirian — ada tim mediator netral yang bisa menahan dana escrow dan memerintahkan perbaikan ulang gratis atau pengembalian uang. |
+| 9 | **`STAFF`** (`/staff/onboarding`) | Gerbang kepatuhan wajib (CR-03) bagi seluruh staf internal (Admin, Finance, Support): verifikasi profil, NIK + upload e-KTP, tanda tangan **NDA** (`v2026.1`), konfirmasi akses, dan persetujuan CEO sebelum boleh menyentuh sistem. | **Privasi data Customer terlindungi:** Alamat rumah, nomor HP, riwayat chat, dan data transaksi Customer hanya bisa diakses oleh staf internal yang terverifikasi identitasnya dan terikat perjanjian kerahasiaan (NDA). |
+| 10 | **`CEO_PRODUCT_OWNER`** (`/ceo/*`) | Menetapkan kebijakan biaya aplikasi & aturan **Zero Customer Markup** pada program afiliasi sparepart (5% take-rate ditanggung bisnis, **bukan** membebani Customer), SLA pengiriman & batas waktu retur, standar garansi ekosistem, serta guardrail AI (**Zero Silent Transaction** — AI dilarang memesan diam-diam). | **Kebijakan pro-konsumen & tanpa biaya tersembunyi:** Customer dilindungi dari markup harga terselubung saat teknisi merekomendasikan sparepart, mendapat standar garansi seragam, dan aman dari transaksi AI tanpa izin. |
+| 11 | **`SYSTEM_DEVELOPER`** (`/dev/*`) | Pemantauan kesehatan 8+ microservice & database secara live, pelacakan request *end-to-end* (Tracer), deteksi event Outbox/Inbox gagal (*stuck payment/refund*), log error frontend, dan monitoring kualitas/latensi Diagnosa AI. | **Aplikasi andal tanpa order nyangkut:** Mencegah kasus uang sudah terpotong tapi status pesanan macet atau notifikasi tidak masuk, serta menjaga akurasi asisten AI tetap optimal. |
+
+---
+
+## 3. Rangkuman 6 Keuntungan Utama yang Harus Dirasakan Customer di Onboarding
+
+Dari analisis seluruh ekosistem di atas, berikut **6 nilai inti paling menjual dan membangun rasa aman** untuk disampaikan kepada calon pelanggan sebelum mereka mendaftar:
+
+1. **Tahu Masalah & Estimasi Sebelum Panggil Teknisi (AI Smart Discovery):** Cukup ketik keluhan atau kirim foto/video kerusakan — asisten AI membantu menganalisa penyebab, tingkat urgensi, dan mencocokkan layanan serta sparepart yang tepat.
+2. **Transparansi Harga & Hak Penuh Menyetujui Biaya:** Teknisi wajib menginput temuan diagnosa, rincian jasa, dan sumber sparepart. **Customer pemegang hak persetujuan eksklusif** — bisa pilih sparepart dari bengkel, beli sendiri di toko resmi Servio, atau pakai milik sendiri (Rp0), dan bebas menolak bila tidak cocok.
+3. **Uang Aman dalam Perlindungan Escrow S-Pay:** Pembayaran survei, pengerjaan, hingga pembelian barang ditahan oleh sistem keuangan resmi Servio hingga pekerjaan selesai dan dikonfirmasi oleh Customer. Jika batal atau sengketa dimenangkan, dana kembali ke saldo S-Pay dan bisa ditarik ke rekening bank.
+4. **Teknisi Terverifikasi, Terpantau & Wajib Bukti Before–After:** Teknisi bernaung di bawah mitra berizin (KYC), terpantau status keberangkatan hingga tiba di lokasi, dan wajib mengunggah foto kondisi sebelum–sesudah serta hasil pengujian unit.
+5. **Satu Aplikasi untuk Jasa Servis, Belanja Sparepart Asli & Perawatan Rutin:** Tidak perlu pindah aplikasi saat butuh cuci/perbaikan AC, servis kendaraan, atau beli komponen pengganti bergaransi; lengkap dengan Logbook Servis & pengingat perawatan berkala.
+6. **Garansi Resmi 30–90 Hari & Mediasi Sengketa 24/7:** Dilindungi garansi pengerjaan ulang gratis (*rework*) atau refund jika masalah kambuh, serta mediator netral jika terjadi ketidaksesuaian.
