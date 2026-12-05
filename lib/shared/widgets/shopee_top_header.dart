@@ -79,33 +79,49 @@ class ShopeeTopHeader extends StatelessWidget {
                     ),
                   ],
                 ),
-                InkWell(
-                  onTap: onLocationTap,
-                  borderRadius: AppRadius.xsAll,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.xs + 2,
-                      horizontal: AppSpacing.xs,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(PhosphorIconsFill.mapPin, size: 14, color: colors.primaryBright),
-                        const SizedBox(width: AppSpacing.xs),
-                        Flexible(
-                          child: Text(
-                            locationLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.servioText.caption.copyWith(
-                              color: colors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: InkWell(
+                    onTap: onLocationTap,
+                    borderRadius: AppRadius.xsAll,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs + 2,
+                          horizontal: AppSpacing.xs,
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Icon(PhosphorIconsRegular.caretDown, size: 14, color: colors.textSecondary),
-                      ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              PhosphorIconsFill.mapPin,
+                              size: 14,
+                              color: colors.primaryBright,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Flexible(
+                              child: Text(
+                                locationLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.servioText.caption.copyWith(
+                                  color: colors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Icon(
+                              PhosphorIconsRegular.caretDown,
+                              size: 14,
+                              color: colors.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -278,4 +278,43 @@ void main() {
       expect(find.text('Saya Mengerti'), findsNothing);
     },
   );
+
+  testWidgets(
+    'WorkerInvitationScreen with initialToken renders preview card and badges cleanly on 360px at 1.3x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final session = AppSessionController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: WorkerInvitationScreen(
+            session: session,
+            initialToken: MockAuthUsers.demoInvitationToken,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Undangan Teknisi Terverifikasi'), findsOneWidget);
+      expect(
+        find.text(MockAuthUsers.demoWorkerInvitation.employeeId),
+        findsOneWidget,
+      );
+      expect(
+        find.text(MockAuthUsers.demoWorkerInvitation.organizationName),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

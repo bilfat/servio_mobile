@@ -47,7 +47,7 @@ class WorkerPhase1DashboardTab extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: AppSpacing.md,
             crossAxisSpacing: AppSpacing.md,
-            childAspectRatio: 1.7,
+            mainAxisExtent: 124,
           ),
           itemBuilder: (context, index) {
             final item = _kpis[index];
@@ -90,26 +90,34 @@ class WorkerPhase1DashboardTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  StatusBadge(
-                    label: isOnline ? 'Tugas Aktif #SRV-2026-081' : 'Mode Istirahat',
-                    icon: PhosphorIconsFill.wrench,
-                    tone: isOnline
-                        ? StatusBadgeTone.success
-                        : StatusBadgeTone.warning,
-                  ),
-                  const Spacer(),
-                  Text(
-                    '10:00 WIB',
-                    style: AppTypography.tabularStyle(
-                      context.servioText.caption.copyWith(
-                        color: colors.textSecondary,
-                        fontWeight: FontWeight.w600,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusBadge(
+                      label: isOnline
+                          ? 'Tugas Aktif #SRV-2026-081'
+                          : 'Mode Istirahat',
+                      icon: PhosphorIconsFill.wrench,
+                      tone: isOnline
+                          ? StatusBadgeTone.success
+                          : StatusBadgeTone.warning,
+                    ),
+                    Text(
+                      '10:00 WIB',
+                      style: AppTypography.tabularStyle(
+                        context.servioText.caption.copyWith(
+                          color: colors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(

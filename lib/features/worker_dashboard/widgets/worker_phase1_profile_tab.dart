@@ -44,20 +44,26 @@ class WorkerPhase1ProfileTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const StatusBadge(
-                    label: 'Akun Terverifikasi',
-                    icon: PhosphorIconsFill.sealCheck,
-                    tone: StatusBadgeTone.success,
-                  ),
-                  const Spacer(),
-                  StatusBadge(
-                    label: user?.employeeId ?? 'WRK-001',
-                    tone: StatusBadgeTone.primary,
-                    compact: true,
-                  ),
-                ],
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const StatusBadge(
+                      label: 'Akun Terverifikasi',
+                      icon: PhosphorIconsFill.sealCheck,
+                      tone: StatusBadgeTone.success,
+                    ),
+                    StatusBadge(
+                      label: user?.employeeId ?? 'WRK-001',
+                      tone: StatusBadgeTone.primary,
+                      compact: true,
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Text(

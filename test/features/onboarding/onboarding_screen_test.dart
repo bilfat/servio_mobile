@@ -177,4 +177,51 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'OnboardingBottomActions slide dots and Lanjut button meet >= 48x48dp touch targets on 360px at 1.3x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final session = AppSessionController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: OnboardingScreen(session: session),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final lanjutInkWell = find.ancestor(
+        of: find.text('Lanjut'),
+        matching: find.byType(InkWell),
+      );
+      expect(lanjutInkWell, findsOneWidget);
+      final lanjutSize = tester.getSize(lanjutInkWell);
+      expect(lanjutSize.width, greaterThanOrEqualTo(48));
+      expect(lanjutSize.height, greaterThanOrEqualTo(48));
+
+      for (int i = 1; i <= 5; i++) {
+        final dotInkWell = find.descendant(
+          of: find.bySemanticsLabel('Slide $i'),
+          matching: find.byType(InkWell),
+        );
+        expect(dotInkWell, findsOneWidget);
+        final dotSize = tester.getSize(dotInkWell);
+        expect(dotSize.width, greaterThanOrEqualTo(48));
+        expect(dotSize.height, greaterThanOrEqualTo(48));
+      }
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

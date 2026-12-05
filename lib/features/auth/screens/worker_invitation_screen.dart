@@ -54,7 +54,7 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
     final initial = widget.initialToken?.trim();
     if (initial != null && initial.isNotEmpty) {
       _tokenController.text = initial;
-      _inspectToken(initial);
+      _applyTokenInspection(initial);
     }
   }
 
@@ -70,26 +70,28 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
   }
 
   void _inspectToken([String? rawInput]) {
+    setState(() => _applyTokenInspection(rawInput));
+  }
+
+  void _applyTokenInspection([String? rawInput]) {
     final input = rawInput ?? _tokenController.text;
     final extracted = MockAuthUsers.extractInvitationToken(input);
     final preview = widget.session.previewWorkerInvitation(input);
 
-    setState(() {
-      _submitError = null;
-      if (preview == null) {
-        _preview = null;
-        _tokenError =
-            'Token undangan tidak ditemukan atau sudah digunakan. Gunakan ${MockAuthUsers.demoInvitationToken}.';
-        return;
-      }
-      _tokenError = null;
-      _preview = preview;
-      if (extracted != null && extracted.isNotEmpty) {
-        _tokenController.text = extracted.toUpperCase();
-      }
-      _displayNameController.text = preview.workerName;
-      _phoneController.text = preview.phone;
-    });
+    _submitError = null;
+    if (preview == null) {
+      _preview = null;
+      _tokenError =
+          'Token undangan tidak ditemukan atau sudah digunakan. Gunakan ${MockAuthUsers.demoInvitationToken}.';
+      return;
+    }
+    _tokenError = null;
+    _preview = preview;
+    if (extracted != null && extracted.isNotEmpty) {
+      _tokenController.text = extracted.toUpperCase();
+    }
+    _displayNameController.text = preview.workerName;
+    _phoneController.text = preview.phone;
   }
 
   Future<void> _pickBirthDate() async {

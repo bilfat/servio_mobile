@@ -52,76 +52,104 @@ class OnboardingBottomActions extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (int i = 0; i < slideCount; i++)
-                    Semantics(
-                      button: true,
-                      selected: i == currentIndex,
-                      label: 'Slide ${i + 1}',
-                      child: InkWell(
-                        onTap: () => onSelectSlide(i),
-                        borderRadius: AppRadius.pillAll,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: AppSpacing.sm,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < slideCount; i++)
+                      Semantics(
+                        button: true,
+                        selected: i == currentIndex,
+                        label: 'Slide ${i + 1}',
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
                           ),
-                          child: AnimatedContainer(
-                            duration: dotDuration,
-                            curve: AppMotion.easeFast,
-                            width: i == currentIndex ? 22 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: i == currentIndex
-                                  ? (isDark
-                                        ? colors.primaryBright
-                                        : colors.primary)
-                                  : colors.border,
-                              borderRadius: AppRadius.pillAll,
+                          child: InkWell(
+                            onTap: () => onSelectSlide(i),
+                            borderRadius: AppRadius.pillAll,
+                            child: Center(
+                              widthFactor: 1.0,
+                              heightFactor: 1.0,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xs,
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: AnimatedContainer(
+                                  duration: dotDuration,
+                                  curve: AppMotion.easeFast,
+                                  width: i == currentIndex ? 22 : 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: i == currentIndex
+                                        ? (isDark
+                                              ? colors.primaryBright
+                                              : colors.primary)
+                                        : colors.border,
+                                    borderRadius: AppRadius.pillAll,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
+                  ],
+                ),
+                if (!isLastSlide)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
-                ],
-              ),
-              if (!isLastSlide)
-                InkWell(
-                  onTap: onNextSlide,
-                  borderRadius: AppRadius.pillAll,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Lanjut',
-                          style: context.servioText.caption.copyWith(
-                            color: isDark
-                                ? colors.primaryBright
-                                : colors.primary,
-                            fontWeight: FontWeight.w700,
+                    child: InkWell(
+                      onTap: onNextSlide,
+                      borderRadius: AppRadius.pillAll,
+                      child: Center(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Lanjut',
+                                style: context.servioText.caption.copyWith(
+                                  color: isDark
+                                      ? colors.primaryBright
+                                      : colors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Icon(
+                                PhosphorIconsBold.arrowRight,
+                                size: 14,
+                                color: isDark
+                                    ? colors.primaryBright
+                                    : colors.primary,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Icon(
-                          PhosphorIconsBold.arrowRight,
-                          size: 14,
-                          color: isDark ? colors.primaryBright : colors.primary,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           ServioButton.primary(label: 'Masuk', onPressed: onLogin),

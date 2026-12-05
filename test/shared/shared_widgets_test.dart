@@ -242,6 +242,50 @@ void main() {
   );
 
   testWidgets(
+    'ShopeeTopHeader location button meets >= 48x48dp touch target without overflow at 360px and 1.3x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ShopeeTopHeader(
+              locationLabel: 'Jakarta Selatan, Kebayoran Baru (GPS Aktif)',
+              cartCount: 2,
+              chatUnreadCount: 3,
+              onSearchTap: () {},
+              onAiCameraTap: () {},
+              onCartTap: () {},
+              onChatTap: () {},
+              onLocationTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final locationInkWell = find.ancestor(
+        of: find.text('Jakarta Selatan, Kebayoran Baru (GPS Aktif)'),
+        matching: find.byType(InkWell),
+      );
+      expect(locationInkWell, findsOneWidget);
+      final locationSize = tester.getSize(locationInkWell);
+      expect(locationSize.width, greaterThanOrEqualTo(48));
+      expect(locationSize.height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'CustomerShellScaffold, WorkerShellScaffold, and FocusedPageScaffold render',
     (tester) async {
       await tester.pumpWidget(

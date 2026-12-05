@@ -141,4 +141,46 @@ void main() {
       expect(profileCardTopLeft.dy, greaterThanOrEqualTo(topInset + AppSpacing.lg));
     },
   );
+
+  testWidgets(
+    'WorkerPhase1ShellScreen renders Dashboard KPI grid and Profil badge rows without overflow on 360px at 1.3x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final session = AppSessionController();
+      await session.loginDemoRole(ServioRole.worker);
+      final themeController = ThemeController();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: WorkerPhase1ShellScreen(
+            session: session,
+            themeController: themeController,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sedang Berlangsung'), findsOneWidget);
+      expect(find.text('Tugas Aktif #SRV-2026-081'), findsOneWidget);
+      expect(find.text('10:00 WIB'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Akun Terverifikasi'), findsOneWidget);
+      expect(find.text('WRK-001'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
