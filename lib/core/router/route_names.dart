@@ -183,9 +183,17 @@ class RouteNames {
   static const String workerChat = '/worker/chat';
   static const String workerProfile = '/worker/profile';
   static const String workerGuide = '/worker/guide';
+  static const String workerNotifications = '/worker/notifications';
 
   /// Dynamic detail route path for a Worker job execution page.
   static String workerJobDetail(String jobId) => '/worker/jobs/$jobId';
+
+  /// Dynamic material & sparepart station sub-page for a Worker job.
+  static String workerJobMaterials(String jobId) =>
+      '/worker/jobs/$jobId/materials';
+
+  /// Dynamic technical readings & customer digital sign-off proof sub-page for a Worker job.
+  static String workerJobProof(String jobId) => '/worker/jobs/$jobId/proof';
 
   /// Routes that display the Customer floating Telegram bottom bar (`navigasi-menu.md` 3).
   static const Set<String> customerShellRoutes = {
