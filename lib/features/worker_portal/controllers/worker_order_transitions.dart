@@ -1,0 +1,346 @@
+import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+
+/// Pure `05B` Worker execution state transitions (`WORK-01`–`WORK-03`).
+class WorkerOrderTransitions {
+  const WorkerOrderTransitions._();
+
+  static bool isTodaySchedule(ServiceOrderModel order) {
+    final normalized = order.scheduledDateLabel.trim().toLowerCase();
+    return normalized.contains('hari ini') || order.scheduleMode == 'SEKARANG';
+  }
+
+  static bool isFutureSchedule(ServiceOrderModel order) {
+    final normalized = order.scheduledDateLabel.trim().toLowerCase();
+    return normalized.contains('besok') || normalized.contains('des 2026');
+  }
+
+  static ServiceOrderModel? acceptAssignment(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.assignedPending) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.scheduled,
+      subStatus: ServiceOrderSubStatus.workerAccepted,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Penugasan Diterima Teknisi',
+        description: '${current.workerName ?? 'Teknisi'} mengonfirmasi kesiapan tugas.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.workerAccepted,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? rejectAssignment(
+    ServiceOrderModel current, {
+    required String reason,
+  }) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(reason, 'reason', 'Alasan penolakan wajib dipilih.');
+    }
+    if (current.subStatus != ServiceOrderSubStatus.assignedPending &&
+        current.subStatus != ServiceOrderSubStatus.workerAccepted) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.cancelled,
+      subStatus: ServiceOrderSubStatus.cancelledProviderRejected,
+      cancelReason: trimmed,
+      trackingActive: false,
+      trackingStatus: TrackingStatus.inactive,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Penugasan Ditolak Teknisi',
+        description: 'Alasan: $trimmed',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.cancelledProviderRejected,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? startTrip(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.workerAccepted ||
+        isFutureSchedule(current)) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.workerOtw,
+      trackingActive: true,
+      trackingStatus: TrackingStatus.departed,
+      trackingEtaMinutes: 14,
+      trackingDistanceKm: 3.2,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Teknisi Mulai Perjalanan (OTW)',
+        description: 'Live tracking aktif menuju ${current.addressStreet}.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.workerOtw,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? arriveAtLocation(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.workerOtw) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.workerArrived,
+      trackingActive: true,
+      trackingStatus: TrackingStatus.arrived,
+      trackingEtaMinutes: 0,
+      trackingDistanceKm: 0.0,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Teknisi Tiba di Lokasi',
+        description: 'Check-in kedatangan tercatat, siap melakukan pemeriksaan awal.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.workerArrived,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? beginDiagnosis(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.workerArrived) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.diagnosing,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Pemeriksaan Unit Dimulai',
+        description: 'Teknisi sedang memeriksa kondisi unit & menyusun estimasi biaya.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.diagnosing,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? submitDiagnosis(
+    ServiceOrderModel current, {
+    required String findings,
+    String rootCause = '',
+    List<String> recommendedActions = const <String>[],
+    List<String> damagePhotoLabels = const <String>[],
+    required List<ServiceOrderWorkItem> workItems,
+    required List<ServiceOrderSparepartItem> spareparts,
+    required bool inPersonApproved,
+  }) {
+    if (current.subStatus != ServiceOrderSubStatus.workerArrived &&
+        current.subStatus != ServiceOrderSubStatus.diagnosing) {
+      return null;
+    }
+    final cleanFindings = findings.trim().isEmpty
+        ? 'Pemeriksaan unit selesai sesuai SOP Servio.'
+        : findings.trim();
+    final safeWorkItems = workItems.isEmpty
+        ? const [
+            ServiceOrderWorkItem(
+              id: 'wrk-default',
+              title: 'Jasa Perbaikan & Servis Standar',
+              description: 'Pekerjaan standar teknisi bersertifikat.',
+              price: 100000,
+            ),
+          ]
+        : workItems;
+    final sanitizedParts = spareparts
+        .map(
+          (p) => p.source == SparepartSource.customerOwn
+              ? p.copyWith(baseUnitPrice: 0)
+              : p,
+        )
+        .toList(growable: false);
+
+    final nextVersion = (current.diagnosis?.version ?? 0) + 1;
+    final diagnosis = ServiceOrderDiagnosis(
+      version: nextVersion,
+      findings: cleanFindings,
+      rootCause: rootCause.trim(),
+      recommendedActions: recommendedActions,
+      damagePhotoLabels: damagePhotoLabels,
+      workItems: List<ServiceOrderWorkItem>.unmodifiable(safeWorkItems),
+      spareparts: List<ServiceOrderSparepartItem>.unmodifiable(sanitizedParts),
+    );
+
+    final nextSub = inPersonApproved
+        ? ServiceOrderSubStatus.executing
+        : ServiceOrderSubStatus.waitingCustomerConsent;
+
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: nextSub,
+      diagnosis: diagnosis,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: inPersonApproved
+            ? 'Diagnosis & Persetujuan Langsung (v$nextVersion)'
+            : 'Hasil Diagnosis Dikirim ke Pelanggan (v$nextVersion)',
+        description: inPersonApproved
+            ? 'Pelanggan menyetujui estimasi di lokasi; pengerjaan fisik dimulai.'
+            : 'Menunggu persetujuan biaya oleh pelanggan di aplikasi.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: nextSub,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? recordInPersonConsent(
+    ServiceOrderModel current, {
+    String notes = '',
+  }) {
+    if (current.subStatus != ServiceOrderSubStatus.waitingCustomerConsent) {
+      return null;
+    }
+    final trimmed = notes.trim();
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.executing,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Persetujuan Lisan Tercatat & Pengerjaan Dimulai',
+        description: trimmed.isEmpty
+            ? 'Teknisi mencatat persetujuan tatap muka pelanggan di lokasi.'
+            : 'Catatan persetujuan: $trimmed',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.executing,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? startExecution(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.priceApproved &&
+        current.subStatus != ServiceOrderSubStatus.inPersonConsentRecorded) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.executing,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Pengerjaan Fisik Dimulai',
+        description: 'Teknisi mulai mengerjakan perbaikan sesuai rincian disetujui.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.executing,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? finishExecution(
+    ServiceOrderModel current, {
+    required List<String> beforePhotos,
+    required List<String> afterPhotos,
+    required String workSummary,
+    required String testResults,
+    String notes = '',
+  }) {
+    if (beforePhotos.isEmpty ||
+        afterPhotos.isEmpty ||
+        workSummary.trim().isEmpty ||
+        testResults.trim().isEmpty) {
+      throw ArgumentError(
+        'Foto Before, Foto After, Ringkasan Kerja, dan Hasil Uji wajib diisi.',
+      );
+    }
+    if (current.subStatus != ServiceOrderSubStatus.executing) {
+      return null;
+    }
+    final isAlreadyPaid = current.isExecutionPaid || current.remainingExecutionPayable == 0;
+    final nextMain = isAlreadyPaid
+        ? ServiceOrderMainStatus.inProgress
+        : ServiceOrderMainStatus.pendingPayment;
+    final nextSub = isAlreadyPaid
+        ? ServiceOrderSubStatus.waitingWorkerCloseVisit
+        : ServiceOrderSubStatus.executionPending;
+
+    final proof = ServiceOrderProof(
+      summary: workSummary.trim(),
+      testedParameters: [
+        ProofTestedParameter(
+          parameter: 'Hasil Uji Teknisi',
+          value: testResults.trim(),
+          standard: 'Sesuai SOP Servio',
+        ),
+        if (notes.trim().isNotEmpty)
+          ProofTestedParameter(
+            parameter: 'Catatan Lapangan',
+            value: notes.trim(),
+            standard: 'Info tambahan',
+          ),
+      ],
+      beforeLabels: List<String>.unmodifiable(beforePhotos),
+      afterLabels: List<String>.unmodifiable(afterPhotos),
+      sopChecked: const ['Dokumentasi Before–After lengkap', 'Uji hasil kerja tercatat'],
+      status: ProofReviewStatus.pendingReview,
+    );
+
+    return current.copyWith(
+      mainStatus: nextMain,
+      subStatus: nextSub,
+      proof: proof,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Pengerjaan Fisik & Bukti Selesai Diunggah',
+        description: isAlreadyPaid
+            ? 'Pelunasan terverifikasi PAID. Siap Akhiri Kunjungan.'
+            : 'Tagihan pelunasan diterbitkan ke pelanggan.',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: nextSub,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? closeVisit(ServiceOrderModel current) {
+    final canClose = current.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit ||
+        (current.subStatus == ServiceOrderSubStatus.workFinished &&
+            current.isExecutionPaid);
+    if (!canClose) return null;
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.awaitingCustomerConfirmation,
+      trackingActive: false,
+      trackingStatus: TrackingStatus.inactive,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Kunjungan Ditutup Teknisi',
+        description: 'Menunggu konfirmasi akhir pelanggan (SLA auto-confirm 72 jam).',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.awaitingCustomerConfirmation,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? reportPaymentIssue(
+    ServiceOrderModel current, {
+    required String issueKind,
+    required String description,
+  }) {
+    if (issueKind.trim().isEmpty || description.trim().length < 5) {
+      throw ArgumentError(
+        'Kategori kendala wajib dipilih dan deskripsi minimal 5 karakter.',
+      );
+    }
+    if (current.subStatus != ServiceOrderSubStatus.executionPending &&
+        current.subStatus != ServiceOrderSubStatus.paymentOverdue &&
+        current.subStatus != ServiceOrderSubStatus.workFinished) {
+      return null;
+    }
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.inProgress,
+      subStatus: ServiceOrderSubStatus.awaitingCustomerConfirmation,
+      trackingActive: false,
+      trackingStatus: TrackingStatus.inactive,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Kendala Dilaporkan: $issueKind',
+        description: description.trim(),
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: ServiceOrderSubStatus.awaitingCustomerConfirmation,
+      ),
+    );
+  }
+}

@@ -2,15 +2,25 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/data/mock/mock_chat_conversations.dart';
+import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
 
 /// State manager for Customer & Worker realtime chat simulation (`CUST-23` / `WORK-04`).
 class ChatController extends ChangeNotifier {
-  ChatController()
-    : _conversations = List<ChatConversationModel>.of(
-        MockChatConversations.createInitialConversations(),
-      );
+  ChatController({
+    List<ChatConversationModel> Function()? seedFactory,
+  }) : _seedFactory =
+           seedFactory ?? MockChatConversations.createInitialConversations,
+       _conversations = List<ChatConversationModel>.of(
+         (seedFactory ?? MockChatConversations.createInitialConversations)(),
+       );
 
+  /// Creates an isolated [ChatController] pre-seeded for the Worker Portal (`WORK-04`).
+  factory ChatController.forWorker() => ChatController(
+    seedFactory: MockWorkerPortal.createWorkerChatConversations,
+  );
+
+  final List<ChatConversationModel> Function() _seedFactory;
   List<ChatConversationModel> _conversations;
   int _nextSequence = 400;
 
@@ -170,9 +180,7 @@ class ChatController extends ChangeNotifier {
 
   /// Restores seeded conversations on logout.
   void resetForLogout() {
-    _conversations = List<ChatConversationModel>.of(
-      MockChatConversations.createInitialConversations(),
-    );
+    _conversations = List<ChatConversationModel>.of(_seedFactory());
     _nextSequence = 400;
     notifyListeners();
   }

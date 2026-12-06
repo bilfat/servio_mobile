@@ -1,0 +1,466 @@
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
+
+/// Central Worker Portal state manager (`WORK-01`–`WORK-05`).
+class WorkerPortalController extends ChangeNotifier {
+  WorkerPortalController()
+    : _orders = List<ServiceOrderModel>.of(
+        MockWorkerPortal.createInitialWorkerOrders(),
+      ),
+      _reworks = List<WorkerWarrantyReworkModel>.of(
+        MockWorkerPortal.createInitialReworkJobs(),
+      ),
+      _k3Checklist = List<WorkerK3ChecklistItem>.of(
+        MockWorkerPortal.createInitialK3Checklist(),
+      ),
+      _competencies = List<WorkerCompetencyNode>.of(
+        MockWorkerPortal.createInitialCompetencies(),
+      ),
+      _materials = List<WorkerMaterialUsageItem>.of(
+        MockWorkerPortal.createInitialMaterials(),
+      );
+
+  bool _isOnline = true;
+  bool _isAvailable = true;
+  String? _avatarLabel;
+  List<ServiceOrderModel> _orders;
+  List<WorkerWarrantyReworkModel> _reworks;
+  List<WorkerK3ChecklistItem> _k3Checklist;
+  final List<WorkerCompetencyNode> _competencies;
+  List<WorkerMaterialUsageItem> _materials;
+  final Map<String, WorkerProofReadings> _proofByJob = <String, WorkerProofReadings>{};
+  int _nextMaterialSeq = 10;
+
+  WorkerGpsTelemetryState _gpsTelemetry = const WorkerGpsTelemetryState(
+    isActive: true,
+    coordinateLabel: '-6.261493, 106.810600 (Kemang, Jaksel)',
+    accuracyMeters: 12,
+    lastUpdatedLabel: 'Baru saja',
+    statusCode: 'TRACKING_ACTIVE',
+    sharedWithOrgName: 'PT Servio Mandiri Teknik',
+  );
+
+  bool get isOnline => _isOnline;
+  bool get isAvailable => _isAvailable;
+  String? get avatarLabel => _avatarLabel;
+  WorkerGpsTelemetryState get gpsTelemetry => _gpsTelemetry;
+  List<ServiceOrderModel> get orders => UnmodifiableListView(_orders);
+  List<WorkerWarrantyReworkModel> get reworks => UnmodifiableListView(_reworks);
+  List<WorkerK3ChecklistItem> get k3Checklist => UnmodifiableListView(_k3Checklist);
+  List<WorkerCompetencyNode> get competencies => UnmodifiableListView(_competencies);
+
+  int get k3CheckedCount => _k3Checklist.where((i) => i.isChecked).length;
+
+  /// Active KPI orders (`ongoing`).
+  List<ServiceOrderModel> get ongoingOrders =>
+      jobsForTab(WorkerJobTab.ongoing);
+
+  List<ServiceOrderModel> get todayOrders =>
+      jobsForTab(WorkerJobTab.today);
+
+  List<ServiceOrderModel> get futureOrders =>
+      jobsForTab(WorkerJobTab.scheduled);
+
+  int get completedMonthCount =>
+      jobsForTab(WorkerJobTab.completed).length + 17;
+
+  int get fullRepairCompletedCount => completedMonthCount - 3;
+  int get diagnosisOnlyCompletedCount => 3;
+
+  int get pendingBadgeCount =>
+      jobsForTab(WorkerJobTab.incoming).length +
+      reworksForTab(WorkerJobTab.incoming).length;
+
+  /// Highest-priority hero active order for Dashboard Tab 1 (`WORK-01`).
+  ServiceOrderModel? get heroActiveJob {
+    final ongoing = ongoingOrders;
+    if (ongoing.isNotEmpty) return ongoing.first;
+    final today = todayOrders;
+    if (today.isNotEmpty) return today.first;
+    final incoming = jobsForTab(WorkerJobTab.incoming);
+    if (incoming.isNotEmpty) return incoming.first;
+    return null;
+  }
+
+  List<ServiceOrderModel> jobsForTab(WorkerJobTab tab) {
+    return UnmodifiableListView(_orders.where((o) => _matchesTab(o, tab)));
+  }
+
+  List<WorkerWarrantyReworkModel> reworksForTab(WorkerJobTab tab) {
+    return UnmodifiableListView(
+      _reworks.where((r) => switch (r.status) {
+        WorkerReworkStatus.assigned => tab == WorkerJobTab.incoming,
+        WorkerReworkStatus.accepted =>
+          r.isScheduledToday
+              ? tab == WorkerJobTab.today
+              : tab == WorkerJobTab.scheduled,
+        WorkerReworkStatus.otw ||
+        WorkerReworkStatus.inProgress => tab == WorkerJobTab.ongoing,
+        WorkerReworkStatus.done => tab == WorkerJobTab.completed,
+      }),
+    );
+  }
+
+  List<ServiceOrderModel> filteredSchedule(
+    WorkerScheduleFilter filter, {
+    String query = '',
+  }) {
+    final q = query.trim().toLowerCase();
+    final scoped = _orders.where((o) => switch (filter) {
+      WorkerScheduleFilter.all => true,
+      WorkerScheduleFilter.ongoing => _matchesTab(o, WorkerJobTab.ongoing),
+      WorkerScheduleFilter.today => _matchesTab(o, WorkerJobTab.today),
+      WorkerScheduleFilter.future => _matchesTab(o, WorkerJobTab.scheduled),
+      WorkerScheduleFilter.completed => _matchesTab(o, WorkerJobTab.completed),
+    });
+    if (q.isEmpty) return UnmodifiableListView(scoped.toList());
+    return UnmodifiableListView(
+      scoped
+          .where(
+            (o) =>
+                o.orderNumber.toLowerCase().contains(q) ||
+                o.serviceTitle.toLowerCase().contains(q) ||
+                o.cityLabel.toLowerCase().contains(q) ||
+                o.addressStreet.toLowerCase().contains(q) ||
+                o.brand.toLowerCase().contains(q),
+          )
+          .toList(),
+    );
+  }
+
+  ServiceOrderModel? findJobById(String jobId) {
+    final normalized = jobId.trim();
+    for (final order in _orders) {
+      if (order.id == normalized ||
+          order.orderNumber == normalized ||
+          order.orderNumber.replaceFirst('#', '') == normalized) {
+        return order;
+      }
+    }
+    return null;
+  }
+
+  void toggleReadiness() {
+    _isOnline = !_isOnline;
+    notifyListeners();
+  }
+
+  void toggleAvailability() {
+    _isAvailable = !_isAvailable;
+    notifyListeners();
+  }
+
+  void toggleK3Item(String itemId) {
+    final idx = _k3Checklist.indexWhere((i) => i.id == itemId);
+    if (idx < 0) return;
+    _k3Checklist[idx] = _k3Checklist[idx].copyWith(
+      isChecked: !_k3Checklist[idx].isChecked,
+    );
+    notifyListeners();
+  }
+
+  void toggleGpsTracking() {
+    final next = !_gpsTelemetry.isActive;
+    _gpsTelemetry = _gpsTelemetry.copyWith(
+      isActive: next,
+      lastUpdatedLabel: next ? 'Baru saja (Sinkron)' : 'Dihentikan manual',
+      statusCode: next ? 'TRACKING_ACTIVE' : 'TRACKING_OFF',
+    );
+    notifyListeners();
+  }
+
+  void updateAvatar(String label) {
+    _avatarLabel = label;
+    notifyListeners();
+  }
+
+  void removeAvatar() {
+    _avatarLabel = null;
+    notifyListeners();
+  }
+
+  ServiceOrderModel? acceptAssignment(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.acceptAssignment);
+
+  ServiceOrderModel? rejectAssignment(String jobId, {required String reason}) =>
+      _mutateOrder(
+        jobId,
+        (current) => WorkerOrderTransitions.rejectAssignment(current, reason: reason),
+      );
+
+  ServiceOrderModel? startTrip(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.startTrip);
+
+  ServiceOrderModel? arriveAtLocation(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.arriveAtLocation);
+
+  ServiceOrderModel? beginDiagnosis(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.beginDiagnosis);
+
+  ServiceOrderModel? submitDiagnosis(
+    String jobId, {
+    required String findings,
+    String rootCause = '',
+    List<String> recommendedActions = const <String>[],
+    List<String> damagePhotoLabels = const <String>[],
+    required List<ServiceOrderWorkItem> workItems,
+    required List<ServiceOrderSparepartItem> spareparts,
+    required bool inPersonApproved,
+  }) => _mutateOrder(
+    jobId,
+    (current) => WorkerOrderTransitions.submitDiagnosis(
+      current,
+      findings: findings,
+      rootCause: rootCause,
+      recommendedActions: recommendedActions,
+      damagePhotoLabels: damagePhotoLabels,
+      workItems: workItems,
+      spareparts: spareparts,
+      inPersonApproved: inPersonApproved,
+    ),
+  );
+
+  ServiceOrderModel? recordInPersonConsent(String jobId, {String notes = ''}) =>
+      _mutateOrder(
+        jobId,
+        (current) => WorkerOrderTransitions.recordInPersonConsent(current, notes: notes),
+      );
+
+  ServiceOrderModel? startExecution(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.startExecution);
+
+  ServiceOrderModel? finishExecution(
+    String jobId, {
+    required List<String> beforePhotos,
+    required List<String> afterPhotos,
+    required String workSummary,
+    required String testResults,
+    String notes = '',
+  }) => _mutateOrder(
+    jobId,
+    (current) => WorkerOrderTransitions.finishExecution(
+      current,
+      beforePhotos: beforePhotos,
+      afterPhotos: afterPhotos,
+      workSummary: workSummary,
+      testResults: testResults,
+      notes: notes,
+    ),
+  );
+
+  ServiceOrderModel? closeVisit(String jobId) =>
+      _mutateOrder(jobId, WorkerOrderTransitions.closeVisit);
+
+  ServiceOrderModel? reportPaymentIssue(
+    String jobId, {
+    required String issueKind,
+    required String description,
+  }) => _mutateOrder(
+    jobId,
+    (current) => WorkerOrderTransitions.reportPaymentIssue(
+      current,
+      issueKind: issueKind,
+      description: description,
+    ),
+  );
+
+  WorkerWarrantyReworkModel? advanceRework(String reworkId) {
+    final idx = _reworks.indexWhere((r) => r.id == reworkId);
+    if (idx < 0) return null;
+    final current = _reworks[idx];
+    final nextStatus = switch (current.status) {
+      WorkerReworkStatus.assigned => WorkerReworkStatus.accepted,
+      WorkerReworkStatus.accepted => WorkerReworkStatus.otw,
+      WorkerReworkStatus.otw => WorkerReworkStatus.inProgress,
+      WorkerReworkStatus.inProgress || WorkerReworkStatus.done => null,
+    };
+    if (nextStatus == null) return null;
+    final updated = current.copyWith(status: nextStatus);
+    _reworks[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  WorkerWarrantyReworkModel? completeRework(
+    String reworkId, {
+    String? completionPhoto,
+    required String completionNote,
+  }) {
+    final trimmed = completionNote.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        completionNote,
+        'completionNote',
+        'Catatan penyelesaian garansi wajib diisi.',
+      );
+    }
+    final idx = _reworks.indexWhere((r) => r.id == reworkId);
+    if (idx < 0) return null;
+    final updated = _reworks[idx].copyWith(
+      status: WorkerReworkStatus.done,
+      completionPhoto: completionPhoto,
+      completionNote: trimmed,
+    );
+    _reworks[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  List<WorkerMaterialUsageItem> materialsForJob(String jobId) {
+    return UnmodifiableListView(
+      _materials.where((m) => m.jobId == jobId || jobId.startsWith('ord-w')),
+    );
+  }
+
+  WorkerMaterialUsageItem addMaterialItem({
+    required String jobId,
+    required String name,
+    required int quantity,
+    WorkerMaterialStatus status = WorkerMaterialStatus.used,
+    String barcodeNew = '',
+    String serialOld = '',
+  }) {
+    final item = WorkerMaterialUsageItem(
+      id: 'mat-${_nextMaterialSeq++}',
+      jobId: jobId,
+      name: name.trim(),
+      quantity: quantity < 1 ? 1 : quantity,
+      status: status,
+      barcodeNew: barcodeNew.trim(),
+      serialOld: serialOld.trim(),
+    );
+    _materials.insert(0, item);
+    notifyListeners();
+    return item;
+  }
+
+  void toggleMaterialStatus(String materialId) {
+    final idx = _materials.indexWhere((m) => m.id == materialId);
+    if (idx < 0) return;
+    final next = _materials[idx].status == WorkerMaterialStatus.used
+        ? WorkerMaterialStatus.returnedToShop
+        : WorkerMaterialStatus.used;
+    _materials[idx] = _materials[idx].copyWith(status: next);
+    notifyListeners();
+  }
+
+  void removeMaterialItem(String materialId) {
+    _materials.removeWhere((m) => m.id == materialId);
+    notifyListeners();
+  }
+
+  WorkerProofReadings proofForJob(String jobId) {
+    return _proofByJob[jobId] ??= MockWorkerPortal.createInitialProofReadings(jobId);
+  }
+
+  WorkerProofReadings submitProofReadings({
+    required String jobId,
+    required String voltage,
+    required String currentAmpere,
+    required String freonPsi,
+    required String outputTemp,
+    required String technicianNotes,
+    required bool confirmedAllChecks,
+    required bool isSigned,
+    required List<String> beforePhotos,
+    required List<String> afterPhotos,
+  }) {
+    if (technicianNotes.trim().length < 10 || !confirmedAllChecks || !isSigned) {
+      throw ArgumentError(
+        'Catatan minimal 10 karakter, checklist konfirmasi, dan tanda tangan pelanggan wajib diisi.',
+      );
+    }
+    final saved = WorkerProofReadings(
+      jobId: jobId,
+      voltage: voltage.trim(),
+      currentAmpere: currentAmpere.trim(),
+      freonPsi: freonPsi.trim(),
+      outputTemp: outputTemp.trim(),
+      technicianNotes: technicianNotes.trim(),
+      confirmedAllChecks: confirmedAllChecks,
+      isSigned: isSigned,
+      beforePhotos: List<String>.unmodifiable(beforePhotos),
+      afterPhotos: List<String>.unmodifiable(afterPhotos),
+      submittedAtLabel: 'Baru saja',
+    );
+    _proofByJob[jobId] = saved;
+    notifyListeners();
+    return saved;
+  }
+
+  void resetForLogout() {
+    _isOnline = true;
+    _isAvailable = true;
+    _avatarLabel = null;
+    _orders = List<ServiceOrderModel>.of(
+      MockWorkerPortal.createInitialWorkerOrders(),
+    );
+    _reworks = List<WorkerWarrantyReworkModel>.of(
+      MockWorkerPortal.createInitialReworkJobs(),
+    );
+    _k3Checklist = List<WorkerK3ChecklistItem>.of(
+      MockWorkerPortal.createInitialK3Checklist(),
+    );
+    _materials = List<WorkerMaterialUsageItem>.of(
+      MockWorkerPortal.createInitialMaterials(),
+    );
+    _proofByJob.clear();
+    notifyListeners();
+  }
+
+  bool _matchesTab(ServiceOrderModel order, WorkerJobTab tab) {
+    return switch (tab) {
+      WorkerJobTab.incoming =>
+        order.subStatus == ServiceOrderSubStatus.assignedPending,
+      WorkerJobTab.today =>
+        order.subStatus == ServiceOrderSubStatus.workerAccepted &&
+            WorkerOrderTransitions.isTodaySchedule(order),
+      WorkerJobTab.scheduled =>
+        order.subStatus == ServiceOrderSubStatus.workerAccepted &&
+            WorkerOrderTransitions.isFutureSchedule(order),
+      WorkerJobTab.ongoing =>
+        order.subStatus == ServiceOrderSubStatus.workerOtw ||
+            order.subStatus == ServiceOrderSubStatus.workerArrived ||
+            order.subStatus == ServiceOrderSubStatus.diagnosing ||
+            order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+            order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
+            order.subStatus == ServiceOrderSubStatus.priceApproved ||
+            order.subStatus == ServiceOrderSubStatus.executing,
+      WorkerJobTab.completed =>
+        order.subStatus == ServiceOrderSubStatus.workFinished ||
+            order.subStatus == ServiceOrderSubStatus.executionPending ||
+            order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+            order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit ||
+            order.subStatus == ServiceOrderSubStatus.visitClosed ||
+            order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
+            order.mainStatus == ServiceOrderMainStatus.completed,
+      WorkerJobTab.history => order.mainStatus == ServiceOrderMainStatus.cancelled,
+    };
+  }
+
+  ServiceOrderModel? _mutateOrder(
+    String jobId,
+    ServiceOrderModel? Function(ServiceOrderModel current) transform,
+  ) {
+    final normalized = jobId.trim();
+    final idx = _orders.indexWhere(
+      (o) =>
+          o.id == normalized ||
+          o.orderNumber == normalized ||
+          o.orderNumber.replaceFirst('#', '') == normalized,
+    );
+    if (idx < 0) return null;
+    final updated = transform(_orders[idx]);
+    if (updated == null) return null;
+    _orders[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+}
