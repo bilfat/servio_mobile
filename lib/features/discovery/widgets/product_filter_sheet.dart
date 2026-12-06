@@ -182,7 +182,12 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
           ],
         ),
         Slider(
-          value: _criteria.maxPrice,
+          value: _criteria.maxPrice
+              .clamp(
+                ProductFilterCriteria.minPriceBound,
+                ProductFilterCriteria.defaultMaxPrice,
+              )
+              .toDouble(),
           min: ProductFilterCriteria.minPriceBound,
           max: ProductFilterCriteria.defaultMaxPrice,
           divisions: 59,

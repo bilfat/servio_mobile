@@ -224,6 +224,27 @@ void main() {
         expect(find.text('1 / 3'), findsOneWidget);
         expect(find.text('SKU: CHM-R32-800'), findsOneWidget);
 
+        // 0) Tap non-adjacent variant thumbnail from slide 0 ('1 / 3' -> '3 / 3')
+        //    Verify intermediate slide 1 ('Kaleng 800g') does not snap selection back.
+        final thumbTabung = find.text('Tabung Mini 3 Kg').first;
+        await tester.ensureVisible(thumbTabung);
+        await tester.pumpAndSettle();
+        await tester.tap(thumbTabung);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.pumpAndSettle();
+
+        expect(find.text('3 / 3'), findsOneWidget);
+        expect(find.text('SKU: CHM-R32-3KG'), findsOneWidget);
+
+        // Return to slide 0 via 'Foto Utama' thumbnail before testing variant chip below.
+        final thumbMain = find.text('Foto Utama').first;
+        await tester.ensureVisible(thumbMain);
+        await tester.pumpAndSettle();
+        await tester.tap(thumbMain);
+        await tester.pumpAndSettle();
+        expect(find.text('1 / 3'), findsOneWidget);
+
         // 1) Scroll to variant chips, tap second variant chip -> carousel slides to 3 / 3 and updates SKU & price.
         await tester.scrollUntilVisible(
           find.text('Pilih Varian (2)'),

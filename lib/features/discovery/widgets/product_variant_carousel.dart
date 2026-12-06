@@ -38,6 +38,7 @@ class _ProductVariantCarouselState extends State<ProductVariantCarousel> {
   late final PageController _pageController;
   int _currentPage = 0;
   int? _programmaticTargetPage;
+  int _programmaticAnimationSeq = 0;
 
   @override
   void initState() {
@@ -62,6 +63,7 @@ class _ProductVariantCarouselState extends State<ProductVariantCarousel> {
     if (widget.product.id != oldWidget.product.id) {
       _currentPage = 0;
       _programmaticTargetPage = null;
+      _programmaticAnimationSeq++;
       if (_pageController.hasClients) {
         _pageController.jumpToPage(0);
       }
@@ -96,6 +98,8 @@ class _ProductVariantCarouselState extends State<ProductVariantCarousel> {
 
   void _animateToSlide(int targetSlide) {
     if (!_pageController.hasClients) return;
+    if (_programmaticTargetPage == targetSlide) return;
+    final seq = ++_programmaticAnimationSeq;
     _programmaticTargetPage = targetSlide;
     _pageController
         .animateToPage(
@@ -104,7 +108,7 @@ class _ProductVariantCarouselState extends State<ProductVariantCarousel> {
           curve: AppMotion.easeFast,
         )
         .whenComplete(() {
-          if (mounted) {
+          if (mounted && _programmaticAnimationSeq == seq) {
             _programmaticTargetPage = null;
           }
         });
