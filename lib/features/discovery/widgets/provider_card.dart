@@ -108,7 +108,9 @@ class ProviderCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
               Flexible(
                 child: Text(
-                  '${provider.rating.toStringAsFixed(1)} (${provider.reviewCount}) · ${provider.completedJobs} selesai',
+                  provider.rating > 0 && provider.reviewCount > 0
+                      ? '${provider.rating.toStringAsFixed(1)} (${provider.reviewCount}) · ${provider.completedJobs} selesai'
+                      : 'Belum ada penilaian',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.tabularStyle(

@@ -191,6 +191,24 @@ void main() {
         await tester.enterText(streetField, 'Jl. Ir. H. Juanda No. 120');
         await tester.pumpAndSettle();
 
+        // Non-empty invalid optional phone should trigger FormValidators.validatePhone
+        final phoneField = find.byKey(
+          const ValueKey('address_phone_field'),
+        );
+        await tester.ensureVisible(phoneField);
+        await tester.enterText(phoneField, '12345');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Format nomor telepon tidak valid'), findsOneWidget);
+
+        await tester.ensureVisible(phoneField);
+        await tester.enterText(phoneField, '081234567890');
+        await tester.pumpAndSettle();
+
         await tester.ensureVisible(submitBtn);
         await tester.tap(submitBtn);
         await tester.pumpAndSettle();

@@ -8,9 +8,11 @@ import 'package:servio_mobile/data/mock/mock_providers_merchants.dart';
 import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/discovery/models/product_model.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
+import 'package:servio_mobile/features/discovery/models/storefront_model.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/provider_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
+import 'package:servio_mobile/shared/widgets/status_badge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -124,6 +126,47 @@ void main() {
         expect(find.text('450 m'), findsOneWidget);
         expect(find.text('13 km'), findsOneWidget);
         expect(tester.takeException(), isNull);
+
+        // Verify badges and hero icon box do not overlap in 2-col 360px + 1.3x scale
+        final firstCard = find.byType(ServiceCard).first;
+        final warrantyRect = tester.getRect(
+          find.descendant(
+            of: firstCard,
+            matching: find.ancestor(
+              of: find.text('Garansi 30 Hr'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final distanceRect = tester.getRect(
+          find.descendant(
+            of: firstCard,
+            matching: find.ancestor(
+              of: find.text('450 m'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final domainRect = tester.getRect(
+          find.descendant(
+            of: firstCard,
+            matching: find.ancestor(
+              of: find.text('Repair'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final iconBoxRect = tester.getRect(
+          find.descendant(
+            of: firstCard,
+            matching: find.byKey(const ValueKey('catalog_hero_icon_box')),
+          ),
+        );
+
+        expect(warrantyRect.overlaps(distanceRect), isFalse);
+        expect(warrantyRect.overlaps(iconBoxRect), isFalse);
+        expect(distanceRect.overlaps(iconBoxRect), isFalse);
+        expect(domainRect.overlaps(iconBoxRect), isFalse);
       },
     );
   });
@@ -296,6 +339,46 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+
+        final firstProductCard = find.byType(ProductCard).first;
+        final stockRect = tester.getRect(
+          find.descendant(
+            of: firstProductCard,
+            matching: find.ancestor(
+              of: find.text('Stok Siap'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final distRect = tester.getRect(
+          find.descendant(
+            of: firstProductCard,
+            matching: find.ancestor(
+              of: find.text('1.5 km'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final domainRect = tester.getRect(
+          find.descendant(
+            of: firstProductCard,
+            matching: find.ancestor(
+              of: find.text('Repair'),
+              matching: find.byType(StatusBadge),
+            ),
+          ),
+        );
+        final iconBoxRect = tester.getRect(
+          find.descendant(
+            of: firstProductCard,
+            matching: find.byKey(const ValueKey('catalog_hero_icon_box')),
+          ),
+        );
+
+        expect(stockRect.overlaps(distRect), isFalse);
+        expect(stockRect.overlaps(iconBoxRect), isFalse);
+        expect(distRect.overlaps(iconBoxRect), isFalse);
+        expect(domainRect.overlaps(iconBoxRect), isFalse);
       },
     );
   });
@@ -340,6 +423,44 @@ void main() {
         expect(viewedProfile, isTrue);
         expect(booked, isTrue);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'displays Belum ada penilaian when rating is 0 or reviewCount is 0',
+      (tester) async {
+        const unratedProvider = ProviderStorefrontModel(
+          id: 'prv-new',
+          name: 'Mitra Baru Teknik',
+          avatarInitials: 'MB',
+          cityCode: 'JKT-SELATAN',
+          city: 'Jakarta Selatan',
+          address: 'Jl. Kemang No. 1',
+          operatingHours: '08:00 - 17:00 WIB',
+          rating: 0.0,
+          reviewCount: 0,
+          completedJobs: 0,
+          workRadiusKm: 20.0,
+          latitude: -6.26,
+          longitude: 106.81,
+          specialties: ['Cuci AC'],
+          phoneDisplay: '+62 812-0000-1111',
+          description: 'Mitra baru bergabung',
+          domainIds: ['repair'],
+        );
+
+        await tester.pumpWidget(
+          wrapWithViewport(
+            child: ProviderCard(
+              provider: unratedProvider,
+              onViewProfile: () {},
+              onBook: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Belum ada penilaian'), findsOneWidget);
       },
     );
   });

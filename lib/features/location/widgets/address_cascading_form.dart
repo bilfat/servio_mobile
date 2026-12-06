@@ -345,11 +345,16 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
           ),
           const SizedBox(height: AppSpacing.md),
           ServioTextField(
+            key: const ValueKey('address_phone_field'),
             controller: _phoneController,
             label: 'Nomor Telepon (Opsional)',
             hint: '0812xxxxxxxx',
             prefixIcon: PhosphorIconsRegular.phone,
             keyboardType: TextInputType.phone,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) return null;
+              return FormValidators.validatePhone(value);
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           ServioTextField(

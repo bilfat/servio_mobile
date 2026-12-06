@@ -16,14 +16,16 @@ class CatalogHeroVisual extends StatelessWidget {
     required this.iconKey,
     this.topStartBadge,
     this.topEndBadge,
-    this.height = 84,
+    this.minHeight = 104,
+    this.outerPadding = AppSpacing.md,
   });
 
   final String domainId;
   final String iconKey;
   final Widget? topStartBadge;
   final Widget? topEndBadge;
-  final double height;
+  final double minHeight;
+  final double outerPadding;
 
   /// Resolves a Phosphor icon from a catalog `imageIconKey` string.
   static IconData resolveIcon(String key) => switch (key) {
@@ -99,11 +101,11 @@ class CatalogHeroVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final palette = resolvePalette(colors, domainId);
-    final innerRadius = AppRadius.concentricAll(AppRadius.card, AppSpacing.sm);
+    final innerRadius = AppRadius.concentricAll(AppRadius.card, outerPadding);
 
     return Container(
-      height: height,
       width: double.infinity,
+      constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         borderRadius: innerRadius,
@@ -116,10 +118,26 @@ class CatalogHeroVisual extends StatelessWidget {
           color: palette.accent.withValues(alpha: 0.18),
         ),
       ),
-      child: Stack(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (topStartBadge != null || topEndBadge != null) ...[
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (topStartBadge != null) topStartBadge!,
+                if (topEndBadge != null) topEndBadge!,
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           Center(
             child: Container(
+              key: const ValueKey('catalog_hero_icon_box'),
               width: 44,
               height: 44,
               decoration: BoxDecoration(
@@ -136,21 +154,9 @@ class CatalogHeroVisual extends StatelessWidget {
               ),
             ),
           ),
-          if (topStartBadge != null)
-            Positioned(
-              top: 0,
-              left: 0,
-              child: topStartBadge!,
-            ),
-          if (topEndBadge != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: topEndBadge!,
-            ),
-          Positioned(
-            bottom: 0,
-            left: 0,
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
             child: StatusBadge(
               label: domainLabel(domainId),
               tone: StatusBadgeTone.primary,
