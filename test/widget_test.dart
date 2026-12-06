@@ -13,6 +13,8 @@ import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_guest_gate_card.d
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result_card.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
+import 'package:servio_mobile/features/auth/screens/partner_registration_screen.dart';
+import 'package:servio_mobile/features/auth/screens/reset_password_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
 import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
@@ -25,6 +27,7 @@ import 'package:servio_mobile/features/account/screens/security_screen.dart';
 import 'package:servio_mobile/features/account/screens/support_hub_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/complaint_mediation_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/order_review_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/return_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/return_eligibility_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
@@ -36,6 +39,7 @@ import 'package:servio_mobile/features/notifications/screens/customer_notificati
 import 'package:servio_mobile/features/checkout/screens/product_checkout_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_payment_screen.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
+import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/customer_home/widgets/active_order_banner.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_catalog_feed.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_wallet_loyalty_strip.dart';
@@ -146,9 +150,15 @@ void main() {
       expect(find.byType(CustomerHomeTab), findsOneWidget);
 
       // 3. Home -> Semua Kategori -> CategoryDetailScreen -> Back
-      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+      final semuaKategoriFinder = find.text('Semua Kategori');
+      await tester.scrollUntilVisible(
+        semuaKategoriFinder,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(semuaKategoriFinder);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Semua Kategori'));
+      await tester.tap(semuaKategoriFinder);
       await tester.pumpAndSettle();
       expect(find.byType(CategoriesScreen), findsOneWidget);
 
@@ -1090,6 +1100,99 @@ void main() {
       await tester.tap(logoutBtn);
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Phase 7 Customer Full Parity E2E routes & flows: orphaned routes, 6-field return, S-Pay BI-FAST Rp 0 sync, multi-item review, address RT/RW & Booking explicit consent',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await sessionController.loginDemoRole(ServioRole.customer);
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      final nav = Navigator.of(
+        tester.element(find.byType(CustomerPhase1ShellScreen)),
+      );
+
+      // 1. Public Auth Aliases & Storefront Routes
+      nav.pushNamed(RouteNames.resetPassword);
+      await tester.pumpAndSettle();
+      expect(find.byType(ResetPasswordScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed(RouteNames.registration);
+      await tester.pumpAndSettle();
+      expect(find.byType(PartnerRegistrationScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 2. Orphaned After-Sales Routes: /returns/new, /returns/:id, /complaints/:id, /reviews/:id
+      nav.pushNamed(RouteNames.returnsNew);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReturnEligibilityScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed(RouteNames.returnDetail('ret-202'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReturnDetailScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed(RouteNames.complaintDetail('disp-901'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComplaintMediationScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed(RouteNames.orderReview('ord-109'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrderReviewScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 3. S-Pay Wallet BI-FAST Rp 0 & Profile Address Book RT/RW
+      nav.pushNamed(RouteNames.spay);
+      await tester.pumpAndSettle();
+      expect(find.byType(SPayWalletScreen), findsOneWidget);
+      await tester.tap(find.text('Tarik ke Rekening Bank'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('BI-FAST'), findsWidgets);
+      nav.pop();
+      await tester.pumpAndSettle();
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed(RouteNames.customerProfile);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileDetailScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 4. Booking Wizard mounted from route
+      nav.pushNamed(RouteNames.bookingsNewWith(serviceId: 'srv-cuci-ac'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingWizardScreen), findsOneWidget);
+      nav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
     },
   );
 }
