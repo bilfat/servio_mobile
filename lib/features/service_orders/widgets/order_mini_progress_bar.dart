@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -159,10 +158,10 @@ class _ProgressDot extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: const Icon(
+        child: Icon(
           PhosphorIconsBold.check,
           size: 8,
-          color: ServioColorTokens.onPrimary,
+          color: colors.contrastOn(accentColor),
         ),
       );
     }

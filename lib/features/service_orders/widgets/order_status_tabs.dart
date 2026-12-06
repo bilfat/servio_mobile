@@ -280,8 +280,9 @@ class _OrderFilterPill extends StatelessWidget {
     final borderColor = selected
         ? activeColor
         : colors.border;
+    final solidForeground = colors.contrastOn(activeColor);
     final foreground = selected
-        ? (isSubFilter ? ServioColorTokens.onPrimary : activeColor)
+        ? (isSubFilter ? solidForeground : activeColor)
         : colors.textSecondary;
 
     return ConstrainedBox(
@@ -328,7 +329,7 @@ class _OrderFilterPill extends StatelessWidget {
                         style: AppTypography.tabularStyle(
                           textTheme.microLabel.copyWith(
                             color: selected
-                                ? ServioColorTokens.onPrimary
+                                ? solidForeground
                                 : colors.textMuted,
                           ),
                         ),
@@ -377,7 +378,7 @@ class _TabularCountPill extends StatelessWidget {
         style: AppTypography.tabularStyle(
           textTheme.microLabel.copyWith(
             color: selected
-                ? ServioColorTokens.onPrimary
+                ? colors.contrastOn(activeColor)
                 : colors.textSecondary,
           ),
         ),

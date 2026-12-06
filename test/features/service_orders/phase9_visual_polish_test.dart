@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:servio_mobile/core/state/app_session_controller.dart';
@@ -18,6 +21,7 @@ import 'package:servio_mobile/features/service_orders/models/product_order_summa
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_mini_progress_bar.dart';
+import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.dart';
 import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_card.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
@@ -492,5 +496,196 @@ void main() {
         },
       );
     }
+  });
+
+  group('Phase 9 Task 6 - Dark Mode WCAG AA Contrast Regression', () {
+    double contrastRatio(Color a, Color b) {
+      final l1 = a.computeLuminance();
+      final l2 = b.computeLuminance();
+      final bright = math.max(l1, l2);
+      final dark = math.min(l1, l2);
+      return (bright + 0.05) / (dark + 0.05);
+    }
+
+    testWidgets(
+      'OrderStatusTabs uses dark foreground (colors.background) on light solid pills in Dark Mode and preserves onPrimary in Light Mode',
+      (tester) async {
+        for (final domain in [OrderHubDomain.product, OrderHubDomain.service]) {
+          await tester.pumpWidget(
+            _wrapViewport(
+              tester: tester,
+              theme: AppTheme.dark(),
+              child: OrderStatusTabs(
+                domain: domain,
+                onDomainChanged: (_) {},
+                serviceTotalCount: 9,
+                productTotalCount: 7,
+                activeServiceTab: ServiceOrderHubTab.penilaian,
+                onServiceTabChanged: (_) {},
+                serviceTabCounts: {
+                  for (final t in ServiceOrderHubTab.values) t: 2,
+                },
+                activeProductTab: ProductOrderStatus.penilaian,
+                onProductTabChanged: (_) {},
+                productTabCounts: {
+                  for (final t in ProductOrderStatus.values) t: 2,
+                },
+                reviewSubFilter: OrderReviewSubFilter.all,
+                onReviewSubFilterChanged: (_) {},
+                reviewSubFilterCounts: const {
+                  OrderReviewSubFilter.all: 4,
+                  OrderReviewSubFilter.unreviewed: 2,
+                  OrderReviewSubFilter.reviewed: 2,
+                },
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final expectedAccent = ServioDomainPalette.resolve(
+            ServioColorTokens.dark,
+            domain == OrderHubDomain.service ? 'repair' : 'maintenance',
+          ).foreground;
+
+          // Sub-filter pill ('Semua' + count '4') on solid activeColor
+          final semuaText = tester.widget<Text>(find.text('Semua'));
+          final countText = tester.widget<Text>(find.text('4'));
+          expect(semuaText.style?.color, ServioColorTokens.dark.background);
+          expect(countText.style?.color, ServioColorTokens.dark.background);
+          expect(
+            semuaText.style?.color,
+            isNot(equals(ServioColorTokens.onPrimary)),
+          );
+          expect(
+            contrastRatio(semuaText.style!.color!, expectedAccent),
+            greaterThanOrEqualTo(4.5),
+          );
+
+          // Domain toggle _TabularCountPill on solid activeColor
+          final domainKey = ValueKey(
+            domain == OrderHubDomain.service
+                ? 'orders_domain_service'
+                : 'orders_domain_product',
+          );
+          final domainCount = tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(domainKey),
+              matching: find.text(
+                domain == OrderHubDomain.service ? '9' : '7',
+              ),
+            ),
+          );
+          expect(domainCount.style?.color, ServioColorTokens.dark.background);
+          expect(
+            contrastRatio(domainCount.style!.color!, expectedAccent),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+
+        // Light Mode keeps crisp ServioColorTokens.onPrimary on dark domain fills
+        await tester.pumpWidget(
+          _wrapViewport(
+            tester: tester,
+            theme: AppTheme.light(),
+            child: OrderStatusTabs(
+              domain: OrderHubDomain.product,
+              onDomainChanged: (_) {},
+              serviceTotalCount: 9,
+              productTotalCount: 7,
+              activeServiceTab: ServiceOrderHubTab.penilaian,
+              onServiceTabChanged: (_) {},
+              serviceTabCounts: {
+                for (final t in ServiceOrderHubTab.values) t: 2,
+              },
+              activeProductTab: ProductOrderStatus.penilaian,
+              onProductTabChanged: (_) {},
+              productTabCounts: {
+                for (final t in ProductOrderStatus.values) t: 2,
+              },
+              reviewSubFilter: OrderReviewSubFilter.all,
+              onReviewSubFilterChanged: (_) {},
+              reviewSubFilterCounts: const {
+                OrderReviewSubFilter.all: 4,
+                OrderReviewSubFilter.unreviewed: 2,
+                OrderReviewSubFilter.reviewed: 2,
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final lightMaintAccent = ServioDomainPalette.resolve(
+          ServioColorTokens.light,
+          'maintenance',
+        ).foreground;
+        final lightSemuaText = tester.widget<Text>(find.text('Semua'));
+        expect(lightSemuaText.style?.color, ServioColorTokens.onPrimary);
+        expect(
+          contrastRatio(lightSemuaText.style!.color!, lightMaintAccent),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
+
+    testWidgets(
+      'OrderMiniProgressBar completed dot checkmark uses dark foreground on warning and success accents in Dark Mode',
+      (tester) async {
+        final warningAccent = StatusBadge.resolveToneColors(
+          ServioColorTokens.dark,
+          StatusBadgeTone.warning,
+        ).foreground;
+        final successAccent = StatusBadge.resolveToneColors(
+          ServioColorTokens.dark,
+          StatusBadgeTone.success,
+        ).foreground;
+
+        await tester.pumpWidget(
+          _wrapViewport(
+            tester: tester,
+            theme: AppTheme.dark(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OrderMiniProgressBar(
+                  key: const ValueKey('progress_warning_dark'),
+                  currentStep: 4,
+                  labels: const ['Order', 'Kemas', 'Kirim', 'Tuntas'],
+                  accentColor: warningAccent,
+                ),
+                const SizedBox(height: 12),
+                OrderMiniProgressBar(
+                  key: const ValueKey('progress_success_dark'),
+                  currentStep: 4,
+                  labels: const ['Order', 'Teknisi', 'Proses', 'Tuntas'],
+                  accentColor: successAccent,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final entry in [
+          (key: 'progress_warning_dark', accent: warningAccent),
+          (key: 'progress_success_dark', accent: successAccent),
+        ]) {
+          final checkIcons = tester.widgetList<Icon>(
+            find.descendant(
+              of: find.byKey(ValueKey(entry.key)),
+              matching: find.byIcon(PhosphorIconsBold.check),
+            ),
+          );
+          expect(checkIcons, hasLength(4));
+          for (final icon in checkIcons) {
+            expect(icon.color, ServioColorTokens.dark.background);
+            expect(icon.color, isNot(equals(ServioColorTokens.onPrimary)));
+            expect(
+              contrastRatio(icon.color!, entry.accent),
+              greaterThanOrEqualTo(4.5),
+            );
+          }
+        }
+      },
+    );
   });
 }

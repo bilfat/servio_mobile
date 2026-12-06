@@ -120,6 +120,20 @@ class ServioColorTokens extends ThemeExtension<ServioColorTokens> {
   /// while cards elevate on `#FFFFFF`, and Dark Mode sits on Deep Navy `#090E1A`.
   Color pageCanvas(bool isDark) => isDark ? background : surfaceSubtle;
 
+  /// Returns high-contrast foreground ink ([onPrimary] or dark ink) for a solid [fill]
+  /// using WCAG relative luminance so text/icons meet AA (`>= 4.5:1`).
+  Color contrastOn(Color fill) {
+    final fillLum = fill.computeLuminance();
+    final whiteContrast = 1.05 / (fillLum + 0.05);
+    if (whiteContrast >= 4.5) {
+      return onPrimary;
+    }
+    final isDark = background.computeLuminance() < 0.5;
+    final darkInk = isDark ? background : textPrimary;
+    final darkContrast = (fillLum + 0.05) / (darkInk.computeLuminance() + 0.05);
+    return darkContrast >= whiteContrast ? darkInk : onPrimary;
+  }
+
   /// Light Mode palette (`design.md` Section 3.1).
   static const ServioColorTokens light = ServioColorTokens(
     primary: Color(0xFF0F4C81),
