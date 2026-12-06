@@ -145,6 +145,7 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.search: (_, args) => UnifiedSearchScreen(
             initialQuery: args.queryParameters['q'],
             initialCategory: args.queryParameters['category'],
+            session: _sessionController,
             locationController: _locationController,
             cartController: _cartController,
           ),

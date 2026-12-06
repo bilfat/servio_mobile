@@ -80,20 +80,13 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
   }
 
   void _toggleCategory(String categoryId) {
-    final nextCats = Set<String>.from(_criteria.categoryIds);
-    final nextSubs = Set<String>.from(_criteria.subcategoryIds);
-    if (nextCats.contains(categoryId)) {
-      nextCats.remove(categoryId);
+    if (_criteria.categoryIds.contains(categoryId)) {
       final subs = MockCategoriesDomains.subcategoriesForCategory(categoryId);
-      for (final sub in subs) {
-        nextSubs.remove(sub.id);
-      }
-    } else {
-      nextCats.add(categoryId);
+      _update(_criteria.withoutCategory(categoryId, subs.map((s) => s.id)));
+      return;
     }
-    _update(
-      _criteria.copyWith(categoryIds: nextCats, subcategoryIds: nextSubs),
-    );
+    final nextCats = Set<String>.from(_criteria.categoryIds)..add(categoryId);
+    _update(_criteria.copyWith(categoryIds: nextCats));
   }
 
   void _toggleSubcategory(String categoryId, String subcategoryId) {

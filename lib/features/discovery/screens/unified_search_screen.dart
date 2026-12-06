@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -13,8 +15,10 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/product_model.dart';
+import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/search_filter_sheet.dart';
+import '../widgets/service_detail_sections.dart';
 import '../widgets/unified_search_results_list.dart';
 
 export '../widgets/unified_search_results_list.dart' show UnifiedSearchTab;
@@ -25,12 +29,14 @@ class UnifiedSearchScreen extends StatefulWidget {
     super.key,
     this.initialQuery,
     this.initialCategory,
+    this.session,
     this.locationController,
     this.cartController,
   });
 
   final String? initialQuery;
   final String? initialCategory;
+  final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
 
@@ -49,6 +55,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   ];
 
   late final TextEditingController _searchController;
+  AppSessionController? _ownedSession;
   LocationController? _ownedLocation;
   CartController? _ownedCart;
 
@@ -56,6 +63,9 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   late UnifiedSearchTab _activeTab;
   late String _query;
   final List<String> _recentKeywords = <String>[];
+
+  AppSessionController get _session =>
+      widget.session ?? (_ownedSession ??= AppSessionController());
 
   LocationController get _location =>
       widget.locationController ?? (_ownedLocation ??= LocationController());
@@ -86,6 +96,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _ownedSession?.dispose();
     _ownedLocation?.dispose();
     _ownedCart?.dispose();
     super.dispose();
@@ -102,7 +113,10 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   }
 
   void _applyKeyword(String keyword) {
-    _searchController.text = keyword;
+    _searchController.value = TextEditingValue(
+      text: keyword,
+      selection: TextSelection.collapsed(offset: keyword.length),
+    );
     setState(() {
       _query = keyword;
       _recentKeywords.remove(keyword);
@@ -158,6 +172,20 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       context,
       message: '${product.title} ditambahkan ke keranjang',
       type: ToastType.success,
+    );
+  }
+
+  void _handleBookProvider(ProviderStorefrontModel provider) {
+    if (!_session.isAuthenticated || _session.isGuest) {
+      showGuestBookingGateSheet(
+        context,
+        subtitle: 'Mitra: ${provider.name}',
+      );
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      RouteNames.bookingsNew,
+      arguments: provider.id,
     );
   }
 
@@ -342,6 +370,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                         providers: providers,
                         distanceResolver: _distanceTo,
                         onAddProductToCart: _addProductToCart,
+                        onBookProvider: _handleBookProvider,
                       ),
               ),
             ],

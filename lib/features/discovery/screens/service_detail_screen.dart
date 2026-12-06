@@ -234,38 +234,44 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
               style: context.servioText.h2.copyWith(color: colors.textPrimary),
             ),
             const SizedBox(height: AppSpacing.sm),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < relatedProducts.length; i++) ...[
-                    if (i > 0) const SizedBox(width: AppSpacing.md),
-                    SizedBox(
-                      width: 210,
-                      child: ProductCard(
-                        product: relatedProducts[i],
-                        distanceKm: DistanceCalculator.calculateKm(
-                          _location.activeLocation.latitude,
-                          _location.activeLocation.longitude,
-                          relatedProducts[i].latitude,
-                          relatedProducts[i].longitude,
-                        ),
-                        onTap: () => Navigator.of(context).pushNamed(
-                          RouteNames.productDetail(relatedProducts[i].id),
-                        ),
-                        onAddToCart: () =>
-                            _addRelatedProduct(relatedProducts[i]),
-                        onMerchantTap: () => Navigator.of(context).pushNamed(
-                          RouteNames.merchantStorefront(
-                            relatedProducts[i].merchantId,
+            AnimatedBuilder(
+              animation: _location,
+              builder: (context, _) {
+                final active = _location.activeLocation;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < relatedProducts.length; i++) ...[
+                        if (i > 0) const SizedBox(width: AppSpacing.md),
+                        SizedBox(
+                          width: 210,
+                          child: ProductCard(
+                            product: relatedProducts[i],
+                            distanceKm: DistanceCalculator.calculateKm(
+                              active.latitude,
+                              active.longitude,
+                              relatedProducts[i].latitude,
+                              relatedProducts[i].longitude,
+                            ),
+                            onTap: () => Navigator.of(context).pushNamed(
+                              RouteNames.productDetail(relatedProducts[i].id),
+                            ),
+                            onAddToCart: () =>
+                                _addRelatedProduct(relatedProducts[i]),
+                            onMerchantTap: () => Navigator.of(context).pushNamed(
+                              RouteNames.merchantStorefront(
+                                relatedProducts[i].merchantId,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
           ],
           const SizedBox(height: AppSpacing.lg),

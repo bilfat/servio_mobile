@@ -9,6 +9,7 @@ import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
+import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/discovery/models/review_model.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
@@ -220,6 +221,88 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ServiceCard), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'emits sort and subcategory badges and prunes child subcategory when removing parent category badge',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final locationController = LocationController();
+        addTearDown(locationController.dispose);
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ServicesCatalogScreen(
+              locationController: locationController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+
+        // Select non-default sort + category + child subcategory
+        final priceAscPill = find.descendant(
+          of: find.byType(ServiceFilterSheet),
+          matching: find.text('Harga Terendah'),
+        );
+        await tester.ensureVisible(priceAscPill);
+        await tester.tap(priceAscPill);
+        await tester.pumpAndSettle();
+
+        final acCategoryPill = find.descendant(
+          of: find.byType(ServiceFilterSheet),
+          matching: find.text('Servis & Instalasi AC'),
+        );
+        await tester.ensureVisible(acCategoryPill);
+        await tester.tap(acCategoryPill);
+        await tester.pumpAndSettle();
+
+        final subPill = find.descendant(
+          of: find.byType(ServiceFilterSheet),
+          matching: find.text('Cuci AC Split & Inverter'),
+        );
+        await tester.ensureVisible(subPill);
+        await tester.tap(subPill);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+
+        // Both sort, parent category, and child subcategory badges should appear
+        expect(find.text('Harga Terendah ×'), findsOneWidget);
+        expect(find.text('Servis & Instalasi AC ×'), findsOneWidget);
+        expect(find.text('Cuci AC Split & Inverter ×'), findsOneWidget);
+
+        // Removing parent category badge must prune child subcategory badge & filter
+        final parentBadge = find.text('Servis & Instalasi AC ×');
+        await tester.ensureVisible(parentBadge);
+        await tester.tap(parentBadge);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Servis & Instalasi AC ×'), findsNothing);
+        expect(find.text('Cuci AC Split & Inverter ×'), findsNothing);
+        // All services across categories are restored (not trapped by orphaned subcategory)
+        expect(
+          find.text(
+            'Menampilkan ${MockServices.all.length} layanan terdekat',
+          ),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text('Layanan Cek & Perbaikan Ban Kempes Darurat'),
+          250,
+          scrollable: find.byType(Scrollable).last,
+        );
+        expect(
+          find.text('Layanan Cek & Perbaikan Ban Kempes Darurat'),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -474,6 +557,13 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('search_tab_providers')));
         await tester.pumpAndSettle();
         expect(find.byType(ProviderCard), findsWidgets);
+
+        // Tapping Pesan Jasa on ProviderCard as Guest opens Guest booking gate
+        await tester.tap(find.text('Pesan Jasa').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Masuk untuk Memesan Jasa'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
 
         // Open SearchFilterSheet and verify RangeSlider 50rb - 3jt
         await tester.tap(find.byKey(const ValueKey('unified_search_filter')));

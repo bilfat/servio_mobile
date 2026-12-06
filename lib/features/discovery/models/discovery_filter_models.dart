@@ -87,6 +87,17 @@ class ServiceFilterCriteria {
       minRating: minRating ?? this.minRating,
     );
   }
+
+  /// Returns a copy with [categoryId] and its [childSubcategoryIds] removed.
+  ServiceFilterCriteria withoutCategory(
+    String categoryId,
+    Iterable<String> childSubcategoryIds,
+  ) {
+    final nextCats = Set<String>.from(categoryIds)..remove(categoryId);
+    final nextSubs = Set<String>.from(subcategoryIds)
+      ..removeAll(childSubcategoryIds);
+    return copyWith(categoryIds: nextCats, subcategoryIds: nextSubs);
+  }
 }
 
 /// Sort options for [UnifiedSearchScreen].
@@ -277,5 +288,63 @@ class UnifiedSearchEngine {
       );
     }
     return base;
+  }
+}
+
+/// Pure filtering and sorting logic for [ServicesCatalogScreen] (`CUST-04`).
+class ServicesCatalogEngine {
+  const ServicesCatalogEngine._();
+
+  static List<ServiceItemModel> filterServices({
+    required String query,
+    required ServiceFilterCriteria criteria,
+    required double Function(ServiceItemModel service) distanceTo,
+  }) {
+    final normalizedQuery = query.trim().toLowerCase();
+    final filtered = MockServices.all.where((service) {
+      if (normalizedQuery.isNotEmpty) {
+        final matchesText =
+            service.title.toLowerCase().contains(normalizedQuery) ||
+            service.description.toLowerCase().contains(normalizedQuery) ||
+            service.providerName.toLowerCase().contains(normalizedQuery);
+        if (!matchesText) return false;
+      }
+      if (criteria.categoryIds.isNotEmpty &&
+          !criteria.categoryIds.contains(service.categoryId)) {
+        return false;
+      }
+      if (criteria.subcategoryIds.isNotEmpty &&
+          !criteria.subcategoryIds.contains(service.subcategoryId)) {
+        return false;
+      }
+      if (criteria.executionMode != null &&
+          !service.supportsMode(criteria.executionMode!)) {
+        return false;
+      }
+      if (criteria.surveyRequirement != null &&
+          service.surveyRequirement != criteria.surveyRequirement) {
+        return false;
+      }
+      if (criteria.maxPrice < ServiceFilterCriteria.defaultMaxPrice &&
+          service.minPrice > criteria.maxPrice) {
+        return false;
+      }
+      if (criteria.minRating > 0 && service.rating < criteria.minRating) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    switch (criteria.sortBy) {
+      case ServiceSortOption.relevant:
+        filtered.sort((a, b) => distanceTo(a).compareTo(distanceTo(b)));
+      case ServiceSortOption.priceAsc:
+        filtered.sort((a, b) => a.minPrice.compareTo(b.minPrice));
+      case ServiceSortOption.priceDesc:
+        filtered.sort((a, b) => b.minPrice.compareTo(a.minPrice));
+      case ServiceSortOption.ratingDesc:
+        filtered.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return filtered;
   }
 }

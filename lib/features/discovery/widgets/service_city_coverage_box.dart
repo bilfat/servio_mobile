@@ -76,9 +76,11 @@ class ServiceCityCoverageBox extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          DropdownButtonFormField<String>(
+          KeyedSubtree(
             key: const ValueKey('city_coverage_dropdown'),
-            initialValue: selectedCity.code,
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(selectedCity.code),
+              initialValue: selectedCity.code,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Pilih Kota Layanan',
@@ -113,6 +115,7 @@ class ServiceCityCoverageBox extends StatelessWidget {
                 onCityChanged(next);
               }
             },
+          ),
           ),
           const SizedBox(height: AppSpacing.md),
           Container(

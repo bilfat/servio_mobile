@@ -94,7 +94,7 @@ class _ServiceMediaCarouselState extends State<ServiceMediaCarousel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          height: 210,
+          height: 232,
           decoration: BoxDecoration(
             borderRadius: AppRadius.heroAll,
             gradient: LinearGradient(

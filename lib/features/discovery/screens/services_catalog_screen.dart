@@ -9,11 +9,11 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/service_card.dart';
@@ -67,54 +67,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     );
   }
 
-  List<ServiceItemModel> get _filteredServices {
-    final normalizedQuery = _query.trim().toLowerCase();
-    final filtered = MockServices.all.where((service) {
-      if (normalizedQuery.isNotEmpty) {
-        final matchesText =
-            service.title.toLowerCase().contains(normalizedQuery) ||
-            service.description.toLowerCase().contains(normalizedQuery) ||
-            service.providerName.toLowerCase().contains(normalizedQuery);
-        if (!matchesText) return false;
-      }
-      if (_criteria.categoryIds.isNotEmpty &&
-          !_criteria.categoryIds.contains(service.categoryId)) {
-        return false;
-      }
-      if (_criteria.subcategoryIds.isNotEmpty &&
-          !_criteria.subcategoryIds.contains(service.subcategoryId)) {
-        return false;
-      }
-      if (_criteria.executionMode != null &&
-          !service.supportsMode(_criteria.executionMode!)) {
-        return false;
-      }
-      if (_criteria.surveyRequirement != null &&
-          service.surveyRequirement != _criteria.surveyRequirement) {
-        return false;
-      }
-      if (_criteria.maxPrice < ServiceFilterCriteria.defaultMaxPrice &&
-          service.minPrice > _criteria.maxPrice) {
-        return false;
-      }
-      if (_criteria.minRating > 0 && service.rating < _criteria.minRating) {
-        return false;
-      }
-      return true;
-    }).toList();
-
-    switch (_criteria.sortBy) {
-      case ServiceSortOption.relevant:
-        filtered.sort((a, b) => _distanceTo(a).compareTo(_distanceTo(b)));
-      case ServiceSortOption.priceAsc:
-        filtered.sort((a, b) => a.minPrice.compareTo(b.minPrice));
-      case ServiceSortOption.priceDesc:
-        filtered.sort((a, b) => b.minPrice.compareTo(a.minPrice));
-      case ServiceSortOption.ratingDesc:
-        filtered.sort((a, b) => b.rating.compareTo(a.rating));
-    }
-    return filtered;
-  }
+  List<ServiceItemModel> get _filteredServices =>
+      ServicesCatalogEngine.filterServices(
+        query: _query,
+        criteria: _criteria,
+        distanceTo: _distanceTo,
+      );
 
   Future<void> _openFilterSheet() async {
     final next = await ServiceFilterSheet.show(
@@ -136,17 +94,45 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
 
   List<_ActiveFilterBadge> get _activeBadges {
     final items = <_ActiveFilterBadge>[];
+    if (_criteria.sortBy != ServiceSortOption.relevant) {
+      items.add(
+        _ActiveFilterBadge(
+          label: _criteria.sortBy.label,
+          onRemove: () => setState(
+            () => _criteria = _criteria.copyWith(
+              sortBy: ServiceSortOption.relevant,
+            ),
+          ),
+        ),
+      );
+    }
     for (final catId in _criteria.categoryIds) {
       final cat = MockCategoriesDomains.findById(catId);
       if (cat != null) {
         items.add(
           _ActiveFilterBadge(
             label: cat.name,
+            onRemove: () => setState(
+              () => _criteria = _criteria.withoutCategory(
+                catId,
+                cat.subcategories.map((s) => s.id),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    for (final subId in _criteria.subcategoryIds) {
+      final sub = MockCategoriesDomains.findSubcategoryById(subId);
+      if (sub != null) {
+        items.add(
+          _ActiveFilterBadge(
+            label: sub.name,
             onRemove: () {
-              final nextCats = Set<String>.from(_criteria.categoryIds)
-                ..remove(catId);
+              final nextSubs = Set<String>.from(_criteria.subcategoryIds)
+                ..remove(subId);
               setState(
-                () => _criteria = _criteria.copyWith(categoryIds: nextCats),
+                () => _criteria = _criteria.copyWith(subcategoryIds: nextSubs),
               );
             },
           ),

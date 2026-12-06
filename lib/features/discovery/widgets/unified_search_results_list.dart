@@ -24,6 +24,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
     required this.providers,
     required this.distanceResolver,
     required this.onAddProductToCart,
+    this.onBookProvider,
   });
 
   final UnifiedSearchTab activeTab;
@@ -32,6 +33,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
   final List<ProviderStorefrontModel> providers;
   final double Function(double latitude, double longitude) distanceResolver;
   final ValueChanged<ProductItemModel> onAddProductToCart;
+  final ValueChanged<ProviderStorefrontModel>? onBookProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -122,10 +124,16 @@ class UnifiedSearchResultsList extends StatelessWidget {
               onViewProfile: () => Navigator.of(context).pushNamed(
                 RouteNames.providerStorefront(provider.id),
               ),
-              onBook: () => Navigator.of(context).pushNamed(
-                RouteNames.bookingsNew,
-                arguments: provider.id,
-              ),
+              onBook: () {
+                if (onBookProvider != null) {
+                  onBookProvider!(provider);
+                } else {
+                  Navigator.of(context).pushNamed(
+                    RouteNames.bookingsNew,
+                    arguments: provider.id,
+                  );
+                }
+              },
             ),
             const SizedBox(height: AppSpacing.md),
           ],
