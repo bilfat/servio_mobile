@@ -1,29 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../shared/layouts/customer_shell_scaffold.dart';
-import '../../../shared/widgets/glass_container.dart';
-import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/shopee_top_header.dart';
-import '../../../shared/widgets/status_badge.dart';
+import '../../account/controllers/account_hub_controller.dart';
+import '../../account/screens/customer_account_hub_tab.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
+import '../../chat/controllers/chat_controller.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../../notifications/controllers/customer_notification_controller.dart';
+import '../../notifications/screens/customer_notifications_screen.dart';
 import '../../product_orders/controllers/product_order_controller.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
+import '../../service_orders/models/order_hub_filters.dart';
 import '../../service_orders/models/product_order_summary_model.dart';
 import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/screens/orders_hub_tab.dart';
 import '../../spay/controllers/spay_wallet_controller.dart';
-import '../widgets/customer_phase1_account_tab.dart';
 import 'customer_home_tab.dart';
 
 /// Persistent 5-tab Customer shell integrating Super-Home, Location, Cart, and Theme Switcher.
@@ -38,6 +37,10 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.serviceOrderController,
     this.productOrderController,
     this.spayWalletController,
+    this.notificationController,
+    this.chatController,
+    this.afterSalesController,
+    this.accountHubController,
     this.initialTabIndex = 0,
     this.initialAiQuery,
   });
@@ -50,6 +53,10 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final ServiceOrderController? serviceOrderController;
   final ProductOrderController? productOrderController;
   final SPayWalletController? spayWalletController;
+  final CustomerNotificationController? notificationController;
+  final ChatController? chatController;
+  final AfterSalesController? afterSalesController;
+  final AccountHubController? accountHubController;
   final int initialTabIndex;
   final String? initialAiQuery;
 
@@ -67,6 +74,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   AiDiagnosisController? _ownedAiController;
   ServiceOrderController? _ownedServiceOrderController;
   SPayWalletController? _ownedSPayWalletController;
+  CustomerNotificationController? _ownedNotificationController;
+  ChatController? _ownedChatController;
+  AfterSalesController? _ownedAfterSalesController;
+  AccountHubController? _ownedAccountHubController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
@@ -89,6 +100,23 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
       widget.spayWalletController ??
       (_ownedSPayWalletController ??= SPayWalletController());
 
+  CustomerNotificationController get _notificationController =>
+      widget.notificationController ??
+      (_ownedNotificationController ??= CustomerNotificationController());
+
+  ChatController get _chatController =>
+      widget.chatController ?? (_ownedChatController ??= ChatController());
+
+  AfterSalesController get _afterSalesController =>
+      widget.afterSalesController ??
+      (_ownedAfterSalesController ??= AfterSalesController(
+        spayWalletController: _spayWalletController,
+      ));
+
+  AccountHubController get _accountHubController =>
+      widget.accountHubController ??
+      (_ownedAccountHubController ??= AccountHubController());
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +132,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     _ownedAiController?.dispose();
     _ownedServiceOrderController?.dispose();
     _ownedSPayWalletController?.dispose();
+    _ownedNotificationController?.dispose();
+    _ownedChatController?.dispose();
+    _ownedAfterSalesController?.dispose();
+    _ownedAccountHubController?.dispose();
     super.dispose();
   }
 
@@ -112,6 +144,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     _serviceOrderController.resetForLogout();
     widget.productOrderController?.resetForLogout();
     _spayWalletController.resetForLogout();
+    _notificationController.resetForLogout();
+    _chatController.resetForLogout();
+    _afterSalesController.resetForLogout();
+    _accountHubController.resetForLogout();
     await widget.session.logout();
     if (!mounted) return;
     Navigator.of(
@@ -148,6 +184,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
         _cartController,
         _serviceOrderController,
         _spayWalletController,
+        _notificationController,
+        _chatController,
+        _afterSalesController,
+        _accountHubController,
         if (widget.productOrderController != null)
           widget.productOrderController!,
       ]),
@@ -178,6 +218,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             cartController: _cartController,
             serviceOrderController: _serviceOrderController,
             spayWalletController: _spayWalletController,
+            accountHubController: _accountHubController,
             onOpenAiTab: () => setState(() => _currentIndex = 1),
             onOpenAiWithQuery: (query) => setState(() {
               _pendingAiQuery = query;
@@ -212,25 +253,53 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             serviceOrderController: _serviceOrderController,
             productOrderController: widget.productOrderController,
           ),
-          3 => _CustomerTabPreview(
-            title: 'Pusat Notifikasi',
-            badge: 'Update Order · Garansi · S-Pay',
-            description: isGuest
-                ? 'Masuk untuk menerima pembaruan status teknisi, klaim garansi, dan pengingat perawatan.'
-                : 'Semua notifikasi terbaru Anda sudah terbaca.',
-            icon: PhosphorIconsFill.bell,
-            actionLabel: isGuest ? 'Masuk untuk Lihat Notifikasi' : null,
-            onAction: isGuest
-                ? () => Navigator.of(context).pushNamed(RouteNames.login)
-                : null,
+          3 => CustomerNotificationsScreen(
+            session: widget.session,
+            controller: _notificationController,
           ),
-          _ => CustomerPhase1AccountTab(
+          _ => CustomerAccountHubTab(
             session: widget.session,
             themeController: _themeController,
+            accountController: _accountHubController,
+            onOpenOrdersTab: () => setState(() => _currentIndex = 2),
             onLogin: () => Navigator.of(context).pushNamed(RouteNames.login),
             onRegister: () =>
                 Navigator.of(context).pushNamed(RouteNames.register),
             onLogout: _logout,
+            unpaidCount: isGuest
+                ? 0
+                : _serviceOrderController.orders
+                          .where(ServiceOrderHubTab.belumBayar.matches)
+                          .length +
+                      productSummaries
+                          .where(
+                            (p) => p.status == ProductOrderStatus.belumBayar,
+                          )
+                          .length,
+            processingCount: isGuest
+                ? 0
+                : productSummaries
+                      .where((p) => p.status == ProductOrderStatus.diproses)
+                      .length,
+            activeDeliveryCount: isGuest
+                ? 0
+                : _serviceOrderController.orders
+                          .where(ServiceOrderHubTab.berlangsung.matches)
+                          .length +
+                      productSummaries
+                          .where((p) => p.status == ProductOrderStatus.dikirim)
+                          .length,
+            reviewCount: isGuest
+                ? 0
+                : _serviceOrderController.orders
+                          .where(ServiceOrderHubTab.penilaian.matches)
+                          .length +
+                      productSummaries
+                          .where((p) => p.status == ProductOrderStatus.penilaian)
+                          .length,
+            warrantyCount: isGuest
+                ? 0
+                : _afterSalesController.activeSubmissions.length,
           ),
         };
 
@@ -250,14 +319,16 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           },
           navItems: CustomerShellScaffold.defaultNavItems(
             activeOrdersCount: activeOrdersCount,
-            unreadNotifCount: isGuest ? 0 : 2,
+            unreadNotifCount: isGuest ? 0 : _notificationController.unreadCount,
             accountActionDot: isGuest,
           ),
           topHeader: _currentIndex == 0
               ? ShopeeTopHeader(
                   locationLabel: activeLocation.label,
                   cartCount: _cartController.totalItemCount,
-                  chatUnreadCount: isGuest ? 0 : 1,
+                  chatUnreadCount: isGuest
+                      ? 0
+                      : _chatController.totalUnreadCount,
                   onSearchTap: () =>
                       Navigator.of(context).pushNamed(RouteNames.search),
                   onAiCameraTap: () => setState(() => _currentIndex = 1),
@@ -271,79 +342,6 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           body: body,
         );
       },
-    );
-  }
-}
-
-class _CustomerTabPreview extends StatelessWidget {
-  const _CustomerTabPreview({
-    required this.title,
-    required this.badge,
-    required this.description,
-    required this.icon,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final String title;
-  final String badge;
-  final String description;
-  final IconData icon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.bottomNavClearance(context),
-        ),
-        children: [
-          GlassContainer(
-            tier: GlassTier.solid,
-            padding: AppSpacing.heroPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                StatusBadge(
-                  label: badge,
-                  icon: icon,
-                  tone: StatusBadgeTone.primary,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  title,
-                  style: context.servioText.h1.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  description,
-                  style: context.servioText.bodySecondary.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  ServioButton.primary(
-                    label: actionLabel!,
-                    useBrandGradient: true,
-                    onPressed: onAction,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

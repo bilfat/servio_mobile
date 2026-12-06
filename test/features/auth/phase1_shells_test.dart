@@ -7,6 +7,7 @@ import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_spacing.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
+import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
@@ -51,7 +52,19 @@ void main() {
       await tester.tap(find.text('Akun'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ThemeSwitcherTile), findsOneWidget);
+      final switcher = find.byType(ThemeSwitcherTile);
+      await tester.scrollUntilVisible(
+        switcher,
+        300,
+        scrollable: find.descendant(
+          of: find.byType(CustomerAccountHubTab),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.ensureVisible(switcher);
+      await tester.pumpAndSettle();
+
+      expect(switcher, findsOneWidget);
       await tester.tap(find.text('Gelap'));
       await tester.pumpAndSettle();
       expect(themeController.themeMode, ThemeMode.dark);

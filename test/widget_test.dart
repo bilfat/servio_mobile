@@ -14,8 +14,25 @@ import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
+import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
+import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
+import 'package:servio_mobile/features/account/screens/faq_screen.dart';
+import 'package:servio_mobile/features/account/screens/how_it_works_screen.dart';
+import 'package:servio_mobile/features/account/screens/loyalty_wallet_screen.dart';
+import 'package:servio_mobile/features/account/screens/maintenance_list_screen.dart';
+import 'package:servio_mobile/features/account/screens/profile_detail_screen.dart';
+import 'package:servio_mobile/features/account/screens/security_screen.dart';
+import 'package:servio_mobile/features/account/screens/support_hub_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/complaint_mediation_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/order_review_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/return_eligibility_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/bookings_list_screen.dart';
 import 'package:servio_mobile/features/cart/screens/cart_screen.dart';
+import 'package:servio_mobile/features/chat/screens/chat_inbox_screen.dart';
+import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
+import 'package:servio_mobile/features/notifications/screens/customer_notifications_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_checkout_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_payment_screen.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
@@ -716,6 +733,190 @@ void main() {
       await tester.tap(find.text('Lacak Paket').first);
       await tester.pumpAndSettle();
       expect(find.byType(ShipmentTrackingScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Phase 5 Guest access allows /support, /faq, /how-it-works, /contact while redirecting /chat, /warranties, /profile to LoginScreen',
+    (tester) async {
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      final navigator = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+
+      final publicScreens = <String, Type>{
+        RouteNames.support: SupportHubScreen,
+        RouteNames.faq: FaqScreen,
+        RouteNames.howItWorks: HowItWorksScreen,
+        RouteNames.contact: ContactUsScreen,
+      };
+      for (final entry in publicScreens.entries) {
+        navigator.pushNamed(entry.key);
+        await tester.pumpAndSettle();
+        expect(find.byType(entry.value), findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+
+      for (final protectedRoute in [
+        RouteNames.chat,
+        RouteNames.warranties,
+        RouteNames.customerProfile,
+      ]) {
+        navigator.pushNamed(protectedRoute);
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'ServioApp end-to-end Phase 5 customer journey: Notif -> Chat -> Warranties -> Returns/Mediation/Review -> Shopee Account Hub -> Profile/Security/Maintenance/Loyalty',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      await sessionController.loginDemoRole(ServioRole.customer);
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      final homeNav = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+
+      // 1. Tab 4 Notif -> CustomerNotificationsScreen -> Tandai Semua Dibaca
+      await tester.tap(find.text('Notif').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      await tester.tap(find.text('Tandai Semua Dibaca'));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+
+      // 2. Chat Inbox -> Chat Room
+      homeNav.pushNamed(RouteNames.chat);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatInboxScreen), findsOneWidget);
+      await tester.tap(find.text('Ahmad Teknisi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatRoomScreen), findsOneWidget);
+      homeNav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+
+      // 3. Warranties Hub & Detail
+      homeNav.pushNamed(RouteNames.warranties);
+      await tester.pumpAndSettle();
+      expect(find.byType(WarrantiesHubScreen), findsOneWidget);
+      homeNav.pushNamed(RouteNames.warrantyDetail('case-wrm-01'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WarrantyDetailScreen), findsOneWidget);
+      homeNav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+
+      // 4. Returns Eligibility, Mediation & Permanent Review
+      homeNav.pushNamed(RouteNames.returnsNew);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReturnEligibilityScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      homeNav.pushNamed(RouteNames.complaintDetail('disp-901'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ComplaintMediationScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      homeNav.pushNamed(RouteNames.orderReview('ord-109'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrderReviewScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      // 5. Shopee Account Hub Tab -> Profile & Security -> Loyalty & Maintenance
+      await tester.tap(find.text('Akun').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountHubTab), findsOneWidget);
+
+      final profileMenu = find.text('Profil & Buku Alamat Saya');
+      await tester.scrollUntilVisible(
+        profileMenu,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(profileMenu);
+      await tester.pumpAndSettle();
+      await tester.tap(profileMenu);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileDetailScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      homeNav.pushNamed(RouteNames.security);
+      await tester.pumpAndSettle();
+      expect(find.byType(SecurityScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      homeNav.pushNamed(RouteNames.loyalty);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoyaltyWalletScreen), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('loyalty_promo_code_field')),
+        'E2E50',
+      );
+      final claimButton = find.text('Klaim Kode');
+      await tester.ensureVisible(claimButton);
+      await tester.pumpAndSettle();
+      await tester.tap(claimButton);
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      homeNav.pushNamed(RouteNames.maintenance);
+      await tester.pumpAndSettle();
+      expect(find.byType(MaintenanceListScreen), findsOneWidget);
+      homeNav.pop();
+      await tester.pumpAndSettle();
+
+      // Verify Home Loyalty points updated to 4.400 Poin
+      await tester.tap(find.text('Beranda').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('4.400 Poin'), findsOneWidget);
     },
   );
 }

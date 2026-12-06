@@ -5,6 +5,7 @@ import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../account/controllers/account_hub_controller.dart';
 import '../../discovery/widgets/service_detail_sections.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
 import '../../service_orders/models/service_order_enums.dart';
@@ -30,6 +31,7 @@ class CustomerHomeTab extends StatefulWidget {
     required this.onOpenLocationPicker,
     this.serviceOrderController,
     this.spayWalletController,
+    this.accountHubController,
     this.onActiveOrderTap,
     this.isFeedLoading = false,
   });
@@ -43,6 +45,7 @@ class CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenLocationPicker;
   final ServiceOrderController? serviceOrderController;
   final SPayWalletController? spayWalletController;
+  final AccountHubController? accountHubController;
   final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
 
@@ -158,12 +161,21 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               onTryAiTap: widget.onOpenAiTab,
             )
           else ...[
-            if (widget.spayWalletController != null)
+            if (widget.spayWalletController != null ||
+                widget.accountHubController != null)
               ListenableBuilder(
-                listenable: widget.spayWalletController!,
+                listenable: Listenable.merge([
+                  if (widget.spayWalletController != null)
+                    widget.spayWalletController!,
+                  if (widget.accountHubController != null)
+                    widget.accountHubController!,
+                ]),
                 builder: (context, _) => HomeWalletLoyaltyStrip(
                   user: user,
-                  spayBalance: widget.spayWalletController!.availableBalance,
+                  spayBalance:
+                      widget.spayWalletController?.availableBalance ?? 125000,
+                  loyaltyPoints:
+                      widget.accountHubController?.loyaltyWallet.coins ?? 4250,
                   onSpayTap: () => _pushNamed(RouteNames.spay),
                   onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
                   onWarrantiesTap: () => _pushNamed(RouteNames.warranties),

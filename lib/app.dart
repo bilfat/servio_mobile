@@ -10,6 +10,26 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'data/mock/mock_providers_merchants.dart';
 import 'data/mock/mock_services.dart';
+import 'features/account/controllers/account_hub_controller.dart';
+import 'features/account/screens/contact_us_screen.dart';
+import 'features/account/screens/faq_screen.dart';
+import 'features/account/screens/favorites_screen.dart';
+import 'features/account/screens/how_it_works_screen.dart';
+import 'features/account/screens/loyalty_wallet_screen.dart';
+import 'features/account/screens/maintenance_detail_screen.dart';
+import 'features/account/screens/maintenance_list_screen.dart';
+import 'features/account/screens/profile_detail_screen.dart';
+import 'features/account/screens/recommendations_screen.dart';
+import 'features/account/screens/security_screen.dart';
+import 'features/account/screens/service_logbook_screen.dart';
+import 'features/account/screens/support_hub_screen.dart';
+import 'features/after_sales/controllers/after_sales_controller.dart';
+import 'features/after_sales/screens/complaint_mediation_screen.dart';
+import 'features/after_sales/screens/order_review_screen.dart';
+import 'features/after_sales/screens/return_detail_screen.dart';
+import 'features/after_sales/screens/return_eligibility_screen.dart';
+import 'features/after_sales/screens/warranties_hub_screen.dart';
+import 'features/after_sales/screens/warranty_detail_screen.dart';
 import 'features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
@@ -18,6 +38,9 @@ import 'features/auth/screens/worker_invitation_screen.dart';
 import 'features/bookings/screens/booking_wizard_screen.dart';
 import 'features/bookings/screens/bookings_list_screen.dart';
 import 'features/cart/screens/cart_screen.dart';
+import 'features/chat/controllers/chat_controller.dart';
+import 'features/chat/screens/chat_inbox_screen.dart';
+import 'features/chat/screens/chat_room_screen.dart';
 import 'features/checkout/screens/product_checkout_screen.dart';
 import 'features/checkout/screens/product_payment_screen.dart';
 import 'features/customer_home/screens/customer_phase1_shell_screen.dart';
@@ -30,6 +53,7 @@ import 'features/discovery/screens/provider_storefront_screen.dart';
 import 'features/discovery/screens/service_detail_screen.dart';
 import 'features/discovery/screens/services_catalog_screen.dart';
 import 'features/discovery/screens/unified_search_screen.dart';
+import 'features/notifications/controllers/customer_notification_controller.dart';
 import 'features/onboarding/screens/onboarding_screen.dart';
 import 'features/product_orders/controllers/product_order_controller.dart';
 import 'features/product_orders/screens/product_order_detail_screen.dart';
@@ -70,6 +94,10 @@ class _ServioAppState extends State<ServioApp> {
   late final ServiceOrderController _serviceOrderController;
   late final SPayWalletController _spayWalletController;
   late final ProductOrderController _productOrderController;
+  late final CustomerNotificationController _notificationController;
+  late final ChatController _chatController;
+  late final AfterSalesController _afterSalesController;
+  late final AccountHubController _accountHubController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -89,6 +117,12 @@ class _ServioAppState extends State<ServioApp> {
     _productOrderController = ProductOrderController(
       spayWalletController: _spayWalletController,
     );
+    _notificationController = CustomerNotificationController();
+    _chatController = ChatController();
+    _afterSalesController = AfterSalesController(
+      spayWalletController: _spayWalletController,
+    );
+    _accountHubController = AccountHubController();
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -114,68 +148,21 @@ class _ServioAppState extends State<ServioApp> {
               args.queryParameters['token'] ??
               (args.extra is String ? args.extra as String : null),
         ),
-        customerHome: (_, _) => CustomerPhase1ShellScreen(
-          session: _sessionController,
-          themeController: _themeController,
-          locationController: _locationController,
-          cartController: _cartController,
-          aiController: _aiController,
-          serviceOrderController: _serviceOrderController,
-          productOrderController: _productOrderController,
-          spayWalletController: _spayWalletController,
-        ),
+        customerHome: (_, _) => _buildCustomerShell(tabIndex: 0),
         workerDashboard: (_, _) => WorkerPhase1ShellScreen(
           session: _sessionController,
           themeController: _themeController,
         ),
         extraBuilders: {
-          RouteNames.smartDiscovery: (_, args) => CustomerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            locationController: _locationController,
-            cartController: _cartController,
-            aiController: _aiController,
-            serviceOrderController: _serviceOrderController,
-            productOrderController: _productOrderController,
-            spayWalletController: _spayWalletController,
-            initialTabIndex: 1,
+          RouteNames.smartDiscovery: (_, args) => _buildCustomerShell(
+            tabIndex: 1,
             initialAiQuery:
                 args.queryParameters['q'] ??
                 (args.extra is String ? args.extra as String : null),
           ),
-          RouteNames.customerOrders: (_, _) => CustomerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            locationController: _locationController,
-            cartController: _cartController,
-            aiController: _aiController,
-            serviceOrderController: _serviceOrderController,
-            productOrderController: _productOrderController,
-            spayWalletController: _spayWalletController,
-            initialTabIndex: 2,
-          ),
-          RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            locationController: _locationController,
-            cartController: _cartController,
-            aiController: _aiController,
-            serviceOrderController: _serviceOrderController,
-            productOrderController: _productOrderController,
-            spayWalletController: _spayWalletController,
-            initialTabIndex: 3,
-          ),
-          RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            locationController: _locationController,
-            cartController: _cartController,
-            aiController: _aiController,
-            serviceOrderController: _serviceOrderController,
-            productOrderController: _productOrderController,
-            spayWalletController: _spayWalletController,
-            initialTabIndex: 4,
-          ),
+          RouteNames.customerOrders: (_, _) => _buildCustomerShell(tabIndex: 2),
+          RouteNames.notifications: (_, _) => _buildCustomerShell(tabIndex: 3),
+          RouteNames.customerAccount: (_, _) => _buildCustomerShell(tabIndex: 4),
           RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
@@ -229,8 +216,105 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.spay: (_, _) => SPayWalletScreen(
             controller: _spayWalletController,
           ),
+          RouteNames.chat: (_, _) => ChatInboxScreen(
+            controller: _chatController,
+          ),
+          RouteNames.warranties: (_, args) {
+            final initialTab = switch (args.queryParameters['tab']) {
+              'submissions' => 1,
+              'history' => 2,
+              _ => 0,
+            };
+            return WarrantiesHubScreen(
+              controller: _afterSalesController,
+              initialTab: initialTab,
+            );
+          },
+          RouteNames.returns: (_, _) => WarrantiesHubScreen(
+            controller: _afterSalesController,
+            initialTab: 1,
+          ),
+          RouteNames.returnsNew: (_, args) => ReturnEligibilityScreen(
+            controller: _afterSalesController,
+            initialOrderId: args.queryParameters['orderId'] ?? 'prd-ord-204',
+          ),
+          RouteNames.loyalty: (_, _) => LoyaltyWalletScreen(
+            controller: _accountHubController,
+          ),
+          RouteNames.maintenance: (_, _) => MaintenanceListScreen(
+            controller: _accountHubController,
+          ),
+          RouteNames.history: (_, _) => ServiceLogbookScreen(
+            controller: _accountHubController,
+          ),
+          RouteNames.favorites: (_, _) => FavoritesScreen(
+            controller: _accountHubController,
+          ),
+          RouteNames.recommendations: (_, _) => RecommendationsScreen(
+            controller: _accountHubController,
+          ),
+          RouteNames.customerProfile: (_, _) => ProfileDetailScreen(
+            session: _sessionController,
+            locationController: _locationController,
+          ),
+          RouteNames.profileAddresses: (_, _) => ProfileDetailScreen(
+            session: _sessionController,
+            locationController: _locationController,
+          ),
+          RouteNames.security: (_, _) => SecurityScreen(
+            session: _sessionController,
+            accountController: _accountHubController,
+          ),
+          RouteNames.support: (_, _) => const SupportHubScreen(),
+          RouteNames.howItWorks: (_, _) => const HowItWorksScreen(),
+          RouteNames.faq: (_, _) => const FaqScreen(),
+          RouteNames.contact: (_, _) => ContactUsScreen(
+            controller: _accountHubController,
+          ),
         },
         patternBuilders: [
+          ServioPatternRoute(
+            pattern: '/chat/:id',
+            builder: (_, args) => ChatRoomScreen(
+              conversationId: args.pathParameters['id'] ?? '',
+              controller: _chatController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/warranties/:id',
+            builder: (_, args) => WarrantyDetailScreen(
+              warrantyId: args.pathParameters['id'] ?? '',
+              controller: _afterSalesController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/returns/:id',
+            builder: (_, args) => ReturnDetailScreen(
+              returnId: args.pathParameters['id'] ?? '',
+              controller: _afterSalesController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/complaints/:id',
+            builder: (_, args) => ComplaintMediationScreen(
+              caseId: args.pathParameters['id'] ?? '',
+              controller: _afterSalesController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/reviews/:id',
+            builder: (_, args) => OrderReviewScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              controller: _afterSalesController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/maintenance/:id',
+            builder: (_, args) => MaintenanceDetailScreen(
+              planId: args.pathParameters['id'] ?? '',
+              controller: _accountHubController,
+            ),
+          ),
           ServioPatternRoute(
             pattern: '/payments/products/:paymentId',
             builder: (_, args) => ProductPaymentScreen(
@@ -405,6 +489,28 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
+  CustomerPhase1ShellScreen _buildCustomerShell({
+    required int tabIndex,
+    String? initialAiQuery,
+  }) {
+    return CustomerPhase1ShellScreen(
+      session: _sessionController,
+      themeController: _themeController,
+      locationController: _locationController,
+      cartController: _cartController,
+      aiController: _aiController,
+      serviceOrderController: _serviceOrderController,
+      productOrderController: _productOrderController,
+      spayWalletController: _spayWalletController,
+      notificationController: _notificationController,
+      chatController: _chatController,
+      afterSalesController: _afterSalesController,
+      accountHubController: _accountHubController,
+      initialTabIndex: tabIndex,
+      initialAiQuery: initialAiQuery,
+    );
+  }
+
   @override
   void dispose() {
     _locationController.dispose();
@@ -413,6 +519,10 @@ class _ServioAppState extends State<ServioApp> {
     _serviceOrderController.dispose();
     _productOrderController.dispose();
     _spayWalletController.dispose();
+    _notificationController.dispose();
+    _chatController.dispose();
+    _afterSalesController.dispose();
+    _accountHubController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }
