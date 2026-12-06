@@ -17,6 +17,10 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../../service_orders/controllers/service_order_controller.dart';
+import '../../service_orders/models/product_order_summary_model.dart';
+import '../../service_orders/models/service_order_enums.dart';
+import '../../service_orders/screens/orders_hub_tab.dart';
 import '../widgets/customer_phase1_account_tab.dart';
 import 'customer_home_tab.dart';
 
@@ -29,6 +33,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.locationController,
     this.cartController,
     this.aiController,
+    this.serviceOrderController,
     this.initialTabIndex = 0,
     this.initialAiQuery,
   });
@@ -38,6 +43,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final LocationController? locationController;
   final CartController? cartController;
   final AiDiagnosisController? aiController;
+  final ServiceOrderController? serviceOrderController;
   final int initialTabIndex;
   final String? initialAiQuery;
 
@@ -53,6 +59,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   LocationController? _ownedLocationController;
   CartController? _ownedCartController;
   AiDiagnosisController? _ownedAiController;
+  ServiceOrderController? _ownedServiceOrderController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
@@ -67,6 +74,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   AiDiagnosisController get _aiController =>
       widget.aiController ?? (_ownedAiController ??= AiDiagnosisController());
 
+  ServiceOrderController get _serviceOrderController =>
+      widget.serviceOrderController ??
+      (_ownedServiceOrderController ??= ServiceOrderController());
+
   @override
   void initState() {
     super.initState();
@@ -80,11 +91,13 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     _ownedLocationController?.dispose();
     _ownedCartController?.dispose();
     _ownedAiController?.dispose();
+    _ownedServiceOrderController?.dispose();
     super.dispose();
   }
 
   Future<void> _logout() async {
     _cartController.clear();
+    _serviceOrderController.resetForLogout();
     await widget.session.logout();
     if (!mounted) return;
     Navigator.of(
@@ -119,22 +132,45 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
         widget.session,
         _locationController,
         _cartController,
+        _serviceOrderController,
       ]),
       builder: (context, _) {
         final isGuest = widget.session.isGuest;
         final activeLocation = _locationController.activeLocation;
+        final activeOrdersCount = isGuest
+            ? 0
+            : _serviceOrderController.orders
+                      .where((o) => !o.subStatus.isTerminal)
+                      .length +
+                  _serviceOrderController.productOrders
+                      .where(
+                        (p) =>
+                            p.status != ProductOrderStatus.selesai &&
+                            p.status != ProductOrderStatus.batal &&
+                            p.status != ProductOrderStatus.penilaian,
+                      )
+                      .length;
 
         final body = switch (_currentIndex) {
           0 => CustomerHomeTab(
             session: widget.session,
             locationController: _locationController,
             cartController: _cartController,
+            serviceOrderController: _serviceOrderController,
             onOpenAiTab: () => setState(() => _currentIndex = 1),
             onOpenAiWithQuery: (query) => setState(() {
               _pendingAiQuery = query;
               _currentIndex = 1;
             }),
             onOpenOrdersTab: () => setState(() => _currentIndex = 2),
+            onActiveOrderTap: (order) {
+              final targetRoute =
+                  (order.trackingActive ||
+                      order.subStatus == ServiceOrderSubStatus.workerOtw)
+                  ? RouteNames.trackingService(order.id)
+                  : RouteNames.orderDetail(order.id);
+              Navigator.of(context).pushNamed(targetRoute);
+            },
             onOpenLocationPicker: _openLocationPicker,
           ),
           1 => AiDiscoveryTab(
@@ -148,17 +184,9 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             },
             onBackToHome: _navigateToHomeTab,
           ),
-          2 => _CustomerTabPreview(
-            title: 'Pesanan Saya',
-            badge: 'Order Jasa & Order Barang',
-            description: isGuest
-                ? 'Masuk untuk melacak order servis teknisi dan pengiriman sparepart Anda.'
-                : 'Pantau jadwal teknisi, estimasi biaya, dan status pengiriman sparepart Anda.',
-            icon: PhosphorIconsFill.receipt,
-            actionLabel: isGuest ? 'Masuk untuk Lihat Pesanan' : null,
-            onAction: isGuest
-                ? () => Navigator.of(context).pushNamed(RouteNames.login)
-                : null,
+          2 => OrdersHubTab(
+            session: widget.session,
+            serviceOrderController: _serviceOrderController,
           ),
           3 => _CustomerTabPreview(
             title: 'Pusat Notifikasi',
@@ -197,7 +225,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             });
           },
           navItems: CustomerShellScaffold.defaultNavItems(
-            activeOrdersCount: isGuest ? 0 : 1,
+            activeOrdersCount: activeOrdersCount,
             unreadNotifCount: isGuest ? 0 : 2,
             accountActionDot: isGuest,
           ),

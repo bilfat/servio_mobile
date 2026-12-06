@@ -7,6 +7,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../service_orders/models/service_order_enums.dart';
+import '../../service_orders/models/service_order_models.dart';
 
 /// Compact active-order live tracker banner shown to Authenticated Customers (`CUST-01`).
 class ActiveOrderBanner extends StatelessWidget {
@@ -17,13 +19,107 @@ class ActiveOrderBanner extends StatelessWidget {
     this.title = 'Cuci AC Split & Cek Tekanan Freon',
     this.statusLabel = 'Teknisi Sedang OTW · 12 mnt',
     this.providerSubtitle = 'Sejuk Jaya Teknik · Teknisi Hendra',
+    this.badgeTone = StatusBadgeTone.info,
+    this.badgeIcon = PhosphorIconsFill.navigationArrow,
+    this.actionLabel = 'Pantau',
   });
+
+  factory ActiveOrderBanner.fromOrder(
+    ServiceOrderModel order, {
+    Key? key,
+    required VoidCallback onTap,
+  }) {
+    final worker = order.workerName?.trim();
+    final providerSubtitle = (worker != null && worker.isNotEmpty)
+        ? '${order.providerName} · $worker'
+        : order.providerName;
+
+    final resolved = _resolvePresentation(order);
+
+    return ActiveOrderBanner(
+      key: key,
+      onTap: onTap,
+      orderCode: order.orderNumber,
+      title: order.serviceTitle,
+      statusLabel: resolved.statusLabel,
+      providerSubtitle: providerSubtitle,
+      badgeTone: resolved.tone,
+      badgeIcon: resolved.icon,
+      actionLabel: resolved.actionLabel,
+    );
+  }
 
   final VoidCallback onTap;
   final String orderCode;
   final String title;
   final String statusLabel;
   final String providerSubtitle;
+  final StatusBadgeTone badgeTone;
+  final IconData badgeIcon;
+  final String actionLabel;
+
+  static ({
+    String statusLabel,
+    StatusBadgeTone tone,
+    IconData icon,
+    String actionLabel,
+  })
+  _resolvePresentation(ServiceOrderModel order) {
+    if (order.subStatus == ServiceOrderSubStatus.workerOtw ||
+        order.trackingActive) {
+      final eta = order.trackingEtaMinutes > 0
+          ? ' · ${order.trackingEtaMinutes} mnt'
+          : '';
+      return (
+        statusLabel: '${order.subStatus.labelId}$eta',
+        tone: StatusBadgeTone.info,
+        icon: PhosphorIconsFill.navigationArrow,
+        actionLabel: 'Lacak',
+      );
+    }
+    if (order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+        order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded) {
+      return (
+        statusLabel: order.subStatus.labelId,
+        tone: StatusBadgeTone.warning,
+        icon: PhosphorIconsFill.fileText,
+        actionLabel: 'Tinjau',
+      );
+    }
+    if (order.subStatus ==
+            ServiceOrderSubStatus.awaitingCustomerConfirmation ||
+        order.subStatus == ServiceOrderSubStatus.workFinished ||
+        order.subStatus == ServiceOrderSubStatus.visitClosed) {
+      return (
+        statusLabel: order.subStatus.labelId,
+        tone: StatusBadgeTone.success,
+        icon: PhosphorIconsFill.checkCircle,
+        actionLabel: 'Konfirmasi',
+      );
+    }
+    if (order.mainStatus == ServiceOrderMainStatus.pendingPayment) {
+      return (
+        statusLabel: order.subStatus.labelId,
+        tone: StatusBadgeTone.warning,
+        icon: PhosphorIconsFill.creditCard,
+        actionLabel: 'Bayar',
+      );
+    }
+    if (order.mainStatus == ServiceOrderMainStatus.scheduled) {
+      return (
+        statusLabel: order.subStatus.labelId,
+        tone: StatusBadgeTone.primary,
+        icon: PhosphorIconsFill.calendarCheck,
+        actionLabel: 'Pantau',
+      );
+    }
+    return (
+      statusLabel: order.subStatus.labelId,
+      tone: StatusBadgeTone.info,
+      icon: PhosphorIconsFill.wrench,
+      actionLabel: 'Pantau',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,28 +142,31 @@ class ActiveOrderBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      StatusBadge(
-                        label: statusLabel,
-                        icon: PhosphorIconsFill.navigationArrow,
-                        tone: StatusBadgeTone.info,
-                        compact: true,
-                      ),
-                      Text(
-                        orderCode,
-                        style: AppTypography.tabularStyle(
-                          textTheme.caption.copyWith(
-                            color: colors.textMuted,
-                            fontWeight: FontWeight.w600,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusBadge(
+                          label: statusLabel,
+                          icon: badgeIcon,
+                          tone: badgeTone,
+                          compact: true,
+                        ),
+                        Text(
+                          orderCode,
+                          style: AppTypography.tabularStyle(
+                            textTheme.caption.copyWith(
+                              color: colors.textMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Row(
@@ -113,7 +212,7 @@ class ActiveOrderBanner extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Pantau',
+                              actionLabel,
                               style: textTheme.microLabel.copyWith(
                                 color: colors.primaryBright,
                               ),

@@ -6,6 +6,9 @@ import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../discovery/widgets/service_detail_sections.dart';
+import '../../service_orders/controllers/service_order_controller.dart';
+import '../../service_orders/models/service_order_enums.dart';
+import '../../service_orders/models/service_order_models.dart';
 import '../widgets/active_order_banner.dart';
 import '../widgets/ai_promo_sandbox_card.dart';
 import '../widgets/big_category_grid.dart';
@@ -24,6 +27,8 @@ class CustomerHomeTab extends StatefulWidget {
     this.onOpenAiWithQuery,
     required this.onOpenOrdersTab,
     required this.onOpenLocationPicker,
+    this.serviceOrderController,
+    this.onActiveOrderTap,
     this.isFeedLoading = false,
   });
 
@@ -34,6 +39,8 @@ class CustomerHomeTab extends StatefulWidget {
   final ValueChanged<String?>? onOpenAiWithQuery;
   final VoidCallback onOpenOrdersTab;
   final VoidCallback onOpenLocationPicker;
+  final ServiceOrderController? serviceOrderController;
+  final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
 
   @override
@@ -67,6 +74,64 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
     Navigator.of(context).pushNamed(routeName, arguments: arguments);
   }
 
+  Widget _buildLiveOrderBanner() {
+    final controller = widget.serviceOrderController;
+    if (controller == null) {
+      return ActiveOrderBanner(onTap: widget.onOpenOrdersTab);
+    }
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final activeOrder = _resolvePrimaryActiveOrder(controller.orders);
+        if (activeOrder == null) {
+          return const SizedBox.shrink();
+        }
+        return ActiveOrderBanner.fromOrder(
+          activeOrder,
+          onTap: () {
+            if (widget.onActiveOrderTap != null) {
+              widget.onActiveOrderTap!(activeOrder);
+            } else {
+              widget.onOpenOrdersTab();
+            }
+          },
+        );
+      },
+    );
+  }
+
+  static ServiceOrderModel? _resolvePrimaryActiveOrder(
+    List<ServiceOrderModel> orders,
+  ) {
+    ServiceOrderModel? best;
+    var bestPriority = 999;
+
+    for (final order in orders) {
+      if (order.subStatus.isTerminal) continue;
+      final priority = switch (order.mainStatus) {
+        ServiceOrderMainStatus.inProgress =>
+          (order.subStatus == ServiceOrderSubStatus.workerOtw ||
+                  order.trackingActive)
+              ? 0
+              : (order.subStatus ==
+                        ServiceOrderSubStatus.waitingCustomerConsent ||
+                    order.subStatus ==
+                        ServiceOrderSubStatus.awaitingCustomerConfirmation)
+              ? 1
+              : 2,
+        ServiceOrderMainStatus.pendingPayment => 3,
+        ServiceOrderMainStatus.scheduled => 4,
+        ServiceOrderMainStatus.completed ||
+        ServiceOrderMainStatus.cancelled => 999,
+      };
+      if (priority < bestPriority) {
+        best = order;
+        bestPriority = priority;
+      }
+    }
+    return best;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isGuest = widget.session.isGuest;
@@ -97,7 +162,7 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
             ),
             const SizedBox(height: AppSpacing.md),
-            ActiveOrderBanner(onTap: widget.onOpenOrdersTab),
+            _buildLiveOrderBanner(),
           ],
           const SizedBox(height: AppSpacing.lg),
           BigCategoryGrid(
