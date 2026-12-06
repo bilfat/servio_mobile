@@ -10,6 +10,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
@@ -33,6 +34,7 @@ class OrdersHubTab extends StatefulWidget {
     this.initialDomain = OrderHubDomain.service,
     this.initialServiceTab = ServiceOrderHubTab.belumBayar,
     this.initialProductTab = ProductOrderStatus.belumBayar,
+    this.showScaffoldAppBar = false,
   });
 
   final AppSessionController session;
@@ -41,6 +43,7 @@ class OrdersHubTab extends StatefulWidget {
   final OrderHubDomain initialDomain;
   final ServiceOrderHubTab initialServiceTab;
   final ProductOrderStatus initialProductTab;
+  final bool showScaffoldAppBar;
 
   @override
   State<OrdersHubTab> createState() => _OrdersHubTabState();
@@ -101,78 +104,83 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([
-          widget.session,
-          _controller,
-          if (widget.productOrderController != null)
-            widget.productOrderController!,
-        ]),
-        builder: (context, _) {
-          if (widget.session.isGuest) {
-            return ListView(
-              padding: EdgeInsets.fromLTRB(
+    final content = ListenableBuilder(
+      listenable: Listenable.merge([
+        widget.session,
+        _controller,
+        if (widget.productOrderController != null)
+          widget.productOrderController!,
+      ]),
+      builder: (context, _) {
+        if (widget.session.isGuest) {
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              widget.showScaffoldAppBar
+                  ? AppSpacing.xxl
+                  : AppSpacing.bottomNavClearance(context),
+            ),
+            children: [
+              if (!widget.showScaffoldAppBar) ...[
+                const _OrdersHubHeader(showShortcuts: false),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              OrdersGuestGateCard(
+                onLoginTap: () =>
+                    Navigator.of(context).pushNamed(RouteNames.login),
+                onRegisterTap: () =>
+                    Navigator.of(context).pushNamed(RouteNames.register),
+              ),
+            ],
+          );
+        }
+
+        final serviceOrders = _controller.orders;
+        final productOrders =
+            widget.productOrderController?.orderSummaries ??
+            _controller.productOrders;
+        final serviceCounts = {
+          for (final tab in ServiceOrderHubTab.values)
+            tab: serviceOrders.where(tab.matches).length,
+        };
+        final productCounts = {
+          for (final tab in ProductOrderStatus.values)
+            tab: productOrders
+                .where((o) => matchesProductOrderTab(o, tab))
+                .length,
+        };
+        final reviewCounts = _computeReviewSubFilterCounts(
+          serviceOrders: serviceOrders,
+          productOrders: productOrders,
+        );
+
+        final filteredService = _domain == OrderHubDomain.service
+            ? _filterServiceOrders(serviceOrders)
+            : const <ServiceOrderModel>[];
+        final filteredProduct = _domain == OrderHubDomain.product
+            ? _filterProductOrders(productOrders)
+            : const <ProductOrderSummaryModel>[];
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.md,
                 AppSpacing.lg,
-                AppSpacing.bottomNavClearance(context),
+                AppSpacing.sm,
               ),
-              children: [
-                const _OrdersHubHeader(showShortcuts: false),
-                const SizedBox(height: AppSpacing.lg),
-                OrdersGuestGateCard(
-                  onLoginTap: () =>
-                      Navigator.of(context).pushNamed(RouteNames.login),
-                  onRegisterTap: () =>
-                      Navigator.of(context).pushNamed(RouteNames.register),
-                ),
-              ],
-            );
-          }
-
-          final serviceOrders = _controller.orders;
-          final productOrders =
-              widget.productOrderController?.orderSummaries ??
-              _controller.productOrders;
-          final serviceCounts = {
-            for (final tab in ServiceOrderHubTab.values)
-              tab: serviceOrders.where(tab.matches).length,
-          };
-          final productCounts = {
-            for (final tab in ProductOrderStatus.values)
-              tab: productOrders
-                  .where((o) => matchesProductOrderTab(o, tab))
-                  .length,
-          };
-          final reviewCounts = _computeReviewSubFilterCounts(
-            serviceOrders: serviceOrders,
-            productOrders: productOrders,
-          );
-
-          final filteredService = _domain == OrderHubDomain.service
-              ? _filterServiceOrders(serviceOrders)
-              : const <ServiceOrderModel>[];
-          final filteredProduct = _domain == OrderHubDomain.product
-              ? _filterProductOrders(productOrders)
-              : const <ProductOrderSummaryModel>[];
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _OrdersHubHeader(showShortcuts: true),
-                    const SizedBox(height: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _OrdersHubHeader(
+                    showTitle: !widget.showScaffoldAppBar,
+                    showShortcuts: true,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -258,9 +266,18 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
               ),
             ],
           );
-        },
-      ),
+      },
     );
+
+    if (widget.showScaffoldAppBar) {
+      return FocusedPageScaffold(
+        title: 'Pesanan Saya',
+        subtitle: 'Layanan jasa & pengiriman produk',
+        body: content,
+      );
+    }
+
+    return SafeArea(bottom: false, child: content);
   }
 
   Widget _buildOrderList(
@@ -499,8 +516,12 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
 }
 
 class _OrdersHubHeader extends StatelessWidget {
-  const _OrdersHubHeader({required this.showShortcuts});
+  const _OrdersHubHeader({
+    this.showTitle = true,
+    required this.showShortcuts,
+  });
 
+  final bool showTitle;
   final bool showShortcuts;
 
   @override
@@ -511,15 +532,16 @@ class _OrdersHubHeader extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
+        alignment: showTitle ? WrapAlignment.spaceBetween : WrapAlignment.start,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: AppSpacing.sm,
         runSpacing: AppSpacing.xs,
         children: [
-          Text(
-            'Pesanan Saya',
-            style: textTheme.h1.copyWith(color: colors.textPrimary),
-          ),
+          if (showTitle)
+            Text(
+              'Pesanan Saya',
+              style: textTheme.h1.copyWith(color: colors.textPrimary),
+            ),
           if (showShortcuts)
             Wrap(
               spacing: AppSpacing.xs,

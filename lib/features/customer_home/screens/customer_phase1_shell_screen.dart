@@ -268,6 +268,9 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             session: widget.session,
             themeController: _themeController,
             accountController: _accountHubController,
+            unreadNotifCount: isGuest ? 0 : _notificationController.unreadCount,
+            cartCount: _cartController.totalItemCount,
+            chatUnreadCount: isGuest ? 0 : _chatController.totalUnreadCount,
             onOpenOrdersTab: () =>
                 Navigator.of(context).pushNamed(RouteNames.customerOrders),
             onLogin: () => Navigator.of(context).pushNamed(RouteNames.login),

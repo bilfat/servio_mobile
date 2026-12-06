@@ -11,7 +11,7 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 
-/// Modal bottom sheet to update customer display name, bio, gender, birthDate & emergency contact (`CUST-27`).
+/// Modal bottom sheet to update customer display name, phone, bio, gender, birthDate & emergency contact (`CUST-27`).
 class EditProfileSheet extends StatefulWidget {
   const EditProfileSheet({super.key, required this.session});
 
@@ -23,7 +23,7 @@ class EditProfileSheet extends StatefulWidget {
   }) {
     return ServioBottomSheet.show<void>(
       context,
-      title: 'Edit Profil',
+      title: 'Ubah Profil',
       subtitle: 'Perbarui informasi akun pelanggan Anda',
       child: EditProfileSheet(session: session),
     );
@@ -35,17 +35,20 @@ class EditProfileSheet extends StatefulWidget {
 
 class _EditProfileSheetState extends State<EditProfileSheet> {
   late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
   late final TextEditingController _bioController;
   late final TextEditingController _birthDateController;
   late final TextEditingController _emergencyController;
   String _gender = 'PEREMPUAN';
   String? _nameError;
+  String? _phoneError;
 
   @override
   void initState() {
     super.initState();
     final user = widget.session.currentUser;
     _nameController = TextEditingController(text: user?.name ?? '');
+    _phoneController = TextEditingController(text: user?.phone ?? '');
     _bioController = TextEditingController(text: user?.bio ?? '');
     _birthDateController = TextEditingController(
       text: user?.birthDate ?? '1996-05-14',
@@ -59,6 +62,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     _bioController.dispose();
     _birthDateController.dispose();
     _emergencyController.dispose();
@@ -84,6 +88,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   Future<void> _save() async {
     final res = await widget.session.updateProfile(
       displayName: _nameController.text,
+      phone: _phoneController.text,
       bio: _bioController.text,
       gender: _gender,
       birthDate: _birthDateController.text,
@@ -91,7 +96,14 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     );
     if (!mounted) return;
     if (!res.isSuccess) {
-      setState(() => _nameError = res.message);
+      final msg = res.message ?? 'Gagal menyimpan profil.';
+      setState(() {
+        if (msg.toLowerCase().contains('telepon')) {
+          _phoneError = msg;
+        } else {
+          _nameError = msg;
+        }
+      });
       return;
     }
     FloatingToast.show(
@@ -122,6 +134,20 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         ),
         const SizedBox(height: AppSpacing.md),
         ServioTextField(
+          key: const Key('edit_profile_phone_field'),
+          controller: _phoneController,
+          label: 'No. Handphone',
+          hint: 'Contoh: 081234567890',
+          errorText: _phoneError,
+          keyboardType: TextInputType.phone,
+          prefixIcon: PhosphorIconsRegular.deviceMobile,
+          onChanged: (_) {
+            if (_phoneError != null) setState(() => _phoneError = null);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          key: const Key('edit_profile_bio_field'),
           controller: _bioController,
           label: 'Bio Singkat (Opsional)',
           hint: 'Contoh: Pelanggan rumah tangga wilayah Kemang',

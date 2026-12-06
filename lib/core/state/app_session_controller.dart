@@ -687,6 +687,7 @@ class AppSessionController extends ChangeNotifier {
   /// Updates editable profile metadata for the active authenticated user (`CUST-27`).
   Future<AuthActionResult> updateProfile({
     required String displayName,
+    String? phone,
     String? bio,
     String? gender,
     String? birthDate,
@@ -706,10 +707,20 @@ class AppSessionController extends ChangeNotifier {
       return AuthActionResult.failure(nameError);
     }
 
+    String nextPhone = user.phone;
+    if (phone != null) {
+      final phoneError = FormValidators.validatePhone(phone);
+      if (phoneError != null) {
+        return AuthActionResult.failure(phoneError);
+      }
+      nextPhone = phone.trim();
+    }
+
     final trimmedBio = bio?.trim();
     final trimmedEmergency = emergencyContact?.trim();
     final updated = user.copyWith(
       name: displayName.trim(),
+      phone: nextPhone,
       bio: (trimmedBio == null || trimmedBio.isEmpty) ? null : trimmedBio,
       gender: gender ?? user.gender,
       birthDate: birthDate?.trim() ?? user.birthDate,

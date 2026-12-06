@@ -6,6 +6,7 @@ import '../../../core/state/app_session_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
@@ -16,18 +17,20 @@ import '../models/notification_models.dart';
 import '../widgets/notification_filter_pills.dart';
 import '../widgets/notification_item_card.dart';
 
-/// Complete Customer Tab 4 `Notif` (`/notifications`, `CUST-22`).
+/// Customer Notifications screen (`/notifications`, `CUST-22`), embeddable or standalone with [showScaffoldAppBar].
 class CustomerNotificationsScreen extends StatefulWidget {
   const CustomerNotificationsScreen({
     super.key,
     required this.session,
     this.controller,
     this.onNavigateRoute,
+    this.showScaffoldAppBar = false,
   });
 
   final AppSessionController session;
   final CustomerNotificationController? controller;
   final ValueChanged<String>? onNavigateRoute;
+  final bool showScaffoldAppBar;
 
   @override
   State<CustomerNotificationsScreen> createState() =>
@@ -40,7 +43,8 @@ class _CustomerNotificationsScreenState
   NotificationCategory? _selectedCategory;
 
   CustomerNotificationController get _controller =>
-      widget.controller ?? (_ownedController ??= CustomerNotificationController());
+      widget.controller ??
+      (_ownedController ??= CustomerNotificationController());
 
   @override
   void dispose() {
@@ -61,157 +65,170 @@ class _CustomerNotificationsScreenState
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final bottomPad = widget.showScaffoldAppBar
+        ? AppSpacing.xxl
+        : AppSpacing.bottomNavClearance(context);
 
-    return SafeArea(
-      bottom: false,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([widget.session, _controller]),
-        builder: (context, _) {
-          if (widget.session.isGuest) {
-            return ListView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.xl,
-                AppSpacing.lg,
-                AppSpacing.bottomNavClearance(context),
-              ),
-              children: [
-                GlassContainer(
-                  tier: GlassTier.solid,
-                  padding: AppSpacing.heroPadding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const StatusBadge(
-                        label: 'Update Order · Garansi · S-Pay',
-                        icon: PhosphorIconsFill.bell,
-                        tone: StatusBadgeTone.primary,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        'Pusat Notifikasi',
-                        style: textTheme.h1.copyWith(color: colors.textPrimary),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Masuk untuk menerima pembaruan status teknisi, klaim garansi, S-Pay Refund, dan pengingat perawatan.',
-                        style: textTheme.bodySecondary.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      ServioButton.primary(
-                        label: 'Masuk untuk Lihat Notifikasi',
-                        useBrandGradient: true,
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed(RouteNames.login),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          }
-
-          final items = _controller.filteredBy(_selectedCategory);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final content = ListenableBuilder(
+      listenable: Listenable.merge([widget.session, _controller]),
+      builder: (context, _) {
+        if (widget.session.isGuest) {
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.lg,
+              bottomPad,
+            ),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                ),
+              GlassContainer(
+                tier: GlassTier.solid,
+                padding: AppSpacing.heroPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        children: [
+                    const StatusBadge(
+                      label: 'Update Order · Garansi · S-Pay',
+                      icon: PhosphorIconsFill.bell,
+                      tone: StatusBadgeTone.primary,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'Pusat Notifikasi',
+                      style: textTheme.h1.copyWith(color: colors.textPrimary),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Masuk untuk menerima pembaruan status teknisi, klaim garansi, S-Pay Refund, dan pengingat perawatan.',
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    ServioButton.primary(
+                      label: 'Masuk untuk Lihat Notifikasi',
+                      useBrandGradient: true,
+                      onPressed: () =>
+                          Navigator.of(context).pushNamed(RouteNames.login),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+
+        final items = _controller.filteredBy(_selectedCategory);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: widget.showScaffoldAppBar
+                          ? WrapAlignment.end
+                          : WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (!widget.showScaffoldAppBar)
                           Text(
                             'Notifikasi',
                             style: textTheme.h1.copyWith(
                               color: colors.textPrimary,
                             ),
                           ),
-                          TextButton.icon(
-                            onPressed: _controller.unreadCount > 0
-                                ? () {
-                                    _controller.markAllRead();
-                                    FloatingToast.show(
-                                      context,
-                                      message:
-                                          'Semua notifikasi ditandai sudah dibaca.',
-                                      type: ToastType.success,
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(
-                              PhosphorIconsRegular.checks,
-                              size: 18,
-                            ),
-                            label: const Text('Tandai Semua Dibaca'),
+                        TextButton.icon(
+                          onPressed: _controller.unreadCount > 0
+                              ? () {
+                                  _controller.markAllRead();
+                                  FloatingToast.show(
+                                    context,
+                                    message:
+                                        'Semua notifikasi ditandai sudah dibaca.',
+                                    type: ToastType.success,
+                                  );
+                                }
+                              : null,
+                          icon: const Icon(
+                            PhosphorIconsRegular.checks,
+                            size: 18,
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    NotificationFilterPills(
-                      selected: _selectedCategory,
-                      onSelected: (cat) =>
-                          setState(() => _selectedCategory = cat),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: items.isEmpty
-                    ? ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.lg,
-                          AppSpacing.lg,
-                          AppSpacing.bottomNavClearance(context),
+                          label: const Text('Tandai Semua Dibaca'),
                         ),
-                        children: const [
-                          EmptyStateView(
-                            title: 'Belum Ada Notifikasi',
-                            message:
-                                'Semua pembaruan transaksi dan garansi pada kategori ini akan muncul di sini.',
-                            icon: PhosphorIconsRegular.bellSlash,
-                          ),
-                        ],
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          AppSpacing.bottomNavClearance(context),
-                        ),
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.sm),
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-                          return NotificationItemCard(
-                            item: item,
-                            onTap: () => _handleItemTap(item),
-                          );
-                        },
-                      ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  NotificationFilterPills(
+                    selected: _selectedCategory,
+                    onSelected: (cat) =>
+                        setState(() => _selectedCategory = cat),
+                  ),
+                ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                        bottomPad,
+                      ),
+                      children: const [
+                        EmptyStateView(
+                          title: 'Belum Ada Notifikasi',
+                          message:
+                              'Semua pembaruan transaksi dan garansi pada kategori ini akan muncul di sini.',
+                          icon: PhosphorIconsRegular.bellSlash,
+                        ),
+                      ],
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        bottomPad,
+                      ),
+                      itemCount: items.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.sm),
+                      itemBuilder: (context, index) {
+                        final item = items[index];
+                        return NotificationItemCard(
+                          item: item,
+                          onTap: () => _handleItemTap(item),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      },
     );
+
+    if (widget.showScaffoldAppBar) {
+      return FocusedPageScaffold(
+        title: 'Notifikasi',
+        subtitle: 'Update pesanan, garansi, S-Pay & promo',
+        body: content,
+      );
+    }
+
+    return SafeArea(bottom: false, child: content);
   }
 }

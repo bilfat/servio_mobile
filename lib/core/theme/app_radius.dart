@@ -24,6 +24,9 @@ class AppRadius {
   static const BorderRadius sheetTop = BorderRadius.vertical(
     top: Radius.circular(hero),
   );
+  static const BorderRadius headerBottom = BorderRadius.vertical(
+    bottom: Radius.circular(hero),
+  );
 
   /// Computes inner corner radius (`max(0, outer - padding)`) for nested surfaces.
   static double concentric(double outer, double padding) {

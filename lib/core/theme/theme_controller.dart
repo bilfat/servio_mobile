@@ -9,6 +9,9 @@ class ThemeController extends ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
 
+  /// Returns `true` when explicit Dark Mode is active.
+  bool get isDark => _themeMode == ThemeMode.dark;
+
   /// Loads persisted [ThemeMode] from `SharedPreferences`.
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();

@@ -12,6 +12,7 @@ import 'data/mock/mock_providers_merchants.dart';
 import 'data/mock/mock_services.dart';
 import 'features/account/controllers/account_hub_controller.dart';
 import 'features/account/screens/contact_us_screen.dart';
+import 'features/account/screens/customer_settings_screen.dart';
 import 'features/account/screens/faq_screen.dart';
 import 'features/account/screens/favorites_screen.dart';
 import 'features/account/screens/how_it_works_screen.dart';
@@ -57,12 +58,14 @@ import 'features/discovery/screens/service_detail_screen.dart';
 import 'features/discovery/screens/services_catalog_screen.dart';
 import 'features/discovery/screens/unified_search_screen.dart';
 import 'features/notifications/controllers/customer_notification_controller.dart';
+import 'features/notifications/screens/customer_notifications_screen.dart';
 import 'features/onboarding/screens/onboarding_screen.dart';
 import 'features/product_orders/controllers/product_order_controller.dart';
 import 'features/product_orders/screens/product_order_detail_screen.dart';
 import 'features/product_orders/screens/shipment_tracking_screen.dart';
 import 'features/service_orders/controllers/service_order_controller.dart';
 import 'features/service_orders/screens/live_service_tracking_screen.dart';
+import 'features/service_orders/screens/orders_hub_tab.dart';
 import 'features/service_orders/screens/proof_review_screen.dart';
 import 'features/service_orders/screens/quotation_review_screen.dart';
 import 'features/service_orders/screens/service_completion_screen.dart';
@@ -195,14 +198,28 @@ class _ServioAppState extends State<ServioApp> {
             initialTab: 1,
           ),
           RouteNames.smartDiscovery: (_, args) => _buildCustomerShell(
-            tabIndex: 1,
+            tabIndex: 2,
             initialAiQuery:
                 args.queryParameters['q'] ??
                 (args.extra is String ? args.extra as String : null),
           ),
-          RouteNames.customerOrders: (_, _) => _buildCustomerShell(tabIndex: 2),
-          RouteNames.notifications: (_, _) => _buildCustomerShell(tabIndex: 3),
+          RouteNames.customerOrders: (_, _) => OrdersHubTab(
+            showScaffoldAppBar: true,
+            session: _sessionController,
+            serviceOrderController: _serviceOrderController,
+            productOrderController: _productOrderController,
+          ),
+          RouteNames.notifications: (_, _) => CustomerNotificationsScreen(
+            showScaffoldAppBar: true,
+            session: _sessionController,
+            controller: _notificationController,
+          ),
           RouteNames.customerAccount: (_, _) => _buildCustomerShell(tabIndex: 4),
+          RouteNames.customerSettings: (ctx, _) => CustomerSettingsScreen(
+            session: _sessionController,
+            themeController: _themeController,
+            onLogout: () => _handleCustomerLogout(ctx),
+          ),
           RouteNames.workerJobs: (_, args) => _buildWorkerShell(
             tabIndex: 1,
             initialJobsTab: WorkerJobTab.fromQueryParam(
@@ -571,6 +588,21 @@ class _ServioAppState extends State<ServioApp> {
       cityCode: cityCode,
       rebookOrderId: rebookOrderId,
     );
+  }
+
+  Future<void> _handleCustomerLogout(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    _cartController.clear();
+    _serviceOrderController.resetForLogout();
+    _productOrderController.resetForLogout();
+    _spayWalletController.resetForLogout();
+    _notificationController.resetForLogout();
+    _chatController.resetForLogout();
+    _afterSalesController.resetForLogout();
+    _accountHubController.resetForLogout();
+    await _sessionController.logout();
+    if (!mounted) return;
+    navigator.pushNamedAndRemoveUntil(RouteNames.login, (_) => false);
   }
 
   CustomerPhase1ShellScreen _buildCustomerShell({

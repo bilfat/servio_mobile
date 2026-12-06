@@ -122,7 +122,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Profil & Buku Alamat'), findsOneWidget);
+        expect(find.text('Ubah Profil'), findsOneWidget);
         expect(find.text('customer@servio.id'), findsOneWidget);
         expect(find.text('Lengkapi NIK (16 Digit)'), findsOneWidget);
 

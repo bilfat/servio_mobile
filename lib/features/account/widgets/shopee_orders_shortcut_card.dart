@@ -7,8 +7,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_count_badge.dart';
+import '../../../shared/widgets/status_badge.dart';
 
-/// Shopee-style `Pesanan Saya` shortcut block with 5 status counters (`CUST-27`).
+/// Shopee-style `Pesanan Saya` shortcut block with 5 semantic icon wells (`CUST-27`).
 class ShopeeOrdersShortcutCard extends StatelessWidget {
   const ShopeeOrdersShortcutCard({
     super.key,
@@ -35,20 +36,40 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
     final textTheme = context.servioText;
 
     final shortcuts = [
-      (PhosphorIconsRegular.wallet, 'Belum Bayar', unpaidCount, onViewAll),
-      (PhosphorIconsRegular.package, 'Diproses', processingCount, onViewAll),
       (
-        PhosphorIconsRegular.truck,
-        'Berlangsung',
-        activeDeliveryCount,
-        onViewAll,
+        icon: PhosphorIconsRegular.wallet,
+        label: 'Belum Bayar',
+        count: unpaidCount,
+        tone: StatusBadgeTone.warning,
+        onTap: onViewAll,
       ),
-      (PhosphorIconsRegular.star, 'Beri Nilai', reviewCount, onViewAll),
       (
-        PhosphorIconsRegular.shieldCheck,
-        'Garansi & Retur',
-        warrantyCount,
-        onWarrantyTap,
+        icon: PhosphorIconsRegular.package,
+        label: 'Diproses',
+        count: processingCount,
+        tone: StatusBadgeTone.primary,
+        onTap: onViewAll,
+      ),
+      (
+        icon: PhosphorIconsRegular.truck,
+        label: 'Berlangsung',
+        count: activeDeliveryCount,
+        tone: StatusBadgeTone.info,
+        onTap: onViewAll,
+      ),
+      (
+        icon: PhosphorIconsRegular.star,
+        label: 'Beri Nilai',
+        count: reviewCount,
+        tone: StatusBadgeTone.success,
+        onTap: onViewAll,
+      ),
+      (
+        icon: PhosphorIconsRegular.shieldCheck,
+        label: 'Garansi & Retur',
+        count: warrantyCount,
+        tone: StatusBadgeTone.secondary,
+        onTap: onWarrantyTap,
       ),
     ];
 
@@ -91,52 +112,15 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
                   for (final entry in shortcuts)
                     SizedBox(
                       width: constraints.maxWidth < 330 ? itemWidth : null,
-                      child: InkWell(
-                        onTap: entry.$4,
-                        borderRadius: AppRadius.inputAll,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minWidth: 56,
-                            minHeight: 56,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xs,
-                              vertical: AppSpacing.xs,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Icon(
-                                      entry.$1,
-                                      size: 24,
-                                      color: colors.primaryBright,
-                                    ),
-                                    if (entry.$3 > 0)
-                                      Positioned(
-                                        right: -10,
-                                        top: -6,
-                                        child: ServioCountBadge(count: entry.$3),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(
-                                  entry.$2,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.microLabel.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                      child: _OrderShortcutWellTile(
+                        icon: entry.icon,
+                        label: entry.label,
+                        count: entry.count,
+                        toneColors: StatusBadge.resolveToneColors(
+                          colors,
+                          entry.tone,
                         ),
+                        onTap: entry.onTap,
                       ),
                     ),
                 ],
@@ -144,6 +128,88 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OrderShortcutWellTile extends StatelessWidget {
+  const _OrderShortcutWellTile({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.toneColors,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final ({Color foreground, Color background}) toneColors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.inputAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: 56,
+          minHeight: 56,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: toneColors.background,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: toneColors.foreground.withValues(alpha: 0.24),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: toneColors.foreground,
+                    ),
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      right: -6,
+                      top: -4,
+                      child: ServioCountBadge(count: count),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.microLabel.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
