@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/state/app_session_controller.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/servio_bottom_sheet.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_text_field.dart';
+
+/// Modal bottom sheet to update customer display name, bio, gender, birthDate & emergency contact (`CUST-27`).
+class EditProfileSheet extends StatefulWidget {
+  const EditProfileSheet({super.key, required this.session});
+
+  final AppSessionController session;
+
+  static Future<void> show(
+    BuildContext context, {
+    required AppSessionController session,
+  }) {
+    return ServioBottomSheet.show<void>(
+      context,
+      title: 'Edit Profil',
+      subtitle: 'Perbarui informasi akun pelanggan Anda',
+      child: EditProfileSheet(session: session),
+    );
+  }
+
+  @override
+  State<EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<EditProfileSheet> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _bioController;
+  late final TextEditingController _birthDateController;
+  late final TextEditingController _emergencyController;
+  String _gender = 'PEREMPUAN';
+  String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = widget.session.currentUser;
+    _nameController = TextEditingController(text: user?.name ?? '');
+    _bioController = TextEditingController(text: user?.bio ?? '');
+    _birthDateController = TextEditingController(
+      text: user?.birthDate ?? '1996-05-14',
+    );
+    _emergencyController = TextEditingController(
+      text: user?.emergencyContact ?? '',
+    );
+    _gender = user?.gender ?? 'PEREMPUAN';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _bioController.dispose();
+    _birthDateController.dispose();
+    _emergencyController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final res = await widget.session.updateProfile(
+      displayName: _nameController.text,
+      bio: _bioController.text,
+      gender: _gender,
+      birthDate: _birthDateController.text,
+      emergencyContact: _emergencyController.text,
+    );
+    if (!mounted) return;
+    if (!res.isSuccess) {
+      setState(() => _nameError = res.message);
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: res.message ?? 'Profil diperbarui.',
+      type: ToastType.success,
+    );
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ServioTextField(
+          key: const Key('edit_profile_name_field'),
+          controller: _nameController,
+          label: 'Nama Tampilan',
+          errorText: _nameError,
+          prefixIcon: PhosphorIconsRegular.user,
+          onChanged: (_) {
+            if (_nameError != null) setState(() => _nameError = null);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          controller: _bioController,
+          label: 'Bio Singkat (Opsional)',
+          hint: 'Contoh: Pelanggan rumah tangga wilayah Kemang',
+          maxLines: 2,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Jenis Kelamin',
+          style: textTheme.caption.copyWith(
+            color: colors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        DropdownButtonFormField<String>(
+          initialValue: _gender,
+          isExpanded: true,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(
+              borderRadius: AppRadius.inputAll,
+              borderSide: BorderSide(color: colors.border),
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'LAKI_LAKI', child: Text('Laki-laki')),
+            DropdownMenuItem(value: 'PEREMPUAN', child: Text('Perempuan')),
+            DropdownMenuItem(value: 'LAINNYA', child: Text('Lainnya')),
+          ],
+          onChanged: (val) {
+            if (val != null) setState(() => _gender = val);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          controller: _birthDateController,
+          label: 'Tanggal Lahir (YYYY-MM-DD)',
+          prefixIcon: PhosphorIconsRegular.calendar,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          controller: _emergencyController,
+          label: 'Kontak Darurat (Opsional)',
+          hint: 'Contoh: 081112223334',
+          prefixIcon: PhosphorIconsRegular.phone,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        ServioButton.primary(
+          label: 'Simpan Perubahan',
+          icon: PhosphorIconsBold.check,
+          onPressed: _save,
+        ),
+      ],
+    );
+  }
+}
