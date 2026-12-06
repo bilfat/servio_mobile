@@ -11,6 +11,7 @@ import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
 import 'package:servio_mobile/shared/widgets/glass_container.dart';
 import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
 
@@ -111,10 +112,26 @@ void main() {
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ThemeSwitcherTile), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      final profileScroll = find
+          .descendant(
+            of: find.byType(WorkerProfileHubScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final switcher = find.byType(ThemeSwitcherTile);
+      await tester.scrollUntilVisible(switcher, 250, scrollable: profileScroll);
+      await tester.ensureVisible(switcher);
       await tester.pumpAndSettle();
+      expect(switcher, findsOneWidget);
+
       final logoutBtn = find.text('Keluar Akun');
+      await tester.scrollUntilVisible(
+        logoutBtn,
+        250,
+        scrollable: profileScroll,
+      );
+      await tester.ensureVisible(logoutBtn);
+      await tester.pumpAndSettle();
       await tester.tap(logoutBtn);
       await tester.pumpAndSettle();
 
@@ -184,15 +201,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Sedang Berlangsung'), findsOneWidget);
-      expect(find.text('Tugas Aktif #SRV-2026-081'), findsOneWidget);
-      expect(find.text('10:00 WIB'), findsOneWidget);
+      expect(find.textContaining('#SRV-2026-204'), findsOneWidget);
+      expect(find.textContaining('10:00 WIB'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
 
       expect(find.text('Akun Terverifikasi'), findsOneWidget);
-      expect(find.text('WRK-001'), findsOneWidget);
+      expect(find.textContaining('WRK-001'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );

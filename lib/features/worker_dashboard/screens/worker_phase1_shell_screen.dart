@@ -1,31 +1,36 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../shared/layouts/worker_shell_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/glass_container.dart';
-import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/worker_top_header.dart';
-import '../widgets/worker_phase1_dashboard_tab.dart';
-import '../widgets/worker_phase1_profile_tab.dart';
+import '../../chat/controllers/chat_controller.dart';
+import '../../chat/screens/chat_inbox_screen.dart';
+import '../../worker_portal/controllers/worker_notification_controller.dart';
+import '../../worker_portal/controllers/worker_portal_controller.dart';
+import '../../worker_portal/screens/worker_dashboard_screen.dart';
+import '../../worker_portal/screens/worker_jobs_screen.dart';
+import '../../worker_portal/screens/worker_profile_hub_screen.dart';
 
-/// Phase 1 4-tab Worker shell preview with [WorkerTopHeader] and [ThemeSwitcherTile].
+/// Complete 4-Tab Worker Portal Shell (`WORK-01`–`WORK-06`).
 class WorkerPhase1ShellScreen extends StatefulWidget {
   const WorkerPhase1ShellScreen({
     super.key,
     required this.session,
     this.themeController,
+    this.workerController,
+    this.notificationController,
+    this.chatController,
     this.initialTabIndex = 0,
   });
 
   final AppSessionController session;
   final ThemeController? themeController;
+  final WorkerPortalController? workerController;
+  final WorkerNotificationController? notificationController;
+  final ChatController? chatController;
   final int initialTabIndex;
 
   @override
@@ -35,11 +40,24 @@ class WorkerPhase1ShellScreen extends StatefulWidget {
 
 class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
   late int _currentIndex;
-  bool _isOnline = true;
   ThemeController? _ownedThemeController;
+  WorkerPortalController? _ownedWorkerController;
+  WorkerNotificationController? _ownedNotifController;
+  ChatController? _ownedChatController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
+
+  WorkerPortalController get _workerController =>
+      widget.workerController ??
+      (_ownedWorkerController ??= WorkerPortalController());
+
+  WorkerNotificationController get _notifController =>
+      widget.notificationController ??
+      (_ownedNotifController ??= WorkerNotificationController());
+
+  ChatController get _chatController =>
+      widget.chatController ?? (_ownedChatController ??= ChatController.forWorker());
 
   @override
   void initState() {
@@ -50,10 +68,16 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
   @override
   void dispose() {
     _ownedThemeController?.dispose();
+    _ownedWorkerController?.dispose();
+    _ownedNotifController?.dispose();
+    _ownedChatController?.dispose();
     super.dispose();
   }
 
   Future<void> _logout() async {
+    _workerController.resetForLogout();
+    _notifController.resetForLogout();
+    _chatController.resetForLogout();
     await widget.session.logout();
     if (!mounted) return;
     Navigator.of(
@@ -64,31 +88,34 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.session,
+      listenable: Listenable.merge([
+        widget.session,
+        _workerController,
+        _notifController,
+        _chatController,
+      ]),
       builder: (context, _) {
         final user = widget.session.currentUser;
+        final isOnline = _workerController.isOnline;
+
         final body = switch (_currentIndex) {
-          0 => WorkerPhase1DashboardTab(
-            isOnline: _isOnline,
+          0 => WorkerDashboardScreen(
+            controller: _workerController,
             onOpenJobsTab: () => setState(() => _currentIndex = 1),
           ),
-          1 => const _WorkerTabPreview(
-            badge: 'Workspace 05B & Garansi Rework',
-            title: 'Daftar Pekerjaan Teknisi',
-            description:
-                '6 tab status (Tugas Masuk, Hari Ini, Terjadwal, Berlangsung, Selesai, Batal) & form eksekusi lapangan siap di Phase 6.',
-            icon: PhosphorIconsFill.wrench,
+          1 => WorkerJobsScreen(
+            controller: _workerController,
+            chatController: _chatController,
           ),
-          2 => const _WorkerTabPreview(
-            badge: 'Inbox Pelanggan & Provider',
-            title: 'Chat Teknisi',
-            description:
-                'Ruang percakapan realtime dengan Pelanggan dan Bengkel Naungan lengkap dengan kartu konteks tugas.',
-            icon: PhosphorIconsFill.chatCircleText,
+          2 => ChatInboxScreen(
+            controller: _chatController,
+            isWorkerMode: true,
+            showBackButton: false,
           ),
-          _ => WorkerPhase1ProfileTab(
+          _ => WorkerProfileHubScreen(
             session: widget.session,
             themeController: _themeController,
+            controller: _workerController,
             onLogout: _logout,
           ),
         };
@@ -97,90 +124,32 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
           currentIndex: _currentIndex,
           onTabTap: (index) => setState(() => _currentIndex = index),
           navItems: WorkerShellScaffold.defaultNavItems(
-            jobsBadgeCount: 3,
-            unreadChatCount: 1,
+            jobsBadgeCount: _workerController.pendingBadgeCount,
+            unreadChatCount: _chatController.totalUnreadCount,
           ),
           topHeader: WorkerTopHeader(
             workerName: user?.name ?? 'Ahmad Teknisi',
             orgName: user?.organizationName ?? 'PT Servio Mandiri Teknik',
             employeeId: user?.employeeId ?? 'WRK-001',
-            isOnline: _isOnline,
-            notifCount: 2,
+            isOnline: isOnline,
+            notifCount: _notifController.unreadCount,
             onToggleOnline: () {
-              setState(() => _isOnline = !_isOnline);
+              _workerController.toggleReadiness();
               FloatingToast.show(
                 context,
-                message: _isOnline
+                message: _workerController.isOnline
                     ? 'Status diubah ke Siap Bertugas.'
                     : 'Status diubah ke Istirahat.',
                 type: ToastType.info,
               );
             },
-            onNotifTap: () => FloatingToast.show(
+            onNotifTap: () => Navigator.of(
               context,
-              message: 'Notifikasi Worker hadir lengkap di Phase 6.',
-              type: ToastType.info,
-            ),
+            ).pushNamed(RouteNames.workerNotifications),
           ),
           body: body,
         );
       },
-    );
-  }
-}
-
-class _WorkerTabPreview extends StatelessWidget {
-  const _WorkerTabPreview({
-    required this.badge,
-    required this.title,
-    required this.description,
-    required this.icon,
-  });
-
-  final String badge;
-  final String title;
-  final String description;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.bottomNavClearance(context),
-      ),
-      children: [
-        GlassContainer(
-          tier: GlassTier.solid,
-          padding: AppSpacing.heroPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StatusBadge(
-                label: badge,
-                icon: icon,
-                tone: StatusBadgeTone.primary,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                title,
-                style: context.servioText.h1.copyWith(color: colors.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                description,
-                style: context.servioText.bodySecondary.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

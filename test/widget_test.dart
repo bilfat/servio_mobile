@@ -59,6 +59,15 @@ import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_s
 import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
 import 'package:servio_mobile/features/spay/screens/spay_wallet_screen.dart';
+import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_dashboard_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_guide_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_jobs_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_materials_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_notifications_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
+import 'package:servio_mobile/features/worker_portal/screens/worker_proof_readings_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
 void main() {
@@ -917,6 +926,166 @@ void main() {
       await tester.tap(find.text('Beranda').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('4.400 Poin'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Phase 6 Role Guard isolates /worker/* routes from Customer & Guest sessions',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final session = AppSessionController();
+      await session.loginDemoRole(ServioRole.customer);
+      addTearDown(() {
+        themeController.dispose();
+        session.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: session,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      final nav = Navigator.of(tester.element(find.byType(CustomerHomeTab)));
+      nav.pushNamed(RouteNames.workerGuide);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      await session.logout();
+      await tester.pumpAndSettle();
+      final guestNav = Navigator.of(tester.element(find.byType(CustomerHomeTab)));
+      guestNav.pushNamed(RouteNames.workerJobDetail('ord-w04'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ServioApp end-to-end Phase 6 Worker journey: Dashboard -> Pekerjaan 6-Tab -> Job Detail -> Materials & Proof -> Chat -> Notif -> Profil & Guide -> Logout',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final session = AppSessionController();
+      await session.loginDemoRole(ServioRole.worker);
+      addTearDown(() {
+        themeController.dispose();
+        session.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: session,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerPhase1ShellScreen), findsOneWidget);
+      expect(find.byType(WorkerDashboardScreen), findsOneWidget);
+
+      final workerNav = Navigator.of(
+        tester.element(find.byType(WorkerPhase1ShellScreen)),
+      );
+
+      // 1. Open Worker Notifications from Top Header Bell
+      await tester.tap(find.byTooltip('Notifikasi'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerNotificationsScreen), findsOneWidget);
+      await tester.tap(find.textContaining('Penugasan Baru #SRV-2026-201'));
+      await tester.pumpAndSettle();
+
+      // 2. Arrives directly on WorkerJobDetailScreen (ord-w01) -> Accept Task
+      expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
+      await tester.tap(find.text('Terima Tugas'));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+      expect(find.text('Mulai Perjalanan (OTW)'), findsOneWidget);
+
+      // 3. Open Materials & Proof sub-pages (Bottom Bar Hidden)
+      workerNav.pushNamed(RouteNames.workerJobMaterials('SRV-2026-001'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerMaterialsScreen), findsOneWidget);
+      workerNav.pop();
+      await tester.pumpAndSettle();
+
+      workerNav.pushNamed(RouteNames.workerJobProof('SRV-2026-001'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerProofReadingsScreen), findsOneWidget);
+      workerNav.pop();
+      await tester.pumpAndSettle();
+
+      // Return to Worker Shell
+      workerNav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+
+      // 4. Tab Pekerjaan (6 tabs + Rework)
+      await tester.tap(find.text('Pekerjaan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerJobsScreen), findsOneWidget);
+      expect(find.textContaining('#CLM-WRK-01'), findsOneWidget);
+
+      // 5. Tab Chat Worker -> open room -> tap Order Context Card -> Job Detail
+      await tester.tap(find.text('Chat'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatInboxScreen), findsOneWidget);
+      await tester.tap(find.text('Ibu Rina Kartika'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatRoomScreen), findsOneWidget);
+      await tester.tap(find.text('Lihat').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
+      workerNav.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+
+      // 6. Tab Profil -> SOP Guide -> Logout
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
+
+      final profileScroll = find
+          .descendant(
+            of: find.byType(WorkerProfileHubScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final guideTile = find.text('Buku Saku Panduan SOP & Batasan Wewenang');
+      await tester.scrollUntilVisible(
+        guideTile,
+        250,
+        scrollable: profileScroll,
+      );
+      await tester.ensureVisible(guideTile);
+      await tester.pumpAndSettle();
+      await tester.tap(guideTile);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerGuideScreen), findsOneWidget);
+      expect(find.text('8 Langkah SOP'), findsOneWidget);
+      workerNav.pop();
+      await tester.pumpAndSettle();
+
+      final logoutBtn = find.text('Keluar Akun');
+      await tester.scrollUntilVisible(
+        logoutBtn,
+        250,
+        scrollable: profileScroll,
+      );
+      await tester.ensureVisible(logoutBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(logoutBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
     },
   );
 }

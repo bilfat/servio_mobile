@@ -67,7 +67,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       widget.onNavigateRoute!(route);
       return;
     }
-    Navigator.of(context).pushNamed(route);
+    var resolved = route;
+    if (widget.isWorkerMode &&
+        route.startsWith('/orders/') &&
+        !route.startsWith('/orders/products/')) {
+      final jobId = route.replaceFirst('/orders/', '');
+      resolved = '/worker/jobs/$jobId';
+    }
+    Navigator.of(context).pushNamed(resolved);
   }
 
   void _sendText() {

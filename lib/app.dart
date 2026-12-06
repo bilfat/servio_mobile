@@ -69,6 +69,13 @@ import 'features/spay/controllers/spay_wallet_controller.dart';
 import 'features/spay/screens/spay_wallet_screen.dart';
 import 'features/splash/screens/splash_screen.dart';
 import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
+import 'features/worker_portal/controllers/worker_notification_controller.dart';
+import 'features/worker_portal/controllers/worker_portal_controller.dart';
+import 'features/worker_portal/screens/worker_guide_screen.dart';
+import 'features/worker_portal/screens/worker_job_detail_screen.dart';
+import 'features/worker_portal/screens/worker_materials_screen.dart';
+import 'features/worker_portal/screens/worker_notifications_screen.dart';
+import 'features/worker_portal/screens/worker_proof_readings_screen.dart';
 
 /// Root application widget wiring [ThemeController], [AppSessionController], and [AppRouter].
 class ServioApp extends StatefulWidget {
@@ -98,6 +105,9 @@ class _ServioAppState extends State<ServioApp> {
   late final ChatController _chatController;
   late final AfterSalesController _afterSalesController;
   late final AccountHubController _accountHubController;
+  late final WorkerPortalController _workerPortalController;
+  late final WorkerNotificationController _workerNotifController;
+  late final ChatController _workerChatController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -123,6 +133,9 @@ class _ServioAppState extends State<ServioApp> {
       spayWalletController: _spayWalletController,
     );
     _accountHubController = AccountHubController();
+    _workerPortalController = WorkerPortalController();
+    _workerNotifController = WorkerNotificationController();
+    _workerChatController = ChatController.forWorker();
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -149,10 +162,7 @@ class _ServioAppState extends State<ServioApp> {
               (args.extra is String ? args.extra as String : null),
         ),
         customerHome: (_, _) => _buildCustomerShell(tabIndex: 0),
-        workerDashboard: (_, _) => WorkerPhase1ShellScreen(
-          session: _sessionController,
-          themeController: _themeController,
-        ),
+        workerDashboard: (_, _) => _buildWorkerShell(tabIndex: 0),
         extraBuilders: {
           RouteNames.smartDiscovery: (_, args) => _buildCustomerShell(
             tabIndex: 1,
@@ -163,20 +173,12 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.customerOrders: (_, _) => _buildCustomerShell(tabIndex: 2),
           RouteNames.notifications: (_, _) => _buildCustomerShell(tabIndex: 3),
           RouteNames.customerAccount: (_, _) => _buildCustomerShell(tabIndex: 4),
-          RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            initialTabIndex: 1,
-          ),
-          RouteNames.workerChat: (_, _) => WorkerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            initialTabIndex: 2,
-          ),
-          RouteNames.workerProfile: (_, _) => WorkerPhase1ShellScreen(
-            session: _sessionController,
-            themeController: _themeController,
-            initialTabIndex: 3,
+          RouteNames.workerJobs: (_, _) => _buildWorkerShell(tabIndex: 1),
+          RouteNames.workerChat: (_, _) => _buildWorkerShell(tabIndex: 2),
+          RouteNames.workerProfile: (_, _) => _buildWorkerShell(tabIndex: 3),
+          RouteNames.workerGuide: (_, _) => const WorkerGuideScreen(),
+          RouteNames.workerNotifications: (_, _) => WorkerNotificationsScreen(
+            controller: _workerNotifController,
           ),
           RouteNames.categories: (_, args) => CategoriesScreen(
             initialDomainId: args.queryParameters['domain'],
@@ -273,6 +275,28 @@ class _ServioAppState extends State<ServioApp> {
           ),
         },
         patternBuilders: [
+          ServioPatternRoute(
+            pattern: '/worker/jobs/:jobId/materials',
+            builder: (_, args) => WorkerMaterialsScreen(
+              jobId: args.pathParameters['jobId'] ?? '',
+              controller: _workerPortalController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/worker/jobs/:jobId/proof',
+            builder: (_, args) => WorkerProofReadingsScreen(
+              jobId: args.pathParameters['jobId'] ?? '',
+              controller: _workerPortalController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/worker/jobs/:jobId',
+            builder: (_, args) => WorkerJobDetailScreen(
+              jobId: args.pathParameters['jobId'] ?? '',
+              controller: _workerPortalController,
+              chatController: _workerChatController,
+            ),
+          ),
           ServioPatternRoute(
             pattern: '/chat/:id',
             builder: (_, args) => ChatRoomScreen(
@@ -511,6 +535,17 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
+  WorkerPhase1ShellScreen _buildWorkerShell({required int tabIndex}) {
+    return WorkerPhase1ShellScreen(
+      session: _sessionController,
+      themeController: _themeController,
+      workerController: _workerPortalController,
+      notificationController: _workerNotifController,
+      chatController: _workerChatController,
+      initialTabIndex: tabIndex,
+    );
+  }
+
   @override
   void dispose() {
     _locationController.dispose();
@@ -523,6 +558,9 @@ class _ServioAppState extends State<ServioApp> {
     _chatController.dispose();
     _afterSalesController.dispose();
     _accountHubController.dispose();
+    _workerPortalController.dispose();
+    _workerNotifController.dispose();
+    _workerChatController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }
