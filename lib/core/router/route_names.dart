@@ -29,6 +29,7 @@ class RouteNames {
   static const String cart = '/cart';
   static const String checkoutProducts = '/checkout/products';
   static const String chat = '/chat';
+  static const String bookings = '/bookings';
   static const String bookingsNew = '/bookings/new';
   static const String spay = '/spay';
   static const String loyalty = '/loyalty';
@@ -58,6 +59,53 @@ class RouteNames {
 
   /// Dynamic storefront route path for a product merchant.
   static String merchantStorefront(String id) => '/merchants/$id';
+
+  /// Dynamic detail route path for a booking record (redirects/opens order detail).
+  static String bookingDetail(String id) => '/bookings/$id';
+
+  /// Dynamic detail route path for a 05B service order.
+  static String orderDetail(String id) => '$customerOrders/$id';
+
+  /// Dynamic live technician tracking route path for [orderId].
+  static String trackingService(String orderId) => '/tracking/service/$orderId';
+
+  /// Dynamic quotation review route path for [id].
+  static String quotationDetail(String id) => '/quotations/$id';
+
+  /// Dynamic proof review route path for [orderId].
+  static String proofReview(String orderId) => '/proof/$orderId';
+
+  /// Dynamic completion & escrow release route path for [orderId].
+  static String serviceCompletion(String orderId) => '/completion/$orderId';
+
+  /// Dynamic service payment gateway route path for [paymentId].
+  static String servicePayment(String paymentId) => '/payments/$paymentId';
+
+  /// Builds a booking wizard route pre-populated with optional service/provider/rebook params.
+  static String bookingsNewWith({
+    String? serviceId,
+    String? providerId,
+    String? cityCode,
+    String? rebookOrderId,
+  }) {
+    final params = <String, String>{};
+    if (serviceId != null && serviceId.trim().isNotEmpty) {
+      params['serviceId'] = serviceId.trim();
+    }
+    if (providerId != null && providerId.trim().isNotEmpty) {
+      params['providerId'] = providerId.trim();
+    }
+    if (cityCode != null && cityCode.trim().isNotEmpty) {
+      params['cityCode'] = cityCode.trim();
+    }
+    if (rebookOrderId != null && rebookOrderId.trim().isNotEmpty) {
+      params['rebookOrderId'] = rebookOrderId.trim();
+    }
+    if (params.isEmpty) {
+      return bookingsNew;
+    }
+    return Uri(path: bookingsNew, queryParameters: params).toString();
+  }
 
   /// Builds a unified search route with optional query and domain category params.
   static String searchWith({String? query, String? category}) {

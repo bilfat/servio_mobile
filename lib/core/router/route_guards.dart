@@ -45,6 +45,7 @@ class RouteGuards {
     RouteNames.notifications,
     RouteNames.checkoutProducts,
     RouteNames.chat,
+    RouteNames.bookings,
     RouteNames.bookingsNew,
     RouteNames.spay,
     RouteNames.loyalty,
@@ -110,9 +111,14 @@ class RouteGuards {
   static bool isCustomerProtectedRoute(String routePath) {
     final path = RouteNames.extractPath(routePath);
     return _customerProtectedRoutes.contains(path) ||
+        path.startsWith('/bookings/') ||
         path.startsWith('/orders/') ||
         path.startsWith('/warranties/') ||
         path.startsWith('/tracking/') ||
+        path.startsWith('/quotations/') ||
+        path.startsWith('/proof/') ||
+        path.startsWith('/completion/') ||
+        path.startsWith('/payments/') ||
         path.startsWith('/complaints/') ||
         path.startsWith('/returns/');
   }

@@ -191,6 +191,93 @@ void main() {
         isNull,
       );
     });
+
+    test('protects Phase 3 booking, order, tracking, quotation, proof, completion & payment routes from guest', () {
+      expect(RouteNames.bookings, '/bookings');
+      expect(RouteNames.bookingDetail('ord-1'), '/bookings/ord-1');
+      expect(RouteNames.orderDetail('ord-1'), '/orders/ord-1');
+      expect(RouteNames.trackingService('ord-1'), '/tracking/service/ord-1');
+      expect(RouteNames.quotationDetail('qt-1'), '/quotations/qt-1');
+      expect(RouteNames.proofReview('ord-1'), '/proof/ord-1');
+      expect(RouteNames.serviceCompletion('ord-1'), '/completion/ord-1');
+      expect(RouteNames.servicePayment('pay-1'), '/payments/pay-1');
+
+      expect(
+        RouteNames.bookingsNewWith(
+          serviceId: 'srv-cuci-ac',
+          providerId: 'prv-sejuk-jaya',
+          cityCode: 'JKT-SELATAN',
+          rebookOrderId: 'ord-100',
+        ),
+        '/bookings/new?serviceId=srv-cuci-ac&providerId=prv-sejuk-jaya&cityCode=JKT-SELATAN&rebookOrderId=ord-100',
+      );
+      expect(RouteNames.bookingsNewWith(), RouteNames.bookingsNew);
+
+      expect(RouteNames.showsBottomBar(RouteNames.customerOrders), isTrue);
+      expect(RouteNames.showsBottomBar(RouteNames.bookings), isFalse);
+      expect(
+        RouteNames.showsBottomBar(RouteNames.bookingDetail('ord-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.orderDetail('ord-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.trackingService('ord-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.quotationDetail('qt-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.proofReview('ord-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.serviceCompletion('ord-1')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.servicePayment('pay-1')),
+        isFalse,
+      );
+
+      final protectedTargets = [
+        RouteNames.bookings,
+        RouteNames.bookingDetail('ord-1'),
+        RouteNames.orderDetail('ord-1'),
+        RouteNames.trackingService('ord-1'),
+        RouteNames.quotationDetail('qt-1'),
+        RouteNames.proofReview('ord-1'),
+        RouteNames.serviceCompletion('ord-1'),
+        RouteNames.servicePayment('pay-1'),
+      ];
+      for (final target in protectedTargets) {
+        expect(
+          RouteGuards.isCustomerProtectedRoute(target),
+          isTrue,
+          reason: '$target should be protected for customer',
+        );
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: target,
+            role: ServioRole.guest,
+          ),
+          RouteNames.login,
+          reason: 'Guest accessing $target should redirect to login',
+        );
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: target,
+            role: ServioRole.customer,
+          ),
+          isNull,
+          reason: 'Customer should access $target',
+        );
+      }
+    });
   });
 
   group('AppRouter', () {

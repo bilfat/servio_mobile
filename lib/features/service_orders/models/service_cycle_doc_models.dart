@@ -1,0 +1,171 @@
+import 'service_order_enums.dart';
+
+/// Single quality-test row in [ServiceOrderProof] (`CUST-15`).
+class ProofTestedParameter {
+  const ProofTestedParameter({
+    required this.parameter,
+    required this.value,
+    required this.standard,
+    this.passed = true,
+  });
+
+  final String parameter;
+  final String value;
+  final String standard;
+  final bool passed;
+}
+
+/// Technician before-after completion proof & SOP verification record.
+class ServiceOrderProof {
+  const ServiceOrderProof({
+    required this.summary,
+    required this.testedParameters,
+    required this.beforeLabels,
+    required this.afterLabels,
+    required this.sopChecked,
+    required this.status,
+    this.revisionNotes,
+  });
+
+  final String summary;
+  final List<ProofTestedParameter> testedParameters;
+  final List<String> beforeLabels;
+  final List<String> afterLabels;
+  final List<String> sopChecked;
+  final ProofReviewStatus status;
+  final String? revisionNotes;
+
+  ServiceOrderProof copyWith({
+    String? summary,
+    List<ProofTestedParameter>? testedParameters,
+    List<String>? beforeLabels,
+    List<String>? afterLabels,
+    List<String>? sopChecked,
+    ProofReviewStatus? status,
+    String? revisionNotes,
+    bool clearRevisionNotes = false,
+  }) {
+    return ServiceOrderProof(
+      summary: summary ?? this.summary,
+      testedParameters: testedParameters ?? this.testedParameters,
+      beforeLabels: beforeLabels ?? this.beforeLabels,
+      afterLabels: afterLabels ?? this.afterLabels,
+      sopChecked: sopChecked ?? this.sopChecked,
+      status: status ?? this.status,
+      revisionNotes: clearRevisionNotes
+          ? null
+          : (revisionNotes ?? this.revisionNotes),
+    );
+  }
+}
+
+/// Line item inside a [QuotationModel] (`CUST-15`).
+class QuotationLineItem {
+  const QuotationLineItem({
+    required this.label,
+    required this.category,
+    required this.quantity,
+    required this.unitPrice,
+  });
+
+  final String label;
+  final String category;
+  final int quantity;
+  final int unitPrice;
+
+  int get total => quantity * unitPrice;
+}
+
+/// Customer quotation review model (`CUST-15`).
+class QuotationModel {
+  const QuotationModel({
+    required this.id,
+    required this.orderId,
+    required this.orderNumber,
+    required this.serviceTitle,
+    required this.providerName,
+    required this.surveySummary,
+    required this.laborCost,
+    required this.materialCost,
+    required this.surveyFee,
+    required this.surveyFeeDeduction,
+    required this.status,
+    required this.validUntil,
+    required this.items,
+    this.negoNote,
+  });
+
+  final String id;
+  final String orderId;
+  final String orderNumber;
+  final String serviceTitle;
+  final String providerName;
+  final String surveySummary;
+  final int laborCost;
+  final int materialCost;
+  final int surveyFee;
+  final int surveyFeeDeduction;
+  final QuotationStatus status;
+  final DateTime validUntil;
+  final List<QuotationLineItem> items;
+  final String? negoNote;
+
+  int get grossAmount => laborCost + materialCost;
+
+  int get finalPayableAmount {
+    final val = grossAmount - surveyFeeDeduction;
+    return val < 0 ? 0 : val;
+  }
+
+  QuotationModel copyWith({QuotationStatus? status, String? negoNote}) {
+    return QuotationModel(
+      id: id,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      serviceTitle: serviceTitle,
+      providerName: providerName,
+      surveySummary: surveySummary,
+      laborCost: laborCost,
+      materialCost: materialCost,
+      surveyFee: surveyFee,
+      surveyFeeDeduction: surveyFeeDeduction,
+      status: status ?? this.status,
+      validUntil: validUntil,
+      items: items,
+      negoNote: negoNote ?? this.negoNote,
+    );
+  }
+}
+
+/// Customer work-proof review wrapper (`CUST-15`).
+class ProofReviewModel {
+  const ProofReviewModel({
+    required this.id,
+    required this.orderId,
+    required this.orderNumber,
+    required this.serviceTitle,
+    required this.workerName,
+    required this.providerName,
+    required this.proof,
+  });
+
+  final String id;
+  final String orderId;
+  final String orderNumber;
+  final String serviceTitle;
+  final String workerName;
+  final String providerName;
+  final ServiceOrderProof proof;
+
+  ProofReviewModel copyWith({ServiceOrderProof? proof}) {
+    return ProofReviewModel(
+      id: id,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      serviceTitle: serviceTitle,
+      workerName: workerName,
+      providerName: providerName,
+      proof: proof ?? this.proof,
+    );
+  }
+}
