@@ -107,6 +107,17 @@ void main() {
           .map((p) => p.status)
           .toSet();
       expect(productStatuses, ProductOrderStatus.values.toSet());
+
+      final ord109 = orders.firstWhere((o) => o.id == 'ord-109');
+      final prf109 = MockServiceCycleDocs.proofReviews.firstWhere(
+        (p) => p.id == 'prf-109',
+      );
+      expect(
+        ord109.proof!.testedParameters.map((e) => e.parameter).toList(),
+        prf109.proof.testedParameters.map((e) => e.parameter).toList(),
+      );
+      expect(ord109.proof!.sopChecked, prf109.proof.sopChecked);
+      expect(ord109.proof!.summary, prf109.proof.summary);
     });
   });
 
@@ -334,6 +345,286 @@ void main() {
         controller.findOrderById('ord-104')?.trackingStatus,
         TrackingStatus.departed,
       );
+    });
+
+    test('blocked transitions return null without mutating terminal or ineligible orders', () {
+      final completed = controller.findOrderById('ord-102')!;
+      final cancelled = controller.findOrderById('ord-103')!;
+      final waitingConsent = controller.findOrderById('ord-108')!;
+      final otw = controller.findOrderById('ord-104')!;
+      final pendingSurvey = controller.findOrderById('ord-105')!;
+
+      expect(
+        controller.payOrder(completed.id, method: ServicePaymentMethod.qris),
+        isNull,
+      );
+      expect(
+        controller.payOrder(cancelled.id, method: ServicePaymentMethod.qris),
+        isNull,
+      );
+      expect(
+        controller.payOrder(
+          waitingConsent.id,
+          method: ServicePaymentMethod.qris,
+        ),
+        isNull,
+      );
+      expect(
+        controller.payOrder(otw.id, method: ServicePaymentMethod.qris),
+        isNull,
+      );
+      expect(
+        controller.findOrderById(completed.id)?.subStatus,
+        ServiceOrderSubStatus.completedNormal,
+      );
+      expect(
+        controller.findOrderById(cancelled.id)?.subStatus,
+        ServiceOrderSubStatus.cancelledSparepartUnavailable,
+      );
+
+      expect(controller.approveDiagnosis(completed.id), isNull);
+      expect(controller.approveDiagnosis(cancelled.id), isNull);
+      expect(controller.approveDiagnosis(pendingSurvey.id), isNull);
+      expect(controller.approveDiagnosis(otw.id), isNull);
+
+      expect(
+        controller.rejectDiagnosis(completed.id, rejectReason: 'Tidak jadi'),
+        isNull,
+      );
+      expect(
+        controller.rejectDiagnosis(otw.id, rejectReason: 'Tidak jadi'),
+        isNull,
+      );
+
+      expect(controller.confirmCompletion(completed.id), isNull);
+      expect(controller.confirmCompletion(cancelled.id), isNull);
+      expect(controller.confirmCompletion(pendingSurvey.id), isNull);
+      expect(controller.confirmCompletion(otw.id), isNull);
+      expect(controller.confirmCompletion(waitingConsent.id), isNull);
+
+      expect(
+        controller.cancelOrder(completed.id, reason: 'Ubah pikiran'),
+        isNull,
+      );
+      expect(
+        controller.cancelOrder(cancelled.id, reason: 'Ubah pikiran'),
+        isNull,
+      );
+
+      expect(controller.advanceTrackingStage(completed.id), isNull);
+      expect(controller.advanceTrackingStage(cancelled.id), isNull);
+      expect(controller.advanceTrackingStage(pendingSurvey.id), isNull);
+      expect(controller.advanceTrackingStage(waitingConsent.id), isNull);
+      expect(controller.advanceTrackingStage('ord-109'), isNull);
+
+      final scheduledAccepted = controller.findOrderById('ord-107')!;
+      final departed = controller.advanceTrackingStage(scheduledAccepted.id);
+      expect(departed?.mainStatus, ServiceOrderMainStatus.inProgress);
+      expect(departed?.subStatus, ServiceOrderSubStatus.workerOtw);
+      expect(departed?.trackingStatus, TrackingStatus.departed);
+    });
+
+    test('payOrder clears paymentDeadline and keeps timeline/attachmentNames unmodifiable', () {
+      final pendingSurvey = controller.findOrderById('ord-105')!;
+      expect(pendingSurvey.paymentDeadline, isNotNull);
+
+      final paid = controller.payOrder(
+        pendingSurvey.id,
+        method: ServicePaymentMethod.gopay,
+      )!;
+      expect(paid.paymentDeadline, isNull);
+      expect(() => paid.timeline.clear(), throwsUnsupportedError);
+      expect(() => paid.attachmentNames.add('x.jpg'), throwsUnsupportedError);
+
+      final ord104 = controller.findOrderById('ord-104')!;
+      expect(() => ord104.attachmentNames.add('y.jpg'), throwsUnsupportedError);
+    });
+
+    test('Quotation <-> ServiceOrder bidirectional sync works across accept, negotiate, approve, reject, and spareparts', () {
+      // 1. negotiateQuotation logs timeline event on linked order
+      final negotiated = controller.negotiateQuotation(
+        'qt-108',
+        negoNote: 'Apakah biaya jasa bisa 160rb?',
+      );
+      expect(negotiated?.status, QuotationStatus.negotiating);
+      final orderAfterNego = controller.findOrderById('ord-108')!;
+      expect(
+        orderAfterNego.timeline.first.description,
+        contains('Apakah biaya jasa bisa 160rb?'),
+      );
+
+      // 2. updateSparepartSources updates linked quotation subtotal & total
+      final originalParts = orderAfterNego.diagnosis!.spareparts;
+      final ownParts = originalParts
+          .map((p) => p.copyWith(source: SparepartSource.customerOwn))
+          .toList();
+      final updatedOrder = controller.updateSparepartSources(
+        'ord-108',
+        ownParts,
+      )!;
+      final syncedQt = controller.findQuotationById('qt-108')!;
+      expect(syncedQt.materialCost, 0);
+      expect(syncedQt.laborCost, updatedOrder.diagnosis!.workSubtotal);
+      expect(syncedQt.grossAmount, updatedOrder.diagnosis!.workSubtotal);
+      expect(
+        syncedQt.finalPayableAmount,
+        updatedOrder.diagnosis!.workSubtotal - syncedQt.surveyFeeDeduction,
+      );
+
+      // 3. acceptQuotation transitions linked order via applyDiagnosisApproval
+      final acceptedQt = controller.acceptQuotation('qt-108');
+      expect(acceptedQt?.status, QuotationStatus.accepted);
+      final orderAfterAccept = controller.findOrderById('ord-108')!;
+      expect(orderAfterAccept.mainStatus, ServiceOrderMainStatus.pendingPayment);
+      expect(orderAfterAccept.subStatus, ServiceOrderSubStatus.executionPending);
+
+      // 4. approveDiagnosis on a fresh controller marks linked quotation accepted
+      final c2 = ServiceOrderController();
+      c2.approveDiagnosis('ord-108');
+      expect(c2.findQuotationById('qt-108')?.status, QuotationStatus.accepted);
+
+      // 5. rejectDiagnosis on a fresh controller marks linked quotation rejected
+      final c3 = ServiceOrderController();
+      c3.rejectDiagnosis('ord-108', rejectReason: 'Terlalu mahal');
+      expect(c3.findQuotationById('qt-108')?.status, QuotationStatus.rejected);
+    });
+
+    test('cancelOrder validates reason and maps sub-statuses properly', () {
+      expect(
+        () => controller.cancelOrder('ord-105', reason: '   '),
+        throwsArgumentError,
+      );
+
+      final cancelledUnpaid = controller.cancelOrder(
+        'ord-105',
+        reason: 'Salah pilih tanggal kunjungan',
+      );
+      expect(cancelledUnpaid?.mainStatus, ServiceOrderMainStatus.cancelled);
+      expect(
+        cancelledUnpaid?.subStatus,
+        ServiceOrderSubStatus.cancelledDiagnosisUnpaid,
+      );
+
+      final cancelledBeforeOtw = controller.cancelOrder(
+        'ord-107',
+        reason: 'Jadwal bentrok',
+      );
+      expect(cancelledBeforeOtw?.mainStatus, ServiceOrderMainStatus.cancelled);
+      expect(
+        cancelledBeforeOtw?.subStatus,
+        ServiceOrderSubStatus.cancelledBeforeOtw,
+      );
+    });
+
+    test('unknown ID guards return null or throw StateError cleanly', () {
+      expect(
+        controller.payOrder('ord-999', method: ServicePaymentMethod.qris),
+        isNull,
+      );
+      expect(controller.approveDiagnosis('ord-999'), isNull);
+      expect(
+        controller.rejectDiagnosis('ord-999', rejectReason: 'Alasan'),
+        isNull,
+      );
+      expect(controller.updateSparepartSources('ord-999', const []), isNull);
+      expect(controller.confirmCompletion('ord-999'), isNull);
+      expect(controller.cancelOrder('ord-999', reason: 'Alasan'), isNull);
+      expect(controller.acceptQuotation('qt-999'), isNull);
+      expect(
+        controller.negotiateQuotation('qt-999', negoNote: 'Nego'),
+        isNull,
+      );
+      expect(controller.approveProof('ord-999'), isNull);
+      expect(
+        controller.requestProofRevision('ord-999', revisionNotes: 'Revisi'),
+        isNull,
+      );
+      expect(
+        controller.submitOrderReview('ord-999', rating: 5, review: 'Ok'),
+        isNull,
+      );
+      expect(controller.advanceTrackingStage('ord-999'), isNull);
+      expect(
+        () => controller.createFollowUpBooking(
+          fromOrderId: 'ord-999',
+          dateLabel: 'Besok',
+          timeSlot: '10:00 WIB',
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('negative pricing & rating values clamp safely to bounds', () {
+      const overDiscountOrder = ServiceOrderModel(
+        id: 'ord-clamp',
+        orderNumber: '#SRV-2026-CLAMP',
+        mainStatus: ServiceOrderMainStatus.pendingPayment,
+        subStatus: ServiceOrderSubStatus.executionPending,
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis Uji',
+        providerId: 'prv-1',
+        providerName: 'Mitra Uji',
+        brand: 'Merk Uji',
+        issueDetails: 'Detail uji',
+        addressStreet: 'Jl. Uji',
+        cityCode: 'JKT',
+        cityLabel: 'Jakarta',
+        scheduleMode: 'NANTI',
+        scheduledDateLabel: 'Besok',
+        scheduledTimeLabel: '09:00',
+        surveyFee: 50000,
+        isSurveyPaid: true,
+        discountAmount: 900000,
+        diagnosis: ServiceOrderDiagnosis(
+          version: 1,
+          findings: 'Temuan',
+          rootCause: 'Penyebab',
+          recommendedActions: ['Aksi'],
+          damagePhotoLabels: [],
+          workItems: [
+            ServiceOrderWorkItem(
+              id: 'w-1',
+              title: 'Jasa',
+              description: 'Desc',
+              price: 100000,
+            ),
+          ],
+          spareparts: [],
+        ),
+      );
+      expect(overDiscountOrder.remainingExecutionPayable, 0);
+      expect(overDiscountOrder.grandTotal, 0);
+
+      final overDeductedQuotation = QuotationModel(
+        id: 'qt-clamp',
+        orderId: 'ord-clamp',
+        orderNumber: '#SRV-2026-CLAMP',
+        serviceTitle: 'Servis Uji',
+        providerName: 'Mitra Uji',
+        surveySummary: 'Ringkasan',
+        laborCost: 40000,
+        materialCost: 0,
+        surveyFee: 50000,
+        surveyFeeDeduction: 50000,
+        status: QuotationStatus.pendingCustomer,
+        validUntil: DateTime.now().add(const Duration(hours: 1)),
+        items: const [],
+      );
+      expect(overDeductedQuotation.finalPayableAmount, 0);
+
+      final lowRating = controller.submitOrderReview(
+        'ord-102',
+        rating: -3,
+        review: 'Uji batas bawah',
+      );
+      expect(lowRating?.customerRating, 1);
+
+      final highRating = controller.submitOrderReview(
+        'ord-102',
+        rating: 99,
+        review: 'Uji batas atas',
+      );
+      expect(highRating?.customerRating, 5);
     });
   });
 }

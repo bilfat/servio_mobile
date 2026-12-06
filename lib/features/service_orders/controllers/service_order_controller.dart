@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/data/mock/mock_service_cycle_docs.dart';
 import 'package:servio_mobile/data/mock/mock_service_orders.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_booking_factory.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_doc_helpers.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
@@ -98,7 +100,7 @@ class ServiceOrderController extends ChangeNotifier {
     ServicePaymentMethod? paymentMethod,
     bool markSurveyPaid = false,
   }) {
-    final created = ServiceOrderTransitions.buildNewBooking(
+    final created = ServiceOrderBookingFactory.buildNewBooking(
       sequence: _nextSequence++,
       serviceId: serviceId,
       serviceTitle: serviceTitle,
@@ -134,30 +136,61 @@ class ServiceOrderController extends ChangeNotifier {
   );
 
   /// Approves the technician's diagnosis proposal and transitions to payment or ready-to-execute.
-  ServiceOrderModel? approveDiagnosis(String orderId) =>
-      _mutateOrder(orderId, ServiceOrderTransitions.applyDiagnosisApproval);
+  ServiceOrderModel? approveDiagnosis(String orderId) {
+    final updated = _mutateOrder(
+      orderId,
+      ServiceOrderTransitions.applyDiagnosisApproval,
+      notify: false,
+    );
+    if (updated == null) return null;
+    ServiceOrderDocHelpers.syncQuotationStatus(
+      _quotations,
+      updated.id,
+      QuotationStatus.accepted,
+    );
+    notifyListeners();
+    return updated;
+  }
 
   /// Rejects the diagnosis proposal with a mandatory non-empty [rejectReason].
   ServiceOrderModel? rejectDiagnosis(
     String orderId, {
     required String rejectReason,
-  }) => _mutateOrder(
-    orderId,
-    (current) => ServiceOrderTransitions.applyDiagnosisRejection(
-      current,
-      rejectReason: rejectReason,
-    ),
-  );
+  }) {
+    final updated = _mutateOrder(
+      orderId,
+      (current) => ServiceOrderTransitions.applyDiagnosisRejection(
+        current,
+        rejectReason: rejectReason,
+      ),
+      notify: false,
+    );
+    if (updated == null) return null;
+    ServiceOrderDocHelpers.syncQuotationStatus(
+      _quotations,
+      updated.id,
+      QuotationStatus.rejected,
+    );
+    notifyListeners();
+    return updated;
+  }
 
   /// Updates sparepart sources, increments diagnosis version, and recalculates line totals (`Rp 0` for `customerOwn`).
   ServiceOrderModel? updateSparepartSources(
     String orderId,
     List<ServiceOrderSparepartItem> updatedParts,
-  ) => _mutateOrder(
-    orderId,
-    (current) =>
-        ServiceOrderTransitions.applySparepartSources(current, updatedParts),
-  );
+  ) {
+    final updated = _mutateOrder(
+      orderId,
+      (current) =>
+          ServiceOrderTransitions.applySparepartSources(current, updatedParts),
+      notify: false,
+    );
+    if (updated == null) return null;
+    ServiceOrderDocHelpers.syncQuotationTotals(_quotations, updated);
+    notifyListeners();
+    return updated;
+  }
 
   /// Confirms service completion and releases Escrow funds to the provider.
   ServiceOrderModel? confirmCompletion(String orderId) =>
@@ -181,7 +214,7 @@ class ServiceOrderController extends ChangeNotifier {
     if (source == null) {
       throw StateError('Order asal $fromOrderId tidak ditemukan.');
     }
-    final followUp = ServiceOrderTransitions.buildFollowUpBooking(
+    final followUp = ServiceOrderBookingFactory.buildFollowUpBooking(
       sequence: _nextSequence++,
       source: source,
       dateLabel: dateLabel,
@@ -192,67 +225,43 @@ class ServiceOrderController extends ChangeNotifier {
     return followUp;
   }
 
-  /// Accepts a customer quotation (`CUST-15`).
+  /// Accepts a customer quotation (`CUST-15`) and transitions the linked order if eligible.
   QuotationModel? acceptQuotation(String quotationId) {
-    final index = _quotations.indexWhere((q) => q.id == quotationId);
-    if (index < 0) return null;
-    final updated = _quotations[index].copyWith(
-      status: QuotationStatus.accepted,
+    final updated = ServiceOrderDocHelpers.acceptQuotation(
+      quotations: _quotations,
+      orders: _orders,
+      indexOfOrder: _indexOfOrder,
+      quotationId: quotationId,
     );
-    _quotations[index] = updated;
-    notifyListeners();
+    if (updated != null) notifyListeners();
     return updated;
   }
 
-  /// Submits a negotiation note on a quotation (`CUST-15`).
+  /// Submits a negotiation note on a quotation (`CUST-15`) and logs a timeline event on the linked order.
   QuotationModel? negotiateQuotation(
     String quotationId, {
     required String negoNote,
   }) {
-    final trimmed = negoNote.trim();
-    if (trimmed.isEmpty) {
-      throw ArgumentError.value(
-        negoNote,
-        'negoNote',
-        'Catatan negosiasi wajib diisi.',
-      );
-    }
-    final index = _quotations.indexWhere((q) => q.id == quotationId);
-    if (index < 0) return null;
-    final updated = _quotations[index].copyWith(
-      status: QuotationStatus.negotiating,
-      negoNote: trimmed,
+    final updated = ServiceOrderDocHelpers.negotiateQuotation(
+      quotations: _quotations,
+      orders: _orders,
+      indexOfOrder: _indexOfOrder,
+      quotationId: quotationId,
+      negoNote: negoNote,
     );
-    _quotations[index] = updated;
-    notifyListeners();
+    if (updated != null) notifyListeners();
     return updated;
   }
 
   /// Approves technician Before-After work proof (`CUST-15`).
   ProofReviewModel? approveProof(String orderId) {
-    final index = _proofReviews.indexWhere(
-      (p) => p.orderId == orderId || p.id == orderId,
+    final updated = ServiceOrderDocHelpers.approveProof(
+      proofReviews: _proofReviews,
+      orders: _orders,
+      indexOfOrder: _indexOfOrder,
+      orderId: orderId,
     );
-    if (index < 0) return null;
-    final updatedProof = _proofReviews[index].proof.copyWith(
-      status: ProofReviewStatus.verified,
-      clearRevisionNotes: true,
-    );
-    final updated = _proofReviews[index].copyWith(proof: updatedProof);
-    _proofReviews[index] = updated;
-
-    final orderIndex = _indexOfOrder(updated.orderId);
-    if (orderIndex >= 0) {
-      final order = _orders[orderIndex];
-      _orders[orderIndex] = order.copyWith(
-        proof: updatedProof,
-        subStatus: order.subStatus == ServiceOrderSubStatus.workFinished ||
-                order.subStatus == ServiceOrderSubStatus.visitClosed
-            ? ServiceOrderSubStatus.awaitingCustomerConfirmation
-            : order.subStatus,
-      );
-    }
-    notifyListeners();
+    if (updated != null) notifyListeners();
     return updated;
   }
 
@@ -261,30 +270,14 @@ class ServiceOrderController extends ChangeNotifier {
     String orderId, {
     required String revisionNotes,
   }) {
-    final trimmed = revisionNotes.trim();
-    if (trimmed.isEmpty) {
-      throw ArgumentError.value(
-        revisionNotes,
-        'revisionNotes',
-        'Catatan revisi bukti pekerjaan wajib diisi.',
-      );
-    }
-    final index = _proofReviews.indexWhere(
-      (p) => p.orderId == orderId || p.id == orderId,
+    final updated = ServiceOrderDocHelpers.requestProofRevision(
+      proofReviews: _proofReviews,
+      orders: _orders,
+      indexOfOrder: _indexOfOrder,
+      orderId: orderId,
+      revisionNotes: revisionNotes,
     );
-    if (index < 0) return null;
-    final updatedProof = _proofReviews[index].proof.copyWith(
-      status: ProofReviewStatus.revisionRequested,
-      revisionNotes: trimmed,
-    );
-    final updated = _proofReviews[index].copyWith(proof: updatedProof);
-    _proofReviews[index] = updated;
-
-    final orderIndex = _indexOfOrder(updated.orderId);
-    if (orderIndex >= 0) {
-      _orders[orderIndex] = _orders[orderIndex].copyWith(proof: updatedProof);
-    }
-    notifyListeners();
+    if (updated != null) notifyListeners();
     return updated;
   }
 
@@ -294,22 +287,22 @@ class ServiceOrderController extends ChangeNotifier {
     required int rating,
     required String review,
   }) => _mutateOrder(orderId, (current) {
+    if (current.mainStatus != ServiceOrderMainStatus.completed) {
+      return null;
+    }
     final clampedRating = rating.clamp(1, 5);
     return current.copyWith(
       customerRating: clampedRating,
       customerReview: review.trim(),
-      timeline: [
-        ServiceOrderTransitions.event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Ulasan Pelanggan Dikirim ($clampedRating★)',
-          description: review.trim().isEmpty
-              ? 'Pelanggan memberikan rating $clampedRating bintang.'
-              : review.trim(),
-          actor: 'Customer',
-          subStatus: current.subStatus,
-        ),
-        ...current.timeline,
-      ],
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Ulasan Pelanggan Dikirim ($clampedRating★)',
+        description: review.trim().isEmpty
+            ? 'Pelanggan memberikan rating $clampedRating bintang.'
+            : review.trim(),
+        actor: 'Customer',
+        subStatus: current.subStatus,
+      ),
     );
   });
 
@@ -344,13 +337,15 @@ class ServiceOrderController extends ChangeNotifier {
 
   ServiceOrderModel? _mutateOrder(
     String orderId,
-    ServiceOrderModel Function(ServiceOrderModel current) transform,
-  ) {
+    ServiceOrderModel? Function(ServiceOrderModel current) transform, {
+    bool notify = true,
+  }) {
     final index = _indexOfOrder(orderId);
     if (index < 0) return null;
     final updated = transform(_orders[index]);
+    if (updated == null) return null;
     _orders[index] = updated;
-    notifyListeners();
+    if (notify) notifyListeners();
     return updated;
   }
 

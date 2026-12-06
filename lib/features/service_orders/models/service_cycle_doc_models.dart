@@ -117,7 +117,13 @@ class QuotationModel {
     return val < 0 ? 0 : val;
   }
 
-  QuotationModel copyWith({QuotationStatus? status, String? negoNote}) {
+  QuotationModel copyWith({
+    int? laborCost,
+    int? materialCost,
+    QuotationStatus? status,
+    List<QuotationLineItem>? items,
+    String? negoNote,
+  }) {
     return QuotationModel(
       id: id,
       orderId: orderId,
@@ -125,13 +131,13 @@ class QuotationModel {
       serviceTitle: serviceTitle,
       providerName: providerName,
       surveySummary: surveySummary,
-      laborCost: laborCost,
-      materialCost: materialCost,
+      laborCost: laborCost ?? this.laborCost,
+      materialCost: materialCost ?? this.materialCost,
       surveyFee: surveyFee,
       surveyFeeDeduction: surveyFeeDeduction,
       status: status ?? this.status,
       validUntil: validUntil,
-      items: items,
+      items: items ?? this.items,
       negoNote: negoNote ?? this.negoNote,
     );
   }

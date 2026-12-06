@@ -22,7 +22,7 @@ class MockServiceOrdersExtra {
         workerRating: 4.9,
         brand: 'Daikin Split 1 PK',
         issueDetails: 'AC hanya keluar angin tidak dingin dan menetes di indoor.',
-        attachmentNames: ['foto_indoor_bocor.jpg'],
+        attachmentNames: const ['foto_indoor_bocor.jpg'],
         addressStreet: 'Jl. Kemang Selatan VIII No. 22',
         addressNotes: 'Pagar hitam dekat taman',
         cityCode: 'JKT-SELATAN',
@@ -68,7 +68,8 @@ class MockServiceOrdersExtra {
           ],
         ),
         proof: const ServiceOrderProof(
-          summary: 'Tekanan freon kembali normal 145 PSI dan suhu hembusan indoor turun ke 13.8°C.',
+          summary:
+              'Sambungan flare telah diperbaiki, sistem divakum 15 menit, dan diisi Freon R32 hingga tekanan normal 145 PSI.',
           testedParameters: [
             ProofTestedParameter(
               parameter: 'Tekanan Refrigeran R32',
@@ -85,13 +86,19 @@ class MockServiceOrdersExtra {
               value: '3.2 A',
               standard: '2.9 - 3.6 A',
             ),
+            ProofTestedParameter(
+              parameter: 'Kebocoran Saluran Drainase',
+              value: '0 Tetes / 15 Menit',
+              standard: 'Kering & Lancar',
+            ),
           ],
           beforeLabels: ['before_suhu_26c.jpg', 'before_tekanan_55psi.jpg'],
           afterLabels: ['after_suhu_13c.jpg', 'after_tekanan_145psi.jpg'],
           sopChecked: [
             'Uji kebocoran sambungan flare dengan busa tekanan',
             'Vakum jalur refrigeran sebelum pengisian',
-            'Bersihkan area kerja & pasang kembali cover rapi',
+            'Cek suhu keluar evaporator minimal 15 menit',
+            'Pembersihan area kerja & serah terima ke pelanggan',
           ],
           status: ProofReviewStatus.pendingReview,
         ),

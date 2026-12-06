@@ -287,6 +287,7 @@ class ServiceOrderModel {
     bool? isSurveyPaid,
     bool? isExecutionPaid,
     DateTime? paymentDeadline,
+    bool clearPaymentDeadline = false,
     bool? trackingActive,
     TrackingStatus? trackingStatus,
     int? trackingEtaMinutes,
@@ -328,7 +329,9 @@ class ServiceOrderModel {
       paymentMethod: paymentMethod ?? this.paymentMethod,
       isSurveyPaid: isSurveyPaid ?? this.isSurveyPaid,
       isExecutionPaid: isExecutionPaid ?? this.isExecutionPaid,
-      paymentDeadline: paymentDeadline ?? this.paymentDeadline,
+      paymentDeadline: clearPaymentDeadline
+          ? null
+          : (paymentDeadline ?? this.paymentDeadline),
       trackingActive: trackingActive ?? this.trackingActive,
       trackingStatus: trackingStatus ?? this.trackingStatus,
       trackingEtaMinutes: trackingEtaMinutes ?? this.trackingEtaMinutes,

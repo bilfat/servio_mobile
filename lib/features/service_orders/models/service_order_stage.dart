@@ -90,9 +90,6 @@ class ServiceOrderStage {
     bool isCancelled = false,
   }) {
     final targetStage = subStatus.stageNumber;
-    if (isCancelled && targetStage < 1) {
-      return allStages.first;
-    }
     return allStages[(targetStage - 1).clamp(0, allStages.length - 1)];
   }
 }

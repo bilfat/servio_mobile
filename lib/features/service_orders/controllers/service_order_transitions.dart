@@ -5,83 +5,42 @@ import 'package:servio_mobile/features/service_orders/models/service_order_model
 class ServiceOrderTransitions {
   const ServiceOrderTransitions._();
 
-  static ServiceOrderModel buildNewBooking({
-    required int sequence,
-    required String serviceId,
-    required String serviceTitle,
-    required String providerId,
-    required String providerName,
-    required String brand,
-    required String issueDetails,
-    required List<String> attachmentNames,
-    required String addressStreet,
-    required String addressNotes,
-    required String cityCode,
-    required String cityLabel,
-    required String scheduleMode,
-    required String scheduledDateLabel,
-    required String scheduledTimeLabel,
-    required int surveyFee,
-    required int platformFee,
-    ServicePaymentMethod? paymentMethod,
-    required bool markSurveyPaid,
-  }) {
-    final orderId = 'ord-$sequence';
-    final orderNumber = '#SRV-2026-$sequence';
-    final needsSurveyPayment = surveyFee > 0 && !markSurveyPaid;
-    final mainStatus = needsSurveyPayment
-        ? ServiceOrderMainStatus.pendingPayment
-        : ServiceOrderMainStatus.scheduled;
-    final subStatus = needsSurveyPayment
-        ? ServiceOrderSubStatus.diagnosisPending
-        : ServiceOrderSubStatus.unassigned;
+  static const Set<ServiceOrderSubStatus> _payableSubStatuses = {
+    ServiceOrderSubStatus.diagnosisPending,
+    ServiceOrderSubStatus.executionPending,
+    ServiceOrderSubStatus.paymentOverdue,
+  };
 
-    return ServiceOrderModel(
-      id: orderId,
-      orderNumber: orderNumber,
-      mainStatus: mainStatus,
-      subStatus: subStatus,
-      serviceId: serviceId,
-      serviceTitle: serviceTitle,
-      providerId: providerId,
-      providerName: providerName,
-      brand: brand.trim(),
-      issueDetails: issueDetails.trim(),
-      attachmentNames: List<String>.unmodifiable(attachmentNames),
-      addressStreet: addressStreet.trim(),
-      addressNotes: addressNotes.trim(),
-      cityCode: cityCode,
-      cityLabel: cityLabel,
-      scheduleMode: scheduleMode,
-      scheduledDateLabel: scheduledDateLabel,
-      scheduledTimeLabel: scheduledTimeLabel,
-      surveyFee: surveyFee,
-      platformFee: platformFee,
-      paymentMethod: paymentMethod,
-      isSurveyPaid: !needsSurveyPayment,
-      paymentDeadline: needsSurveyPayment
-          ? DateTime.now().add(const Duration(minutes: 30))
-          : null,
-      timeline: [
-        event(
-          id: 'tl-$sequence-1',
-          title: needsSurveyPayment
-              ? 'Pesanan Dibuat (Menunggu Bayar Survei)'
-              : 'Pesanan Dibuat & Diteruskan ke Mitra',
-          description: needsSurveyPayment
-              ? 'Silakan selesaikan biaya survei untuk menjadwalkan teknisi.'
-              : 'Mitra $providerName sedang menugaskan teknisi terbaik.',
-          actor: 'Customer',
-          subStatus: subStatus,
-        ),
-      ],
-    );
-  }
+  static const Set<ServiceOrderSubStatus> _consentSubStatuses = {
+    ServiceOrderSubStatus.waitingCustomerConsent,
+    ServiceOrderSubStatus.inPersonConsentRecorded,
+    ServiceOrderSubStatus.diagnosing,
+  };
 
-  static ServiceOrderModel applyPayment(
+  static const Set<ServiceOrderSubStatus> _completableSubStatuses = {
+    ServiceOrderSubStatus.priceApproved,
+    ServiceOrderSubStatus.executing,
+    ServiceOrderSubStatus.workFinished,
+    ServiceOrderSubStatus.waitingWorkerCloseVisit,
+    ServiceOrderSubStatus.visitClosed,
+    ServiceOrderSubStatus.awaitingCustomerConfirmation,
+  };
+
+  static const Set<ServiceOrderSubStatus> _trackableSubStatuses = {
+    ServiceOrderSubStatus.workerAccepted,
+    ServiceOrderSubStatus.workerOtw,
+    ServiceOrderSubStatus.workerArrived,
+  };
+
+  static ServiceOrderModel? applyPayment(
     ServiceOrderModel current, {
     required ServicePaymentMethod method,
   }) {
+    if (current.subStatus.isTerminal ||
+        !_payableSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
+
     final isSurveyPayment =
         current.subStatus == ServiceOrderSubStatus.diagnosisPending ||
         (!current.isSurveyPaid && current.diagnosis == null);
@@ -90,43 +49,43 @@ class ServiceOrderTransitions {
       return current.copyWith(
         isSurveyPaid: true,
         paymentMethod: method,
+        clearPaymentDeadline: true,
         mainStatus: ServiceOrderMainStatus.scheduled,
         subStatus: ServiceOrderSubStatus.unassigned,
-        timeline: [
-          event(
-            id: 'tl-${current.id}-${current.timeline.length + 1}',
-            title: 'Pembayaran Survei Berhasil (${method.code})',
-            description:
-                'Pesanan diteruskan ke ${current.providerName} untuk penugasan teknisi.',
-            actor: 'Customer',
-            subStatus: ServiceOrderSubStatus.unassigned,
-          ),
-          ...current.timeline,
-        ],
+        timeline: prependEvent(
+          current,
+          title: 'Pembayaran Survei Berhasil (${method.code})',
+          description:
+              'Pesanan diteruskan ke ${current.providerName} untuk penugasan teknisi.',
+          actor: 'Customer',
+          subStatus: ServiceOrderSubStatus.unassigned,
+        ),
       );
     }
 
     return current.copyWith(
       isExecutionPaid: true,
       paymentMethod: method,
+      clearPaymentDeadline: true,
       mainStatus: ServiceOrderMainStatus.inProgress,
       subStatus: ServiceOrderSubStatus.priceApproved,
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Pembayaran Pengerjaan Lunas (${method.code})',
-          description:
-              'Dana diamankan di Escrow Servio. Teknisi segera memulai pengerjaan.',
-          actor: 'Customer',
-          subStatus: ServiceOrderSubStatus.priceApproved,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Pembayaran Pengerjaan Lunas (${method.code})',
+        description:
+            'Dana diamankan di Escrow Servio. Teknisi segera memulai pengerjaan.',
+        actor: 'Customer',
+        subStatus: ServiceOrderSubStatus.priceApproved,
+      ),
     );
   }
 
-  static ServiceOrderModel applyDiagnosisApproval(ServiceOrderModel current) {
-    if (current.diagnosis == null) return current;
+  static ServiceOrderModel? applyDiagnosisApproval(ServiceOrderModel current) {
+    if (current.subStatus.isTerminal ||
+        current.diagnosis == null ||
+        !_consentSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
 
     final requiresPayment =
         current.remainingExecutionPayable > 0 && !current.isExecutionPaid;
@@ -143,22 +102,19 @@ class ServiceOrderTransitions {
       paymentDeadline: requiresPayment
           ? DateTime.now().add(const Duration(minutes: 30))
           : current.paymentDeadline,
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Diagnosa & Rincian Biaya Disetujui',
-          description: requiresPayment
-              ? 'Menunggu pelunasan sisa biaya pengerjaan.'
-              : 'Biaya disetujui dan siap dikerjakan teknisi.',
-          actor: 'Customer',
-          subStatus: nextSub,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Diagnosa & Rincian Biaya Disetujui',
+        description: requiresPayment
+            ? 'Menunggu pelunasan sisa biaya pengerjaan.'
+            : 'Biaya disetujui dan siap dikerjakan teknisi.',
+        actor: 'Customer',
+        subStatus: nextSub,
+      ),
     );
   }
 
-  static ServiceOrderModel applyDiagnosisRejection(
+  static ServiceOrderModel? applyDiagnosisRejection(
     ServiceOrderModel current, {
     required String rejectReason,
   }) {
@@ -170,6 +126,11 @@ class ServiceOrderTransitions {
         'Alasan penolakan diagnosa wajib diisi.',
       );
     }
+    if (current.subStatus.isTerminal ||
+        current.diagnosis == null ||
+        !_consentSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
 
     return current.copyWith(
       mainStatus: ServiceOrderMainStatus.cancelled,
@@ -178,25 +139,26 @@ class ServiceOrderTransitions {
       cancelReason: trimmed,
       trackingActive: false,
       trackingStatus: TrackingStatus.inactive,
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Diagnosa & Biaya Ditolak Pelanggan',
-          description: 'Alasan: $trimmed',
-          actor: 'Customer',
-          subStatus: ServiceOrderSubStatus.cancelledPriceRejected,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Diagnosa & Biaya Ditolak Pelanggan',
+        description: 'Alasan: $trimmed',
+        actor: 'Customer',
+        subStatus: ServiceOrderSubStatus.cancelledPriceRejected,
+      ),
     );
   }
 
-  static ServiceOrderModel applySparepartSources(
+  static ServiceOrderModel? applySparepartSources(
     ServiceOrderModel current,
     List<ServiceOrderSparepartItem> updatedParts,
   ) {
     final diagnosis = current.diagnosis;
-    if (diagnosis == null) return current;
+    if (current.subStatus.isTerminal ||
+        diagnosis == null ||
+        !_consentSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
 
     final nextVersion = diagnosis.version + 1;
     return current.copyWith(
@@ -204,41 +166,41 @@ class ServiceOrderTransitions {
         version: nextVersion,
         spareparts: List<ServiceOrderSparepartItem>.unmodifiable(updatedParts),
       ),
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Sumber Sparepart Diperbarui (v$nextVersion)',
-          description:
-              'Total biaya pengerjaan diperbarui sesuai pilihan sumber sparepart.',
-          actor: 'Customer',
-          subStatus: current.subStatus,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Sumber Sparepart Diperbarui (v$nextVersion)',
+        description:
+            'Total biaya pengerjaan diperbarui sesuai pilihan sumber sparepart.',
+        actor: 'Customer',
+        subStatus: current.subStatus,
+      ),
     );
   }
 
-  static ServiceOrderModel applyCompletion(ServiceOrderModel current) {
+  static ServiceOrderModel? applyCompletion(ServiceOrderModel current) {
+    if (current.subStatus.isTerminal ||
+        current.mainStatus != ServiceOrderMainStatus.inProgress ||
+        !_completableSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
+
     return current.copyWith(
       mainStatus: ServiceOrderMainStatus.completed,
       subStatus: ServiceOrderSubStatus.completedNormal,
       trackingActive: false,
       trackingStatus: TrackingStatus.inactive,
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Penyelesaian Dikonfirmasi & Dana Escrow Dilepas',
-          description:
-              'Dana layanan dilepas ke ${current.providerName} dan garansi digital aktif.',
-          actor: 'Customer',
-          subStatus: ServiceOrderSubStatus.completedNormal,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Penyelesaian Dikonfirmasi & Dana Escrow Dilepas',
+        description:
+            'Dana layanan dilepas ke ${current.providerName} dan garansi digital aktif.',
+        actor: 'Customer',
+        subStatus: ServiceOrderSubStatus.completedNormal,
+      ),
     );
   }
 
-  static ServiceOrderModel applyCancellation(
+  static ServiceOrderModel? applyCancellation(
     ServiceOrderModel current, {
     required String reason,
   }) {
@@ -249,6 +211,9 @@ class ServiceOrderTransitions {
         'reason',
         'Alasan pembatalan wajib diisi.',
       );
+    }
+    if (current.subStatus.isTerminal) {
+      return null;
     }
 
     final nextSub =
@@ -263,62 +228,21 @@ class ServiceOrderTransitions {
       cancelReason: trimmed,
       trackingActive: false,
       trackingStatus: TrackingStatus.inactive,
-      timeline: [
-        event(
-          id: 'tl-${current.id}-${current.timeline.length + 1}',
-          title: 'Pesanan Dibatalkan Pelanggan',
-          description: 'Alasan: $trimmed',
-          actor: 'Customer',
-          subStatus: nextSub,
-        ),
-        ...current.timeline,
-      ],
+      timeline: prependEvent(
+        current,
+        title: 'Pesanan Dibatalkan Pelanggan',
+        description: 'Alasan: $trimmed',
+        actor: 'Customer',
+        subStatus: nextSub,
+      ),
     );
   }
 
-  static ServiceOrderModel buildFollowUpBooking({
-    required int sequence,
-    required ServiceOrderModel source,
-    required String dateLabel,
-    required String timeSlot,
-  }) {
-    return ServiceOrderModel(
-      id: 'ord-$sequence',
-      orderNumber: '#SRV-2026-$sequence',
-      mainStatus: ServiceOrderMainStatus.scheduled,
-      subStatus: ServiceOrderSubStatus.unassigned,
-      serviceId: source.serviceId,
-      serviceTitle: source.serviceTitle,
-      providerId: source.providerId,
-      providerName: source.providerName,
-      brand: source.brand,
-      issueDetails: source.issueDetails,
-      attachmentNames: source.attachmentNames,
-      addressStreet: source.addressStreet,
-      addressNotes: source.addressNotes,
-      cityCode: source.cityCode,
-      cityLabel: source.cityLabel,
-      scheduleMode: 'NANTI',
-      scheduledDateLabel: dateLabel.trim(),
-      scheduledTimeLabel: timeSlot.trim(),
-      surveyFee: 0,
-      isSurveyPaid: true,
-      warrantyDays: source.warrantyDays,
-      rebookFromOrderId: source.id,
-      timeline: [
-        event(
-          id: 'tl-$sequence-1',
-          title: 'Booking Lanjutan Bebas Survei (Rp 0)',
-          description:
-              'Dibuat dari ${source.orderNumber} untuk jadwal $dateLabel pukul $timeSlot.',
-          actor: 'Customer',
-          subStatus: ServiceOrderSubStatus.unassigned,
-        ),
-      ],
-    );
-  }
-
-  static ServiceOrderModel applyTrackingAdvance(ServiceOrderModel current) {
+  static ServiceOrderModel? applyTrackingAdvance(ServiceOrderModel current) {
+    if (current.subStatus.isTerminal ||
+        !_trackableSubStatuses.contains(current.subStatus)) {
+      return null;
+    }
     return switch (current.trackingStatus) {
       TrackingStatus.inactive => current.copyWith(
         trackingActive: true,
@@ -345,6 +269,25 @@ class ServiceOrderTransitions {
         subStatus: ServiceOrderSubStatus.workerArrived,
       ),
     };
+  }
+
+  static List<ServiceOrderTimelineEvent> prependEvent(
+    ServiceOrderModel current, {
+    required String title,
+    required String description,
+    required String actor,
+    ServiceOrderSubStatus? subStatus,
+  }) {
+    return List<ServiceOrderTimelineEvent>.unmodifiable([
+      event(
+        id: 'tl-${current.id}-${current.timeline.length + 1}',
+        title: title,
+        description: description,
+        actor: actor,
+        subStatus: subStatus,
+      ),
+      ...current.timeline,
+    ]);
   }
 
   static ServiceOrderTimelineEvent event({
