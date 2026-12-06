@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../data/mock/mock_after_sales.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../../account/controllers/account_hub_controller.dart';
 import '../../discovery/widgets/service_detail_sections.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
@@ -140,10 +148,13 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isGuest = widget.session.isGuest;
-    final user = widget.session.currentUser;
+    return ListenableBuilder(
+      listenable: widget.session,
+      builder: (context, _) {
+        final isGuest = widget.session.isGuest;
+        final user = widget.session.currentUser;
 
-    return RefreshIndicator(
+        return RefreshIndicator(
       onRefresh: _handleRefresh,
       child: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -159,6 +170,16 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               onRegisterTap: () => _pushNamed(RouteNames.register),
               onExploreCatalogTap: _scrollToCatalog,
               onTryAiTap: widget.onOpenAiTab,
+              onPopularQueryTap: (q) =>
+                  _pushNamed(RouteNames.searchWith(query: q)),
+              onActivateGpsTap: () {
+                widget.locationController.detectMockGps();
+                FloatingToast.show(
+                  context,
+                  message: 'Lokasi GPS Jakarta Selatan diaktifkan.',
+                  type: ToastType.info,
+                );
+              },
             )
           else ...[
             if (widget.spayWalletController != null ||
@@ -189,6 +210,11 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
                 onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
               ),
             const SizedBox(height: AppSpacing.md),
+            _HomeWarrantyAndAssetsStrip(
+              onOpenWarranties: () => _pushNamed(RouteNames.warranties),
+              onOpenMyAssets: () => _pushNamed(RouteNames.maintenance),
+            ),
+            const SizedBox(height: AppSpacing.md),
             _buildLiveOrderBanner(),
           ],
           const SizedBox(height: AppSpacing.lg),
@@ -206,6 +232,12 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               } else {
                 widget.onOpenAiTab();
               }
+            },
+            onViewMatchingServices: (diag) {
+              final target = diag.recommendedServiceIds.isNotEmpty
+                  ? RouteNames.serviceDetail(diag.recommendedServiceIds.first)
+                  : RouteNames.services;
+              _pushNamed(target);
             },
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -244,6 +276,142 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
           ),
         ],
       ),
+        );
+      },
+    );
+  }
+}
+
+class _HomeWarrantyAndAssetsStrip extends StatelessWidget {
+  const _HomeWarrantyAndAssetsStrip({
+    required this.onOpenWarranties,
+    required this.onOpenMyAssets,
+  });
+
+  final VoidCallback onOpenWarranties;
+  final VoidCallback onOpenMyAssets;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final activeList = MockAfterSales.createInitialWarranties()
+        .where((w) => w.isActive && !w.needsActivation)
+        .toList(growable: false);
+    final lead = activeList.isNotEmpty ? activeList.first : null;
+
+    return Row(
+      children: [
+        Expanded(
+          child: GlassContainer(
+            key: const ValueKey('home_active_warranty_card'),
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: AppRadius.cardAll,
+              child: InkWell(
+                onTap: onOpenWarranties,
+                borderRadius: AppRadius.cardAll,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            PhosphorIconsFill.shieldCheck,
+                            size: 16,
+                            color: colors.success,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              'Garansi Aktif',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.caption.copyWith(
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        lead != null
+                            ? '${activeList.length} Aktif · Sisa ${lead.remainingDays} Hari'
+                            : 'Belum Ada Garansi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.tabularStyle(
+                          textTheme.bodySecondary.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: GlassContainer(
+            key: const ValueKey('home_my_assets_tile'),
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: AppRadius.cardAll,
+              child: InkWell(
+                onTap: onOpenMyAssets,
+                borderRadius: AppRadius.cardAll,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            PhosphorIconsFill.houseLine,
+                            size: 16,
+                            color: colors.primaryBright,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              'Aset Rumah Saya',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.caption.copyWith(
+                                color: colors.textSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      const StatusBadge(
+                        label: 'Jadwal Perawatan >',
+                        tone: StatusBadgeTone.primary,
+                        compact: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

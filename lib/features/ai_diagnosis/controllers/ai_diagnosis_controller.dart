@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/mock/mock_ai_diagnosis.dart';
 import '../models/ai_diagnosis_models.dart';
@@ -15,6 +17,7 @@ class AiDiagnosisController extends ChangeNotifier {
   }
 
   static const int maxAttachments = MockAiDiagnosis.maxAttachmentsPerTurn;
+  static const String storageKey = 'servio_ai_diagnosis_queries_v1';
 
   final Duration thinkingDelay;
 
@@ -138,6 +141,7 @@ class AiDiagnosisController extends ChangeNotifier {
         attachments: attached,
       ),
     );
+    unawaited(_persistSession());
 
     if (thinkingDelay <= Duration.zero) {
       _appendDiagnosisReply(
@@ -206,7 +210,56 @@ class AiDiagnosisController extends ChangeNotifier {
     _attachmentLimitWarning = null;
     _pendingAttachments.clear();
     _resetWelcomeThread();
+    unawaited(_clearPersistedSession());
     _safeNotify();
+  }
+
+  /// Restores saved user prompts from `SharedPreferences` if the thread only has the welcome prompt.
+  Future<void> restoreSession() async {
+    if (_disposed || _messages.length > 1) return;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(storageKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final item in decoded) {
+        if (item is String && item.trim().isNotEmpty) {
+          _idCounter += 1;
+          _messages.add(
+            AiChatMessage(
+              id: 'msg-user-$_idCounter',
+              sender: AiChatSender.user,
+              text: item.trim(),
+              timestamp: DateTime.now(),
+            ),
+          );
+          _appendDiagnosisReply(
+            item.trim(),
+            attached: const [],
+            isQuickReply: false,
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userTexts = _messages
+          .where((m) => m.sender == AiChatSender.user)
+          .map((m) => m.text)
+          .toList(growable: false);
+      await prefs.setString(storageKey, jsonEncode(userTexts));
+    } catch (_) {}
+  }
+
+  Future<void> _clearPersistedSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(storageKey);
+    } catch (_) {}
   }
 
   void _appendDiagnosisReply(

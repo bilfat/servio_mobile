@@ -181,8 +181,11 @@ class _OtpVerificationStepState extends State<OtpVerificationStep> {
             onFieldSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
               TextButton(
                 onPressed: (_resendCooldownSeconds > 0 || widget.isLoading)

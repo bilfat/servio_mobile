@@ -20,6 +20,7 @@ class ProductFilterCriteria {
   const ProductFilterCriteria({
     this.sortBy = ProductSortOption.nearest,
     this.categoryIds = const <String>{},
+    this.subcategoryIds = const <String>{},
     this.brands = const <String>{},
     this.maxPrice = defaultMaxPrice,
     this.readyStockOnly = false,
@@ -32,6 +33,7 @@ class ProductFilterCriteria {
 
   final ProductSortOption sortBy;
   final Set<String> categoryIds;
+  final Set<String> subcategoryIds;
   final Set<String> brands;
   final double maxPrice;
   final bool readyStockOnly;
@@ -39,6 +41,7 @@ class ProductFilterCriteria {
 
   bool get hasActiveFilters =>
       categoryIds.isNotEmpty ||
+      subcategoryIds.isNotEmpty ||
       brands.isNotEmpty ||
       maxPrice < defaultMaxPrice ||
       readyStockOnly ||
@@ -48,6 +51,7 @@ class ProductFilterCriteria {
   int get activeFilterCount {
     var count = 0;
     if (categoryIds.isNotEmpty) count += categoryIds.length;
+    if (subcategoryIds.isNotEmpty) count += subcategoryIds.length;
     if (brands.isNotEmpty) count += brands.length;
     if (maxPrice < defaultMaxPrice) count++;
     if (readyStockOnly) count++;
@@ -59,6 +63,7 @@ class ProductFilterCriteria {
   ProductFilterCriteria copyWith({
     ProductSortOption? sortBy,
     Set<String>? categoryIds,
+    Set<String>? subcategoryIds,
     Set<String>? brands,
     double? maxPrice,
     bool? readyStockOnly,
@@ -67,6 +72,7 @@ class ProductFilterCriteria {
     return ProductFilterCriteria(
       sortBy: sortBy ?? this.sortBy,
       categoryIds: categoryIds ?? this.categoryIds,
+      subcategoryIds: subcategoryIds ?? this.subcategoryIds,
       brands: brands ?? this.brands,
       maxPrice: maxPrice ?? this.maxPrice,
       readyStockOnly: readyStockOnly ?? this.readyStockOnly,
@@ -107,6 +113,10 @@ class ProductsCatalogEngine {
       }
       if (criteria.categoryIds.isNotEmpty &&
           !criteria.categoryIds.contains(product.categoryId)) {
+        return false;
+      }
+      if (criteria.subcategoryIds.isNotEmpty &&
+          !criteria.subcategoryIds.contains(product.subcategoryId)) {
         return false;
       }
       if (criteria.brands.isNotEmpty &&

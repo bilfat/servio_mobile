@@ -18,12 +18,23 @@ class GuestHomeHeroCard extends StatelessWidget {
     required this.onRegisterTap,
     required this.onExploreCatalogTap,
     required this.onTryAiTap,
+    this.onPopularQueryTap,
+    this.onActivateGpsTap,
   });
 
   final VoidCallback onLoginTap;
   final VoidCallback onRegisterTap;
   final VoidCallback onExploreCatalogTap;
   final VoidCallback onTryAiTap;
+  final ValueChanged<String>? onPopularQueryTap;
+  final VoidCallback? onActivateGpsTap;
+
+  static const List<String> _popularQueries = [
+    'Servis AC',
+    'Pipa Bocor',
+    'Cuci Sofa',
+    'Oli & Aki',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -101,8 +112,48 @@ class GuestHomeHeroCard extends StatelessWidget {
                 isExpanded: false,
                 onPressed: onTryAiTap,
               ),
+              if (onActivateGpsTap != null)
+                ServioButton.outline(
+                  key: const ValueKey('guest_activate_gps_btn'),
+                  label: 'Aktifkan GPS',
+                  icon: PhosphorIconsRegular.crosshair,
+                  isExpanded: false,
+                  onPressed: onActivateGpsTap,
+                ),
             ],
           ),
+          if (onPopularQueryTap != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Pencarian Populer',
+              style: textTheme.caption.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Material(
+              type: MaterialType.transparency,
+              child: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: _popularQueries
+                    .map(
+                      (q) => ActionChip(
+                        key: ValueKey('guest_popular_pill_$q'),
+                        avatar: Icon(
+                          PhosphorIconsRegular.magnifyingGlass,
+                          size: 14,
+                          color: colors.primaryBright,
+                        ),
+                        label: Text(q),
+                        onPressed: () => onPopularQueryTap!(q),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
+            ),
+          ],
         ],
       ),
     );

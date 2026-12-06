@@ -50,6 +50,7 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
   void initState() {
     super.initState();
     _consumeInitialQuery();
+    _controller.restoreSession();
     if (_controller.messages.length > 1) {
       _scrollToBottom();
     }

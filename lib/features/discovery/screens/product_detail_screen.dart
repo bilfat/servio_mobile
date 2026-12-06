@@ -48,6 +48,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   CartController? _ownedCart;
 
   int _selectedVariantIndex = 0;
+  int _selectedQuantity = 1;
   int _carouselSyncVersion = 0;
   bool _isFavorite = false;
   int? _selectedRatingFilter;
@@ -72,13 +73,32 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   void _selectVariantFromChip(int index) {
     setState(() {
       _selectedVariantIndex = index;
+      _selectedQuantity = 1;
       _carouselSyncVersion++;
     });
   }
 
   void _selectVariantFromCarousel(int index) {
     if (index == _selectedVariantIndex) return;
-    setState(() => _selectedVariantIndex = index);
+    setState(() {
+      _selectedVariantIndex = index;
+      _selectedQuantity = 1;
+    });
+  }
+
+  void _handleChatMerchant(ProductItemModel product) {
+    if (!_session.isAuthenticated || _session.isGuest) {
+      showGuestBookingGateSheet(
+        context,
+        title: 'Masuk untuk Menghubungi Toko',
+        subtitle: 'Chat langsung dengan ${product.merchantName}',
+      );
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      RouteNames.chat,
+      arguments: product.merchantId,
+    );
   }
 
   void _addRelatedProduct(ProductItemModel related) {
@@ -260,6 +280,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           bottomBar: ProductStickyActionBar(
             isEligible: isEligible,
             inStock: inStock,
+            quantity: _selectedQuantity.clamp(
+              1,
+              (selectedVariant?.stock ?? 1) > 0
+                  ? (selectedVariant?.stock ?? 1)
+                  : 1,
+            ),
+            maxStock: selectedVariant?.stock ?? 1,
+            onQuantityChanged: (q) => setState(() => _selectedQuantity = q),
+            onChatMerchant: () => _handleChatMerchant(product),
             onAddToCart: () => _openVariantPicker(
               product,
               isBuyNow: false,

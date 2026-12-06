@@ -20,6 +20,8 @@ class CartMerchantGroupCard extends StatelessWidget {
     required this.onToggleItem,
     required this.onQuantityChanged,
     required this.onRemoveItem,
+    this.onOpenMerchant,
+    this.onOpenProduct,
   });
 
   final CartStoreGroup group;
@@ -27,6 +29,8 @@ class CartMerchantGroupCard extends StatelessWidget {
   final ValueChanged<CartLineItem> onToggleItem;
   final void Function(CartLineItem item, int quantity) onQuantityChanged;
   final ValueChanged<CartLineItem> onRemoveItem;
+  final VoidCallback? onOpenMerchant;
+  final ValueChanged<CartLineItem>? onOpenProduct;
 
   @override
   Widget build(BuildContext context) {
@@ -62,11 +66,27 @@ class CartMerchantGroupCard extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(
-                  group.merchantName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                child: InkWell(
+                  key: ValueKey('cart_open_merchant_${group.merchantId}'),
+                  onTap: onOpenMerchant,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          group.merchantName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.h3.copyWith(color: colors.textPrimary),
+                        ),
+                      ),
+                      if (onOpenMerchant != null)
+                        Icon(
+                          PhosphorIconsRegular.caretRight,
+                          size: 16,
+                          color: colors.textMuted,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -80,6 +100,9 @@ class CartMerchantGroupCard extends StatelessWidget {
               onToggleSelected: () => onToggleItem(group.items[i]),
               onQuantityChanged: (qty) => onQuantityChanged(group.items[i], qty),
               onRemove: () => onRemoveItem(group.items[i]),
+              onOpenProduct: onOpenProduct != null
+                  ? () => onOpenProduct!(group.items[i])
+                  : null,
             ),
           ],
           Divider(height: 1, color: colors.border),

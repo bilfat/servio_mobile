@@ -15,6 +15,7 @@ import 'product_card.dart';
 import 'service_card.dart';
 
 enum _RelatedTab { services, products }
+enum _MerchantScope { all, sameMerchant, otherMerchants }
 
 /// Related `Jasa Terkait` & `Produk Serupa` tabbed section for [ProductDetailScreen] (`CUST-07`).
 class ProductRelatedSection extends StatefulWidget {
@@ -35,6 +36,7 @@ class ProductRelatedSection extends StatefulWidget {
 
 class _ProductRelatedSectionState extends State<ProductRelatedSection> {
   _RelatedTab _tab = _RelatedTab.services;
+  _MerchantScope _merchantScope = _MerchantScope.all;
 
   List<ServiceItemModel> get _relatedServices {
     final matching = MockServices.byDomain(widget.product.domainId);
@@ -44,17 +46,23 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
   }
 
   List<ProductItemModel> get _relatedProducts {
-    final matching = MockProducts.all
-        .where(
-          (p) =>
-              p.id != widget.product.id && p.domainId == widget.product.domainId,
-        )
-        .toList(growable: false);
-    if (matching.isNotEmpty) return matching.take(3).toList(growable: false);
-    return MockProducts.all
-        .where((p) => p.id != widget.product.id)
-        .take(3)
-        .toList(growable: false);
+    final base = MockProducts.all.where((p) => p.id != widget.product.id);
+    final scoped = switch (_merchantScope) {
+      _MerchantScope.sameMerchant => base.where(
+        (p) => p.merchantId == widget.product.merchantId,
+      ),
+      _MerchantScope.otherMerchants => base.where(
+        (p) => p.merchantId != widget.product.merchantId,
+      ),
+      _MerchantScope.all => base.where(
+        (p) => p.domainId == widget.product.domainId,
+      ),
+    }.toList(growable: false);
+    if (scoped.isNotEmpty) return scoped.take(4).toList(growable: false);
+    if (_merchantScope == _MerchantScope.all) {
+      return base.take(3).toList(growable: false);
+    }
+    return const [];
   }
 
   @override
@@ -111,26 +119,61 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
               ),
             ),
           ]
-        else
-          for (var i = 0; i < products.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.md),
-            ProductCard(
-              product: products[i],
-              distanceKm: DistanceCalculator.calculateKm(
-                active.latitude,
-                active.longitude,
-                products[i].latitude,
-                products[i].longitude,
+        else ...[
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              DiscoveryFilterPill(
+                label: 'Semua Toko',
+                selected: _merchantScope == _MerchantScope.all,
+                onTap: () => setState(() => _merchantScope = _MerchantScope.all),
               ),
-              onTap: () => Navigator.of(context).pushNamed(
-                RouteNames.productDetail(products[i].id),
+              DiscoveryFilterPill(
+                key: const ValueKey('related_scope_same_merchant'),
+                label: 'Toko Ini',
+                selected: _merchantScope == _MerchantScope.sameMerchant,
+                onTap: () => setState(
+                  () => _merchantScope = _MerchantScope.sameMerchant,
+                ),
               ),
-              onAddToCart: () => widget.onAddRelatedProduct(products[i]),
-              onMerchantTap: () => Navigator.of(context).pushNamed(
-                RouteNames.merchantStorefront(products[i].merchantId),
+              DiscoveryFilterPill(
+                key: const ValueKey('related_scope_other_merchants'),
+                label: 'Merchant Lain',
+                selected: _merchantScope == _MerchantScope.otherMerchants,
+                onTap: () => setState(
+                  () => _merchantScope = _MerchantScope.otherMerchants,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (products.isEmpty)
+            Text(
+              'Belum ada produk tambahan pada filter toko ini.',
+              style: textTheme.caption.copyWith(color: colors.textSecondary),
+            )
+          else
+            for (var i = 0; i < products.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.md),
+              ProductCard(
+                product: products[i],
+                distanceKm: DistanceCalculator.calculateKm(
+                  active.latitude,
+                  active.longitude,
+                  products[i].latitude,
+                  products[i].longitude,
+                ),
+                onTap: () => Navigator.of(context).pushNamed(
+                  RouteNames.productDetail(products[i].id),
+                ),
+                onAddToCart: () => widget.onAddRelatedProduct(products[i]),
+                onMerchantTap: () => Navigator.of(context).pushNamed(
+                  RouteNames.merchantStorefront(products[i].merchantId),
+                ),
+              ),
+            ],
+        ],
       ],
     );
   }

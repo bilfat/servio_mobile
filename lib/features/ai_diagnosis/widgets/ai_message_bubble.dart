@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../discovery/models/product_model.dart';
 import '../../discovery/models/service_model.dart';
@@ -76,6 +77,30 @@ class _UserChatBubble extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   children: message.attachments
                       .map((att) => _AttachmentBadge(attachment: att, onPrimary: true))
+                      .toList(growable: false),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: message.attachments
+                      .where((a) => a.type != AiAttachmentType.audio)
+                      .take(3)
+                      .map(
+                        (att) => Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.xs),
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: ServioPhotoPreviewArt(
+                              label: att.name,
+                              kind: att.type == AiAttachmentType.videoKeyframe
+                                  ? ServioPhotoArtKind.damage
+                                  : ServioPhotoArtKind.before,
+                              height: 40,
+                            ),
+                          ),
+                        ),
+                      )
                       .toList(growable: false),
                 ),
                 const SizedBox(height: AppSpacing.sm),

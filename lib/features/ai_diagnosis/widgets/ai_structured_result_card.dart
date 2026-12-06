@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_services.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../discovery/models/product_model.dart';
 import '../../discovery/models/service_model.dart';
@@ -127,6 +129,16 @@ class AiStructuredResultCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
             ],
+            const SizedBox(height: AppSpacing.xs),
+            ServioButton.primary(
+              key: const ValueKey('ai_direct_book_btn'),
+              label: 'Pesan Teknisi Sekarang',
+              icon: PhosphorIconsFill.wrench,
+              useBrandGradient: true,
+              onPressed: () => Navigator.of(context).pushNamed(
+                RouteNames.bookingsNewWith(serviceId: services.first.id),
+              ),
+            ),
           ],
           if (products.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),

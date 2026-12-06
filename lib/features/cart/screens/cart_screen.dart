@@ -104,6 +104,12 @@ class _CartScreenState extends State<CartScreen> {
                     final group = groups[index];
                     return CartMerchantGroupCard(
                       group: group,
+                      onOpenMerchant: () => Navigator.of(context).pushNamed(
+                        RouteNames.merchantStorefront(group.merchantId),
+                      ),
+                      onOpenProduct: (item) => Navigator.of(context).pushNamed(
+                        RouteNames.productDetail(item.productId),
+                      ),
                       onToggleMerchant: (selected) =>
                           _cart.selectMerchant(group.merchantId, selected),
                       onToggleItem: (item) =>

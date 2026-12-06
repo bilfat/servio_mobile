@@ -6,10 +6,15 @@ class RouteNames {
   static const String splash = '/splash';
   static const String onboarding = '/onboarding';
   static const String login = '/auth/login';
+  static const String loginAlias = '/login';
   static const String register = '/auth/register';
+  static const String registerAlias = '/register';
   static const String forgotPassword = '/auth/forgot-password';
+  static const String resetPassword = '/auth/reset-password';
   static const String workerInvitation = '/auth/invitation';
   static const String workerActivate = '/worker/activate';
+  static const String registration = '/registration';
+  static const String registrationStatus = '/registration/status';
 
   // Customer Shell & Primary Tabs
   static const String customerHome = '/';

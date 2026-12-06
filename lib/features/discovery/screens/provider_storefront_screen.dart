@@ -7,6 +7,7 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
+import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../data/mock/mock_services.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
@@ -49,6 +50,8 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
 
   _ProviderTab _activeTab = _ProviderTab.catalog;
   _ProviderSort _sort = _ProviderSort.featured;
+  String? _selectedCategoryId;
+  bool _activeServicesOnly = true;
   String _query = '';
   int? _selectedRatingFilter;
 
@@ -69,6 +72,10 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
   List<ServiceItemModel> _filteredServices(String providerId) {
     final q = _query.trim().toLowerCase();
     final list = MockServices.byProvider(providerId).where((s) {
+      if (_activeServicesOnly && s.completedJobs <= 0) return false;
+      if (_selectedCategoryId != null && s.categoryId != _selectedCategoryId) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return s.title.toLowerCase().contains(q) ||
           s.description.toLowerCase().contains(q);
@@ -244,6 +251,44 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
                   child: Row(
                     children: [
                       DiscoveryFilterPill(
+                        key: const ValueKey('provider_active_only_toggle'),
+                        label: 'Hanya Layanan Aktif',
+                        selected: _activeServicesOnly,
+                        onTap: () => setState(
+                          () => _activeServicesOnly = !_activeServicesOnly,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      DiscoveryFilterPill(
+                        label: 'Semua Kategori',
+                        selected: _selectedCategoryId == null,
+                        onTap: () =>
+                            setState(() => _selectedCategoryId = null),
+                      ),
+                      for (final cat
+                          in MockCategoriesDomains.serviceCategories.where(
+                            (c) => provider.domainIds.contains(c.domainId),
+                          )) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          key: ValueKey('provider_cat_${cat.id}'),
+                          label: cat.name,
+                          selected: _selectedCategoryId == cat.id,
+                          onTap: () => setState(
+                            () => _selectedCategoryId =
+                                _selectedCategoryId == cat.id ? null : cat.id,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      DiscoveryFilterPill(
                         label: 'Unggulan',
                         selected: _sort == _ProviderSort.featured,
                         onTap: () =>
@@ -300,8 +345,8 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 const StorefrontTrustRow(
                   items: [
+                    'Garansi Layanan Resmi',
                     'Teknisi Terverifikasi',
-                    'Garansi Pengerjaan',
                     'Escrow Servio',
                   ],
                 ),

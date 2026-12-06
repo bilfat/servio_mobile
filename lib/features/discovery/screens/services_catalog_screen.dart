@@ -292,6 +292,27 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.xs),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final sortOpt in ServiceSortOption.values) ...[
+                            DiscoveryFilterPill(
+                              key: ValueKey('services_sort_${sortOpt.name}'),
+                              label: sortOpt.label,
+                              selected: _criteria.sortBy == sortOpt,
+                              onTap: () => setState(
+                                () => _criteria = _criteria.copyWith(
+                                  sortBy: sortOpt,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                        ],
+                      ),
+                    ),
                     if (activeBadges.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       SingleChildScrollView(

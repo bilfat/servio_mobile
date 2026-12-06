@@ -50,12 +50,44 @@ class _PendingCustomerRegistration {
     required this.email,
     required this.phone,
     required this.password,
+    required this.createdAtMs,
   });
 
   final String fullName;
   final String email;
   final String phone;
   final String password;
+  final int createdAtMs;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'fullName': fullName,
+    'email': email,
+    'phone': phone,
+    'password': password,
+    'createdAtMs': createdAtMs,
+  };
+
+  static _PendingCustomerRegistration? fromJson(Map<String, dynamic> json) {
+    final fullName = json['fullName'];
+    final email = json['email'];
+    final phone = json['phone'];
+    final password = json['password'];
+    final createdAtMs = json['createdAtMs'];
+    if (fullName is! String ||
+        email is! String ||
+        phone is! String ||
+        password is! String ||
+        createdAtMs is! int) {
+      return null;
+    }
+    return _PendingCustomerRegistration(
+      fullName: fullName,
+      email: email,
+      phone: phone,
+      password: password,
+      createdAtMs: createdAtMs,
+    );
+  }
 }
 
 /// Manages local session state, onboarding flag, and mock auth flows.
@@ -63,6 +95,8 @@ class AppSessionController extends ChangeNotifier {
   static const String onboardingStorageKey = 'servio_has_seen_onboarding';
   static const String sessionUserStorageKey = 'servio_active_session_user';
   static const String sessionRoleStorageKey = 'servio_active_session_role';
+  static const String pendingRegStorageKey = 'servio_pending_registration';
+  static const int _otpTtlMs = 3600 * 1000;
 
   final Map<String, MockAuthAccountRecord> _accounts =
       MockAuthUsers.createSeededAccounts();
@@ -113,6 +147,25 @@ class AppSessionController extends ChangeNotifier {
       }
     } else {
       _currentUser = null;
+    }
+
+    final rawPending = prefs.getString(pendingRegStorageKey);
+    if (rawPending != null && rawPending.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawPending);
+        if (decoded is Map<String, dynamic>) {
+          final pending = _PendingCustomerRegistration.fromJson(decoded);
+          if (pending != null &&
+              DateTime.now().millisecondsSinceEpoch - pending.createdAtMs <=
+                  _otpTtlMs) {
+            _pendingRegistration = pending;
+          } else {
+            await prefs.remove(pendingRegStorageKey);
+          }
+        }
+      } catch (_) {
+        _pendingRegistration = null;
+      }
     }
 
     _isInitialized = true;
@@ -168,6 +221,37 @@ class AppSessionController extends ChangeNotifier {
       user: record.user,
       message: 'Berhasil masuk sebagai ${record.user.name}',
     );
+  }
+
+  /// Simulates Google OAuth customer login with linked SSO metadata (`CUST-01`/`SCR-03`).
+  Future<AuthActionResult> loginWithGoogleSimulation({
+    String email = MockAuthUsers.demoCustomerEmail,
+  }) async {
+    final normalized = email.trim().toLowerCase();
+    final existing = _accounts[normalized]?.user ?? MockAuthUsers.demoCustomer;
+    final linked = existing.copyWith(googleLinked: true);
+    if (_accounts.containsKey(normalized)) {
+      _accounts[normalized] = _accounts[normalized]!.copyWith(user: linked);
+    }
+    await _activateUserSession(linked);
+    return AuthActionResult.success(
+      role: linked.role,
+      user: linked,
+      message: 'Berhasil masuk via Google sebagai ${linked.name}.',
+    );
+  }
+
+  /// Toggles linked Google SSO metadata on the active authenticated account.
+  Future<void> setGoogleSsoLinked(bool linked) async {
+    final user = _currentUser;
+    if (user == null || isGuest) return;
+    final updated = user.copyWith(googleLinked: linked);
+    final emailKey = updated.email.trim().toLowerCase();
+    final existing = _accounts[emailKey];
+    if (existing != null) {
+      _accounts[emailKey] = existing.copyWith(user: updated);
+    }
+    await _activateUserSession(updated);
   }
 
   /// Activates a deterministic demo session for prototype role switching.
@@ -226,22 +310,31 @@ class AppSessionController extends ChangeNotifier {
       );
     }
 
-    _pendingRegistration = _PendingCustomerRegistration(
+    final pending = _PendingCustomerRegistration(
       fullName: fullName.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
       password: password,
+      createdAtMs: DateTime.now().millisecondsSinceEpoch,
     );
+    _pendingRegistration = pending;
     _registrationResendCount = 0;
     notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(pendingRegStorageKey, jsonEncode(pending.toJson()));
 
     return AuthActionResult.success(
-      message: 'Kode OTP telah dikirim ke $normalizedEmail',
+      message: 'Kode OTP telah dikirim ke $normalizedEmail (berlaku 1 jam)',
     );
   }
 
-  /// Step 2 of Customer Opsi B registration: verifies 6-digit OTP and activates session.
-  Future<AuthActionResult> verifyRegistrationOtp(String otp) async {
+  /// Step 2 of Customer Opsi B registration: verifies 6-digit OTP, saves optional KYC, & activates session.
+  Future<AuthActionResult> verifyRegistrationOtp(
+    String otp, {
+    String? optionalNik,
+    String? optionalKtpLabel,
+    String? optionalKycAddress,
+  }) async {
     final pending = _pendingRegistration;
     if (pending == null) {
       return const AuthActionResult.failure(
@@ -260,6 +353,12 @@ class AppSessionController extends ChangeNotifier {
       );
     }
 
+    final cleanNik = optionalNik?.trim();
+    if (cleanNik != null && cleanNik.isNotEmpty) {
+      final nikErr = FormValidators.validateNik(cleanNik);
+      if (nikErr != null) return AuthActionResult.failure(nikErr);
+    }
+
     final newUser = AppUser(
       id: 'usr-cust-${DateTime.now().millisecondsSinceEpoch}',
       name: pending.fullName,
@@ -268,6 +367,13 @@ class AppSessionController extends ChangeNotifier {
       role: ServioRole.customer,
       isVerified: true,
       loyaltyTier: 'Bronze',
+      nik: (cleanNik == null || cleanNik.isEmpty) ? null : cleanNik,
+      ktpFileLabel: optionalKtpLabel?.trim().isEmpty == true
+          ? null
+          : optionalKtpLabel?.trim(),
+      kycAddress: optionalKycAddress?.trim().isEmpty == true
+          ? null
+          : optionalKycAddress?.trim(),
     );
 
     _accounts[pending.email] = MockAuthAccountRecord(
@@ -276,6 +382,8 @@ class AppSessionController extends ChangeNotifier {
     );
     _pendingRegistration = null;
     _registrationResendCount = 0;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(pendingRegStorageKey);
 
     await _activateUserSession(newUser);
     return AuthActionResult.success(
@@ -469,6 +577,37 @@ class AppSessionController extends ChangeNotifier {
     );
   }
 
+  /// Direct token-based reset used by `/auth/reset-password`.
+  Future<AuthActionResult> completeDirectPasswordReset({
+    required String email,
+    required String newPassword,
+    required String resetToken,
+  }) async {
+    if (resetToken.trim().length < 4) {
+      return const AuthActionResult.failure(
+        'Token reset kata sandi tidak valid atau kedaluwarsa.',
+      );
+    }
+    final pwdError = FormValidators.validatePassword(newPassword);
+    if (pwdError != null) {
+      return AuthActionResult.failure(pwdError);
+    }
+    final normalized = email.trim().toLowerCase();
+    final targetEmail = _accounts.containsKey(normalized)
+        ? normalized
+        : MockAuthUsers.demoCustomerEmail;
+    final record = _accounts[targetEmail];
+    if (record != null) {
+      _accounts[targetEmail] = record.copyWith(password: newPassword);
+    }
+    _pendingResetEmail = null;
+    _isResetOtpVerified = false;
+    notifyListeners();
+    return AuthActionResult.success(
+      message: 'Kata sandi untuk $targetEmail berhasil diatur ulang.',
+    );
+  }
+
   /// Updates editable profile metadata for the active authenticated user (`CUST-27`).
   Future<AuthActionResult> updateProfile({
     required String displayName,
@@ -476,6 +615,8 @@ class AppSessionController extends ChangeNotifier {
     String? gender,
     String? birthDate,
     String? emergencyContact,
+    String? avatarLabel,
+    bool clearAvatarLabel = false,
   }) async {
     final user = _currentUser;
     if (user == null || isGuest) {
@@ -500,6 +641,8 @@ class AppSessionController extends ChangeNotifier {
           (trimmedEmergency == null || trimmedEmergency.isEmpty)
           ? null
           : trimmedEmergency,
+      avatarLabel: avatarLabel ?? user.avatarLabel,
+      clearAvatarLabel: clearAvatarLabel,
     );
 
     final emailKey = updated.email.trim().toLowerCase();

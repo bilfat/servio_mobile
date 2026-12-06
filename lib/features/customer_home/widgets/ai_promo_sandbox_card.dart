@@ -17,9 +17,11 @@ class AiPromoSandboxCard extends StatefulWidget {
   const AiPromoSandboxCard({
     super.key,
     required this.onOpenFullAi,
+    this.onViewMatchingServices,
   });
 
   final ValueChanged<String?> onOpenFullAi;
+  final ValueChanged<AiStructuredDiagnosis>? onViewMatchingServices;
 
   @override
   State<AiPromoSandboxCard> createState() => _AiPromoSandboxCardState();
@@ -135,7 +137,12 @@ class _AiPromoSandboxCardState extends State<AiPromoSandboxCard> {
           ),
           if (_diagnosis != null) ...[
             const SizedBox(height: AppSpacing.md),
-            _InlineDiagnosisPreview(diagnosis: _diagnosis!),
+            _InlineDiagnosisPreview(
+              diagnosis: _diagnosis!,
+              onViewMatchingServices: widget.onViewMatchingServices != null
+                  ? () => widget.onViewMatchingServices!(_diagnosis!)
+                  : null,
+            ),
           ],
           const SizedBox(height: AppSpacing.md),
           ServioButton.outline(
@@ -207,9 +214,13 @@ class _QuickSymptomPill extends StatelessWidget {
 }
 
 class _InlineDiagnosisPreview extends StatelessWidget {
-  const _InlineDiagnosisPreview({required this.diagnosis});
+  const _InlineDiagnosisPreview({
+    required this.diagnosis,
+    this.onViewMatchingServices,
+  });
 
   final AiStructuredDiagnosis diagnosis;
+  final VoidCallback? onViewMatchingServices;
 
   StatusBadgeTone _urgencyTone(AiDiagnosisUrgency urgency) => switch (urgency) {
         AiDiagnosisUrgency.high => StatusBadgeTone.error,
@@ -279,6 +290,16 @@ class _InlineDiagnosisPreview extends StatelessWidget {
                 color: colors.error,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ],
+          if (onViewMatchingServices != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.outline(
+              key: const ValueKey('ai_sandbox_matching_services_btn'),
+              label: 'Lihat Jasa Cocok',
+              icon: PhosphorIconsRegular.wrench,
+              isExpanded: false,
+              onPressed: onViewMatchingServices,
             ),
           ],
         ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_guards.dart';
 import '../../../core/router/route_names.dart';
@@ -7,8 +8,12 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/form_validators.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/servio_bottom_sheet.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_text_field.dart';
 import '../models/app_user.dart';
 import '../widgets/demo_role_quick_access.dart';
 import '../widgets/login_form_section.dart';
@@ -94,6 +99,80 @@ class _LoginScreenState extends State<LoginScreen> {
     ).pushNamedAndRemoveUntil(RouteNames.customerShell, (_) => false);
   }
 
+  Future<void> _handleGoogleLogin() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    final res = await widget.session.loginWithGoogleSimulation();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (res.isSuccess && res.role != null) {
+      FloatingToast.show(
+        context,
+        message: res.message ?? 'Masuk Google berhasil.',
+        type: ToastType.success,
+      );
+      _navigateAfterAuth(res.role!);
+    }
+  }
+
+  Future<void> _openInlineForgotPasswordSheet() async {
+    final resetEmailCtrl = TextEditingController(
+      text: _emailController.text.trim(),
+    );
+    await ServioBottomSheet.show<void>(
+      context,
+      title: 'Reset Kata Sandi Cepat',
+      subtitle: 'Kirim OTP pemulihan atau lanjutkan ke halaman pemulihan',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ServioTextField(
+            key: const ValueKey('login_inline_forgot_email_field'),
+            controller: resetEmailCtrl,
+            label: 'Email Akun',
+            hint: 'customer@servio.id',
+            prefixIcon: PhosphorIconsRegular.envelope,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ServioButton.primary(
+            label: 'Kirim Tautan & OTP Reset',
+            onPressed: () async {
+              final emailErr = FormValidators.validateEmail(resetEmailCtrl.text);
+              if (emailErr != null) {
+                FloatingToast.show(context, message: emailErr, type: ToastType.error);
+                return;
+              }
+              final res = await widget.session.startPasswordReset(resetEmailCtrl.text);
+              if (!mounted) return;
+              Navigator.of(context).pop();
+              FloatingToast.show(
+                context,
+                message: res.message ?? 'Tautan reset dikirim.',
+                type: res.isSuccess ? ToastType.success : ToastType.warning,
+              );
+              if (res.isSuccess) {
+                Navigator.of(context).pushNamed(RouteNames.forgotPassword);
+              }
+            },
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          ServioButton.outline(
+            label: 'Buka Halaman Lupa Sandi',
+            onPressed: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pushNamed(RouteNames.forgotPassword);
+            },
+          ),
+        ],
+      ),
+    );
+    resetEmailCtrl.dispose();
+  }
+
   void _navigateAfterAuth(ServioRole role) {
     final trimmedReturn = widget.returnUrl?.trim();
     final destination = (trimmedReturn != null && trimmedReturn.isNotEmpty)
@@ -123,6 +202,45 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.session.isAuthenticated && !widget.session.isGuest) ...[
+                Container(
+                  key: const ValueKey('login_active_session_banner'),
+                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                  padding: AppSpacing.cardPadding,
+                  decoration: BoxDecoration(
+                    color: colors.skyLight,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(
+                      color: colors.primaryBright.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Sesi Aktif: ${widget.session.currentUser?.name ?? 'Pengguna'}',
+                        style: context.servioText.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Anda masih masuk (${widget.session.currentUser?.email ?? ''}). Lanjutkan tanpa login ulang.',
+                        style: context.servioText.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ServioButton.primary(
+                        label: 'Lanjutkan ke Aplikasi',
+                        onPressed: () =>
+                            _navigateAfterAuth(widget.session.currentRole),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               Row(
                 children: [
                   Image.asset(
@@ -163,8 +281,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 isLoading: _isLoading,
                 errorMessage: _errorMessage,
                 onSubmit: _handleLogin,
-                onForgotPassword: () =>
-                    Navigator.of(context).pushNamed(RouteNames.forgotPassword),
+                onForgotPassword: _openInlineForgotPasswordSheet,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ServioButton.outline(
+                key: const ValueKey('login_google_sso_btn'),
+                label: 'Masuk dengan Google (Simulasi)',
+                icon: PhosphorIconsRegular.googleLogo,
+                onPressed: _isLoading ? null : _handleGoogleLogin,
               ),
               const SizedBox(height: AppSpacing.xl),
               DemoRoleQuickAccess(
@@ -187,6 +311,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 onTap: () => Navigator.of(
                   context,
                 ).pushNamed(RouteNames.workerInvitation),
+              ),
+              _AuthLinkRow(
+                prefix: 'Ingin bergabung sebagai bengkel / toko? ',
+                actionLabel: 'Daftar Mitra SERVIO',
+                color: isDark ? colors.primaryBright : colors.primary,
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(RouteNames.registration),
               ),
               const SizedBox(height: AppSpacing.xs),
               Center(

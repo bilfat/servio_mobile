@@ -45,6 +45,7 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
   String _gender = 'LAKI_LAKI';
   bool _sopAgreed = false;
   bool _isLoading = false;
+  bool _showRawToken = false;
   String? _tokenError;
   String? _submitError;
 
@@ -176,7 +177,7 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                 label: 'Token atau URL Undangan',
                 hint: 'Contoh: INV-TECH-2026 atau URL aktivasi',
                 prefixIcon: PhosphorIconsRegular.ticket,
-                obscureText: true,
+                obscureText: !_showRawToken,
                 enableObscureToggle: true,
                 textInputAction: TextInputAction.search,
                 errorText: _tokenError,
@@ -197,6 +198,20 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                       icon: PhosphorIconsRegular.sparkle,
                       tone: StatusBadgeTone.info,
                     ),
+                  ),
+                  ActionChip(
+                    key: const ValueKey('worker_invite_token_visibility_btn'),
+                    avatar: Icon(
+                      _showRawToken
+                          ? PhosphorIconsRegular.eyeSlash
+                          : PhosphorIconsRegular.eye,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _showRawToken ? 'Sembunyikan Token' : 'Tampilkan Token',
+                    ),
+                    onPressed: () =>
+                        setState(() => _showRawToken = !_showRawToken),
                   ),
                 ],
               ),

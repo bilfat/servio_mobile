@@ -290,6 +290,23 @@ class ProductWarrantyCard extends StatelessWidget {
                     color: colors.textSecondary,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    StatusBadge(
+                      label: 'Durasi ${product.warrantyDays} Hari',
+                      tone: StatusBadgeTone.info,
+                      compact: true,
+                    ),
+                    const StatusBadge(
+                      label: 'Retur Mudah 7 Hari',
+                      tone: StatusBadgeTone.success,
+                      compact: true,
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -365,6 +382,18 @@ class ProductMerchantMiniCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '★ ${merchant.rating.toStringAsFixed(1)} (${merchant.reviewCount} ulasan) · ${merchant.soldCount} terjual',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.tabularStyle(
+                          textTheme.microLabel.copyWith(
+                            color: colors.primaryBright,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -385,7 +414,7 @@ class ProductMerchantMiniCard extends StatelessWidget {
   }
 }
 
-/// Sticky bottom bar for [ProductDetailScreen] with `+ Keranjang` & `Beli Sekarang`.
+/// Sticky bottom bar for [ProductDetailScreen] with qty stepper, `Chat Toko`, `+ Keranjang` & `Beli Sekarang`.
 class ProductStickyActionBar extends StatelessWidget {
   const ProductStickyActionBar({
     super.key,
@@ -393,12 +422,20 @@ class ProductStickyActionBar extends StatelessWidget {
     required this.inStock,
     required this.onAddToCart,
     required this.onBuyNow,
+    this.onChatMerchant,
+    this.quantity = 1,
+    this.maxStock = 99,
+    this.onQuantityChanged,
   });
 
   final bool isEligible;
   final bool inStock;
   final VoidCallback? onAddToCart;
   final VoidCallback? onBuyNow;
+  final VoidCallback? onChatMerchant;
+  final int quantity;
+  final int maxStock;
+  final ValueChanged<int>? onQuantityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -432,23 +469,115 @@ class ProductStickyActionBar extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
           ],
-          Row(
-            children: [
-              Expanded(
+          if (onQuantityChanged != null && inStock) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Jumlah Beli',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const ValueKey('product_detail_qty_dec'),
+                      onPressed: quantity > 1
+                          ? () => onQuantityChanged!(quantity - 1)
+                          : null,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                      icon: const Icon(PhosphorIconsRegular.minus, size: 16),
+                    ),
+                    Text(
+                      '$quantity',
+                      key: const ValueKey('product_detail_qty_value'),
+                      style: AppTypography.tabularStyle(
+                        textTheme.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('product_detail_qty_inc'),
+                      onPressed: quantity < maxStock
+                          ? () => onQuantityChanged!(quantity + 1)
+                          : null,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                      icon: const Icon(PhosphorIconsRegular.plus, size: 16),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+              final useCompactStack =
+                  onChatMerchant != null &&
+                  (constraints.maxWidth < 395 || textScale > 1.15);
+              final chatButton = ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
                 child: ServioButton.outline(
-                  label: '+ Keranjang',
-                  onPressed: canOrder ? onAddToCart : null,
+                  key: const ValueKey('product_detail_chat_btn'),
+                  label: 'Chat Toko',
+                  icon: PhosphorIconsRegular.chatCircleDots,
+                  isExpanded: useCompactStack,
+                  onPressed: onChatMerchant,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: ServioButton.primary(
-                  label: 'Beli Sekarang',
-                  useBrandGradient: canOrder,
-                  onPressed: canOrder ? onBuyNow : null,
-                ),
-              ),
-            ],
+              );
+              final orderRow = Row(
+                children: [
+                  Expanded(
+                    child: ServioButton.outline(
+                      label: '+ Keranjang',
+                      onPressed: canOrder ? onAddToCart : null,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: ServioButton.primary(
+                      label: 'Beli Sekarang',
+                      useBrandGradient: canOrder,
+                      onPressed: canOrder ? onBuyNow : null,
+                    ),
+                  ),
+                ],
+              );
+              if (useCompactStack) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    chatButton,
+                    const SizedBox(height: AppSpacing.xs),
+                    orderRow,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  if (onChatMerchant != null) ...[
+                    chatButton,
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Expanded(child: orderRow),
+                ],
+              );
+            },
           ),
         ],
       ),

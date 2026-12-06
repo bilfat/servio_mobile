@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/form_validators.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/servio_text_field.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../widgets/otp_verification_step.dart';
 import '../widgets/register_account_form.dart';
 import '../widgets/register_step_indicator.dart';
@@ -26,11 +33,26 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _kycNikController = TextEditingController();
+  final _kycAddressController = TextEditingController();
 
   int _step = 1;
   bool _termsAgreed = false;
   bool _isLoading = false;
   String? _errorMessage;
+  String? _ktpFileLabel;
+
+  @override
+  void initState() {
+    super.initState();
+    final pendingEmail = widget.session.pendingRegistrationEmail;
+    final pendingPhone = widget.session.pendingRegistrationPhone;
+    if (pendingEmail != null && pendingEmail.isNotEmpty) {
+      _emailController.text = pendingEmail;
+      if (pendingPhone != null) _phoneController.text = pendingPhone;
+      _step = 2;
+    }
+  }
 
   @override
   void dispose() {
@@ -39,6 +61,8 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _kycNikController.dispose();
+    _kycAddressController.dispose();
     super.dispose();
   }
 
@@ -74,11 +98,25 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
   }
 
   Future<void> _verifyOtp(String otp) async {
+    final nikText = _kycNikController.text.trim();
+    if (nikText.isNotEmpty) {
+      final nikErr = FormValidators.validateNik(nikText);
+      if (nikErr != null) {
+        setState(() => _errorMessage = nikErr);
+        return;
+      }
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
-    final result = await widget.session.verifyRegistrationOtp(otp);
+    final result = await widget.session.verifyRegistrationOtp(
+      otp,
+      optionalNik: nikText.isEmpty ? null : nikText,
+      optionalKtpLabel: _ktpFileLabel,
+      optionalKycAddress: _kycAddressController.text.trim(),
+    );
     if (!mounted) return;
     setState(() => _isLoading = false);
 
@@ -152,7 +190,7 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
                   errorMessage: _errorMessage,
                   onSubmit: _submitStep1,
                 )
-              else
+              else ...[
                 OtpVerificationStep(
                   targetDestination: destinationText,
                   isLoading: _isLoading,
@@ -164,6 +202,74 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
                     _errorMessage = null;
                   }),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  key: const ValueKey('register_otp_ttl_notice'),
+                  padding: AppSpacing.cardPadding,
+                  decoration: BoxDecoration(
+                    color: context.servioColors.skyLight,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(color: context.servioColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const StatusBadge(
+                        label: 'Sesi OTP Disimpan 1 Jam · KYC Opsional',
+                        tone: StatusBadgeTone.info,
+                        compact: true,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Data KYC Pelanggan (Opsional)',
+                        style: context.servioText.bodySecondary.copyWith(
+                          color: context.servioColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ServioTextField(
+                        key: const ValueKey('register_kyc_nik_field'),
+                        controller: _kycNikController,
+                        label: 'NIK e-KTP 16 Digit (Opsional)',
+                        hint: 'Lewati jika ingin dilengkapi di profil',
+                        keyboardType: TextInputType.number,
+                        prefixIcon: PhosphorIconsRegular.identificationCard,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ServioTextField(
+                        key: const ValueKey('register_kyc_address_field'),
+                        controller: _kycAddressController,
+                        label: 'Alamat Lengkap Domisili (Opsional)',
+                        hint: 'Nama jalan, kelurahan, kota',
+                        prefixIcon: PhosphorIconsRegular.houseLine,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      OutlinedButton.icon(
+                        key: const ValueKey('register_kyc_upload_btn'),
+                        onPressed: () {
+                          setState(() => _ktpFileLabel = 'e-ktp_customer_verified.jpg');
+                          FloatingToast.show(
+                            context,
+                            message: 'Foto e-KTP simulasi dilampirkan.',
+                            type: ToastType.info,
+                          );
+                        },
+                        icon: Icon(
+                          _ktpFileLabel != null
+                              ? PhosphorIconsFill.checkCircle
+                              : PhosphorIconsRegular.camera,
+                        ),
+                        label: Text(
+                          _ktpFileLabel != null
+                              ? '$_ktpFileLabel Terlampir ✓'
+                              : 'Unggah Foto e-KTP (Opsional)',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),

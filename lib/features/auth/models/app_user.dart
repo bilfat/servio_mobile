@@ -31,6 +31,10 @@ class AppUser {
     this.birthDate,
     this.bio,
     this.emergencyContact,
+    this.avatarLabel,
+    this.ktpFileLabel,
+    this.kycAddress,
+    this.googleLinked = false,
   });
 
   final String id;
@@ -47,6 +51,10 @@ class AppUser {
   final String? birthDate;
   final String? bio;
   final String? emergencyContact;
+  final String? avatarLabel;
+  final String? ktpFileLabel;
+  final String? kycAddress;
+  final bool googleLinked;
 
   /// Creates a copy of this user with updated optional fields.
   AppUser copyWith({
@@ -64,6 +72,11 @@ class AppUser {
     String? birthDate,
     String? bio,
     String? emergencyContact,
+    String? avatarLabel,
+    bool clearAvatarLabel = false,
+    String? ktpFileLabel,
+    String? kycAddress,
+    bool? googleLinked,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -80,6 +93,10 @@ class AppUser {
       birthDate: birthDate ?? this.birthDate,
       bio: bio ?? this.bio,
       emergencyContact: emergencyContact ?? this.emergencyContact,
+      avatarLabel: clearAvatarLabel ? null : (avatarLabel ?? this.avatarLabel),
+      ktpFileLabel: ktpFileLabel ?? this.ktpFileLabel,
+      kycAddress: kycAddress ?? this.kycAddress,
+      googleLinked: googleLinked ?? this.googleLinked,
     );
   }
 
@@ -100,6 +117,10 @@ class AppUser {
       if (birthDate != null) 'birthDate': birthDate,
       if (bio != null) 'bio': bio,
       if (emergencyContact != null) 'emergencyContact': emergencyContact,
+      if (avatarLabel != null) 'avatarLabel': avatarLabel,
+      if (ktpFileLabel != null) 'ktpFileLabel': ktpFileLabel,
+      if (kycAddress != null) 'kycAddress': kycAddress,
+      if (googleLinked) 'googleLinked': googleLinked,
     };
   }
 
@@ -131,6 +152,10 @@ class AppUser {
       birthDate: json['birthDate'] as String?,
       bio: json['bio'] as String?,
       emergencyContact: json['emergencyContact'] as String?,
+      avatarLabel: json['avatarLabel'] as String?,
+      ktpFileLabel: json['ktpFileLabel'] as String?,
+      kycAddress: json['kycAddress'] as String?,
+      googleLinked: json['googleLinked'] as bool? ?? false,
     );
   }
 }

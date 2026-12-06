@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 /// Single product-variant cart line item with checkbox, stock-clamped stepper, and delete action.
@@ -18,12 +19,14 @@ class CartItemRow extends StatelessWidget {
     required this.onToggleSelected,
     required this.onQuantityChanged,
     required this.onRemove,
+    this.onOpenProduct,
   });
 
   final CartLineItem item;
   final VoidCallback onToggleSelected;
   final ValueChanged<int> onQuantityChanged;
   final VoidCallback onRemove;
+  final VoidCallback? onOpenProduct;
 
   @override
   Widget build(BuildContext context) {
@@ -55,19 +58,18 @@ class CartItemRow extends StatelessWidget {
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                 ),
               ),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: colors.skyLight,
-                  borderRadius: AppRadius.inputAll,
-                  border: Border.all(color: colors.border),
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  PhosphorIconsFill.package,
-                  size: 24,
-                  color: colors.primaryBright,
+              InkWell(
+                key: ValueKey('cart_open_product_$itemKeySuffix'),
+                onTap: onOpenProduct,
+                borderRadius: AppRadius.inputAll,
+                child: SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: ServioPhotoPreviewArt(
+                    label: item.title,
+                    kind: ServioPhotoArtKind.after,
+                    height: 52,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -75,13 +77,16 @@ class CartItemRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyPrimary.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
+                    InkWell(
+                      onTap: onOpenProduct,
+                      child: Text(
+                        item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),

@@ -8,6 +8,7 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
+import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
@@ -54,6 +55,7 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
 
   _MerchantTab _activeTab = _MerchantTab.catalog;
   _MerchantSort _sort = _MerchantSort.featured;
+  String? _selectedCategoryId;
   bool _readyStockOnly = false;
   String _query = '';
   int? _selectedRatingFilter;
@@ -80,6 +82,9 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
     final q = _query.trim().toLowerCase();
     final list = MockProducts.byMerchant(merchantId).where((p) {
       if (_readyStockOnly && !p.hasStock) return false;
+      if (_selectedCategoryId != null && p.categoryId != _selectedCategoryId) {
+        return false;
+      }
       if (q.isEmpty) return true;
       return p.title.toLowerCase().contains(q) ||
           p.brandName.toLowerCase().contains(q);
@@ -272,6 +277,32 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
                       : null,
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      DiscoveryFilterPill(
+                        label: 'Kategori Etalase',
+                        selected: _selectedCategoryId == null,
+                        onTap: () =>
+                            setState(() => _selectedCategoryId = null),
+                      ),
+                      for (final cat in MockCategoriesDomains.productCategories) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          key: ValueKey('merchant_cat_${cat.id}'),
+                          label: cat.name,
+                          selected: _selectedCategoryId == cat.id,
+                          onTap: () => setState(
+                            () => _selectedCategoryId =
+                                _selectedCategoryId == cat.id ? null : cat.id,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(

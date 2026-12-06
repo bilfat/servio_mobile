@@ -6,6 +6,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/status_badge.dart';
 
 /// Header bar for `AiDiscoveryTab` displaying title, active device context, and reset action.
 class AiHeaderBar extends StatelessWidget {
@@ -60,6 +61,12 @@ class AiHeaderBar extends StatelessWidget {
                 style: textTheme.caption.copyWith(
                   color: colors.textSecondary,
                 ),
+              ),
+              const SizedBox(height: 2),
+              const StatusBadge(
+                label: 'Model AI Siap',
+                tone: StatusBadgeTone.success,
+                compact: true,
               ),
             ],
           ),
