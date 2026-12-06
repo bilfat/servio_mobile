@@ -21,15 +21,21 @@ class PaymentBreakdownCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final isCancelled = order.mainStatus == ServiceOrderMainStatus.cancelled;
     final isFullyPaid =
-        order.isExecutionPaid ||
-        (order.diagnosis == null && order.isSurveyPaid);
-    final badgeLabel = isFullyPaid
+        !isCancelled &&
+        (order.isExecutionPaid ||
+            (order.diagnosis == null && order.isSurveyPaid));
+    final badgeLabel = isCancelled
+        ? 'Dibatalkan'
+        : isFullyPaid
         ? 'Lunas'
         : order.isSurveyPaid
         ? 'Survei Lunas'
         : 'Belum Lunas';
-    final badgeTone = isFullyPaid
+    final badgeTone = isCancelled
+        ? StatusBadgeTone.error
+        : isFullyPaid
         ? StatusBadgeTone.success
         : order.isSurveyPaid
         ? StatusBadgeTone.info

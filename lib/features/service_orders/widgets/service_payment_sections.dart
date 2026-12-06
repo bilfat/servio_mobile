@@ -22,6 +22,7 @@ class ServicePaymentHeaderCard extends StatelessWidget {
     required this.payableAmount,
     required this.remainingSeconds,
     required this.isPayable,
+    required this.isCancelled,
   });
 
   final ServiceOrderModel order;
@@ -29,6 +30,7 @@ class ServicePaymentHeaderCard extends StatelessWidget {
   final int payableAmount;
   final int remainingSeconds;
   final bool isPayable;
+  final bool isCancelled;
 
   @override
   Widget build(BuildContext context) {
@@ -51,12 +53,18 @@ class ServicePaymentHeaderCard extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 StatusBadge(
-                  label: isPayable ? 'Menunggu Bayar' : 'Lunas',
-                  tone: isPayable
+                  label: isCancelled
+                      ? order.subStatus.labelId
+                      : isPayable
+                      ? 'Menunggu Bayar'
+                      : 'Lunas',
+                  tone: isCancelled
+                      ? StatusBadgeTone.error
+                      : isPayable
                       ? StatusBadgeTone.warning
                       : StatusBadgeTone.success,
                 ),
-                if (isPayable)
+                if (isPayable && !isCancelled)
                   CountdownTimerPill(
                     remainingSeconds: remainingSeconds,
                     prefixLabel: 'Batas',
@@ -274,6 +282,58 @@ class PaymentInstructionCard extends StatelessWidget {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Informational banner rendered when an order on [ServicePaymentScreen] is cancelled.
+class ServicePaymentCancelledNotice extends StatelessWidget {
+  const ServicePaymentCancelledNotice({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.errorSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            PhosphorIconsFill.xCircle,
+            size: 22,
+            color: colors.error,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tagihan Dibatalkan',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  order.subStatus.nextStepHint,
+                  style: textTheme.caption.copyWith(color: colors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

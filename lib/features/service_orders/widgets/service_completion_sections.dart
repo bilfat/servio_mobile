@@ -199,3 +199,55 @@ class MediationTicketNotice extends StatelessWidget {
     );
   }
 }
+
+/// Cancelled terminal status banner shown instead of Escrow confirmation card.
+class CompletionCancelledNotice extends StatelessWidget {
+  const CompletionCancelledNotice({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.errorSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.error.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            PhosphorIconsFill.xCircle,
+            size: 22,
+            color: colors.error,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pesanan Dibatalkan · ${order.subStatus.labelId}',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  order.subStatus.nextStepHint,
+                  style: textTheme.caption.copyWith(color: colors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

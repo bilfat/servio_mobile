@@ -53,11 +53,21 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
   @override
   void initState() {
     super.initState();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (_remainingSeconds > 0) {
-        setState(() => _remainingSeconds--);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
       }
+      if (_remainingSeconds <= 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _remainingSeconds--;
+        if (_remainingSeconds <= 0) {
+          timer.cancel();
+        }
+      });
     });
   }
 
@@ -159,6 +169,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
         }
 
         final isCompleted = order.mainStatus == ServiceOrderMainStatus.completed;
+        final isCancelled = order.mainStatus == ServiceOrderMainStatus.cancelled;
         final canConfirm = !order.subStatus.isTerminal && !_disputeSubmitted;
 
         return FocusedPageScaffold(
@@ -188,18 +199,22 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                         runSpacing: AppSpacing.xs,
                         children: [
                           StatusBadge(
-                            label: isCompleted
+                            label: isCancelled
+                                ? order.subStatus.labelId
+                                : isCompleted
                                 ? 'Escrow Dilepas'
                                 : _disputeSubmitted
                                 ? 'Dalam Mediasi'
                                 : 'Menunggu Konfirmasi',
-                            tone: isCompleted
+                            tone: isCancelled
+                                ? StatusBadgeTone.error
+                                : isCompleted
                                 ? StatusBadgeTone.success
                                 : _disputeSubmitted
                                 ? StatusBadgeTone.error
                                 : StatusBadgeTone.warning,
                           ),
-                          if (!isCompleted)
+                          if (!order.subStatus.isTerminal)
                             CountdownTimerPill(
                               remainingSeconds: _remainingSeconds,
                               prefixLabel: 'Auto-Release',
@@ -223,7 +238,10 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              CompletionEscrowProtectionCard(order: order),
+              if (isCancelled)
+                CompletionCancelledNotice(order: order)
+              else
+                CompletionEscrowProtectionCard(order: order),
               const SizedBox(height: AppSpacing.md),
               CompletionCostSummaryCard(order: order),
               if (_disputeSubmitted) ...[
@@ -241,7 +259,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                 ServioButton.outline(
                   label: 'Laporkan Kendala / Komplain',
                   icon: PhosphorIconsRegular.warningCircle,
-                  onPressed: _disputeSubmitted
+                  onPressed: isCancelled || _disputeSubmitted
                       ? null
                       : () => _openComplaintDialog(order),
                 ),

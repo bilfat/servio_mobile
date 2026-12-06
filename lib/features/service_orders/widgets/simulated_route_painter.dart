@@ -15,6 +15,8 @@ class SimulatedRoutePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
     final gridPaint = Paint()
       ..color = colors.border.withValues(alpha: 0.45)
       ..strokeWidth = 1.0;
@@ -51,7 +53,9 @@ class SimulatedRoutePainter extends CustomPainter {
       TrackingStatus.arrived => 1.0,
     };
 
-    final metric = fullPath.computeMetrics().first;
+    final metrics = fullPath.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
     final activeLen = metric.length * progress;
     if (activeLen > 0) {
       final activePath = metric.extractPath(0, activeLen);

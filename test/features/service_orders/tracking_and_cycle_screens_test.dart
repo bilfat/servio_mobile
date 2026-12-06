@@ -17,6 +17,7 @@ import 'package:servio_mobile/features/service_orders/widgets/simulated_route_ma
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:servio_mobile/shared/widgets/servio_button.dart';
 
 void main() {
   setUp(() {
@@ -302,6 +303,7 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 200));
         expect(find.text('Disetujui'), findsWidgets);
+        expect(find.byType(CountdownTimerPill), findsNothing);
         await scrollToAndTap(tester, find.text('Terima Kuotasi'));
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.text('Route: /payments/ord-106'), findsNothing);
@@ -467,6 +469,41 @@ void main() {
         expect(completed.subStatus, ServiceOrderSubStatus.completedNormal);
       },
     );
+
+    testWidgets(
+      'handles cancelled ord-103 by hiding Auto-Release, hiding Menunggu Konfirmasi, and disabling complaint CTA',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: ServiceCompletionScreen(
+              orderId: 'ord-103',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.text('Batal: Sparepart Kosong'), findsOneWidget);
+        expect(find.textContaining('Auto-Release'), findsNothing);
+        expect(find.byType(CountdownTimerPill), findsNothing);
+        expect(find.text('Menunggu Konfirmasi'), findsNothing);
+        expect(find.textContaining('Perlindungan Escrow'), findsNothing);
+
+        final complaintButton = tester.widget<ServioButton>(
+          find.widgetWithText(ServioButton, 'Laporkan Kendala / Komplain'),
+        );
+        expect(complaintButton.onPressed, isNull);
+
+        final confirmButton = tester.widget<ServioButton>(
+          find.widgetWithText(ServioButton, 'Konfirmasi Pekerjaan Selesai'),
+        );
+        expect(confirmButton.onPressed, isNull);
+      },
+    );
   });
 
   group('ServicePaymentScreen (CUST-15)', () {
@@ -545,6 +582,37 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(controller.findOrderById('ord-105')!.isSurveyPaid, isFalse);
+      },
+    );
+
+    testWidgets(
+      'shows cancelled error badge and Pesanan Dibatalkan CTA on cancelled ord-103 without Lunas',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: ServicePaymentScreen(
+              paymentId: 'ord-103',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.text('Batal: Sparepart Kosong'), findsOneWidget);
+        expect(find.text('Pesanan Dibatalkan'), findsOneWidget);
+        expect(find.text('Lunas'), findsNothing);
+        expect(find.text('Pembayaran Sudah Selesai'), findsNothing);
+        expect(find.byType(CountdownTimerPill), findsNothing);
+        expect(find.text('Pilih Kanal Pembayaran'), findsNothing);
+
+        final ctaButton = tester.widget<ServioButton>(
+          find.widgetWithText(ServioButton, 'Pesanan Dibatalkan'),
+        );
+        expect(ctaButton.onPressed, isNull);
       },
     );
   });

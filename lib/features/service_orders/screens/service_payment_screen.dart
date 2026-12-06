@@ -64,11 +64,21 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     _selectedMethod = _supportedMethods.contains(initial)
         ? initial!
         : ServicePaymentMethod.qris;
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (_remainingSeconds > 0) {
-        setState(() => _remainingSeconds--);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
       }
+      if (_remainingSeconds <= 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _remainingSeconds--;
+        if (_remainingSeconds <= 0) {
+          timer.cancel();
+        }
+      });
     });
   }
 
@@ -173,7 +183,9 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
           );
         }
 
-        final isPayable = _isPayable(order);
+        final isCancelled =
+            order.mainStatus == ServiceOrderMainStatus.cancelled;
+        final isPayable = !isCancelled && _isPayable(order);
         final payableAmount = _payableAmount(order);
         final vaNumber = _vaNumberFor(order);
 
@@ -196,30 +208,41 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
                     payableAmount: payableAmount,
                     remainingSeconds: _remainingSeconds,
                     isPayable: isPayable,
+                    isCancelled: isCancelled,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  PaymentChannelSelectorCard(
-                    methods: _supportedMethods,
-                    selected: _selectedMethod,
-                    onSelect: (method) {
-                      AppMotion.selectionHaptic();
-                      setState(() => _selectedMethod = method);
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  PaymentInstructionCard(
-                    method: _selectedMethod,
-                    vaNumber: vaNumber,
-                    onCopyVa: () => _copyVa(vaNumber),
-                  ),
+                  if (isCancelled) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    ServicePaymentCancelledNotice(order: order),
+                  ],
+                  if (isPayable) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    PaymentChannelSelectorCard(
+                      methods: _supportedMethods,
+                      selected: _selectedMethod,
+                      onSelect: (method) {
+                        AppMotion.selectionHaptic();
+                        setState(() => _selectedMethod = method);
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    PaymentInstructionCard(
+                      method: _selectedMethod,
+                      vaNumber: vaNumber,
+                      onCopyVa: () => _copyVa(vaNumber),
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.md),
                   PaymentBreakdownCard(order: order),
                   const SizedBox(height: AppSpacing.lg),
                   ServioButton.primary(
-                    label: isPayable
+                    label: isCancelled
+                        ? 'Pesanan Dibatalkan'
+                        : isPayable
                         ? 'Cek Status Pembayaran'
                         : 'Pembayaran Sudah Selesai',
-                    icon: PhosphorIconsRegular.checkCircle,
+                    icon: isCancelled
+                        ? PhosphorIconsRegular.xCircle
+                        : PhosphorIconsRegular.checkCircle,
                     isLoading: _isVerifying,
                     onPressed: isPayable && !_isVerifying
                         ? () => _verifyPayment(order)

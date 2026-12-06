@@ -50,11 +50,21 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
   void initState() {
     super.initState();
     _syncRemainingSeconds();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (_remainingSeconds > 0) {
-        setState(() => _remainingSeconds--);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
       }
+      if (_remainingSeconds <= 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _remainingSeconds--;
+        if (_remainingSeconds <= 0) {
+          timer.cancel();
+        }
+      });
     });
   }
 
@@ -186,10 +196,11 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
                             label: quotation.status.labelId,
                             tone: _toneForStatus(quotation.status),
                           ),
-                          CountdownTimerPill(
-                            remainingSeconds: _remainingSeconds,
-                            prefixLabel: 'Berlaku',
-                          ),
+                          if (isPending)
+                            CountdownTimerPill(
+                              remainingSeconds: _remainingSeconds,
+                              prefixLabel: 'Berlaku',
+                            ),
                         ],
                       ),
                     ),
