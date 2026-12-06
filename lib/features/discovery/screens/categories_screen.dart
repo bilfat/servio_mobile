@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/router/route_names.dart';
+import '../../../core/state/cart_controller.dart';
+import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../data/mock/mock_categories_domains.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../models/category_domain_model.dart';
+import '../widgets/catalog_hero_visual.dart';
+import '../widgets/category_group_card.dart';
+import '../widgets/discovery_filter_pill.dart';
+
+/// Focused Categories Directory screen showing all 6 Big Domains + JASA & PRODUK (`CUST-03`).
+class CategoriesScreen extends StatefulWidget {
+  const CategoriesScreen({
+    super.key,
+    this.locationController,
+    this.cartController,
+    this.initialMasterCode = 'JASA',
+    this.initialDomainId,
+  });
+
+  final LocationController? locationController;
+  final CartController? cartController;
+  final String initialMasterCode;
+  final String? initialDomainId;
+
+  @override
+  State<CategoriesScreen> createState() => _CategoriesScreenState();
+}
+
+class _CategoriesScreenState extends State<CategoriesScreen> {
+  late String _selectedMasterCode;
+  String? _selectedDomainId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMasterCode =
+        widget.initialMasterCode.toUpperCase() == 'PRODUK' ? 'PRODUK' : 'JASA';
+    _selectedDomainId = widget.initialDomainId;
+  }
+
+  List<ServiceCategoryModel> get _visibleCategories {
+    final base = MockCategoriesDomains.categoriesForMaster(_selectedMasterCode);
+    if (_selectedDomainId == null) return base;
+    return base
+        .where((c) => c.domainId == _selectedDomainId)
+        .toList(growable: false);
+  }
+
+  void _openCategoryDetail(
+    ServiceCategoryModel category, {
+    String? subcategoryId,
+  }) {
+    final baseRoute = RouteNames.categoryDetail(category.id);
+    final target = subcategoryId == null
+        ? baseRoute
+        : Uri(
+            path: baseRoute,
+            queryParameters: {'subcategory': subcategoryId},
+          ).toString();
+    Navigator.of(context).pushNamed(target);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final domains = MockCategoriesDomains.bigDomains;
+    final categories = _visibleCategories;
+
+    return FocusedPageScaffold(
+      title: 'Semua Kategori',
+      subtitle: 'Direktori resmi Jasa & Sparepart Servio',
+      actions: [
+        IconButton(
+          onPressed: () => Navigator.of(context).pushNamed(RouteNames.search),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          tooltip: 'Cari',
+          icon: Icon(
+            PhosphorIconsRegular.magnifyingGlass,
+            size: 20,
+            color: colors.textPrimary,
+          ),
+        ),
+      ],
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: const [
+              StatusBadge(
+                label: 'Kategori Jasa & Produk Terverifikasi',
+                tone: StatusBadgeTone.primary,
+                icon: PhosphorIconsFill.sealCheck,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _AiShortcutBanner(
+            onTap: () =>
+                Navigator.of(context).pushNamed(RouteNames.smartDiscovery),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            '6 Domain Utama',
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                DiscoveryFilterPill(
+                  label: 'Semua Domain',
+                  selected: _selectedDomainId == null,
+                  onTap: () => setState(() => _selectedDomainId = null),
+                ),
+                for (final domain in domains) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  DiscoveryFilterPill(
+                    label: domain.shortLabel,
+                    icon: CatalogHeroVisual.resolveIcon(domain.iconKey),
+                    selected: _selectedDomainId == domain.id,
+                    onTap: () => setState(() {
+                      _selectedDomainId =
+                          _selectedDomainId == domain.id ? null : domain.id;
+                    }),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              DiscoveryFilterPill(
+                label: 'Jasa',
+                icon: PhosphorIconsRegular.wrench,
+                trailingBadge:
+                    '${MockCategoriesDomains.serviceCategories.length}',
+                selected: _selectedMasterCode == 'JASA',
+                onTap: () => setState(() => _selectedMasterCode = 'JASA'),
+              ),
+              DiscoveryFilterPill(
+                label: 'Produk',
+                icon: PhosphorIconsRegular.package,
+                trailingBadge:
+                    '${MockCategoriesDomains.productCategories.length}',
+                selected: _selectedMasterCode == 'PRODUK',
+                onTap: () => setState(() => _selectedMasterCode = 'PRODUK'),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (categories.isEmpty)
+            GlassContainer(
+              tier: GlassTier.solid,
+              borderRadius: AppRadius.cardAll,
+              padding: AppSpacing.cardPadding,
+              child: Column(
+                children: [
+                  Text(
+                    'Belum ada kategori untuk kombinasi domain & jenis ini.',
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodySecondary.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DiscoveryFilterPill(
+                    label: 'Tampilkan Semua Domain',
+                    selected: true,
+                    onTap: () => setState(() => _selectedDomainId = null),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (var i = 0; i < categories.length; i++) ...[
+              if (i > 0) const SizedBox(height: AppSpacing.md),
+              CategoryGroupCard(
+                category: categories[i],
+                onTap: () => _openCategoryDetail(categories[i]),
+                onSubcategoryTap: (sub) => _openCategoryDetail(
+                  categories[i],
+                  subcategoryId: sub.id,
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AiShortcutBanner extends StatelessWidget {
+  const _AiShortcutBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: AppRadius.cardAll,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.cardAll,
+          child: Padding(
+            padding: AppSpacing.cardPadding,
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.sky,
+                    borderRadius: AppRadius.inputAll,
+                  ),
+                  child: Icon(
+                    PhosphorIconsFill.sparkle,
+                    size: 22,
+                    color: colors.primaryBright,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tanya Diagnosa AI',
+                        style: textTheme.h3.copyWith(color: colors.textPrimary),
+                      ),
+                      Text(
+                        'Ketik keluhan perangkat agar AI pilihkan layanan tepat',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  PhosphorIconsRegular.caretRight,
+                  size: 18,
+                  color: colors.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

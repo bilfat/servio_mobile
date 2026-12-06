@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+
+import '../../../data/mock/mock_products.dart';
+import '../../../data/mock/mock_providers_merchants.dart';
+import '../../../data/mock/mock_services.dart';
+import 'product_model.dart';
+import 'service_model.dart';
+import 'storefront_model.dart';
+
+/// Sort options supported by [ServicesCatalogScreen].
+enum ServiceSortOption {
+  relevant('Paling Relevan'),
+  priceAsc('Harga Terendah'),
+  priceDesc('Harga Tertinggi'),
+  ratingDesc('Rating Tertinggi');
+
+  const ServiceSortOption(this.label);
+  final String label;
+}
+
+/// Immutable filter state for [ServicesCatalogScreen] and [ServiceFilterSheet].
+class ServiceFilterCriteria {
+  const ServiceFilterCriteria({
+    this.sortBy = ServiceSortOption.relevant,
+    this.categoryIds = const <String>{},
+    this.subcategoryIds = const <String>{},
+    this.executionMode,
+    this.surveyRequirement,
+    this.maxPrice = defaultMaxPrice,
+    this.minRating = 0.0,
+  });
+
+  static const double minPriceBound = 100000.0;
+  static const double defaultMaxPrice = 2000000.0;
+  static const ServiceFilterCriteria empty = ServiceFilterCriteria();
+
+  final ServiceSortOption sortBy;
+  final Set<String> categoryIds;
+  final Set<String> subcategoryIds;
+  final String? executionMode;
+  final SurveyRequirement? surveyRequirement;
+  final double maxPrice;
+  final double minRating;
+
+  bool get hasActiveFilters =>
+      categoryIds.isNotEmpty ||
+      subcategoryIds.isNotEmpty ||
+      executionMode != null ||
+      surveyRequirement != null ||
+      maxPrice < defaultMaxPrice ||
+      minRating > 0.0 ||
+      sortBy != ServiceSortOption.relevant;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (categoryIds.isNotEmpty) count += categoryIds.length;
+    if (subcategoryIds.isNotEmpty) count += subcategoryIds.length;
+    if (executionMode != null) count++;
+    if (surveyRequirement != null) count++;
+    if (maxPrice < defaultMaxPrice) count++;
+    if (minRating > 0.0) count++;
+    if (sortBy != ServiceSortOption.relevant) count++;
+    return count;
+  }
+
+  ServiceFilterCriteria copyWith({
+    ServiceSortOption? sortBy,
+    Set<String>? categoryIds,
+    Set<String>? subcategoryIds,
+    String? executionMode,
+    bool clearExecutionMode = false,
+    SurveyRequirement? surveyRequirement,
+    bool clearSurveyRequirement = false,
+    double? maxPrice,
+    double? minRating,
+  }) {
+    return ServiceFilterCriteria(
+      sortBy: sortBy ?? this.sortBy,
+      categoryIds: categoryIds ?? this.categoryIds,
+      subcategoryIds: subcategoryIds ?? this.subcategoryIds,
+      executionMode:
+          clearExecutionMode ? null : (executionMode ?? this.executionMode),
+      surveyRequirement: clearSurveyRequirement
+          ? null
+          : (surveyRequirement ?? this.surveyRequirement),
+      maxPrice: maxPrice ?? this.maxPrice,
+      minRating: minRating ?? this.minRating,
+    );
+  }
+}
+
+/// Sort options for [UnifiedSearchScreen].
+enum SearchSortOption {
+  recommended('Direkomendasikan'),
+  priceAsc('Termurah'),
+  priceDesc('Termahal'),
+  ratingDesc('Rating Tertinggi');
+
+  const SearchSortOption(this.label);
+  final String label;
+}
+
+/// Immutable filter criteria for [UnifiedSearchScreen] (`CUST-09`).
+class SearchFilterCriteria {
+  const SearchFilterCriteria({
+    this.domainId,
+    this.executionMode,
+    this.minRating = 0.0,
+    this.priceRange = defaultPriceRange,
+    this.sortBy = SearchSortOption.recommended,
+  });
+
+  static const double minPriceBound = 50000.0;
+  static const double maxPriceBound = 3000000.0;
+  static const RangeValues defaultPriceRange = RangeValues(
+    minPriceBound,
+    maxPriceBound,
+  );
+  static const SearchFilterCriteria empty = SearchFilterCriteria();
+
+  final String? domainId;
+  final String? executionMode;
+  final double minRating;
+  final RangeValues priceRange;
+  final SearchSortOption sortBy;
+
+  bool get hasCustomPriceRange =>
+      priceRange.start > minPriceBound || priceRange.end < maxPriceBound;
+
+  bool get hasActiveFilters =>
+      domainId != null ||
+      executionMode != null ||
+      minRating > 0.0 ||
+      hasCustomPriceRange ||
+      sortBy != SearchSortOption.recommended;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (domainId != null) count++;
+    if (executionMode != null) count++;
+    if (minRating > 0.0) count++;
+    if (hasCustomPriceRange) count++;
+    if (sortBy != SearchSortOption.recommended) count++;
+    return count;
+  }
+
+  SearchFilterCriteria copyWith({
+    String? domainId,
+    bool clearDomain = false,
+    String? executionMode,
+    bool clearExecutionMode = false,
+    double? minRating,
+    RangeValues? priceRange,
+    SearchSortOption? sortBy,
+  }) {
+    return SearchFilterCriteria(
+      domainId: clearDomain ? null : (domainId ?? this.domainId),
+      executionMode:
+          clearExecutionMode ? null : (executionMode ?? this.executionMode),
+      minRating: minRating ?? this.minRating,
+      priceRange: priceRange ?? this.priceRange,
+      sortBy: sortBy ?? this.sortBy,
+    );
+  }
+}
+
+/// Pure filtering and sorting logic for [UnifiedSearchScreen] (`CUST-09`).
+class UnifiedSearchEngine {
+  const UnifiedSearchEngine._();
+
+  static List<ServiceItemModel> filterServices({
+    required String query,
+    required SearchFilterCriteria criteria,
+    required double Function(double lat, double lng) distanceTo,
+  }) {
+    final base = MockServices.search(query).where((s) {
+      if (criteria.domainId != null && s.domainId != criteria.domainId) {
+        return false;
+      }
+      if (criteria.executionMode != null &&
+          !s.supportsMode(criteria.executionMode!)) {
+        return false;
+      }
+      if (criteria.minRating > 0 && s.rating < criteria.minRating) {
+        return false;
+      }
+      if (criteria.hasCustomPriceRange &&
+          (s.maxPrice < criteria.priceRange.start ||
+              s.minPrice > criteria.priceRange.end)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    switch (criteria.sortBy) {
+      case SearchSortOption.recommended:
+        base.sort(
+          (a, b) => distanceTo(a.latitude, a.longitude)
+              .compareTo(distanceTo(b.latitude, b.longitude)),
+        );
+      case SearchSortOption.priceAsc:
+        base.sort((a, b) => a.minPrice.compareTo(b.minPrice));
+      case SearchSortOption.priceDesc:
+        base.sort((a, b) => b.minPrice.compareTo(a.minPrice));
+      case SearchSortOption.ratingDesc:
+        base.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return base;
+  }
+
+  static List<ProductItemModel> filterProducts({
+    required String query,
+    required SearchFilterCriteria criteria,
+    required double Function(double lat, double lng) distanceTo,
+  }) {
+    final base = MockProducts.search(query).where((p) {
+      if (criteria.domainId != null && p.domainId != criteria.domainId) {
+        return false;
+      }
+      if (criteria.minRating > 0 && p.rating < criteria.minRating) {
+        return false;
+      }
+      if (criteria.hasCustomPriceRange &&
+          (p.maxPrice < criteria.priceRange.start ||
+              p.minPrice > criteria.priceRange.end)) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    switch (criteria.sortBy) {
+      case SearchSortOption.recommended:
+        base.sort(
+          (a, b) => distanceTo(a.latitude, a.longitude)
+              .compareTo(distanceTo(b.latitude, b.longitude)),
+        );
+      case SearchSortOption.priceAsc:
+        base.sort((a, b) => a.minPrice.compareTo(b.minPrice));
+      case SearchSortOption.priceDesc:
+        base.sort((a, b) => b.minPrice.compareTo(a.minPrice));
+      case SearchSortOption.ratingDesc:
+        base.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return base;
+  }
+
+  static List<ProviderStorefrontModel> filterProviders({
+    required String query,
+    required SearchFilterCriteria criteria,
+    required double Function(double lat, double lng) distanceTo,
+  }) {
+    final q = query.trim().toLowerCase();
+    final base = MockProvidersMerchants.providers.where((p) {
+      if (q.isNotEmpty) {
+        final match =
+            p.name.toLowerCase().contains(q) ||
+            p.city.toLowerCase().contains(q) ||
+            p.specialties.any((s) => s.toLowerCase().contains(q));
+        if (!match) return false;
+      }
+      if (criteria.domainId != null &&
+          !p.domainIds.contains(criteria.domainId)) {
+        return false;
+      }
+      if (criteria.minRating > 0 && p.rating < criteria.minRating) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    if (criteria.sortBy == SearchSortOption.ratingDesc) {
+      base.sort((a, b) => b.rating.compareTo(a.rating));
+    } else {
+      base.sort(
+        (a, b) => distanceTo(a.latitude, a.longitude)
+            .compareTo(distanceTo(b.latitude, b.longitude)),
+      );
+    }
+    return base;
+  }
+}

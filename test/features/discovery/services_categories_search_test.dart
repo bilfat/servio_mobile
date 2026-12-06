@@ -1,0 +1,568 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/state/app_session_controller.dart';
+import 'package:servio_mobile/core/state/cart_controller.dart';
+import 'package:servio_mobile/core/state/location_controller.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
+import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/discovery/models/review_model.dart';
+import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/service_detail_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
+import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
+import 'package:servio_mobile/features/discovery/widgets/provider_card.dart';
+import 'package:servio_mobile/features/discovery/widgets/reviews_distribution_section.dart';
+import 'package:servio_mobile/features/discovery/widgets/search_filter_sheet.dart';
+import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
+import 'package:servio_mobile/features/discovery/widgets/service_city_coverage_box.dart';
+import 'package:servio_mobile/features/discovery/widgets/service_filter_sheet.dart';
+import 'package:servio_mobile/features/discovery/widgets/service_media_carousel.dart';
+import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Widget wrapScreen({
+    required Widget child,
+    ThemeData? theme,
+    double width = 390,
+    double textScale = 1.0,
+    List<String>? pushedRoutes,
+    RouteFactory? onGenerateRoute,
+  }) {
+    return MediaQuery(
+      data: MediaQueryData(
+        size: Size(width, 844),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: MaterialApp(
+        theme: theme ?? AppTheme.light(),
+        onGenerateRoute:
+            onGenerateRoute ??
+            (settings) {
+              if (settings.name != null) {
+                pushedRoutes?.add(settings.name!);
+              }
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => Scaffold(
+                  body: Text('Dest: ${settings.name ?? ''}'),
+                ),
+              );
+            },
+        home: child,
+      ),
+    );
+  }
+
+  group('CategoriesScreen & CategoryDetailScreen', () {
+    testWidgets(
+      'displays 6 big domains, switches Jasa/Produk categories, and navigates to CategoryDetailScreen',
+      (tester) async {
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            onGenerateRoute: (settings) {
+              final path = RouteNames.extractPath(settings.name);
+              if (path.startsWith('/categories/')) {
+                final id = path.replaceFirst('/categories/', '');
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => CategoryDetailScreen(
+                    categoryId: id,
+                    locationController: locationController,
+                    cartController: cartController,
+                  ),
+                );
+              }
+              return MaterialPageRoute<void>(
+                settings: settings,
+                builder: (_) => Scaffold(body: Text('Route: ${settings.name}')),
+              );
+            },
+            child: CategoriesScreen(
+              locationController: locationController,
+              cartController: cartController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final domain in MockCategoriesDomains.bigDomains) {
+          expect(find.text(domain.shortLabel), findsWidgets);
+        }
+
+        expect(find.text('Servis & Instalasi AC'), findsOneWidget);
+
+        // Toggle to Produk categories
+        await tester.tap(find.text('Produk'));
+        await tester.pumpAndSettle();
+        expect(find.text('Suku Cadang AC & Pendingin'), findsOneWidget);
+
+        // Toggle back to Jasa and open Servis & Instalasi AC
+        await tester.tap(find.text('Jasa'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Servis & Instalasi AC'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CategoryDetailScreen), findsOneWidget);
+        expect(find.text('Semua'), findsWidgets);
+        expect(find.text('Cuci AC Split & Inverter'), findsOneWidget);
+        expect(find.byType(ServiceCard), findsWidgets);
+
+        // Filter by subcategory
+        await tester.tap(find.text('Isi Freon & Perbaikan Bocor'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Perbaikan AC Tidak Dingin, Bocor & Isi Freon R32'),
+          findsOneWidget,
+        );
+
+        // Switch to Produk tab inside CategoryDetailScreen (empty for cat-rep-ac -> EmptyStateView)
+        await tester.tap(find.text('Produk').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(EmptyStateView), findsOneWidget);
+      },
+    );
+  });
+
+  group('ServicesCatalogScreen & ServiceFilterSheet', () {
+    testWidgets(
+      'filters services using ServiceFilterSheet and shows EmptyStateView with reset when 0 matches',
+      (tester) async {
+        final locationController = LocationController();
+        addTearDown(locationController.dispose);
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ServicesCatalogScreen(
+              locationController: locationController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceCard), findsWidgets);
+
+        // Open ServiceFilterSheet
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceFilterSheet), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ServiceFilterSheet),
+            matching: find.text('Panggil ke Rumah'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ServiceFilterSheet),
+            matching: find.text('Datang ke Bengkel'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(ServiceFilterSheet),
+            matching: find.text('Gratis Survei'),
+          ),
+          findsOneWidget,
+        );
+
+        // Select Datang ke Bengkel + Gratis Survei
+        final workshopPill = find.descendant(
+          of: find.byType(ServiceFilterSheet),
+          matching: find.text('Datang ke Bengkel'),
+        );
+        await tester.ensureVisible(workshopPill);
+        await tester.tap(workshopPill);
+        await tester.pumpAndSettle();
+        final gratisPill = find.descendant(
+          of: find.byType(ServiceFilterSheet),
+          matching: find.text('Gratis Survei'),
+        );
+        await tester.ensureVisible(gratisPill);
+        await tester.tap(gratisPill);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceFilterSheet), findsNothing);
+        expect(find.byType(ServiceCard), findsWidgets);
+
+        // Search a query that matches nothing -> EmptyStateView + Reset
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'tidak-ada-layanan-xyz',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EmptyStateView), findsOneWidget);
+        await tester.tap(find.text('Reset Filter'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceCard), findsWidgets);
+      },
+    );
+  });
+
+  group('ServiceDetailScreen (Coverage, SOP, Reviews, Guest Gate)', () {
+    testWidgets(
+      'shows out-of-coverage warning for srv-bandung-ac when JKT-SELATAN active, switches to Bandung, and gates Guest booking',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final session = AppSessionController();
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          session.dispose();
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          wrapScreen(
+            pushedRoutes: pushedRoutes,
+            child: ServiceDetailScreen(
+              serviceId: 'srv-bandung-ac',
+              session: session,
+              locationController: locationController,
+              cartController: cartController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceMediaCarousel), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byType(ServiceCityCoverageBox),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ServiceCityCoverageBox), findsOneWidget);
+        expect(find.text('Belum tersedia di kota ini'), findsOneWidget);
+
+        // Sticky CTA should be disabled while out of coverage
+        await tester.tap(find.text('Pesan Jasa Sekarang'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, isEmpty);
+
+        // Switch coverage selector city to Bandung
+        final dropdown = find.byKey(const ValueKey('city_coverage_dropdown'));
+        await tester.ensureVisible(dropdown);
+        await tester.tap(dropdown);
+        await tester.pumpAndSettle();
+        final bandungItem = find.text('Bandung').last;
+        await tester.tap(bandungItem);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tersedia di Bandung'), findsOneWidget);
+
+        // Now tap Pesan Jasa Sekarang as Guest -> opens Guest Login/Register Gate
+        await tester.tap(find.text('Pesan Jasa Sekarang'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Masuk untuk Memesan Jasa'), findsOneWidget);
+        await tester.tap(find.text('Masuk Sekarang'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, contains(RouteNames.login));
+      },
+    );
+
+    testWidgets(
+      'displays SOP, Garansi, related products, and filters ReviewsDistributionSection',
+      (tester) async {
+        final session = AppSessionController();
+        await session.loginDemoRole(ServioRole.customer);
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          session.dispose();
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          wrapScreen(
+            pushedRoutes: pushedRoutes,
+            child: ServiceDetailScreen(
+              serviceId: 'srv-cuci-ac',
+              session: session,
+              locationController: locationController,
+              cartController: cartController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.byType(ServiceCityCoverageBox),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Tersedia di Jakarta Selatan'), findsOneWidget);
+
+        // Scroll to SOP & Garansi
+        await tester.scrollUntilVisible(
+          find.text('SOP Pengerjaan'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('SOP Pengerjaan'), findsOneWidget);
+        expect(find.text('Garansi Dingin & Bebas Bocor 30 Hari'), findsOneWidget);
+
+        // Scroll to ReviewsDistributionSection
+        await tester.scrollUntilVisible(
+          find.byType(ReviewsDistributionSection),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ReviewsDistributionSection), findsOneWidget);
+        expect(find.text('Dian Pramesti'), findsOneWidget);
+
+        // Filter to 1★ -> empty reviews for 1 star
+        final oneStarPill = find.text('1★').last;
+        await tester.ensureVisible(oneStarPill);
+        await tester.tap(oneStarPill);
+        await tester.pumpAndSettle();
+        expect(find.text('Dian Pramesti'), findsNothing);
+
+        // Back to Semua
+        final allReviewsPill = find.text('Semua').last;
+        await tester.ensureVisible(allReviewsPill);
+        await tester.tap(allReviewsPill);
+        await tester.pumpAndSettle();
+        expect(find.text('Dian Pramesti'), findsOneWidget);
+
+        // Authenticated Customer taps Pesan Jasa Sekarang -> navigates to /bookings/new
+        await tester.tap(find.text('Pesan Jasa Sekarang'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, contains(RouteNames.bookingsNew));
+      },
+    );
+
+    testWidgets(
+      'ReviewsDistributionSection renders standalone 5->1 bars and official reply',
+      (tester) async {
+        const reviews = [
+          ReviewItemModel(
+            id: 'r1',
+            authorName: 'Budi',
+            rating: 5,
+            comment: 'Mantap sekali',
+            orderDateLabel: '01 Des 2026',
+            reviewDateLabel: '02 Des 2026',
+            replyText: 'Terima kasih Pak Budi',
+            replyAuthor: 'Toko Resmi',
+          ),
+          ReviewItemModel(
+            id: 'r2',
+            authorName: 'Ani',
+            rating: 4,
+            comment: 'Bagus dan rapi',
+            orderDateLabel: '03 Des 2026',
+            reviewDateLabel: '03 Des 2026',
+          ),
+        ];
+
+        int? selectedStar;
+        await tester.pumpWidget(
+          wrapScreen(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    return ReviewsDistributionSection(
+                      summary: RatingDistributionSummary.fromReviews(reviews),
+                      reviews: reviews,
+                      selectedRatingFilter: selectedStar,
+                      onRatingFilterChanged: (star) =>
+                          setState(() => selectedStar = star),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('4.5'), findsOneWidget);
+        expect(find.text('Terima kasih Pak Budi'), findsOneWidget);
+
+        await tester.tap(find.text('4★').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Ani'), findsOneWidget);
+        expect(find.text('Budi'), findsNothing);
+      },
+    );
+  });
+
+  group('UnifiedSearchScreen & SearchFilterSheet', () {
+    testWidgets(
+      'switches segmented tabs Semua|Jasa|Produk|Mitra and applies SearchFilterSheet price slider 50rb-3jt',
+      (tester) async {
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: UnifiedSearchScreen(
+              locationController: locationController,
+              cartController: cartController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Quick keyword suggestion tap
+        await tester.tap(find.text('Freon R32'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byType(ProductCard),
+          250,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsWidgets);
+
+        // Clear search and test tabs
+        await tester.tap(find.byKey(const ValueKey('unified_search_clear')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('search_tab_services')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ServiceCard), findsWidgets);
+
+        await tester.tap(find.byKey(const ValueKey('search_tab_products')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductCard), findsWidgets);
+
+        await tester.tap(find.byKey(const ValueKey('search_tab_providers')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderCard), findsWidgets);
+
+        // Open SearchFilterSheet and verify RangeSlider 50rb - 3jt
+        await tester.tap(find.byKey(const ValueKey('unified_search_filter')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SearchFilterSheet), findsOneWidget);
+        expect(find.byType(RangeSlider), findsOneWidget);
+        expect(find.textContaining('Rp 50.000'), findsOneWidget);
+        expect(find.textContaining('Rp 3.000.000'), findsOneWidget);
+
+        // Filter by Automotive domain & apply
+        await tester.tap(find.text('Otomotif'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SearchFilterSheet), findsNothing);
+
+        // Search nonsense -> EmptyStateView
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'zzz-tidak-ketemu-999',
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(EmptyStateView), findsOneWidget);
+      },
+    );
+  });
+
+  group('360px + 1.3x TextScaler Dark Mode Zero Overflow', () {
+    testWidgets(
+      'renders all Task 5 screens with zero overflow at 360px width and 1.3x textScaler in Dark Mode',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final session = AppSessionController();
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          session.dispose();
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        final screens = <Widget>[
+          CategoriesScreen(
+            locationController: locationController,
+            cartController: cartController,
+          ),
+          CategoryDetailScreen(
+            categoryId: 'cat-rep-ac',
+            locationController: locationController,
+            cartController: cartController,
+          ),
+          ServicesCatalogScreen(
+            locationController: locationController,
+          ),
+          ServiceDetailScreen(
+            serviceId: 'srv-cuci-ac',
+            session: session,
+            locationController: locationController,
+            cartController: cartController,
+          ),
+          UnifiedSearchScreen(
+            locationController: locationController,
+            cartController: cartController,
+          ),
+        ];
+
+        for (final screen in screens) {
+          await tester.pumpWidget(
+            wrapScreen(
+              theme: AppTheme.dark(),
+              width: 360,
+              textScale: 1.3,
+              child: screen,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final ex = tester.takeException();
+          expect(
+            ex,
+            isNull,
+            reason: 'Overflow on ${screen.runtimeType}: $ex',
+          );
+        }
+      },
+    );
+  });
+}

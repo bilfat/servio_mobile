@@ -13,6 +13,11 @@ import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_customer_screen.dart';
 import 'features/auth/screens/worker_invitation_screen.dart';
 import 'features/customer_home/screens/customer_phase1_shell_screen.dart';
+import 'features/discovery/screens/categories_screen.dart';
+import 'features/discovery/screens/category_detail_screen.dart';
+import 'features/discovery/screens/service_detail_screen.dart';
+import 'features/discovery/screens/services_catalog_screen.dart';
+import 'features/discovery/screens/unified_search_screen.dart';
 import 'features/onboarding/screens/onboarding_screen.dart';
 import 'features/splash/screens/splash_screen.dart';
 import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
@@ -129,7 +134,41 @@ class _ServioAppState extends State<ServioApp> {
             themeController: _themeController,
             initialTabIndex: 3,
           ),
+          RouteNames.categories: (_, args) => CategoriesScreen(
+            locationController: _locationController,
+            cartController: _cartController,
+            initialDomainId: args.queryParameters['domain'],
+          ),
+          RouteNames.services: (_, _) => ServicesCatalogScreen(
+            locationController: _locationController,
+          ),
+          RouteNames.search: (_, args) => UnifiedSearchScreen(
+            initialQuery: args.queryParameters['q'],
+            initialCategory: args.queryParameters['category'],
+            locationController: _locationController,
+            cartController: _cartController,
+          ),
         },
+        patternBuilders: [
+          ServioPatternRoute(
+            pattern: '/categories/:id',
+            builder: (_, args) => CategoryDetailScreen(
+              categoryId: args.pathParameters['id'] ?? '',
+              initialSubcategoryId: args.queryParameters['subcategory'],
+              locationController: _locationController,
+              cartController: _cartController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/services/:id',
+            builder: (_, args) => ServiceDetailScreen(
+              serviceId: args.pathParameters['id'] ?? '',
+              session: _sessionController,
+              locationController: _locationController,
+              cartController: _cartController,
+            ),
+          ),
+        ],
       ),
     );
   }
