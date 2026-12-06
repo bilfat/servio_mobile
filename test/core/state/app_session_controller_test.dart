@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
+import 'package:servio_mobile/data/mock/mock_auth_users.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 
 void main() {
@@ -139,5 +140,54 @@ void main() {
     );
     expect(res.isSuccess, isFalse);
     expect(session.currentRole, ServioRole.guest);
+  });
+
+  test('updateProfile, completeNik (write-once 16 digits), and changePassword update authenticated customer safely', () async {
+    final session = AppSessionController();
+    await session.loadInitialState();
+    await session.loginDemoRole(ServioRole.customer);
+
+    final updated = await session.updateProfile(
+      displayName: 'Rina P. Santoso',
+      bio: 'Pelanggan setia perawatan AC',
+      gender: 'PEREMPUAN',
+      birthDate: '1996-03-21',
+      emergencyContact: '081112223334',
+    );
+    expect(updated.isSuccess, isTrue);
+    expect(session.currentUser?.name, 'Rina P. Santoso');
+    expect(session.currentUser?.bio, 'Pelanggan setia perawatan AC');
+    expect(session.currentUser?.emergencyContact, '081112223334');
+
+    final badNik = await session.completeNik('12345');
+    expect(badNik.isSuccess, isFalse);
+
+    final okNik = await session.completeNik('3174012345678901');
+    expect(okNik.isSuccess, isTrue);
+    expect(session.currentUser?.nik, '3174012345678901');
+
+    // Write-once permanently locks NIK once filled
+    final secondNik = await session.completeNik('3174099999999999');
+    expect(secondNik.isSuccess, isFalse);
+    expect(session.currentUser?.nik, '3174012345678901');
+
+    final wrongPwd = await session.changePassword(
+      oldPassword: 'wrongpassword',
+      newPassword: 'newpassword1',
+    );
+    expect(wrongPwd.isSuccess, isFalse);
+
+    final okPwd = await session.changePassword(
+      oldPassword: MockAuthUsers.demoPassword,
+      newPassword: 'newpassword1',
+    );
+    expect(okPwd.isSuccess, isTrue);
+
+    await session.logout();
+    final relogin = await session.loginWithCredentials(
+      email: MockAuthUsers.demoCustomerEmail,
+      password: 'newpassword1',
+    );
+    expect(relogin.isSuccess, isTrue);
   });
 }

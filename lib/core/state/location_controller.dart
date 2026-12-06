@@ -154,6 +154,42 @@ class LocationController extends ChangeNotifier {
     }
   }
 
+  /// Marks [addressId] as the default address (`CUST-27`).
+  void setDefaultAddress(String addressId) {
+    final idx = _savedAddresses.indexWhere((a) => a.id == addressId);
+    if (idx < 0) return;
+
+    for (var i = 0; i < _savedAddresses.length; i++) {
+      final isTarget = i == idx;
+      if (_savedAddresses[i].isDefault != isTarget) {
+        _savedAddresses[i] = _savedAddresses[i].copyWith(isDefault: isTarget);
+      }
+    }
+    selectAddress(_savedAddresses[idx]);
+  }
+
+  /// Removes a saved address unless it is the last remaining entry, promoting fallback default.
+  bool removeAddress(String addressId) {
+    if (_savedAddresses.length <= 1) return false;
+    final idx = _savedAddresses.indexWhere((a) => a.id == addressId);
+    if (idx < 0) return false;
+
+    final removed = _savedAddresses.removeAt(idx);
+    if (removed.isDefault && !_savedAddresses.any((a) => a.isDefault)) {
+      _savedAddresses[0] = _savedAddresses[0].copyWith(isDefault: true);
+    }
+    if (_activeLocation.selectedAddressId == removed.id) {
+      final fallback = _savedAddresses.firstWhere(
+        (a) => a.isDefault,
+        orElse: () => _savedAddresses.first,
+      );
+      selectAddress(fallback);
+      return true;
+    }
+    notifyListeners();
+    return true;
+  }
+
   /// Switches the active location by official city code and display label.
   void selectCityCode(String code, String label) {
     final official = IndonesiaRegionsMock.findCityByCode(code);

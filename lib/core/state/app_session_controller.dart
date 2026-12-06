@@ -469,6 +469,112 @@ class AppSessionController extends ChangeNotifier {
     );
   }
 
+  /// Updates editable profile metadata for the active authenticated user (`CUST-27`).
+  Future<AuthActionResult> updateProfile({
+    required String displayName,
+    String? bio,
+    String? gender,
+    String? birthDate,
+    String? emergencyContact,
+  }) async {
+    final user = _currentUser;
+    if (user == null || isGuest) {
+      return const AuthActionResult.failure(
+        'Silakan masuk untuk memperbarui profil.',
+      );
+    }
+
+    final nameError = FormValidators.validateRequired(displayName, 'Nama tampilan');
+    if (nameError != null) {
+      return AuthActionResult.failure(nameError);
+    }
+
+    final trimmedBio = bio?.trim();
+    final trimmedEmergency = emergencyContact?.trim();
+    final updated = user.copyWith(
+      name: displayName.trim(),
+      bio: (trimmedBio == null || trimmedBio.isEmpty) ? null : trimmedBio,
+      gender: gender ?? user.gender,
+      birthDate: birthDate?.trim() ?? user.birthDate,
+      emergencyContact:
+          (trimmedEmergency == null || trimmedEmergency.isEmpty)
+          ? null
+          : trimmedEmergency,
+    );
+
+    final emailKey = updated.email.trim().toLowerCase();
+    final existing = _accounts[emailKey];
+    if (existing != null) {
+      _accounts[emailKey] = existing.copyWith(user: updated);
+    }
+    await _activateUserSession(updated);
+    return AuthActionResult.success(
+      role: updated.role,
+      user: updated,
+      message: 'Profil berhasil diperbarui.',
+    );
+  }
+
+  /// Permanently stores 16-digit NIK once when omitted during Option B registration.
+  Future<AuthActionResult> completeNik(String nik) async {
+    final user = _currentUser;
+    if (user == null || isGuest) {
+      return const AuthActionResult.failure(
+        'Silakan masuk untuk melengkapi NIK.',
+      );
+    }
+    if (user.nik != null && user.nik!.trim().isNotEmpty) {
+      return const AuthActionResult.failure(
+        'NIK sudah tersimpan permanen dan tidak dapat diubah.',
+      );
+    }
+    final nikError = FormValidators.validateNik(nik);
+    if (nikError != null) {
+      return AuthActionResult.failure(nikError);
+    }
+
+    final updated = user.copyWith(nik: nik.trim());
+    final emailKey = updated.email.trim().toLowerCase();
+    final existing = _accounts[emailKey];
+    if (existing != null) {
+      _accounts[emailKey] = existing.copyWith(user: updated);
+    }
+    await _activateUserSession(updated);
+    return AuthActionResult.success(
+      role: updated.role,
+      user: updated,
+      message: 'NIK berhasil diverifikasi dan dikunci permanen.',
+    );
+  }
+
+  /// Changes the authenticated user's password after verifying [oldPassword].
+  Future<AuthActionResult> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final user = _currentUser;
+    if (user == null || isGuest) {
+      return const AuthActionResult.failure(
+        'Silakan masuk untuk mengganti kata sandi.',
+      );
+    }
+    final emailKey = user.email.trim().toLowerCase();
+    final record = _accounts[emailKey];
+    if (record == null || record.password != oldPassword) {
+      return const AuthActionResult.failure('Kata sandi lama tidak sesuai.');
+    }
+    final pwdError = FormValidators.validatePassword(newPassword);
+    if (pwdError != null) {
+      return AuthActionResult.failure(pwdError);
+    }
+
+    _accounts[emailKey] = record.copyWith(password: newPassword);
+    notifyListeners();
+    return const AuthActionResult.success(
+      message: 'Kata sandi diperbarui. Sesi perangkat lain dicabut.',
+    );
+  }
+
   /// Logs out the current user and returns session role to Guest.
   Future<void> logout() async {
     _currentUser = null;

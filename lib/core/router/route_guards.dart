@@ -50,11 +50,14 @@ class RouteGuards {
     RouteNames.spay,
     RouteNames.loyalty,
     RouteNames.warranties,
+    RouteNames.returns,
+    RouteNames.returnsNew,
     RouteNames.maintenance,
     RouteNames.history,
     RouteNames.favorites,
     RouteNames.recommendations,
     RouteNames.customerProfile,
+    RouteNames.profileAddresses,
     RouteNames.security,
   };
 
@@ -113,6 +116,7 @@ class RouteGuards {
     return _customerProtectedRoutes.contains(path) ||
         path.startsWith('/bookings/') ||
         path.startsWith('/orders/') ||
+        path.startsWith('/chat/') ||
         path.startsWith('/warranties/') ||
         path.startsWith('/tracking/') ||
         path.startsWith('/quotations/') ||
@@ -120,7 +124,9 @@ class RouteGuards {
         path.startsWith('/completion/') ||
         path.startsWith('/payments/') ||
         path.startsWith('/complaints/') ||
-        path.startsWith('/returns/');
+        path.startsWith('/returns/') ||
+        path.startsWith('/maintenance/') ||
+        path.startsWith('/reviews/');
   }
 
   /// Evaluates access to [targetRoute] for [role]; returns a redirect path or `null` if allowed.

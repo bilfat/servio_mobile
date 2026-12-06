@@ -29,6 +29,8 @@ class AppUser {
     this.nik,
     this.gender,
     this.birthDate,
+    this.bio,
+    this.emergencyContact,
   });
 
   final String id;
@@ -43,6 +45,8 @@ class AppUser {
   final String? nik;
   final String? gender;
   final String? birthDate;
+  final String? bio;
+  final String? emergencyContact;
 
   /// Creates a copy of this user with updated optional fields.
   AppUser copyWith({
@@ -58,6 +62,8 @@ class AppUser {
     String? nik,
     String? gender,
     String? birthDate,
+    String? bio,
+    String? emergencyContact,
   }) {
     return AppUser(
       id: id ?? this.id,
@@ -72,6 +78,8 @@ class AppUser {
       nik: nik ?? this.nik,
       gender: gender ?? this.gender,
       birthDate: birthDate ?? this.birthDate,
+      bio: bio ?? this.bio,
+      emergencyContact: emergencyContact ?? this.emergencyContact,
     );
   }
 
@@ -90,6 +98,8 @@ class AppUser {
       if (nik != null) 'nik': nik,
       if (gender != null) 'gender': gender,
       if (birthDate != null) 'birthDate': birthDate,
+      if (bio != null) 'bio': bio,
+      if (emergencyContact != null) 'emergencyContact': emergencyContact,
     };
   }
 
@@ -119,6 +129,8 @@ class AppUser {
       nik: json['nik'] as String?,
       gender: json['gender'] as String?,
       birthDate: json['birthDate'] as String?,
+      bio: json['bio'] as String?,
+      emergencyContact: json['emergencyContact'] as String?,
     );
   }
 }

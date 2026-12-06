@@ -1,0 +1,151 @@
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/features/chat/models/chat_models.dart';
+
+/// Deterministic Indonesian chat conversations & 6 context payloads (`CUST-23` & `WORK-04`).
+class MockChatConversations {
+  const MockChatConversations._();
+
+  static List<ChatConversationModel> createInitialConversations() {
+    return [
+      ChatConversationModel(
+        id: 'conv-order-104',
+        partnerId: 'wrk-001',
+        partnerName: 'Ahmad Teknisi',
+        partnerRole: ChatPartnerRole.technician,
+        organizationName: 'Sejuk Jaya Teknik',
+        category: ChatInboxFilter.order,
+        isOnline: true,
+        lastMessagePreview: 'Saya sudah dekat perumahan, estimasi 8 menit lagi ya Bu.',
+        lastTimeLabel: '10:18 WIB',
+        unreadCount: 2,
+        pendingContext: ChatContextPayload(
+          type: ChatContextType.orderJasa,
+          targetId: 'ord-104',
+          title: 'Order Jasa #SRV-2026-104',
+          subtitle: 'Cuci AC Split & Cek Tekanan Freon · Teknisi OTW',
+          targetRoute: RouteNames.orderDetail('ord-104'),
+          priceLabel: 'Rp 185.000',
+          statusLabel: 'OTW ke Lokasi',
+        ),
+        messages: [
+          ChatMessageItem(
+            id: 'msg-101',
+            conversationId: 'conv-order-104',
+            isFromMe: false,
+            senderName: 'Ahmad Teknisi',
+            text: 'Halo Bu Rina, saya Ahmad dari Sejuk Jaya Teknik siap meluncur ke lokasi.',
+            timeLabel: '10:05 WIB',
+            status: ChatDeliveryStatus.read,
+            contextPayload: ChatContextPayload(
+              type: ChatContextType.orderJasa,
+              targetId: 'ord-104',
+              title: 'Order Jasa #SRV-2026-104',
+              subtitle: 'Cuci AC Split & Cek Tekanan Freon',
+              targetRoute: RouteNames.orderDetail('ord-104'),
+              priceLabel: 'Rp 185.000',
+              statusLabel: 'Teknisi Menuju Lokasi',
+            ),
+          ),
+          const ChatMessageItem(
+            id: 'msg-102',
+            conversationId: 'conv-order-104',
+            isFromMe: true,
+            senderName: 'Rina Pelanggan',
+            text: 'Baik Pak, nanti masuk gerbang cluster blok C nomor 12 ya.',
+            timeLabel: '10:12 WIB',
+            status: ChatDeliveryStatus.read,
+          ),
+          const ChatMessageItem(
+            id: 'msg-103',
+            conversationId: 'conv-order-104',
+            isFromMe: false,
+            senderName: 'Ahmad Teknisi',
+            text: 'Saya sudah dekat perumahan, estimasi 8 menit lagi ya Bu.',
+            timeLabel: '10:18 WIB',
+            status: ChatDeliveryStatus.delivered,
+          ),
+        ],
+      ),
+      ChatConversationModel(
+        id: 'conv-catalog-1',
+        partnerId: 'mrc-dingin-part',
+        partnerName: 'DinginPart Store',
+        partnerRole: ChatPartnerRole.merchant,
+        organizationName: 'Official Sparepart Partner',
+        category: ChatInboxFilter.catalog,
+        isOnline: true,
+        lastMessagePreview: 'Stok Freon R32 3 Kg original segel pabrik masih ready kak.',
+        lastTimeLabel: '09:42 WIB',
+        unreadCount: 1,
+        pendingContext: ChatContextPayload(
+          type: ChatContextType.catalogBarang,
+          targetId: 'prd-freon-r32',
+          title: 'Freon R32 Refrigerant Original',
+          subtitle: 'Varian Tabung 3 Kg · Pengiriman Instant',
+          targetRoute: RouteNames.productDetail('prd-freon-r32'),
+          priceLabel: 'Rp 340.000',
+          statusLabel: 'Tersedia',
+        ),
+        messages: [
+          ChatMessageItem(
+            id: 'msg-201',
+            conversationId: 'conv-catalog-1',
+            isFromMe: true,
+            senderName: 'Rina Pelanggan',
+            text: 'Halo kak, apakah Freon R32 tabung 3kg ready untuk GoSend hari ini?',
+            timeLabel: '09:38 WIB',
+            status: ChatDeliveryStatus.read,
+            contextPayload: ChatContextPayload(
+              type: ChatContextType.catalogBarang,
+              targetId: 'prd-freon-r32',
+              title: 'Freon R32 Refrigerant Original',
+              subtitle: 'Varian Tabung 3 Kg',
+              targetRoute: RouteNames.productDetail('prd-freon-r32'),
+              priceLabel: 'Rp 340.000',
+            ),
+          ),
+          const ChatMessageItem(
+            id: 'msg-202',
+            conversationId: 'conv-catalog-1',
+            isFromMe: false,
+            senderName: 'DinginPart Store',
+            text: 'Stok Freon R32 3 Kg original segel pabrik masih ready kak.',
+            timeLabel: '09:42 WIB',
+            status: ChatDeliveryStatus.delivered,
+          ),
+        ],
+      ),
+      ChatConversationModel(
+        id: 'conv-warranty-1',
+        partnerId: 'prv-sejuk-jaya',
+        partnerName: 'Sejuk Jaya Teknik CS',
+        partnerRole: ChatPartnerRole.provider,
+        organizationName: 'Mitra Jasa Terverifikasi',
+        category: ChatInboxFilter.warranty,
+        isOnline: false,
+        lastMessagePreview: 'Klaim garansi #WRM-2026-01 sudah dijadwalkan untuk pengecekan.',
+        lastTimeLabel: 'Kemarin',
+        unreadCount: 0,
+        pendingContext: ChatContextPayload(
+          type: ChatContextType.warrantyJasa,
+          targetId: 'case-wrm-01',
+          title: 'Klaim Garansi #WRM-2026-01',
+          subtitle: 'Perbaikan Kebocoran Pipa AC · Solusi Rework',
+          targetRoute: RouteNames.warrantyDetail('case-wrm-01'),
+          statusLabel: 'Dalam Peninjauan',
+        ),
+        messages: [
+          const ChatMessageItem(
+            id: 'msg-301',
+            conversationId: 'conv-warranty-1',
+            isFromMe: false,
+            senderName: 'Sejuk Jaya Teknik CS',
+            text: 'Klaim garansi #WRM-2026-01 sudah dijadwalkan untuk pengecekan.',
+            timeLabel: 'Kemarin, 16:20 WIB',
+            status: ChatDeliveryStatus.read,
+          ),
+        ],
+      ),
+    ];
+  }
+}

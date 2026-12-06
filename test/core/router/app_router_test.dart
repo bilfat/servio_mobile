@@ -372,6 +372,71 @@ void main() {
         );
       }
     });
+
+    test('protects Phase 5 chat, warranty, return, complaint, review, maintenance & account routes while allowing public support info for Guest', () {
+      expect(RouteNames.chatRoom('conv-1'), '/chat/conv-1');
+      expect(RouteNames.warrantyDetail('wrm-1'), '/warranties/wrm-1');
+      expect(RouteNames.returns, '/returns');
+      expect(RouteNames.returnsNew, '/returns/new');
+      expect(RouteNames.returnDetail('ret-1'), '/returns/ret-1');
+      expect(RouteNames.complaintDetail('disp-901'), '/complaints/disp-901');
+      expect(RouteNames.orderReview('ord-109'), '/reviews/ord-109');
+      expect(RouteNames.maintenanceDetail('mnt-1'), '/maintenance/mnt-1');
+      expect(RouteNames.profileAddresses, '/profile/addresses');
+
+      for (final publicInfo in [
+        RouteNames.support,
+        RouteNames.howItWorks,
+        RouteNames.faq,
+        RouteNames.contact,
+      ]) {
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: publicInfo,
+            role: ServioRole.guest,
+          ),
+          isNull,
+          reason: 'Guest must be allowed on $publicInfo',
+        );
+        expect(RouteNames.showsBottomBar(publicInfo), isFalse);
+      }
+
+      for (final protectedRoute in [
+        RouteNames.chat,
+        RouteNames.chatRoom('conv-1'),
+        RouteNames.warranties,
+        RouteNames.warrantyDetail('wrm-1'),
+        RouteNames.returnsNew,
+        RouteNames.returnDetail('ret-1'),
+        RouteNames.complaintDetail('disp-901'),
+        RouteNames.orderReview('ord-109'),
+        RouteNames.maintenance,
+        RouteNames.maintenanceDetail('mnt-1'),
+        RouteNames.loyalty,
+        RouteNames.history,
+        RouteNames.favorites,
+        RouteNames.recommendations,
+        RouteNames.customerProfile,
+        RouteNames.security,
+      ]) {
+        expect(
+          RouteGuards.isCustomerProtectedRoute(protectedRoute),
+          isTrue,
+          reason: '$protectedRoute must require customer auth',
+        );
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: protectedRoute,
+            role: ServioRole.guest,
+          ),
+          RouteNames.login,
+        );
+        expect(
+          RouteNames.showsBottomBar(protectedRoute),
+          isFalse,
+        );
+      }
+    });
   });
 
   group('AppRouter', () {
