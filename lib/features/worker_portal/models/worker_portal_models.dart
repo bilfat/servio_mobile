@@ -9,9 +9,9 @@ class WorkerFormPresets {
 
   static const List<String> rejectReasons = [
     'Jadwal bentrok dengan pekerjaan lain',
-    'Keahlian/alat tidak sesuai',
-    'Jarak terlalu jauh',
-    'Kondisi darurat',
+    'Keahlian atau perlengkapan tidak sesuai dengan keluhan pelanggan',
+    'Jarak lokasi terlalu jauh dari area layanan saat ini',
+    'Sedang dalam kondisi darurat atau berhalangan hadir',
     'Lainnya',
   ];
 

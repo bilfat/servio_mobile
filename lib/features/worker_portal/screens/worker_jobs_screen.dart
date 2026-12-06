@@ -10,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../features/chat/controllers/chat_controller.dart';
 import '../../../features/chat/models/chat_models.dart';
 import '../../../features/chat/screens/chat_room_screen.dart';
+import '../../../features/service_orders/models/service_order_enums.dart';
 import '../../../features/service_orders/models/service_order_models.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
@@ -22,6 +23,9 @@ import '../models/worker_portal_enums.dart';
 import '../models/worker_portal_models.dart';
 import '../widgets/complete_warranty_rework_sheet.dart';
 import '../widgets/reject_assignment_sheet.dart';
+import '../widgets/worker_diagnosis_sheet.dart';
+import '../widgets/worker_finish_work_sheet.dart';
+import '../widgets/worker_in_person_consent_sheet.dart';
 import '../widgets/worker_service_order_card.dart';
 import '../widgets/worker_warranty_rework_card.dart';
 
@@ -109,11 +113,13 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     ServiceOrderModel order, {
     required bool isProvider,
   }) {
+    final resolvedCustomerName =
+        (order.customerName?.trim().isNotEmpty ?? false)
+            ? order.customerName!.trim()
+            : 'Pelanggan';
     final convId = _chat.openOrCreateConversation(
       partnerId: isProvider ? order.providerId : 'cust-${order.id}',
-      partnerName: isProvider
-          ? order.providerName
-          : (order.customerName ?? 'Pelanggan ${order.orderNumber}'),
+      partnerName: isProvider ? order.providerName : resolvedCustomerName,
       partnerRole:
           isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
       organizationName: isProvider ? 'Bengkel Induk' : order.cityLabel,
@@ -121,7 +127,9 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         type: ChatContextType.orderJasa,
         targetId: order.id,
         title: 'Order Jasa ${order.orderNumber}',
-        subtitle: order.serviceTitle,
+        subtitle: isProvider
+            ? order.serviceTitle
+            : '$resolvedCustomerName · ${order.serviceTitle}',
         targetRoute: RouteNames.workerJobDetail(order.id),
         statusLabel: order.subStatus.labelId,
       ),
@@ -141,6 +149,9 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     final reason = await RejectAssignmentSheet.show(
       context,
       orderNumber: order.orderNumber,
+      serviceTitle: order.serviceTitle,
+      responseDeadlineLabel: order.responseDeadlineLabel,
+      assignedAtLabel: order.assignedAtLabel,
     );
     if (reason == null || !mounted) return;
     _controller.rejectAssignment(order.id, reason: reason);
@@ -150,6 +161,67 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
       message:
           'Penugasan ${order.orderNumber} ditolak dan masuk ${WorkerJobTab.history.labelId}.',
       type: ToastType.info,
+    );
+  }
+
+  Future<void> _openDiagnosisFlow(ServiceOrderModel order) async {
+    if (order.subStatus == ServiceOrderSubStatus.workerArrived) {
+      _controller.beginDiagnosis(order.id);
+    }
+    final current = _controller.findJobById(order.id) ?? order;
+    final payload = await WorkerDiagnosisSheet.show(context, order: current);
+    if (payload == null || !mounted) return;
+    _controller.submitDiagnosis(
+      order.id,
+      findings: payload.findings,
+      rootCause: payload.rootCause,
+      recommendedActions: payload.recommendedActions,
+      damagePhotoLabels: payload.damagePhotos,
+      workItems: payload.workItems,
+      spareparts: payload.spareparts,
+      inPersonApproved: payload.inPersonApproved,
+    );
+    FloatingToast.show(
+      context,
+      message: payload.inPersonApproved
+          ? 'Diagnosis & persetujuan di lokasi tercatat. Pengerjaan dimulai!'
+          : 'Rincian diagnosa & harga dikirim ke HP pelanggan.',
+      type: ToastType.success,
+    );
+  }
+
+  Future<void> _openInPersonConsentSheet(ServiceOrderModel order) async {
+    final notes = await WorkerInPersonConsentSheet.show(context, order: order);
+    if (notes == null || !mounted) return;
+    _controller.recordInPersonConsent(order.id, notes: notes);
+    FloatingToast.show(
+      context,
+      message: 'Persetujuan lisan tercatat. Pengerjaan fisik dimulai!',
+      type: ToastType.success,
+    );
+  }
+
+  Future<void> _openFinishSheet(ServiceOrderModel order) async {
+    final payload = await WorkerFinishWorkSheet.show(context, order: order);
+    if (payload == null || !mounted) return;
+    final updated = _controller.finishExecution(
+      order.id,
+      beforePhotos: payload.beforePhotos,
+      afterPhotos: payload.afterPhotos,
+      workSummary: payload.workSummary,
+      testResults: payload.testResults,
+      notes: payload.notes,
+    );
+    if (updated != null &&
+        _controller.jobsForTab(WorkerJobTab.completed).any(
+          (o) => o.id == order.id,
+        )) {
+      setState(() => _selectedTab = WorkerJobTab.completed);
+    }
+    FloatingToast.show(
+      context,
+      message: 'Bukti pengerjaan Before–After tersimpan.',
+      type: ToastType.success,
     );
   }
 
@@ -383,6 +455,28 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                             FloatingToast.show(
                               context,
                               message: 'Tiba di lokasi tercatat.',
+                              type: ToastType.success,
+                            );
+                          },
+                          onStartDiagnosis: () => _openDiagnosisFlow(order),
+                          onOpenInPersonConsent: () =>
+                              _openInPersonConsentSheet(order),
+                          onStartExecution: () {
+                            _controller.startExecution(order.id);
+                            FloatingToast.show(
+                              context,
+                              message:
+                                  'Pengerjaan fisik dimulai untuk ${order.orderNumber}.',
+                              type: ToastType.success,
+                            );
+                          },
+                          onOpenFinishWork: () => _openFinishSheet(order),
+                          onCloseVisit: () {
+                            _controller.closeVisit(order.id);
+                            FloatingToast.show(
+                              context,
+                              message:
+                                  'Kunjungan ${order.orderNumber} ditutup. Menunggu konfirmasi pelanggan.',
                               type: ToastType.success,
                             );
                           },

@@ -39,7 +39,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(rejectBtn);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Jarak terlalu jauh'));
+      await tester.tap(
+        find.text('Jarak lokasi terlalu jauh dari area layanan saat ini'),
+      );
       await tester.pumpAndSettle();
       final confirmReject = find.text('Konfirmasi Tolak Tugas');
       await tester.ensureVisible(confirmReject);
