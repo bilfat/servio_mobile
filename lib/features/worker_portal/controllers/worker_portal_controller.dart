@@ -262,6 +262,23 @@ class WorkerPortalController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setGpsTrackingStatus(String statusCode) {
+    final normalized = statusCode.trim().toUpperCase();
+    final active = normalized == 'TRACKING_ACTIVE';
+    _gpsTelemetry = _gpsTelemetry.copyWith(
+      isActive: active,
+      lastUpdatedLabel: 'Baru saja',
+      statusCode: normalized,
+    );
+    notifyListeners();
+  }
+
+  String get workshopScheduleLabel => _isAvailable
+      ? 'Sen–Sab, 08:30–17:00 WIB (Aktif)'
+      : 'Sen–Sab · Sedang Jeda Tugas';
+
+  double get workerRatingScore => 4.9;
+
   void updateAvatar(String label) {
     _avatarLabel = label;
     notifyListeners();

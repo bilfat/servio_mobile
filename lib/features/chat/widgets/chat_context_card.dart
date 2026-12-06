@@ -150,6 +150,13 @@ class ChatContextCard extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      payload.type.defaultSummary,
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
                     if (payload.priceLabel != null) ...[
                       const SizedBox(height: AppSpacing.xs),
                       Text(
@@ -177,9 +184,9 @@ class ChatContextCard extends StatelessWidget {
                 if (onViewTarget != null)
                   isFloatingBar
                       ? ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 100),
+                          constraints: const BoxConstraints(minWidth: 120),
                           child: ServioButton.outline(
-                            label: 'Lihat',
+                            label: payload.type.defaultCtaLabel,
                             isExpanded: false,
                             onPressed: onViewTarget,
                           ),
@@ -187,7 +194,7 @@ class ChatContextCard extends StatelessWidget {
                       : SizedBox(
                           width: double.infinity,
                           child: ServioButton.outline(
-                            label: 'Lihat',
+                            label: payload.type.defaultCtaLabel,
                             onPressed: onViewTarget,
                           ),
                         ),

@@ -12,6 +12,7 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/theme_switcher_tile.dart';
 import '../controllers/worker_portal_controller.dart';
@@ -146,17 +147,27 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                         key: const Key('worker_avatar_button'),
                         onTap: _openPhotoSheet,
                         borderRadius: AppRadius.pillAll,
-                        child: CircleAvatar(
-                          radius: 28,
-                          backgroundColor: colors.skyLight,
-                          child: Icon(
-                            _controller.avatarLabel != null
-                                ? PhosphorIconsFill.camera
-                                : PhosphorIconsFill.wrench,
-                            size: 26,
-                            color: colors.primaryBright,
-                          ),
-                        ),
+                        child: _controller.avatarLabel != null
+                            ? ClipOval(
+                                child: SizedBox(
+                                  width: 56,
+                                  height: 56,
+                                  child: ServioPhotoPreviewArt(
+                                    label: _controller.avatarLabel!,
+                                    kind: ServioPhotoArtKind.pod,
+                                    height: 56,
+                                  ),
+                                ),
+                              )
+                            : CircleAvatar(
+                                radius: 28,
+                                backgroundColor: colors.skyLight,
+                                child: Icon(
+                                  PhosphorIconsFill.wrench,
+                                  size: 26,
+                                  color: colors.primaryBright,
+                                ),
+                              ),
                       ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -188,19 +199,25 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  const Wrap(
+                  Wrap(
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: [
-                      StatusBadge(
+                      const StatusBadge(
                         label: 'Akun Terverifikasi',
                         icon: PhosphorIconsFill.sealCheck,
                         tone: StatusBadgeTone.success,
                         compact: true,
                       ),
-                      StatusBadge(
+                      const StatusBadge(
                         label: 'Teknisi Lapangan',
                         tone: StatusBadgeTone.primary,
+                        compact: true,
+                      ),
+                      StatusBadge(
+                        label:
+                            '★ ${_controller.workerRatingScore.toStringAsFixed(1)} · ${_controller.completedMonthCount} Selesai',
+                        tone: StatusBadgeTone.warning,
                         compact: true,
                       ),
                     ],
@@ -240,19 +257,20 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
               crossAxisCount: 2,
               mainAxisSpacing: AppSpacing.sm,
               crossAxisSpacing: AppSpacing.sm,
-              childAspectRatio: 1.5,
+              childAspectRatio: 1.45,
               children: [
                 _MetricMiniCard(
                   title: 'Bengkel Induk',
                   value: orgName,
                 ),
-                const _MetricMiniCard(
+                _MetricMiniCard(
                   title: 'Jadwal Kerja Bengkel',
-                  value: 'Sen–Sab, 08:30–17:00 WIB',
+                  value: _controller.workshopScheduleLabel,
                 ),
                 _MetricMiniCard(
-                  title: 'Kontak WhatsApp',
-                  value: user?.phone ?? '+62 812-8800-4455',
+                  title: 'Kontak WA & Email',
+                  value:
+                      '${user?.phone ?? '+62 812-8800-4455'}\n${user?.email ?? 'ahmad.teknisi@servio.id'}',
                 ),
                 _MetricMiniCard(
                   title: 'Kehadiran Hari Ini',
@@ -265,6 +283,14 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
             const SizedBox(height: AppSpacing.md),
             WorkerGpsTelemetryCard(
               telemetry: _controller.gpsTelemetry,
+              onSelectPermissionState: (code) {
+                _controller.setGpsTrackingStatus(code);
+                FloatingToast.show(
+                  context,
+                  message: 'Status GPS diperbarui ke $code.',
+                  type: ToastType.info,
+                );
+              },
               onToggleTracking: () {
                 _controller.toggleGpsTracking();
                 FloatingToast.show(

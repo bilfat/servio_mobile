@@ -60,6 +60,46 @@ enum ChatContextType {
     orderBarang || orderJasa => ChatInboxFilter.order,
     warrantyBarang || warrantyJasa => ChatInboxFilter.warranty,
   };
+
+  String get defaultSummary => switch (this) {
+    catalogBarang => 'Produk Resmi · Siap Kirim Hari Ini',
+    catalogJasa => 'Mitra Resmi · Garansi Pengerjaan 30 Hari',
+    orderBarang =>
+      'Ringkasan: Pengiriman Kurir Toko · Pembayaran Terverifikasi',
+    orderJasa => 'Ringkasan: Kunjungan Teknisi Lapangan · Garansi Dingin',
+    warrantyBarang =>
+      'Ringkasan: Garansi Suku Cadang Asli · Perlindungan 100%',
+    warrantyJasa => 'Ringkasan: Garansi Dingin 20–30 Hari · Layanan Prioritas',
+  };
+
+  String get defaultCtaLabel => switch (this) {
+    catalogBarang => 'Buka Halaman Produk',
+    catalogJasa => 'Buka Halaman Layanan',
+    orderBarang || orderJasa => 'Lihat Detail Pesanan',
+    warrantyBarang => 'Lihat Kartu Garansi',
+    warrantyJasa => 'Lihat Garansi Servis',
+  };
+
+  String get defaultIntroMessage => switch (this) {
+    catalogBarang => 'Halo, saya ingin menanyakan detail suku cadang ini.',
+    catalogJasa => 'Halo, mohon konfirmasi jadwal untuk layanan servis ini.',
+    orderBarang => 'Halo, mohon update status pesanan barang terkait.',
+    orderJasa => 'Halo, berikut koordinasi terkait kunjungan order servis.',
+    warrantyBarang => 'Halo, saya ingin konfirmasi klaim garansi produk ini.',
+    warrantyJasa => 'Halo, koordinasi terkait klaim garansi pengerjaan jasa.',
+  };
+
+  static ChatContextType fromCode(String? raw) {
+    final normalized = raw?.trim().toLowerCase() ?? '';
+    return switch (normalized) {
+      'catalog_barang' => catalogBarang,
+      'catalog_jasa' => catalogJasa,
+      'order_barang' => orderBarang,
+      'warranty_barang' => warrantyBarang,
+      'warranty_jasa' => warrantyJasa,
+      _ => orderJasa,
+    };
+  }
 }
 
 /// Message delivery lifecycle: `pending` (clock) -> `sent` (✓) -> `delivered` (✓✓) -> `read` (✓✓ green).

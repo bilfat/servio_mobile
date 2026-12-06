@@ -23,12 +23,14 @@ class ChatInboxScreen extends StatefulWidget {
     this.controller,
     this.isWorkerMode = false,
     this.showBackButton = true,
+    this.initialQueryParams,
     this.onNavigateRoute,
   });
 
   final ChatController? controller;
   final bool isWorkerMode;
   final bool showBackButton;
+  final Map<String, String>? initialQueryParams;
   final ValueChanged<String>? onNavigateRoute;
 
   @override
@@ -42,6 +44,23 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
 
   ChatController get _controller =>
       widget.controller ?? (_ownedController ??= ChatController());
+
+  @override
+  void initState() {
+    super.initState();
+    final params = widget.initialQueryParams;
+    if (params != null && params.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final targetId = _controller.openFromDeepLink(params);
+        if (targetId == null) return;
+        final conv = _controller.findConversation(targetId);
+        if (conv != null) {
+          _openConversation(conv);
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -332,12 +351,30 @@ class _ConversationTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  StatusBadge(
-                    label: conversation.organizationName != null
-                        ? '${conversation.partnerRole.labelId} · ${conversation.organizationName}'
-                        : conversation.partnerRole.labelId,
-                    tone: StatusBadgeTone.info,
-                    compact: true,
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      StatusBadge(
+                        label: conversation.partnerRole.labelId,
+                        tone: StatusBadgeTone.info,
+                        compact: true,
+                      ),
+                      if (conversation.partnerRole ==
+                              ChatPartnerRole.technician &&
+                          conversation.organizationName != null)
+                        StatusBadge(
+                          label: 'Naungan: ${conversation.organizationName!}',
+                          tone: StatusBadgeTone.primary,
+                          compact: true,
+                        )
+                      else if (conversation.organizationName != null)
+                        StatusBadge(
+                          label: conversation.organizationName!,
+                          tone: StatusBadgeTone.neutral,
+                          compact: true,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Row(

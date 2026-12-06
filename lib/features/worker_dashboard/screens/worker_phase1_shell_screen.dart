@@ -26,6 +26,7 @@ class WorkerPhase1ShellScreen extends StatefulWidget {
     this.chatController,
     this.initialTabIndex = 0,
     this.initialJobsTab = WorkerJobTab.incoming,
+    this.initialChatParams,
   });
 
   final AppSessionController session;
@@ -35,6 +36,7 @@ class WorkerPhase1ShellScreen extends StatefulWidget {
   final ChatController? chatController;
   final int initialTabIndex;
   final WorkerJobTab initialJobsTab;
+  final Map<String, String>? initialChatParams;
 
   @override
   State<WorkerPhase1ShellScreen> createState() =>
@@ -141,6 +143,7 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
             controller: _chatController,
             isWorkerMode: true,
             showBackButton: false,
+            initialQueryParams: widget.initialChatParams,
           ),
           _ => WorkerProfileHubScreen(
             session: widget.session,

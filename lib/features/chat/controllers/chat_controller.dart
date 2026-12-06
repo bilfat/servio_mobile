@@ -129,6 +129,56 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resolves query-param deep links (`roomId` or `partnerId` + optional `context*`) into a conversation ID.
+  String? openFromDeepLink(Map<String, String> params) {
+    final roomId = params['roomId']?.trim();
+    if (roomId != null && roomId.isNotEmpty && findConversation(roomId) != null) {
+      return roomId;
+    }
+    final partnerId = params['partnerId']?.trim();
+    if (partnerId == null || partnerId.isEmpty) return null;
+
+    final partnerName = params['partnerName']?.trim().isNotEmpty == true
+        ? params['partnerName']!.trim()
+        : 'Mitra Servio';
+    final roleRaw = params['partnerRole']?.trim().toLowerCase() ?? '';
+    final role = switch (roleRaw) {
+      'technician' || 'worker' => ChatPartnerRole.technician,
+      'provider' => ChatPartnerRole.provider,
+      'merchant' => ChatPartnerRole.merchant,
+      _ => ChatPartnerRole.customer,
+    };
+
+    ChatContextPayload? payload;
+    final targetId = params['contextId']?.trim();
+    if (targetId != null && targetId.isNotEmpty) {
+      final ctxType = ChatContextType.fromCode(params['contextType']);
+      payload = ChatContextPayload(
+        type: ctxType,
+        targetId: targetId,
+        title: params['contextTitle']?.trim().isNotEmpty == true
+            ? params['contextTitle']!.trim()
+            : 'Konteks #$targetId',
+        subtitle: params['contextSubtitle']?.trim().isNotEmpty == true
+            ? params['contextSubtitle']!.trim()
+            : ctxType.badgeLabel,
+        targetRoute: params['contextRoute']?.trim().isNotEmpty == true
+            ? params['contextRoute']!.trim()
+            : '/worker/jobs/$targetId',
+        priceLabel: params['contextPrice'],
+        statusLabel: params['contextStatus'],
+      );
+    }
+
+    return openOrCreateConversation(
+      partnerId: partnerId,
+      partnerName: partnerName,
+      partnerRole: role,
+      organizationName: params['organizationName'],
+      context: payload,
+    );
+  }
+
   /// Appends a message with text, image attachment, and/or interactive context card.
   ChatMessageItem? sendMessage({
     required String conversationId,
@@ -137,6 +187,7 @@ class ChatController extends ChangeNotifier {
     ChatContextPayload? context,
     bool isFromMe = true,
     String senderName = 'Rina Pelanggan',
+    ChatDeliveryStatus initialStatus = ChatDeliveryStatus.delivered,
   }) {
     final idx = _conversations.indexWhere((c) => c.id == conversationId);
     if (idx < 0) return null;
@@ -158,7 +209,7 @@ class ChatController extends ChangeNotifier {
       imageAssetOrLabel: hasImage ? imageLabel.trim() : null,
       contextPayload: context,
       timeLabel: 'Baru saja',
-      status: ChatDeliveryStatus.delivered,
+      status: initialStatus,
     );
 
     final conv = _conversations[idx];
@@ -176,6 +227,40 @@ class ChatController extends ChangeNotifier {
     _conversations.insert(0, updated);
     notifyListeners();
     return message;
+  }
+
+  /// Advances a message delivery status (`pending` -> `sent` -> `delivered` -> `read`).
+  void advanceDeliveryStatus(
+    String conversationId,
+    String messageId,
+    ChatDeliveryStatus status,
+  ) {
+    final idx = _conversations.indexWhere((c) => c.id == conversationId);
+    if (idx < 0) return;
+    final conv = _conversations[idx];
+    final updatedMessages = conv.messages
+        .map((m) => m.id == messageId ? m.copyWith(status: status) : m)
+        .toList(growable: false);
+    _conversations[idx] = conv.copyWith(messages: updatedMessages);
+    notifyListeners();
+  }
+
+  /// Sends multiple gallery photos sequentially inside a single conversation.
+  List<ChatMessageItem> sendMultipleImages({
+    required String conversationId,
+    required List<String> imageLabels,
+    required String senderName,
+  }) {
+    final sent = <ChatMessageItem>[];
+    for (final label in imageLabels) {
+      final msg = sendMessage(
+        conversationId: conversationId,
+        imageLabel: label,
+        senderName: senderName,
+      );
+      if (msg != null) sent.add(msg);
+    }
+    return sent;
   }
 
   /// Restores seeded conversations on logout.

@@ -209,7 +209,10 @@ class _ServioAppState extends State<ServioApp> {
               args.queryParameters['tab'],
             ),
           ),
-          RouteNames.workerChat: (_, _) => _buildWorkerShell(tabIndex: 2),
+          RouteNames.workerChat: (_, args) => _buildWorkerShell(
+            tabIndex: 2,
+            chatParams: args.queryParameters,
+          ),
           RouteNames.workerProfile: (_, _) => _buildWorkerShell(tabIndex: 3),
           RouteNames.workerGuide: (_, _) => const WorkerGuideScreen(),
           RouteNames.workerNotifications: (_, _) => WorkerNotificationsScreen(
@@ -253,8 +256,9 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.spay: (_, _) => SPayWalletScreen(
             controller: _spayWalletController,
           ),
-          RouteNames.chat: (_, _) => ChatInboxScreen(
+          RouteNames.chat: (_, args) => ChatInboxScreen(
             controller: _chatController,
+            initialQueryParams: args.queryParameters,
           ),
           RouteNames.warranties: (_, args) {
             final initialTab = switch (args.queryParameters['tab']) {
@@ -594,6 +598,7 @@ class _ServioAppState extends State<ServioApp> {
   WorkerPhase1ShellScreen _buildWorkerShell({
     required int tabIndex,
     WorkerJobTab initialJobsTab = WorkerJobTab.incoming,
+    Map<String, String>? chatParams,
   }) {
     return WorkerPhase1ShellScreen(
       session: _sessionController,
@@ -603,6 +608,7 @@ class _ServioAppState extends State<ServioApp> {
       chatController: _workerChatController,
       initialTabIndex: tabIndex,
       initialJobsTab: initialJobsTab,
+      initialChatParams: chatParams,
     );
   }
 

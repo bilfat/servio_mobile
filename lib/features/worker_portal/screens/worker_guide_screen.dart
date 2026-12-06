@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/mock/mock_worker_sop_guide.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
@@ -58,9 +60,22 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const StatusBadge(
-                  label: 'v2.6 Locked Flow · 8 Node Siklus',
+                  label: 'Buku Saku Resmi Teknisi · v2.6 Locked Flow',
+                  icon: PhosphorIconsFill.bookOpenText,
                   tone: StatusBadgeTone.primary,
                   compact: true,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Panduan Alur Pengerjaan Servis',
+                  style: textTheme.h2.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Pahami 8 langkah eksekusi lapangan, 10 hak vs 10 larangan wewenang, aturan sparepart, dan pelepasan Escrow.',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 SingleChildScrollView(
@@ -117,6 +132,50 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
             ),
             WorkerGuideTab.postService => _buildPostServiceTab(colors, textTheme),
           },
+          const SizedBox(height: AppSpacing.lg),
+          GlassContainer(
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Siap Menjalankan Pekerjaan Sesuai Standar?',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Patuhi seluruh 8 langkah operasional dan jaga integritas wewenang teknisi demi keselamatan dan kepuasan pelanggan Servio.',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    ServioButton.outline(
+                      label: 'Daftar Pekerjaan',
+                      isExpanded: false,
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        RouteNames.workerJobs,
+                      ),
+                    ),
+                    ServioButton.workerHighContrast(
+                      label: 'Buka Dashboard',
+                      icon: PhosphorIconsRegular.arrowRight,
+                      isExpanded: false,
+                      onPressed: () => Navigator.of(context).pushNamed(
+                        RouteNames.workerDashboard,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -130,7 +189,14 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
               q.isEmpty ||
               s.title.toLowerCase().contains(q) ||
               s.purpose.toLowerCase().contains(q) ||
-              s.absoluteRule.toLowerCase().contains(q),
+              s.requiredContext.toLowerCase().contains(q) ||
+              s.realExample.toLowerCase().contains(q) ||
+              s.absoluteRule.toLowerCase().contains(q) ||
+              s.aftermath.toLowerCase().contains(q) ||
+              s.expertTip.toLowerCase().contains(q) ||
+              s.nextStepHint.toLowerCase().contains(q) ||
+              s.actions.any((a) => a.toLowerCase().contains(q)) ||
+              s.prohibitions.any((p) => p.toLowerCase().contains(q)),
         )
         .toList(growable: false);
 
@@ -140,7 +206,7 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
         ServioTextField(
           key: const Key('guide_sop_search_field'),
           controller: _searchController,
-          hint: 'Cari langkah SOP, aturan mutlak, atau tips...',
+          hint: 'Cari langkah SOP, aturan mutlak, contoh, atau tips...',
           prefixIcon: PhosphorIconsRegular.magnifyingGlass,
           onChanged: (_) => setState(() {}),
         ),
@@ -166,18 +232,27 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        for (final step in steps) ...[
-          SopStepAccordionCard(
-            step: step,
-            expanded: _expandedSteps.contains(step.stepNumber),
-            onToggle: () => setState(() {
-              if (!_expandedSteps.add(step.stepNumber)) {
-                _expandedSteps.remove(step.stepNumber);
-              }
-            }),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
+        if (steps.isEmpty)
+          EmptyStateView(
+            title: 'Langkah SOP Tidak Ditemukan',
+            message: 'Tidak ada langkah SOP yang cocok dengan "$q".',
+            icon: PhosphorIconsRegular.magnifyingGlass,
+            actionLabel: 'Reset Pencarian',
+            onAction: () => setState(() => _searchController.clear()),
+          )
+        else
+          for (final step in steps) ...[
+            SopStepAccordionCard(
+              step: step,
+              expanded: _expandedSteps.contains(step.stepNumber),
+              onToggle: () => setState(() {
+                if (!_expandedSteps.add(step.stepNumber)) {
+                  _expandedSteps.remove(step.stepNumber);
+                }
+              }),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
       ],
     );
   }
@@ -266,6 +341,112 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
                 style: textTheme.bodySecondary.copyWith(
                   color: colors.textPrimary,
                 ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        // 4-Step Official Price Adjustment Flowchart
+        GlassContainer(
+          tier: GlassTier.solid,
+          borderRadius: AppRadius.cardAll,
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Alur Resmi Penyesuaian Harga (4 Langkah)',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final step in MockWorkerSopGuide.priceAdjustmentFlowSteps)
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceSoft,
+                    borderRadius: AppRadius.inputAll,
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        step.title,
+                        style: textTheme.bodySecondary.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        step.subtitle,
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        // 2 Presence Modes (In-Person vs Remote)
+        for (final mode in MockWorkerSopGuide.presenceModes) ...[
+          GlassContainer(
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  mode.title,
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  mode.detail,
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        // Red Alert Box: Service Blocking Rule
+        Container(
+          padding: AppSpacing.cardPadding,
+          decoration: BoxDecoration(
+            color: colors.errorSubtle,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(color: colors.error),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    PhosphorIconsFill.warningOctagon,
+                    size: 18,
+                    color: colors.error,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      MockWorkerSopGuide.serviceBlockingRuleTitle,
+                      style: textTheme.h3.copyWith(color: colors.error),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                MockWorkerSopGuide.serviceBlockingRuleBody,
+                style: textTheme.caption.copyWith(color: colors.textPrimary),
               ),
             ],
           ),

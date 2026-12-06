@@ -9,8 +9,10 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../controllers/chat_controller.dart';
 import '../models/chat_models.dart';
 import '../widgets/camera_capture_sheet.dart';
@@ -42,6 +44,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     'Saya di depan rumah',
     'Mohon info estimasi biaya',
     'Terima kasih banyak',
+  ];
+
+  static const List<String> _workerQuickTemplates = [
+    'Sedang dalam perjalanan (OTW)',
+    'Sudah tiba di lokasi',
+    'Sedang melakukan diagnosa unit',
+    'Mohon cek rincian estimasi di aplikasi',
+  ];
+
+  static const List<String> _gallerySamples = [
+    'galeri_unit_ac_01.webp',
+    'foto_kapasitor_outdoor_02.jpg',
+    'foto_hasil_uji_suhu_03.jpg',
   ];
 
   final TextEditingController _inputController = TextEditingController();
@@ -92,15 +107,64 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     _inputController.clear();
   }
 
-  void _pickGalleryPhoto() {
-    _controller.sendMessage(
+  Future<void> _pickGalleryPhoto() async {
+    final selected = <String>{_gallerySamples.first};
+    final chosen = await ServioBottomSheet.show<List<String>>(
+      context,
+      title: 'Pilih Foto Galeri (Multi-Foto)',
+      subtitle: 'Pilih 1–3 dokumentasi untuk dikirim sekaligus',
+      child: StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final sample in _gallerySamples)
+              CheckboxListTile(
+                value: selected.contains(sample),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(sample),
+                secondary: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: ServioPhotoPreviewArt(
+                    label: sample,
+                    kind: ServioPhotoArtKind.after,
+                    height: 44,
+                  ),
+                ),
+                onChanged: (checked) {
+                  setSheetState(() {
+                    if (checked == true) {
+                      selected.add(sample);
+                    } else {
+                      selected.remove(sample);
+                    }
+                  });
+                },
+              ),
+            const SizedBox(height: AppSpacing.md),
+            ServioButton.primary(
+              key: const Key('chat_send_multi_photos_btn'),
+              label: 'Kirim ${selected.length} Foto Terpilih',
+              icon: PhosphorIconsRegular.images,
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.of(sheetCtx).pop(selected.toList()),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    _controller.sendMultipleImages(
       conversationId: widget.conversationId,
-      imageLabel: 'galeri_unit_ac_01.webp',
+      imageLabels: chosen,
       senderName: widget.isWorkerMode ? 'Ahmad Teknisi' : 'Rina Pelanggan',
     );
     FloatingToast.show(
       context,
-      message: 'Foto dari galeri dikirim.',
+      message: '${chosen.length} foto dari galeri dikirim.',
       type: ToastType.success,
     );
   }
@@ -208,9 +272,19 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
         final colors = context.servioColors;
         final textTheme = context.servioText;
-        final subtitle = conv.organizationName != null
-            ? '${conv.partnerRole.labelId} · ${conv.organizationName}'
-            : conv.partnerRole.labelId;
+        final statusLabel = conv.isOnline ? 'Online' : 'Offline';
+        final subtitle = conv.partnerRole == ChatPartnerRole.technician &&
+                conv.organizationName != null
+            ? 'Teknisi Lapangan · Naungan: ${conv.organizationName} · $statusLabel'
+            : (conv.organizationName != null
+                  ? '${conv.partnerRole.labelId} · ${conv.organizationName} · $statusLabel'
+                  : '${conv.partnerRole.labelId} · $statusLabel');
+
+        final templates = <String>[
+          if (conv.pendingContext != null)
+            conv.pendingContext!.type.defaultIntroMessage,
+          ...(widget.isWorkerMode ? _workerQuickTemplates : _quickTemplates),
+        ];
 
         return FocusedPageScaffold(
           title: conv.partnerName,
@@ -357,20 +431,50 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               Expanded(
                 child: ListView.separated(
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: conv.messages.length,
+                  itemCount: conv.messages.length + 1,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.sm),
-                  itemBuilder: (context, index) => ChatMessageBubble(
-                    message: conv.messages[index],
-                    onImageTap: _openLightbox,
-                    onContextTap: (payload) =>
-                        _navigateTarget(payload.targetRoute),
-                  ),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          StatusBadge(
+                            label: conv.isOnline ? '● Online' : '○ Offline',
+                            tone: conv.isOnline
+                                ? StatusBadgeTone.success
+                                : StatusBadgeTone.neutral,
+                            compact: true,
+                          ),
+                          StatusBadge(
+                            label: conv.partnerRole.labelId,
+                            tone: StatusBadgeTone.info,
+                            compact: true,
+                          ),
+                          if (conv.partnerRole == ChatPartnerRole.technician &&
+                              conv.organizationName != null)
+                            StatusBadge(
+                              label: 'Naungan: ${conv.organizationName!}',
+                              tone: StatusBadgeTone.primary,
+                              compact: true,
+                            ),
+                        ],
+                      );
+                    }
+                    return ChatMessageBubble(
+                      message: conv.messages[index - 1],
+                      onImageTap: _openLightbox,
+                      onContextTap: (payload) =>
+                          _navigateTarget(payload.targetRoute),
+                    );
+                  },
                 ),
               ),
               _ChatComposerBar(
                 controller: _inputController,
-                quickTemplates: _quickTemplates,
+                quickTemplates: templates,
                 onSelectTemplate: (template) =>
                     setState(() => _inputController.text = template),
                 onPickGallery: _pickGalleryPhoto,

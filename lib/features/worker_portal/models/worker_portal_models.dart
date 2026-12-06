@@ -208,6 +208,9 @@ class WorkerSopStepModel {
     required this.dashboardActionLabel,
     required this.nextStepHint,
     required this.expertTip,
+    this.exampleContext = const <String, String>{},
+    this.aftermath = '',
+    this.specialSopRules = const <String>[],
   });
 
   final int stepNumber;
@@ -222,6 +225,9 @@ class WorkerSopStepModel {
   final String dashboardActionLabel;
   final String nextStepHint;
   final String expertTip;
+  final Map<String, String> exampleContext;
+  final String aftermath;
+  final List<String> specialSopRules;
 }
 
 /// Hierarchical Worker service competency tree (`WORK-05`).
@@ -254,6 +260,7 @@ class WorkerGpsTelemetryState {
     required this.lastUpdatedLabel,
     required this.statusCode,
     required this.sharedWithOrgName,
+    this.lastAddress = 'Jakarta Selatan',
   });
 
   final bool isActive;
@@ -262,6 +269,7 @@ class WorkerGpsTelemetryState {
   final String lastUpdatedLabel;
   final String statusCode;
   final String sharedWithOrgName;
+  final String lastAddress;
 
   WorkerGpsTelemetryState copyWith({
     bool? isActive,
@@ -269,6 +277,7 @@ class WorkerGpsTelemetryState {
     int? accuracyMeters,
     String? lastUpdatedLabel,
     String? statusCode,
+    String? lastAddress,
   }) {
     return WorkerGpsTelemetryState(
       isActive: isActive ?? this.isActive,
@@ -277,6 +286,7 @@ class WorkerGpsTelemetryState {
       lastUpdatedLabel: lastUpdatedLabel ?? this.lastUpdatedLabel,
       statusCode: statusCode ?? this.statusCode,
       sharedWithOrgName: sharedWithOrgName,
+      lastAddress: lastAddress ?? this.lastAddress,
     );
   }
 }
