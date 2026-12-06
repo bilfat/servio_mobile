@@ -245,27 +245,30 @@ class _BookingSummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  order.orderNumber,
-                  style: AppTypography.tabularStyle(
-                    textTheme.caption.copyWith(
-                      color: colors.primaryBright,
-                      fontWeight: FontWeight.w700,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    order.orderNumber,
+                    style: AppTypography.tabularStyle(
+                      textTheme.caption.copyWith(
+                        color: colors.primaryBright,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                StatusBadge(
-                  label: order.subStatus.labelId,
-                  tone: _toneForMainStatus(order.mainStatus),
-                  compact: true,
-                ),
-              ],
+                  StatusBadge(
+                    label: order.subStatus.labelId,
+                    tone: _toneForMainStatus(order.mainStatus),
+                    compact: true,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(

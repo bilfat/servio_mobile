@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../features/location/models/saved_address.dart';
+import '../../../features/location/widgets/location_picker_sheet.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
@@ -24,6 +26,8 @@ class WizardStep2Location extends StatelessWidget {
     required this.onSelectAddress,
     required this.onStreetChanged,
     required this.onNotesChanged,
+    this.locationController,
+    this.onLocationSynced,
   });
 
   final BookingWizardState state;
@@ -33,12 +37,15 @@ class WizardStep2Location extends StatelessWidget {
   final ValueChanged<SavedAddress> onSelectAddress;
   final ValueChanged<String> onStreetChanged;
   final ValueChanged<String> onNotesChanged;
+  final LocationController? locationController;
+  final VoidCallback? onLocationSynced;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final coverage = state.evaluateCoverage();
+    final isCompactWidth = MediaQuery.sizeOf(context).width <= 420;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -48,12 +55,46 @@ class WizardStep2Location extends StatelessWidget {
           cityLabel: state.cityLabel,
         ),
         const SizedBox(height: AppSpacing.lg),
-        ServioButton.outline(
-          key: const ValueKey('wizard_address_book_btn'),
-          label: 'Pilih dari Buku Alamat',
-          icon: PhosphorIconsRegular.addressBook,
-          onPressed: () => _openAddressBookSheet(context),
-        ),
+        if (isCompactWidth) ...[
+          ServioButton.outline(
+            key: const ValueKey('wizard_address_book_btn'),
+            label: 'Pilih dari Buku Alamat',
+            icon: PhosphorIconsRegular.addressBook,
+            onPressed: () => _openAddressBookSheet(context),
+          ),
+          if (locationController != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.outline(
+              key: const ValueKey('wizard_change_city_gps_btn'),
+              label: 'Ubah Kota / GPS',
+              icon: PhosphorIconsRegular.compass,
+              onPressed: () => _openLocationPickerSheet(context),
+            ),
+          ],
+        ] else
+          Row(
+            children: [
+              Expanded(
+                child: ServioButton.outline(
+                  key: const ValueKey('wizard_address_book_btn'),
+                  label: 'Pilih dari Buku Alamat',
+                  icon: PhosphorIconsRegular.addressBook,
+                  onPressed: () => _openAddressBookSheet(context),
+                ),
+              ),
+              if (locationController != null) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: ServioButton.outline(
+                    key: const ValueKey('wizard_change_city_gps_btn'),
+                    label: 'Ubah Kota / GPS',
+                    icon: PhosphorIconsRegular.compass,
+                    onPressed: () => _openLocationPickerSheet(context),
+                  ),
+                ),
+              ],
+            ],
+          ),
         const SizedBox(height: AppSpacing.lg),
         ServioTextField(
           key: const ValueKey('wizard_street_field'),
@@ -155,6 +196,28 @@ class WizardStep2Location extends StatelessWidget {
     );
     if (picked != null) {
       onSelectAddress(picked);
+    }
+  }
+
+  Future<void> _openLocationPickerSheet(BuildContext context) async {
+    final ctrl = locationController;
+    if (ctrl == null) return;
+    final before = ctrl.activeLocation;
+    await LocationPickerSheet.show(
+      context,
+      locationController: ctrl,
+      isCustomer: true,
+    );
+    final after = ctrl.activeLocation;
+    final changed =
+        before.cityCode != after.cityCode ||
+        before.latitude != after.latitude ||
+        before.longitude != after.longitude ||
+        before.selectedAddressId != after.selectedAddressId ||
+        before.isGpsActive != after.isGpsActive ||
+        before.label != after.label;
+    if (changed) {
+      onLocationSynced?.call();
     }
   }
 }

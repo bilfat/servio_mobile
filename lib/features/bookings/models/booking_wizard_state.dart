@@ -30,6 +30,7 @@ class BookingWizardState {
     this.customHour = '09',
     this.customMinute = '00',
     this.paymentMethod,
+    // Default true per docs/customer/04-BOOKING-DAN-ORDER-JASA.md:40 (termsAccepted: wajib true).
     this.termsAccepted = true,
   });
 
@@ -205,6 +206,10 @@ class BookingWizardState {
     }
     if (cityCode.trim().isEmpty) {
       return 'Kota tujuan layanan wajib tersedia.';
+    }
+    final coverage = evaluateCoverage();
+    if (!coverage.isCovered) {
+      return 'Lokasi berada di luar cakupan layanan (${coverage.reason}) Pilih alamat lain atau ubah kota layanan.';
     }
     return null;
   }

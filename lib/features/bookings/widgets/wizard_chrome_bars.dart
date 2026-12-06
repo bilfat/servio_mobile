@@ -35,28 +35,31 @@ class WizardStepProgressBar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Text(
-                'Langkah $currentStep dari 4',
-                style: AppTypography.tabularStyle(
-                  textTheme.caption.copyWith(
-                    color: colors.primaryBright,
-                    fontWeight: FontWeight.w700,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Langkah $currentStep dari 4',
+                  style: AppTypography.tabularStyle(
+                    textTheme.caption.copyWith(
+                      color: colors.primaryBright,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                _stepTitles[currentStep - 1],
-                style: textTheme.caption.copyWith(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w600,
+                Text(
+                  _stepTitles[currentStep - 1],
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(

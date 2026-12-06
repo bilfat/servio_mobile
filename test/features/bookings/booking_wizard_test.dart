@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:servio_mobile/core/constants/indonesia_regions_mock.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/bookings/models/booking_wizard_prefill.dart';
 import 'package:servio_mobile/features/bookings/models/booking_wizard_state.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/bookings_list_screen.dart';
@@ -155,7 +157,57 @@ void main() {
       expect(outEval.isCovered, isFalse);
       expect(outEval.badgeLabel, 'DI LUAR AREA');
       expect(outEval.code, 'NOT_COVERED');
+
+      // Step 2 must block progression when DI LUAR AREA even with valid street >= 5
+      final blockedState = outOfAreaState.copyWith(
+        street: 'Jl. Dharmawangsa Raya No. 18',
+      );
+      expect(blockedState.isStep2Valid, isFalse);
+      expect(blockedState.validateStep2(), contains('luar cakupan'));
     });
+
+    test(
+      'BookingWizardPrefill clears addressId and syncs coordinates when rebookOrderId or cityCode overrides activeLocation',
+      () {
+        final orderCtrl = ServiceOrderController();
+        final locationCtrl = LocationController();
+        addTearDown(() {
+          orderCtrl.dispose();
+          locationCtrl.dispose();
+        });
+
+        expect(locationCtrl.activeLocation.cityCode, 'JKT-SELATAN');
+        expect(locationCtrl.activeLocation.selectedAddressId, isNotNull);
+
+        // 1. Rebook order in TANGSEL (ord-107) while activeLocation is JKT-SELATAN
+        final tangselCity = IndonesiaRegionsMock.findCityByCode('TANGSEL')!;
+        final rebookState = BookingWizardPrefill.build(
+          orderController: orderCtrl,
+          locationController: locationCtrl,
+          rebookOrderId: 'ord-107',
+        );
+        expect(rebookState.cityCode, 'TANGSEL');
+        expect(rebookState.selectedAddressId, isNull);
+        expect(rebookState.latitude, tangselCity.latitude);
+        expect(rebookState.longitude, tangselCity.longitude);
+        expect(rebookState.evaluateCoverage().isCovered, isTrue);
+
+        // 2. Explicit cityCode BANDUNG overrides JKT-SELATAN activeLocation
+        final bandungCity = IndonesiaRegionsMock.findCityByCode('BANDUNG')!;
+        final bandungState = BookingWizardPrefill.build(
+          orderController: orderCtrl,
+          locationController: locationCtrl,
+          serviceId: 'srv-bandung-ac',
+          cityCode: 'BANDUNG',
+        );
+        expect(bandungState.cityCode, 'BANDUNG');
+        expect(bandungState.cityLabel, 'Bandung');
+        expect(bandungState.selectedAddressId, isNull);
+        expect(bandungState.latitude, bandungCity.latitude);
+        expect(bandungState.longitude, bandungCity.longitude);
+        expect(bandungState.evaluateCoverage().isCovered, isTrue);
+      },
+    );
   });
 
   group('BookingWizardScreen widget flows', () {
@@ -574,6 +626,205 @@ void main() {
           find.text('Servis Kulkas 2 Pintu & Penggantian Modul PCB'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'Step 2 blocks Lanjut when DI LUAR AREA and unblocks after switching city to Bandung via Ubah Kota / GPS',
+      (tester) async {
+        final orderCtrl = ServiceOrderController();
+        final locationCtrl = LocationController();
+        addTearDown(() {
+          orderCtrl.dispose();
+          locationCtrl.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            tester: tester,
+            child: BookingWizardScreen(
+              serviceOrderController: orderCtrl,
+              locationController: locationCtrl,
+              serviceId: 'srv-bandung-ac',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1
+        await tester.enterText(
+          find.byKey(const ValueKey('wizard_brand_field')),
+          'Daikin Split 1 PK',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('wizard_issue_field')),
+          'Cuci berkala dan cek freon',
+        );
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Langkah 2 dari 4'), findsOneWidget);
+        expect(find.text('DI LUAR AREA'), findsOneWidget);
+
+        // Attempt to proceed while DI LUAR AREA -> blocked with error banner
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+        expect(find.text('Langkah 2 dari 4'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('wizard_step_error_banner')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('luar cakupan'), findsOneWidget);
+
+        // Open Ubah Kota / GPS (LocationPickerSheet) and add Bandung address
+        await tester.ensureVisible(find.text('Ubah Kota / GPS'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ubah Kota / GPS'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tambah Alamat Baru'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tambah Alamat Baru'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('address_province_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('address_province_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jawa Barat').last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('address_city_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('address_city_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Bandung').last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('address_district_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('address_district_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Coblong').last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('address_street_field')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('address_street_field')),
+          'Jl. Dago Pakar Raya No. 10',
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Simpan & Gunakan Alamat'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Simpan & Gunakan Alamat'));
+        await tester.pumpAndSettle();
+
+        // Wizard Step 2 synced to Bandung -> now TERJANGKAU and can advance
+        expect(find.text('TERJANGKAU'), findsOneWidget);
+        expect(find.text('Bandung'), findsWidgets);
+
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+        expect(find.text('Langkah 3 dari 4'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Step 3 wizard_hour_dropdown & wizard_minute_dropdown update scheduled time',
+      (tester) async {
+        final orderCtrl = ServiceOrderController();
+        final locationCtrl = LocationController();
+        addTearDown(() {
+          orderCtrl.dispose();
+          locationCtrl.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            tester: tester,
+            child: BookingWizardScreen(
+              serviceOrderController: orderCtrl,
+              locationController: locationCtrl,
+              serviceId: 'srv-cuci-ac',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1
+        await tester.enterText(
+          find.byKey(const ValueKey('wizard_brand_field')),
+          'LG Dual Cool',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('wizard_issue_field')),
+          'Cuci unit AC kamar tidur',
+        );
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+
+        // Step 2
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+
+        // Step 3: NANTI + select 19 and 45 from dropdowns
+        expect(find.text('Langkah 3 dari 4'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('wizard_mode_nanti')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('wizard_hour_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('wizard_hour_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('19'),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('19').last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('wizard_minute_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('wizard_minute_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('45'),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('45').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Lanjut'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Langkah 4 dari 4'), findsOneWidget);
+        expect(find.textContaining('19:45 WIB'), findsOneWidget);
+
+        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.pumpAndSettle();
+        expect(orderCtrl.orders.first.scheduledTimeLabel, '19:45 WIB');
       },
     );
   });

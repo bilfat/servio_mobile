@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/indonesia_regions_mock.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -217,6 +218,34 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     });
   }
 
+  void _syncFromActiveLocation() {
+    final active = _locationController.activeLocation;
+    SavedAddress? matched;
+    if (active.selectedAddressId != null) {
+      for (final addr in _locationController.savedAddresses) {
+        if (addr.id == active.selectedAddressId) {
+          matched = addr;
+          break;
+        }
+      }
+    }
+    if (matched != null) {
+      _handleSelectAddress(matched);
+      return;
+    }
+    final official = IndonesiaRegionsMock.findCityByCode(active.cityCode);
+    setState(() {
+      _stepError = null;
+      _state = _state.copyWith(
+        clearAddressId: true,
+        cityCode: active.cityCode,
+        cityLabel: official?.label ?? active.label,
+        latitude: active.latitude,
+        longitude: active.longitude,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return FocusedPageScaffold(
@@ -287,6 +316,8 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
                     onNotesChanged: (val) => setState(() {
                       _state = _state.copyWith(notes: val);
                     }),
+                    locationController: _locationController,
+                    onLocationSynced: _syncFromActiveLocation,
                   ),
                   3 => WizardStep3Schedule(
                     state: _state,

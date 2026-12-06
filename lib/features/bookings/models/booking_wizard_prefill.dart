@@ -40,7 +40,7 @@ class BookingWizardPrefill {
         active.label;
     var lat = active.latitude;
     var lng = active.longitude;
-    final addressId = matchedAddress?.id;
+    String? addressId = matchedAddress?.id;
 
     if (rebookOrderId != null && rebookOrderId.trim().isNotEmpty) {
       final rebookOrder = orderController.findOrderById(rebookOrderId);
@@ -53,6 +53,16 @@ class BookingWizardPrefill {
         notes = rebookOrder.addressNotes;
         resolvedCityCode = rebookOrder.cityCode;
         cityLabel = rebookOrder.cityLabel;
+        if (rebookOrder.cityCode != active.cityCode) {
+          addressId = null;
+          final rebookCity = IndonesiaRegionsMock.findCityByCode(
+            resolvedCityCode,
+          );
+          if (rebookCity != null) {
+            lat = rebookCity.latitude;
+            lng = rebookCity.longitude;
+          }
+        }
       }
     }
 
@@ -66,6 +76,9 @@ class BookingWizardPrefill {
     if (cityCode != null && cityCode.trim().isNotEmpty) {
       final city = IndonesiaRegionsMock.findCityByCode(cityCode);
       if (city != null) {
+        if (city.code != active.cityCode) {
+          addressId = null;
+        }
         resolvedCityCode = city.code;
         cityLabel = city.label;
         lat = city.latitude;
