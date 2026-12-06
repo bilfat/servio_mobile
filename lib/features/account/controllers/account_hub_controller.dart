@@ -1,0 +1,200 @@
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/data/mock/mock_account_features.dart';
+import 'package:servio_mobile/features/account/models/account_feature_models.dart';
+
+/// State manager for Customer Security Sessions, Maintenance, Loyalty, Favorites, Recommendations & Support (`CUST-27`).
+class AccountHubController extends ChangeNotifier {
+  AccountHubController()
+    : _deviceSessions = List<DeviceSessionModel>.of(
+        MockAccountFeatures.createInitialDeviceSessions(),
+      ),
+      _maintenancePlans = List<MaintenancePlanModel>.of(
+        MockAccountFeatures.createInitialMaintenancePlans(),
+      ),
+      _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet(),
+      _logbook = List<ServiceLogbookEntry>.of(
+        MockAccountFeatures.createInitialLogbook(),
+      ),
+      _favorites = List<FavoriteItemModel>.of(
+        MockAccountFeatures.createInitialFavorites(),
+      ),
+      _recommendations = List<SmartRecommendationModel>.of(
+        MockAccountFeatures.createInitialRecommendations(),
+      );
+
+  List<DeviceSessionModel> _deviceSessions;
+  List<MaintenancePlanModel> _maintenancePlans;
+  LoyaltyWalletState _loyaltyWallet;
+  List<ServiceLogbookEntry> _logbook;
+  List<FavoriteItemModel> _favorites;
+  List<SmartRecommendationModel> _recommendations;
+  final List<SupportTicketModel> _submittedTickets = <SupportTicketModel>[];
+  int _nextTicketSeq = 104200;
+
+  List<DeviceSessionModel> get deviceSessions =>
+      UnmodifiableListView(_deviceSessions);
+  List<MaintenancePlanModel> get maintenancePlans =>
+      UnmodifiableListView(_maintenancePlans);
+  int get overdueMaintenanceCount =>
+      _maintenancePlans.where((m) => m.status == MaintenanceStatus.overdue).length;
+  LoyaltyWalletState get loyaltyWallet => _loyaltyWallet;
+  List<ServiceLogbookEntry> get logbook => UnmodifiableListView(_logbook);
+  List<FavoriteItemModel> get favorites => UnmodifiableListView(_favorites);
+  List<SmartRecommendationModel> get recommendations =>
+      UnmodifiableListView(_recommendations);
+  List<SupportTicketModel> get submittedTickets =>
+      UnmodifiableListView(_submittedTickets);
+
+  /// Revokes a non-current device session.
+  bool revokeDeviceSession(String sessionId) {
+    final idx = _deviceSessions.indexWhere((s) => s.id == sessionId);
+    if (idx < 0 || _deviceSessions[idx].isCurrent) return false;
+    _deviceSessions.removeAt(idx);
+    notifyListeners();
+    return true;
+  }
+
+  /// Revokes every other device session except the current active device.
+  void revokeOtherDeviceSessions() {
+    final before = _deviceSessions.length;
+    _deviceSessions = _deviceSessions
+        .where((s) => s.isCurrent)
+        .toList();
+    if (_deviceSessions.length != before) {
+      notifyListeners();
+    }
+  }
+
+  MaintenancePlanModel? findMaintenancePlan(String planId) {
+    for (final m in _maintenancePlans) {
+      if (m.id == planId) return m;
+    }
+    return null;
+  }
+
+  /// Snoozes a maintenance reminder by [days] (7 or 14 days).
+  void snoozeMaintenance(String planId, {int days = 7}) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      status: MaintenanceStatus.snoozed,
+      nextDueLabel: 'Ditunda $days hari',
+    );
+    notifyListeners();
+  }
+
+  /// Updates reminder interval in months (`1 | 3 | 6 | 12`).
+  void updateMaintenanceFrequency(String planId, int months) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      frequencyMonths: months,
+    );
+    notifyListeners();
+  }
+
+  void toggleMaintenanceNotification(String planId) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      notificationEnabled: !_maintenancePlans[idx].notificationEnabled,
+    );
+    notifyListeners();
+  }
+
+  void completeSelfMaintenance(String planId) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      status: MaintenanceStatus.healthy,
+      lastServiceLabel: 'Hari ini (Mandiri)',
+      nextDueLabel: '${_maintenancePlans[idx].frequencyMonths} bulan lagi',
+    );
+    notifyListeners();
+  }
+
+  /// Claims a promo code (auto-uppercased), prevents duplicates, and rewards coins + voucher.
+  bool claimPromoCode(String rawCode) {
+    final code = rawCode.trim().toUpperCase();
+    if (code.length < 4) return false;
+    if (_loyaltyWallet.vouchers.any((v) => v.code == code)) return false;
+
+    final voucher = LoyaltyVoucherModel(
+      id: 'voc-${_loyaltyWallet.vouchers.length + 10}',
+      code: code,
+      title: 'Voucher Promo $code',
+      discountLabel: 'Potongan Rp 30.000',
+      minSpendLabel: 'Min. transaksi Rp 100.000',
+      validUntilLabel: 'Berlaku 30 hari',
+    );
+    _loyaltyWallet = _loyaltyWallet.copyWith(
+      coins: _loyaltyWallet.coins + 150,
+      vouchers: [voucher, ..._loyaltyWallet.vouchers],
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void removeFavorite(String favoriteId) {
+    final before = _favorites.length;
+    _favorites.removeWhere((f) => f.id == favoriteId);
+    if (_favorites.length != before) notifyListeners();
+  }
+
+  void setRecommendationFeedback(String recId, bool isHelpful) {
+    final idx = _recommendations.indexWhere((r) => r.id == recId);
+    if (idx < 0) return;
+    _recommendations[idx] = _recommendations[idx].copyWith(feedback: isHelpful);
+    notifyListeners();
+  }
+
+  /// Submits a customer support ticket and generates simulated ticket code `SRV-TCK-XXXXXX`.
+  SupportTicketModel? submitSupportTicket({
+    required String name,
+    required String email,
+    required String category,
+    required String subject,
+    required String message,
+  }) {
+    if (name.trim().isEmpty ||
+        email.trim().isEmpty ||
+        subject.trim().isEmpty ||
+        message.trim().isEmpty) {
+      return null;
+    }
+    final code = 'SRV-TCK-${_nextTicketSeq++}';
+    final ticket = SupportTicketModel(
+      ticketNumber: code,
+      subject: subject.trim(),
+      category: category.trim(),
+      createdAtLabel: 'Baru saja',
+    );
+    _submittedTickets.insert(0, ticket);
+    notifyListeners();
+    return ticket;
+  }
+
+  /// Restores seeded state on customer logout.
+  void resetForLogout() {
+    _deviceSessions = List<DeviceSessionModel>.of(
+      MockAccountFeatures.createInitialDeviceSessions(),
+    );
+    _maintenancePlans = List<MaintenancePlanModel>.of(
+      MockAccountFeatures.createInitialMaintenancePlans(),
+    );
+    _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet();
+    _logbook = List<ServiceLogbookEntry>.of(
+      MockAccountFeatures.createInitialLogbook(),
+    );
+    _favorites = List<FavoriteItemModel>.of(
+      MockAccountFeatures.createInitialFavorites(),
+    );
+    _recommendations = List<SmartRecommendationModel>.of(
+      MockAccountFeatures.createInitialRecommendations(),
+    );
+    _submittedTickets.clear();
+    notifyListeners();
+  }
+}

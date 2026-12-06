@@ -1,0 +1,497 @@
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/data/mock/mock_after_sales.dart';
+import 'package:servio_mobile/features/after_sales/controllers/after_sales_helpers.dart';
+import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
+import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
+import 'package:servio_mobile/features/spay/models/spay_models.dart';
+
+/// State manager for Warranties (`07`), Returns (`CUST-25`), Mediation & Reviews (`CUST-26`).
+class AfterSalesController extends ChangeNotifier {
+  AfterSalesController({SPayWalletController? spayWalletController})
+    : _spayWalletController = spayWalletController,
+      _warranties = List<WarrantyCardModel>.of(
+        MockAfterSales.createInitialWarranties(),
+      ),
+      _cases = List<WarrantyClaimCaseModel>.of(
+        MockAfterSales.createInitialCases(),
+      ),
+      _returns = List<ReturnShipmentModel>.of(
+        MockAfterSales.createInitialReturns(),
+      ),
+      _disputes = List<DisputeCaseModel>.of(
+        MockAfterSales.createInitialDisputes(),
+      ),
+      _reviews = List<OrderReviewRecordModel>.of(
+        MockAfterSales.createInitialReviews(),
+      );
+
+  final SPayWalletController? _spayWalletController;
+  List<WarrantyCardModel> _warranties;
+  List<WarrantyClaimCaseModel> _cases;
+  List<ReturnShipmentModel> _returns;
+  List<DisputeCaseModel> _disputes;
+  List<OrderReviewRecordModel> _reviews;
+  final Set<String> _refundedReferenceIds = <String>{};
+  int _nextSeq = 500;
+
+  List<WarrantyCardModel> get allWarranties => UnmodifiableListView(_warranties);
+  List<WarrantyCardModel> get activeWarranties => UnmodifiableListView(
+    _warranties.where((w) => w.isActive && !w.hasClaimHistory).toList(),
+  );
+  List<WarrantyCardModel> get historyWarranties => UnmodifiableListView(
+    _warranties.where((w) => !w.isActive || w.hasClaimHistory).toList(),
+  );
+
+  List<WarrantyClaimCaseModel> get cases => UnmodifiableListView(_cases);
+  List<WarrantyClaimCaseModel> get activeSubmissions => UnmodifiableListView(
+    _cases.where((c) => !c.status.isTerminal).toList(),
+  );
+  int get needsActionCount =>
+      activeSubmissions.where((c) => c.status.needsCustomerAction || c.isSlaOverdue).length;
+
+  List<ReturnShipmentModel> get returns => UnmodifiableListView(_returns);
+  List<DisputeCaseModel> get disputes => UnmodifiableListView(_disputes);
+  List<OrderReviewRecordModel> get reviews => UnmodifiableListView(_reviews);
+
+  /// Resolves an after-sales case or warranty certificate by `caseId`, `warrantyId`, or `orderId`.
+  ({WarrantyClaimCaseModel? claimCase, WarrantyCardModel? warranty})
+  resolveWarrantyOrCase(String id) {
+    final normalized = id.trim();
+    WarrantyClaimCaseModel? matchedCase;
+    for (final c in _cases) {
+      if (c.id == normalized ||
+          c.caseNumber == normalized ||
+          c.warrantyId == normalized ||
+          c.orderId == normalized) {
+        matchedCase = c;
+        break;
+      }
+    }
+    WarrantyCardModel? matchedWarranty;
+    for (final w in _warranties) {
+      if (w.id == normalized ||
+          w.id == matchedCase?.warrantyId ||
+          w.orderId == normalized) {
+        matchedWarranty = w;
+        break;
+      }
+    }
+    return (claimCase: matchedCase, warranty: matchedWarranty);
+  }
+
+  /// Submits a warranty claim enforcing One-Claim-Per-Transaction, >= 10 char note, and <= 4 photos.
+  WarrantyClaimCaseModel? submitWarrantyClaim({
+    required String warrantyId,
+    required int claimedQuantity,
+    required String selectedReason,
+    required String description,
+    required ClaimSolutionType chosenSolution,
+    List<String> evidencePhotos = const <String>[],
+  }) {
+    final trimmedDesc = description.trim();
+    final trimmedReason = selectedReason.trim();
+    if (trimmedDesc.length < 10 || trimmedReason.isEmpty) return null;
+
+    final idx = _warranties.indexWhere((w) => w.id == warrantyId);
+    if (idx < 0) return null;
+    final warranty = _warranties[idx];
+    if (!warranty.isActive || warranty.hasClaimHistory) return null;
+
+    final clampedQty = claimedQuantity.clamp(1, warranty.quantity);
+    final cappedPhotos = evidencePhotos.take(4).toList(growable: false);
+    final seq = _nextSeq++;
+
+    _warranties[idx] = warranty.copyWith(hasClaimHistory: true);
+    final newCase = AfterSalesHelpers.buildNewClaimCase(
+      seq: seq,
+      warranty: warranty,
+      claimedQuantity: clampedQty,
+      selectedReason: trimmedReason,
+      description: trimmedDesc,
+      chosenSolution: chosenSolution,
+      evidencePhotos: cappedPhotos,
+    );
+    _cases.insert(0, newCase);
+    notifyListeners();
+    return newCase;
+  }
+
+  /// Adds extra evidence text & optional photo to an active claim case.
+  WarrantyClaimCaseModel? addAdditionalEvidence(
+    String caseId, {
+    required String note,
+    String? photoLabel,
+  }) {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) return null;
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    final nextPhotos = [
+      ...current.evidencePhotos,
+      if (photoLabel != null &&
+          photoLabel.trim().isNotEmpty &&
+          current.evidencePhotos.length < 4)
+        photoLabel.trim(),
+    ];
+    final updated = current.copyWith(
+      evidencePhotos: nextPhotos,
+      status: current.status == AfterSalesMainStatus.awaitingCustomerInfo
+          ? AfterSalesMainStatus.underReview
+          : current.status,
+      timelineSteps: [
+        ...current.timelineSteps,
+        ClaimTimelineStep(
+          title: 'Bukti Tambahan Dikirim',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: trimmed,
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Customer accepts or declines an alternative solution proposal (`CUST-24`).
+  WarrantyClaimCaseModel? decideSolutionProposal(
+    String caseId, {
+    required bool accept,
+    String? reason,
+  }) {
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    final proposal = current.proposal;
+    if (proposal == null) return null;
+
+    final updatedProposal = proposal.copyWith(
+      customerDecision: accept ? 'ACCEPTED' : 'DECLINED',
+    );
+    final updated = current.copyWith(
+      proposal: updatedProposal,
+      status: accept
+          ? AfterSalesMainStatus.inResolution
+          : AfterSalesMainStatus.underReview,
+      timelineSteps: [
+        ...current.timelineSteps,
+        ClaimTimelineStep(
+          title: accept ? 'Solusi Alternatif Disetujui' : 'Solusi Ditolak',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: reason?.trim().isNotEmpty == true
+              ? reason!.trim()
+              : (accept
+                    ? 'Pelanggan menyetujui tawaran solusi.'
+                    : 'Pelanggan menolak tawaran dan meminta peninjauan ulang.'),
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Escalates a claim whose partner response exceeded the 72h SLA (`CUST-24`).
+  WarrantyClaimCaseModel? escalateOverdueClaim(String caseId) {
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    if (!current.isSlaOverdue || current.escalatedToSupport) return null;
+
+    final updated = current.copyWith(
+      escalatedToSupport: true,
+      timelineSteps: [
+        ...current.timelineSteps,
+        const ClaimTimelineStep(
+          title: 'Eskalasi ke Dukungan Servio',
+          actorLabel: 'CS Prioritas',
+          timestampLabel: 'Baru saja',
+          note: 'Laporan SLA > 72 jam diterima untuk mediasi langsung.',
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Submits physical return courier & tracking number on a warranty/return case.
+  WarrantyClaimCaseModel? submitReturnShipping(
+    String caseId, {
+    required String courierName,
+    required String trackingNumber,
+    int claimedFee = 0,
+  }) {
+    final courier = courierName.trim();
+    final tracking = trackingNumber.trim();
+    if (courier.isEmpty || tracking.isEmpty) return null;
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+
+    final current = _cases[idx];
+    final updated = current.copyWith(
+      status: AfterSalesMainStatus.inResolution,
+      returnCourierName: courier,
+      returnTrackingNumber: tracking,
+      returnClaimedFee: claimedFee < 0 ? 0 : claimedFee,
+      timelineSteps: [
+        ...current.timelineSteps,
+        ClaimTimelineStep(
+          title: 'Resi Retur Dikirim ($courier)',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: 'Resi: $tracking · Klaim ongkir Rp $claimedFee',
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Confirms case completion and credits `SPayWalletController` when refund applies.
+  WarrantyClaimCaseModel? confirmCaseCompletion(String caseId) {
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    if (current.status.isTerminal) return null;
+
+    final updated = current.copyWith(
+      status: AfterSalesMainStatus.completed,
+      timelineSteps: [
+        ...current.timelineSteps,
+        const ClaimTimelineStep(
+          title: 'Klaim Garansi Selesai',
+          actorLabel: 'Pelanggan & Servio',
+          timestampLabel: 'Baru saja',
+          note: 'Kasus ditutup dengan status selesai.',
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+
+    if (current.chosenSolution == ClaimSolutionType.refund &&
+        current.claimAmountIdr > 0) {
+      _creditSpayOnce(
+        refId: current.id,
+        amount: current.claimAmountIdr,
+        title: 'Refund Garansi ${current.caseNumber}',
+      );
+    }
+    notifyListeners();
+    return updated;
+  }
+
+  /// Evaluates `/returns/new` eligibility against Servio rules (`CUST-25`).
+  ReturnEligibilityResult evaluateReturnEligibility({
+    required String orderId,
+    required int quantity,
+    required ReturnReasonCode reason,
+    required ReturnConditionClaim condition,
+    required bool hasUnboxingVideo,
+    int daysSinceDelivered = 1,
+    bool isWarrantyEligible = true,
+  }) => AfterSalesHelpers.evaluateReturnEligibility(
+    quantity: quantity,
+    reason: reason,
+    condition: condition,
+    hasUnboxingVideo: hasUnboxingVideo,
+    daysSinceDelivered: daysSinceDelivered,
+    isWarrantyEligible: isWarrantyEligible,
+  );
+
+  /// Submits return resi on `/returns/:returnId` (`CUST-25`).
+  ReturnShipmentModel? submitReturnTracking(
+    String returnId, {
+    required String courierName,
+    required String trackingNumber,
+  }) {
+    final courier = courierName.trim();
+    final tracking = trackingNumber.trim();
+    if (courier.isEmpty || tracking.isEmpty) return null;
+
+    final idx = _returns.indexWhere((r) => r.id == returnId);
+    if (idx < 0) return null;
+    final updated = _returns[idx].copyWith(
+      status: ReturnShipmentStatus.returnShipped,
+      courierName: courier,
+      trackingNumber: tracking,
+      financeStatusLabel: 'Dalam perjalanan ke Gudang QC',
+    );
+    _returns[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  ReturnShipmentModel? findReturnById(String id) {
+    final idx = _returns.indexWhere((r) => r.id == id);
+    return idx < 0 ? null : _returns[idx];
+  }
+
+  DisputeCaseModel? findDisputeById(String id) {
+    final idx = _disputes.indexWhere((d) => d.id == id);
+    return idx < 0 ? null : _disputes[idx];
+  }
+
+  /// Sends a customer reply inside `ComplaintMediationScreen` (`CUST-26`).
+  DisputeCaseModel? sendDisputeMessage(String caseId, String message) {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty) return null;
+    final idx = _disputes.indexWhere((d) => d.id == caseId);
+    if (idx < 0) return null;
+    final current = _disputes[idx];
+    final updated = current.copyWith(
+      messages: [
+        ...current.messages,
+        DisputeMessageItem(
+          senderRoleLabel: 'Pelanggan',
+          senderName: 'Rina Pelanggan',
+          message: trimmed,
+          timeLabel: 'Baru saja',
+        ),
+      ],
+    );
+    _disputes[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Accepts mediation recommendation (`RESOLVED_REWORK`).
+  DisputeCaseModel? acceptMediationSolution(String caseId) {
+    final idx = _disputes.indexWhere((d) => d.id == caseId);
+    if (idx < 0) return null;
+    final updated = _disputes[idx].copyWith(
+      status: DisputeCaseStatus.resolvedRework,
+    );
+    _disputes[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Escalates dispute for full refund (`RESOLVED_REFUND`) & credits S-Pay Escrow.
+  DisputeCaseModel? appealFullRefund(String caseId) {
+    final idx = _disputes.indexWhere((d) => d.id == caseId);
+    if (idx < 0) return null;
+    final current = _disputes[idx];
+    final updated = current.copyWith(
+      status: DisputeCaseStatus.resolvedRefund,
+    );
+    _disputes[idx] = updated;
+    _creditSpayOnce(
+      refId: current.id,
+      amount: current.escrowHeldAmount,
+      title: 'Refund Mediasi ${current.caseNumber}',
+    );
+    notifyListeners();
+    return updated;
+  }
+
+  OrderReviewRecordModel findOrCreateReview(
+    String orderId, {
+    String fallbackTitle = 'Pesanan Selesai SERVIO',
+    String fallbackPartner = 'Mitra Resmi SERVIO',
+  }) {
+    for (final r in _reviews) {
+      if (r.orderId == orderId) return r;
+    }
+    return OrderReviewRecordModel(
+      orderId: orderId,
+      orderNumber: '#${orderId.toUpperCase()}',
+      title: fallbackTitle,
+      partnerName: fallbackPartner,
+      isServiceOrder: !orderId.startsWith('prd-'),
+    );
+  }
+
+  /// Submits a permanent 1x multi-target rating & review (`/reviews/:orderId`, `CUST-26`).
+  OrderReviewRecordModel? submitOrderReview({
+    required String orderId,
+    required int itemRating,
+    required int partnerRating,
+    int technicianRating = 0,
+    List<String> tags = const <String>[],
+    String comment = '',
+    List<String> photoLabels = const <String>[],
+  }) {
+    final existingIdx = _reviews.indexWhere((r) => r.orderId == orderId);
+    final base = existingIdx >= 0
+        ? _reviews[existingIdx]
+        : findOrCreateReview(orderId);
+    if (base.isSubmitted) return null;
+
+    if (itemRating < 1 ||
+        itemRating > 5 ||
+        partnerRating < 1 ||
+        partnerRating > 5) {
+      return null;
+    }
+    if (base.isServiceOrder &&
+        base.technicianName != null &&
+        (technicianRating < 1 || technicianRating > 5)) {
+      return null;
+    }
+
+    final saved = base.copyWith(
+      isSubmitted: true,
+      itemRating: itemRating,
+      partnerRating: partnerRating,
+      technicianRating: technicianRating,
+      selectedTags: List<String>.unmodifiable(tags),
+      comment: comment.trim(),
+      photoLabels: photoLabels.take(3).toList(growable: false),
+    );
+    if (existingIdx >= 0) {
+      _reviews[existingIdx] = saved;
+    } else {
+      _reviews.insert(0, saved);
+    }
+    notifyListeners();
+    return saved;
+  }
+
+  void _creditSpayOnce({
+    required String refId,
+    required int amount,
+    required String title,
+  }) {
+    if (_refundedReferenceIds.contains(refId)) return;
+    _refundedReferenceIds.add(refId);
+    _spayWalletController?.creditRefund(
+      amount: amount,
+      source: SPayRefundSource.afterSales07,
+      referenceId: refId,
+      title: title,
+    );
+  }
+
+  /// Restores seeded state on customer logout.
+  void resetForLogout() {
+    _warranties = List<WarrantyCardModel>.of(
+      MockAfterSales.createInitialWarranties(),
+    );
+    _cases = List<WarrantyClaimCaseModel>.of(
+      MockAfterSales.createInitialCases(),
+    );
+    _returns = List<ReturnShipmentModel>.of(
+      MockAfterSales.createInitialReturns(),
+    );
+    _disputes = List<DisputeCaseModel>.of(
+      MockAfterSales.createInitialDisputes(),
+    );
+    _reviews = List<OrderReviewRecordModel>.of(
+      MockAfterSales.createInitialReviews(),
+    );
+    _refundedReferenceIds.clear();
+    _nextSeq = 500;
+    notifyListeners();
+  }
+}
