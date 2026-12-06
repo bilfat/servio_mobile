@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
+import '../../../core/state/cart_controller.dart';
+import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../location/models/saved_address.dart';
+import '../../location/widgets/location_picker_sheet.dart';
+import '../../product_orders/controllers/product_checkout_builder.dart';
+import '../../product_orders/controllers/product_order_controller.dart';
+import '../../product_orders/models/product_order_enums.dart';
+import '../widgets/checkout_address_card.dart';
+import '../widgets/checkout_breakdown_card.dart';
+import '../widgets/checkout_merchant_card.dart';
+import '../widgets/payment_channel_selector_sheet.dart';
+
+typedef _ResolvedAddress = ({
+  String recipientName,
+  String recipientPhone,
+  String addressStreet,
+  String cityLabel,
+});
+
+/// Multi-Merchant Product Checkout screen (`CUST-17`, `/checkout/products`).
+class ProductCheckoutScreen extends StatefulWidget {
+  const ProductCheckoutScreen({
+    super.key,
+    this.cartController,
+    this.locationController,
+    this.session,
+    this.productOrderController,
+    this.selectedItemKeys,
+  });
+
+  final CartController? cartController;
+  final LocationController? locationController;
+  final AppSessionController? session;
+  final ProductOrderController? productOrderController;
+  final String? selectedItemKeys;
+
+  @override
+  State<ProductCheckoutScreen> createState() => _ProductCheckoutScreenState();
+}
+
+class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
+  CartController? _ownedCart;
+  LocationController? _ownedLocation;
+  AppSessionController? _ownedSession;
+  ProductOrderController? _ownedOrderController;
+
+  final Map<String, DeliveryCourierOption> _courierByMerchant = {};
+  final Map<String, TextEditingController> _merchantNoteControllers = {};
+  final List<TextEditingController> _retiredNoteControllers = [];
+
+  ProductPaymentChannel _selectedChannel = ProductPaymentChannel.qris;
+  String? _recipientNameOverride;
+  String? _recipientPhoneOverride;
+  String? _addressStreetOverride;
+  String? _lastLocationSignature;
+
+  CartController get _cart =>
+      widget.cartController ?? (_ownedCart ??= CartController());
+
+  LocationController get _location =>
+      widget.locationController ?? (_ownedLocation ??= LocationController());
+
+  AppSessionController get _session =>
+      widget.session ?? (_ownedSession ??= AppSessionController());
+
+  ProductOrderController get _orderController =>
+      widget.productOrderController ??
+      (_ownedOrderController ??= ProductOrderController());
+
+  @override
+  void initState() {
+    super.initState();
+    _lastLocationSignature = _currentLocationSignature();
+    _cart.addListener(_syncMerchantControllers);
+    _location.addListener(_handleLocationChange);
+    _syncMerchantControllers();
+  }
+
+  @override
+  void dispose() {
+    _cart.removeListener(_syncMerchantControllers);
+    _location.removeListener(_handleLocationChange);
+    for (final controller in _merchantNoteControllers.values) {
+      controller.dispose();
+    }
+    _merchantNoteControllers.clear();
+    for (final controller in _retiredNoteControllers) {
+      controller.dispose();
+    }
+    _retiredNoteControllers.clear();
+    _ownedCart?.dispose();
+    _ownedLocation?.dispose();
+    _ownedSession?.dispose();
+    _ownedOrderController?.dispose();
+    super.dispose();
+  }
+
+  String _currentLocationSignature() {
+    final active = _location.activeLocation;
+    return '${active.selectedAddressId ?? ''}|${active.cityCode}|${active.label}';
+  }
+
+  void _handleLocationChange() {
+    final nextSig = _currentLocationSignature();
+    if (nextSig != _lastLocationSignature) {
+      _lastLocationSignature = nextSig;
+      _recipientNameOverride = null;
+      _recipientPhoneOverride = null;
+      _addressStreetOverride = null;
+    }
+  }
+
+  List<CartStoreGroup> _selectedGroups() {
+    return _cart.groupedByMerchant
+        .map((group) {
+          final selected = group.items
+              .where((item) => item.selected)
+              .toList(growable: false);
+          if (selected.isEmpty) return null;
+          return CartStoreGroup(
+            merchantId: group.merchantId,
+            merchantName: group.merchantName,
+            items: selected,
+            allSelected: true,
+            subtotal: selected.fold<int>(0, (sum, i) => sum + i.lineTotal),
+          );
+        })
+        .whereType<CartStoreGroup>()
+        .toList(growable: false);
+  }
+
+  void _syncMerchantControllers() {
+    final activeMerchantIds = _cart.selectedItems
+        .map((item) => item.merchantId)
+        .toSet();
+
+    final staleIds = _merchantNoteControllers.keys
+        .where((id) => !activeMerchantIds.contains(id))
+        .toList(growable: false);
+    for (final id in staleIds) {
+      final removed = _merchantNoteControllers.remove(id);
+      if (removed != null) {
+        _retiredNoteControllers.add(removed);
+      }
+      _courierByMerchant.remove(id);
+    }
+    if (staleIds.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final controller in _retiredNoteControllers) {
+          controller.dispose();
+        }
+        _retiredNoteControllers.clear();
+      });
+    }
+
+    for (final id in activeMerchantIds) {
+      _merchantNoteControllers.putIfAbsent(id, TextEditingController.new);
+      _courierByMerchant.putIfAbsent(
+        id,
+        () => DeliveryCourierOption.merchantDelivery,
+      );
+    }
+  }
+
+  SavedAddress? _findSelectedAddress() {
+    final selectedId = _location.activeLocation.selectedAddressId;
+    if (selectedId == null) return null;
+    for (final address in _location.savedAddresses) {
+      if (address.id == selectedId) return address;
+    }
+    return null;
+  }
+
+  _ResolvedAddress _resolveShippingAddress() {
+    final active = _location.activeLocation;
+    final saved = _findSelectedAddress();
+    final user = _session.currentUser;
+
+    final defaultName = (saved?.recipientName.trim().isNotEmpty ?? false)
+        ? saved!.recipientName
+        : (user?.name.trim().isNotEmpty ?? false)
+        ? user!.name
+        : 'Pelanggan SERVIO';
+    final defaultPhone = (saved?.phone.trim().isNotEmpty ?? false)
+        ? saved!.phone
+        : (user?.phone.trim().isNotEmpty ?? false)
+        ? user!.phone
+        : '081234567890';
+    final defaultStreet = saved != null ? saved.fullAddress : active.label;
+    final cityLabel = saved != null ? saved.shortLabel : active.label;
+
+    return (
+      recipientName: _recipientNameOverride ?? defaultName,
+      recipientPhone: _recipientPhoneOverride ?? defaultPhone,
+      addressStreet: _addressStreetOverride ?? defaultStreet,
+      cityLabel: cityLabel,
+    );
+  }
+
+  Future<void> _openPaymentChannelPicker() async {
+    final picked = await PaymentChannelSelectorSheet.show(
+      context,
+      selected: _selectedChannel,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedChannel = picked);
+    }
+  }
+
+  Future<void> _openRecipientEditor(_ResolvedAddress resolved) async {
+    final edited = await CheckoutAddressCard.showRecipientEditor(
+      context,
+      recipientName: resolved.recipientName,
+      recipientPhone: resolved.recipientPhone,
+      addressStreet: resolved.addressStreet,
+    );
+    if (edited != null && mounted) {
+      setState(() {
+        _recipientNameOverride = edited.recipientName;
+        _recipientPhoneOverride = edited.recipientPhone;
+        _addressStreetOverride = edited.addressStreet;
+      });
+    }
+  }
+
+  void _submitCheckout(_ResolvedAddress address) {
+    final notes = <String, String>{
+      for (final entry in _merchantNoteControllers.entries)
+        entry.key: entry.value.text,
+    };
+    final active = _location.activeLocation;
+    final checkout = _orderController.createCheckoutFromCart(
+      cartController: _cart,
+      recipientName: address.recipientName,
+      recipientPhone: address.recipientPhone,
+      addressStreet: address.addressStreet,
+      cityLabel: address.cityLabel,
+      customerLatitude: active.latitude,
+      customerLongitude: active.longitude,
+      paymentChannel: _selectedChannel,
+      courierByMerchant: Map<String, DeliveryCourierOption>.of(
+        _courierByMerchant,
+      ),
+      merchantNotes: notes,
+    );
+    if (checkout == null) {
+      FloatingToast.show(
+        context,
+        message: 'Lengkapi alamat pengiriman dan pilih minimal satu produk.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    Navigator.of(
+      context,
+    ).pushReplacementNamed(RouteNames.productPayment(checkout.id));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_cart, _location, _session]),
+      builder: (context, _) {
+        _syncMerchantControllers();
+        final groups = _selectedGroups();
+
+        if (groups.isEmpty) {
+          return FocusedPageScaffold(
+            title: 'Checkout Produk',
+            body: EmptyStateView(
+              icon: PhosphorIconsRegular.shoppingBag,
+              title: 'Belum Ada Item Dipilih',
+              message:
+                  'Pilih minimal satu sparepart atau produk di keranjang untuk melanjutkan checkout.',
+              actionLabel: 'Kembali ke Keranjang',
+              onAction: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacementNamed(RouteNames.cart);
+                }
+              },
+            ),
+          );
+        }
+
+        final activeLoc = _location.activeLocation;
+        final address = _resolveShippingAddress();
+        final itemsSubtotal = groups.fold<int>(
+          0,
+          (sum, g) => sum + g.subtotal,
+        );
+        final shippingTotal = groups.fold<int>(0, (sum, g) {
+          final courier =
+              _courierByMerchant[g.merchantId] ??
+              DeliveryCourierOption.merchantDelivery;
+          final quote = ProductCheckoutBuilder.computeMerchantShippingQuote(
+            merchantId: g.merchantId,
+            courier: courier,
+            customerLatitude: activeLoc.latitude,
+            customerLongitude: activeLoc.longitude,
+          );
+          return sum + quote.shippingFee;
+        });
+        const serviceFee = ProductCheckoutBuilder.customerServiceFee;
+        final gatewayFee = _selectedChannel.gatewayFee;
+        final tax = ProductCheckoutBuilder.taxForServiceFee(serviceFee);
+        final grandTotal =
+            itemsSubtotal + shippingTotal + serviceFee + gatewayFee + tax;
+
+        return FocusedPageScaffold(
+          title: 'Checkout Produk',
+          subtitle: '${groups.length} toko · ${_cart.selectedItemCount} item',
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            children: [
+              CheckoutAddressCard(
+                recipientName: address.recipientName,
+                recipientPhone: address.recipientPhone,
+                addressStreet: address.addressStreet,
+                cityLabel: address.cityLabel,
+                isGpsActive: _location.isGpsActive,
+                onChangeLocation: () => LocationPickerSheet.show(
+                  context,
+                  locationController: _location,
+                  isCustomer: true,
+                ),
+                onEditRecipient: () => _openRecipientEditor(address),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              for (var i = 0; i < groups.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.md),
+                CheckoutMerchantCard(
+                  group: groups[i],
+                  selectedCourier:
+                      _courierByMerchant[groups[i].merchantId] ??
+                      DeliveryCourierOption.merchantDelivery,
+                  customerLatitude: activeLoc.latitude,
+                  customerLongitude: activeLoc.longitude,
+                  onSelectCourier: (option) {
+                    setState(() {
+                      _courierByMerchant[groups[i].merchantId] = option;
+                    });
+                  },
+                  noteController:
+                      _merchantNoteControllers[groups[i].merchantId]!,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              CheckoutPaymentChannelCard(
+                selectedChannel: _selectedChannel,
+                onTap: _openPaymentChannelPicker,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              CheckoutBreakdownCard(
+                itemsSubtotal: itemsSubtotal,
+                shippingTotal: shippingTotal,
+                serviceFee: serviceFee,
+                gatewayFee: gatewayFee,
+                tax: tax,
+                grandTotal: grandTotal,
+              ),
+            ],
+          ),
+          bottomBar: CheckoutStickyPayBar(
+            grandTotal: grandTotal,
+            onPay: () => _submitCheckout(address),
+          ),
+        );
+      },
+    );
+  }
+}
