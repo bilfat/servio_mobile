@@ -14,6 +14,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/shopee_top_header.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../widgets/customer_phase1_account_tab.dart';
 import 'customer_home_tab.dart';
@@ -27,6 +28,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.locationController,
     this.cartController,
     this.initialTabIndex = 0,
+    this.initialAiQuery,
   });
 
   final AppSessionController session;
@@ -34,6 +36,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final LocationController? locationController;
   final CartController? cartController;
   final int initialTabIndex;
+  final String? initialAiQuery;
 
   @override
   State<CustomerPhase1ShellScreen> createState() =>
@@ -42,6 +45,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
 
 class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   late int _currentIndex;
+  String? _pendingAiQuery;
   ThemeController? _ownedThemeController;
   LocationController? _ownedLocationController;
   CartController? _ownedCartController;
@@ -60,6 +64,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialTabIndex.clamp(0, 4);
+    _pendingAiQuery = widget.initialAiQuery;
   }
 
   @override
@@ -104,22 +109,17 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             locationController: _locationController,
             cartController: _cartController,
             onOpenAiTab: () => setState(() => _currentIndex = 1),
+            onOpenAiWithQuery: (query) => setState(() {
+              _pendingAiQuery = query;
+              _currentIndex = 1;
+            }),
             onOpenOrdersTab: () => setState(() => _currentIndex = 2),
             onOpenLocationPicker: _openLocationPicker,
           ),
-          1 => _CustomerTabPreview(
-            title: 'Tanya AI (Smart Discovery)',
-            badge: 'Asisten Diagnosa Multimodal',
-            description: isGuest
-                ? 'Masuk sebagai Pelanggan untuk mengirim keluhan teks, foto, dan video kerusakan ke AI Servio.'
-                : 'Kirim keluhan, foto, atau video perangkat Anda untuk estimasi kerusakan dan rekomendasi katalog.',
-            icon: PhosphorIconsFill.sparkle,
-            actionLabel: isGuest
-                ? 'Masuk / Daftar Pelanggan'
-                : 'Buka Layar Smart Discovery',
-            onAction: () => Navigator.of(context).pushNamed(
-              isGuest ? RouteNames.login : RouteNames.smartDiscovery,
-            ),
+          1 => AiDiscoveryTab(
+            session: widget.session,
+            initialQuery: _pendingAiQuery,
+            onBackToHome: () => setState(() => _currentIndex = 0),
           ),
           2 => _CustomerTabPreview(
             title: 'Pesanan Saya',

@@ -95,12 +95,15 @@ class _ServioAppState extends State<ServioApp> {
           themeController: _themeController,
         ),
         extraBuilders: {
-          RouteNames.smartDiscovery: (_, _) => CustomerPhase1ShellScreen(
+          RouteNames.smartDiscovery: (_, args) => CustomerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
             locationController: _locationController,
             cartController: _cartController,
             initialTabIndex: 1,
+            initialAiQuery:
+                args.queryParameters['q'] ??
+                (args.extra is String ? args.extra as String : null),
           ),
           RouteNames.customerOrders: (_, _) => CustomerPhase1ShellScreen(
             session: _sessionController,

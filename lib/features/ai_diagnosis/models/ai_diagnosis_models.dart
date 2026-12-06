@@ -2,6 +2,7 @@
 enum AiAttachmentType {
   photo,
   videoKeyframe,
+  audio,
 }
 
 /// Diagnostic urgency tier returned by the AI assistant.

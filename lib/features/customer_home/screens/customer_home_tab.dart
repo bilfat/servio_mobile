@@ -20,6 +20,7 @@ class CustomerHomeTab extends StatefulWidget {
     required this.locationController,
     required this.cartController,
     required this.onOpenAiTab,
+    this.onOpenAiWithQuery,
     required this.onOpenOrdersTab,
     required this.onOpenLocationPicker,
     this.isFeedLoading = false,
@@ -29,6 +30,7 @@ class CustomerHomeTab extends StatefulWidget {
   final LocationController locationController;
   final CartController cartController;
   final VoidCallback onOpenAiTab;
+  final ValueChanged<String?>? onOpenAiWithQuery;
   final VoidCallback onOpenOrdersTab;
   final VoidCallback onOpenLocationPicker;
   final bool isFeedLoading;
@@ -105,7 +107,13 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
           ),
           const SizedBox(height: AppSpacing.lg),
           AiPromoSandboxCard(
-            onOpenFullAi: (_) => widget.onOpenAiTab(),
+            onOpenFullAi: (query) {
+              if (widget.onOpenAiWithQuery != null) {
+                widget.onOpenAiWithQuery!(query);
+              } else {
+                widget.onOpenAiTab();
+              }
+            },
           ),
           const SizedBox(height: AppSpacing.lg),
           Container(
