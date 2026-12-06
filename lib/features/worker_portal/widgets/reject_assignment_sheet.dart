@@ -128,7 +128,7 @@ class _RejectAssignmentFormState extends State<_RejectAssignmentForm> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Perhatian Teknisi: Penolakan tugas akan mengembalikan pesanan ke antrean Provider untuk penugasan ulang ke teknisi lain.',
+                  'Perhatian Teknisi: Penolakan tugas akan mengembalikan pesanan ke antrean Provider untuk penugasan ulang ke teknisi lain. Pelanggan tidak perlu melakukan pemesanan ulang.',
                   style: textTheme.caption.copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w500,

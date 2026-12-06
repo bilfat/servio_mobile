@@ -174,11 +174,17 @@ class WorkerCardFinancialSnapshot extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
+    final isCancelledOrder =
+        order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        isRejectedByProvider;
+
     final String title;
     if (isRejectedByProvider) {
       title = 'Ditolak Mitra Toko';
     } else if (order.mainStatus == ServiceOrderMainStatus.cancelled) {
       title = 'Pesanan Dibatalkan';
+    } else if (assignmentUpper == 'REJECTED') {
+      title = 'Penugasan Ditolak Teknisi';
     } else if (assignmentUpper == 'EXPIRED') {
       title = 'Penugasan Kedaluwarsa';
     } else if (assignmentUpper == 'SUPERSEDED') {
@@ -193,8 +199,9 @@ class WorkerCardFinancialSnapshot extends StatelessWidget {
 
     final refundAmount = order.refundAmountIdr ?? order.grandTotal;
     final showRefund =
-        order.mainStatus == ServiceOrderMainStatus.cancelled ||
-        order.refundAmountIdr != null;
+        isCancelledOrder &&
+        (order.mainStatus == ServiceOrderMainStatus.cancelled ||
+            order.refundAmountIdr != null);
 
     return Container(
       padding: const EdgeInsets.symmetric(

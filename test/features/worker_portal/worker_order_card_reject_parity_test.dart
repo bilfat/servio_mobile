@@ -251,6 +251,36 @@ void main() {
         expect(find.text('Rp 250.000'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'WorkerCardFinancialSnapshot displays Penugasan Ditolak Teknisi (not Pesanan Dibatalkan or S-Pay refund) for non-cancelled worker rejection',
+      (tester) async {
+        final workerRejectedOrder = baseOrder().copyWith(
+          mainStatus: ServiceOrderMainStatus.scheduled,
+          subStatus: ServiceOrderSubStatus.unassigned,
+          assignmentStatus: 'REJECTED',
+          cancelReason: 'Jadwal bentrok dengan pekerjaan lain',
+          refundAmountIdr: 50000,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: WorkerCardFinancialSnapshot(order: workerRejectedOrder),
+            ),
+          ),
+        );
+
+        expect(find.text('Penugasan Ditolak Teknisi'), findsOneWidget);
+        expect(find.text('Pesanan Dibatalkan'), findsNothing);
+        expect(find.textContaining('Refund 100% S-Pay'), findsNothing);
+        expect(
+          find.text('"Jadwal bentrok dengan pekerjaan lain"'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('Phase 8 Task 2 — 5 Inline Card CTAs & Real Customer Chat Wiring', () {
@@ -413,7 +443,7 @@ void main() {
         );
         expect(
           find.text(
-            'Perhatian Teknisi: Penolakan tugas akan mengembalikan pesanan ke antrean Provider untuk penugasan ulang ke teknisi lain.',
+            'Perhatian Teknisi: Penolakan tugas akan mengembalikan pesanan ke antrean Provider untuk penugasan ulang ke teknisi lain. Pelanggan tidak perlu melakukan pemesanan ulang.',
           ),
           findsOneWidget,
         );
