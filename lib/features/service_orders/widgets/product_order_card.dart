@@ -3,17 +3,19 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_glass.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_order_summary_model.dart';
+import 'order_mini_progress_bar.dart';
 
 /// Order summary card for `Pesanan Barang` (`05A`) in `OrdersHubTab` (`CUST-12`).
 class ProductOrderCard extends StatelessWidget {
@@ -35,13 +37,23 @@ class ProductOrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
+    final isDark = context.isDarkMode;
     final textTheme = context.servioText;
+    final tone = _resolveTone();
+    final palette = StatusBadge.resolveToneColors(colors, tone);
     final primaryItem = order.items.isNotEmpty ? order.items.first : null;
     final cta = _resolveQuickAction();
 
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(
+          color: palette.foreground.withValues(alpha: 0.22),
+          width: AppGlass.borderWidth,
+        ),
+        boxShadow: AppShadows.card(isDark),
+      ),
       child: Material(
         type: MaterialType.transparency,
         borderRadius: AppRadius.cardAll,
@@ -87,15 +99,17 @@ class ProductOrderCard extends StatelessWidget {
                       width: 44,
                       height: 44,
                       decoration: BoxDecoration(
-                        color: colors.skyLight,
+                        color: palette.background,
                         borderRadius: AppRadius.inputAll,
-                        border: Border.all(color: colors.border),
+                        border: Border.all(
+                          color: palette.foreground.withValues(alpha: 0.24),
+                        ),
                       ),
                       alignment: Alignment.center,
                       child: Icon(
                         PhosphorIconsFill.package,
                         size: 22,
-                        color: colors.primaryBright,
+                        color: palette.foreground,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -178,6 +192,14 @@ class ProductOrderCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                OrderMiniProgressBar(
+                  key: ValueKey('order_mini_progress_${order.id}'),
+                  currentStep: _resolveProgressStep(),
+                  labels: const ['Order', 'Kemas', 'Kirim', 'Tuntas'],
+                  accentColor: palette.foreground,
+                  isCancelled: order.status == ProductOrderStatus.batal,
                 ),
                 Divider(height: AppSpacing.lg, color: colors.border),
                 SizedBox(
@@ -265,6 +287,14 @@ class ProductOrderCard extends StatelessWidget {
     final mins = diff.inMinutes % 60;
     return 'Sisa ${hours}j ${mins}m (6 Jam)';
   }
+
+  int _resolveProgressStep() => switch (order.status) {
+    ProductOrderStatus.belumBayar => 1,
+    ProductOrderStatus.diproses => 2,
+    ProductOrderStatus.dikirim || ProductOrderStatus.tiba => 3,
+    ProductOrderStatus.selesai || ProductOrderStatus.penilaian => 4,
+    ProductOrderStatus.batal => 1,
+  };
 
   StatusBadgeTone _resolveTone() => switch (order.status) {
     ProductOrderStatus.belumBayar => StatusBadgeTone.warning,

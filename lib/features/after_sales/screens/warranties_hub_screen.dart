@@ -12,6 +12,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
 import '../widgets/return_shipping_form_sheet.dart';
@@ -196,7 +197,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
                 selectedIndex: _activeTab,
                 onSelected: (idx) => setState(() => _activeTab = idx),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xs),
+              _WarrantyProtectionAnchorStrip(
+                activeCount: _controller.activeWarranties.length,
+              ),
+              const SizedBox(height: AppSpacing.xs),
               _CategoryFilterRow(
                 selected: _categoryFilter,
                 onSelected: (cat) => setState(() => _categoryFilter = cat),
@@ -408,6 +413,71 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
           type: ToastType.success,
         );
       },
+    );
+  }
+}
+
+class _WarrantyProtectionAnchorStrip extends StatelessWidget {
+  const _WarrantyProtectionAnchorStrip({required this.activeCount});
+
+  final int activeCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final palette = ServioDomainPalette.resolve(colors, 'cleaning');
+
+    return Container(
+      key: const ValueKey('warranty_protection_anchor_strip'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs + 2,
+      ),
+      decoration: BoxDecoration(
+        color: palette.background,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: colors.surfaceCard,
+              borderRadius: AppRadius.xsAll,
+              border: Border.all(color: palette.border),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              PhosphorIconsFill.shieldCheck,
+              size: 16,
+              color: palette.foreground,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Proteksi Escrow & Garansi · $activeCount aktif',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.tabularStyle(
+                textTheme.caption.copyWith(
+                  color: palette.foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          const StatusBadge(
+            label: 'SLA 72 Jam',
+            tone: StatusBadgeTone.success,
+            compact: true,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -53,6 +53,10 @@ class OrderStatusTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
+    final activeDomainPalette = ServioDomainPalette.resolve(
+      colors,
+      domain == OrderHubDomain.service ? 'repair' : 'maintenance',
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -73,6 +77,7 @@ class OrderStatusTabs extends StatelessWidget {
                     key: const ValueKey('orders_domain_service'),
                     label: OrderHubDomain.service.labelId,
                     icon: PhosphorIconsFill.wrench,
+                    domainKey: 'repair',
                     count: serviceTotalCount,
                     selected: domain == OrderHubDomain.service,
                     onTap: () => onDomainChanged(OrderHubDomain.service),
@@ -84,6 +89,7 @@ class OrderStatusTabs extends StatelessWidget {
                     key: const ValueKey('orders_domain_product'),
                     label: OrderHubDomain.product.labelId,
                     icon: PhosphorIconsFill.package,
+                    domainKey: 'maintenance',
                     count: productTotalCount,
                     selected: domain == OrderHubDomain.product,
                     onTap: () => onDomainChanged(OrderHubDomain.product),
@@ -109,6 +115,8 @@ class OrderStatusTabs extends StatelessWidget {
                         label: ServiceOrderHubTab.values[i].labelId,
                         count: serviceTabCounts[ServiceOrderHubTab.values[i]] ?? 0,
                         selected: ServiceOrderHubTab.values[i] == activeServiceTab,
+                        activeColor: activeDomainPalette.foreground,
+                        activeBackground: activeDomainPalette.background,
                         onTap: () =>
                             onServiceTabChanged(ServiceOrderHubTab.values[i]),
                       ),
@@ -121,6 +129,8 @@ class OrderStatusTabs extends StatelessWidget {
                         label: ProductOrderStatus.values[i].labelId,
                         count: productTabCounts[ProductOrderStatus.values[i]] ?? 0,
                         selected: ProductOrderStatus.values[i] == activeProductTab,
+                        activeColor: activeDomainPalette.foreground,
+                        activeBackground: activeDomainPalette.background,
                         onTap: () =>
                             onProductTabChanged(ProductOrderStatus.values[i]),
                       ),
@@ -147,6 +157,8 @@ class OrderStatusTabs extends StatelessWidget {
                         count: reviewSubFilterCounts[filter] ?? 0,
                         selected: filter == reviewSubFilter,
                         isSubFilter: true,
+                        activeColor: activeDomainPalette.foreground,
+                        activeBackground: activeDomainPalette.background,
                         onTap: () => onReviewSubFilterChanged(filter),
                       ),
                     )
@@ -165,6 +177,7 @@ class _DomainToggleButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.icon,
+    required this.domainKey,
     required this.count,
     required this.selected,
     required this.onTap,
@@ -172,6 +185,7 @@ class _DomainToggleButton extends StatelessWidget {
 
   final String label;
   final IconData icon;
+  final String domainKey;
   final int count;
   final bool selected;
   final VoidCallback onTap;
@@ -180,9 +194,8 @@ class _DomainToggleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final foreground = selected
-        ? colors.primaryBright
-        : colors.textSecondary;
+    final palette = ServioDomainPalette.resolve(colors, domainKey);
+    final foreground = selected ? palette.foreground : colors.textSecondary;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -191,9 +204,9 @@ class _DomainToggleButton extends StatelessWidget {
         borderRadius: AppRadius.xsAll,
         child: Ink(
           decoration: BoxDecoration(
-            color: selected ? colors.surfaceCard : colors.surfaceSoft,
+            color: selected ? palette.background : colors.surfaceSoft,
             borderRadius: AppRadius.xsAll,
-            border: selected ? Border.all(color: colors.primaryBright) : null,
+            border: selected ? Border.all(color: palette.foreground.withValues(alpha: 0.42)) : null,
           ),
           child: InkWell(
             onTap: onTap,
@@ -222,7 +235,11 @@ class _DomainToggleButton extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    _TabularCountPill(count: count, selected: selected),
+                    _TabularCountPill(
+                      count: count,
+                      selected: selected,
+                      activeColor: palette.foreground,
+                    ),
                   ],
                 ),
               ),
@@ -240,6 +257,8 @@ class _OrderFilterPill extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
+    required this.activeColor,
+    required this.activeBackground,
     this.isSubFilter = false,
   });
 
@@ -247,6 +266,8 @@ class _OrderFilterPill extends StatelessWidget {
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final Color activeColor;
+  final Color activeBackground;
   final bool isSubFilter;
 
   @override
@@ -254,13 +275,13 @@ class _OrderFilterPill extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final background = selected
-        ? (isSubFilter ? colors.primary : colors.sky)
+        ? (isSubFilter ? activeColor : activeBackground)
         : (isSubFilter ? colors.surfaceSubtle : colors.surfaceCard);
     final borderColor = selected
-        ? (isSubFilter ? colors.primary : colors.primaryBright)
+        ? activeColor
         : colors.border;
     final foreground = selected
-        ? (isSubFilter ? ServioColorTokens.onPrimary : colors.primaryBright)
+        ? (isSubFilter ? ServioColorTokens.onPrimary : activeColor)
         : colors.textSecondary;
 
     return ConstrainedBox(
@@ -313,7 +334,11 @@ class _OrderFilterPill extends StatelessWidget {
                         ),
                       )
                     else
-                      _TabularCountPill(count: count, selected: selected),
+                      _TabularCountPill(
+                        count: count,
+                        selected: selected,
+                        activeColor: activeColor,
+                      ),
                   ],
                 ),
               ),
@@ -326,10 +351,15 @@ class _OrderFilterPill extends StatelessWidget {
 }
 
 class _TabularCountPill extends StatelessWidget {
-  const _TabularCountPill({required this.count, required this.selected});
+  const _TabularCountPill({
+    required this.count,
+    required this.selected,
+    required this.activeColor,
+  });
 
   final int count;
   final bool selected;
+  final Color activeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +369,7 @@ class _TabularCountPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: selected ? colors.primaryBright : colors.surfaceSoft,
+        color: selected ? activeColor : colors.surfaceSoft,
         borderRadius: AppRadius.pillAll,
       ),
       child: Text(

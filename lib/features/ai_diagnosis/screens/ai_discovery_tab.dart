@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -130,138 +132,146 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([widget.session, _controller]),
-      builder: (context, _) {
-        if (!widget.session.isAuthenticated || widget.session.isGuest) {
+    final colors = context.servioColors;
+    final isDark = context.isDarkMode;
+
+    return ColoredBox(
+      color: colors.pageCanvas(isDark),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([widget.session, _controller]),
+        builder: (context, _) {
+          if (!widget.session.isAuthenticated || widget.session.isGuest) {
+            return SafeArea(
+              bottom: false,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.bottomNavClearance(context),
+                ),
+                children: [
+                  AiGuestGateCard(
+                    onLoginTap: () =>
+                        Navigator.of(context).pushNamed(RouteNames.login),
+                    onRegisterTap: () =>
+                        Navigator.of(context).pushNamed(RouteNames.register),
+                    onBackToHomeTap: widget.onBackToHome ??
+                        () => Navigator.of(context).maybePop(),
+                    onExploreCatalogTap: () =>
+                        Navigator.of(context).pushNamed(RouteNames.services),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          final bottomComposerInset = AppSpacing.bottomNavClearance(context);
+
           return SafeArea(
             bottom: false,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.bottomNavClearance(context),
-              ),
+            child: Column(
               children: [
-                AiGuestGateCard(
-                  onLoginTap: () =>
-                      Navigator.of(context).pushNamed(RouteNames.login),
-                  onRegisterTap: () =>
-                      Navigator.of(context).pushNamed(RouteNames.register),
-                  onBackToHomeTap: widget.onBackToHome ??
-                      () => Navigator.of(context).maybePop(),
-                  onExploreCatalogTap: () =>
-                      Navigator.of(context).pushNamed(RouteNames.services),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final bottomComposerInset = AppSpacing.bottomNavClearance(context);
-
-        return SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                  AppSpacing.lg,
-                  AppSpacing.xs,
-                ),
-                child: AiHeaderBar(
-                  activeDeviceCategory: _controller.activeDeviceCategory,
-                  onResetTap: () {
-                    _textController.clear();
-                    _controller.startNewConsultation();
-                  },
-                ),
-              ),
-              SizedBox(
-                height: 48,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                  itemCount: MockAiDiagnosis.quickSymptomChips.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.xs),
-                  itemBuilder: (context, index) {
-                    final chip = MockAiDiagnosis.quickSymptomChips[index];
-                    return _QuickSymptomChip(
-                      label: chip,
-                      onTap: () => _handleQuickSymptom(chip),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Expanded(
-                child: ListView.separated(
-                  key: const ValueKey('ai_chat_list'),
-                  controller: _scrollController,
+                Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
                     AppSpacing.sm,
                     AppSpacing.lg,
-                    AppSpacing.md,
+                    AppSpacing.xs,
                   ),
-                  itemCount:
-                      _controller.messages.length +
-                      (_controller.isThinking ? 1 : 0),
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) {
-                    if (index >= _controller.messages.length) {
-                      return const _AiThinkingIndicator();
-                    }
-                    final message = _controller.messages[index];
-                    return AiMessageBubble(
-                      message: message,
-                      onFeedbackVote: _controller.toggleFeedback,
-                      onQuickReplyTap: _handleQuickReply,
-                      onServiceTap: (service) => Navigator.of(context).pushNamed(
-                        RouteNames.serviceDetail(service.id),
-                      ),
-                      onProductTap: (product) => Navigator.of(context).pushNamed(
-                        RouteNames.productDetail(product.id),
-                      ),
-                    );
-                  },
+                  child: AiHeaderBar(
+                    activeDeviceCategory: _controller.activeDeviceCategory,
+                    onResetTap: () {
+                      _textController.clear();
+                      _controller.startNewConsultation();
+                    },
+                  ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.xs,
-                  AppSpacing.lg,
-                  bottomComposerInset,
+                SizedBox(
+                  height: 48,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
+                    itemCount: MockAiDiagnosis.quickSymptomChips.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: AppSpacing.xs),
+                    itemBuilder: (context, index) {
+                      final chip = MockAiDiagnosis.quickSymptomChips[index];
+                      return _QuickSymptomChip(
+                        key: ValueKey('ai_quick_chip_$index'),
+                        label: chip,
+                        onTap: () => _handleQuickSymptom(chip),
+                      );
+                    },
+                  ),
                 ),
-                child: AiAttachmentPickerBar(
-                  textController: _textController,
-                  pendingAttachments: _controller.pendingAttachments,
-                  maxAttachments: AiDiagnosisController.maxAttachments,
-                  isThinking: _controller.isThinking,
-                  onAddAttachment: _handleAddAttachment,
-                  onRemoveAttachment: _controller.removePendingAttachment,
-                  onSend: _handleSendCurrentText,
-                  limitWarningMessage: _controller.attachmentLimitWarning,
+                const SizedBox(height: AppSpacing.xs),
+                Expanded(
+                  child: ListView.separated(
+                    key: const ValueKey('ai_chat_list'),
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                    ),
+                    itemCount:
+                        _controller.messages.length +
+                        (_controller.isThinking ? 1 : 0),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) {
+                      if (index >= _controller.messages.length) {
+                        return const _AiThinkingIndicator();
+                      }
+                      final message = _controller.messages[index];
+                      return AiMessageBubble(
+                        message: message,
+                        onFeedbackVote: _controller.toggleFeedback,
+                        onQuickReplyTap: _handleQuickReply,
+                        onServiceTap: (service) => Navigator.of(context).pushNamed(
+                          RouteNames.serviceDetail(service.id),
+                        ),
+                        onProductTap: (product) => Navigator.of(context).pushNamed(
+                          RouteNames.productDetail(product.id),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    bottomComposerInset,
+                  ),
+                  child: AiAttachmentPickerBar(
+                    textController: _textController,
+                    pendingAttachments: _controller.pendingAttachments,
+                    maxAttachments: AiDiagnosisController.maxAttachments,
+                    isThinking: _controller.isThinking,
+                    onAddAttachment: _handleAddAttachment,
+                    onRemoveAttachment: _controller.removePendingAttachment,
+                    onSend: _handleSendCurrentText,
+                    limitWarningMessage: _controller.attachmentLimitWarning,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
 
 class _QuickSymptomChip extends StatelessWidget {
   const _QuickSymptomChip({
+    super.key,
     required this.label,
     required this.onTap,
   });
@@ -269,10 +279,44 @@ class _QuickSymptomChip extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  static ({String domainKey, IconData icon}) _resolveTopicStyle(String text) {
+    final normalized = text.toLowerCase();
+    if (normalized.contains('ac') || normalized.contains('pendingin')) {
+      return (domainKey: 'ac', icon: PhosphorIconsFill.wind);
+    }
+    if (normalized.contains('mcb') || normalized.contains('listrik')) {
+      return (domainKey: 'listrik', icon: PhosphorIconsFill.lightning);
+    }
+    if (normalized.contains('kulkas') || normalized.contains('freezer')) {
+      return (domainKey: 'maintenance', icon: PhosphorIconsFill.wrench);
+    }
+    if (normalized.contains('ban') ||
+        normalized.contains('mobil') ||
+        normalized.contains('otomotif')) {
+      return (domainKey: 'otomotif', icon: PhosphorIconsFill.car);
+    }
+    if (normalized.contains('kebersihan') ||
+        normalized.contains('bersih') ||
+        normalized.contains('sofa')) {
+      return (domainKey: 'cleaning', icon: PhosphorIconsFill.broom);
+    }
+    if (normalized.contains('bangunan') ||
+        normalized.contains('pipa') ||
+        normalized.contains('rumah')) {
+      return (domainKey: 'home', icon: PhosphorIconsFill.houseLine);
+    }
+    if (normalized.contains('sparepart') || normalized.contains('produk')) {
+      return (domainKey: 'sparepart', icon: PhosphorIconsFill.package);
+    }
+    return (domainKey: 'repair', icon: PhosphorIconsFill.sparkle);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final topic = _resolveTopicStyle(label);
+    final palette = ServioDomainPalette.resolve(colors, topic.domainKey);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -281,9 +325,9 @@ class _QuickSymptomChip extends StatelessWidget {
         borderRadius: AppRadius.pillAll,
         child: Ink(
           decoration: BoxDecoration(
-            color: colors.surfaceSoft,
+            color: palette.background,
             borderRadius: AppRadius.pillAll,
-            border: Border.all(color: colors.border),
+            border: Border.all(color: palette.border),
           ),
           child: InkWell(
             onTap: onTap,
@@ -291,12 +335,19 @@ class _QuickSymptomChip extends StatelessWidget {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text(
-                  label,
-                  style: textTheme.caption.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(topic.icon, size: 15, color: palette.foreground),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      label,
+                      style: textTheme.caption.copyWith(
+                        color: palette.foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

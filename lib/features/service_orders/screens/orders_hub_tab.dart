@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -277,7 +278,11 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
       );
     }
 
-    return SafeArea(bottom: false, child: content);
+    final colors = context.servioColors;
+    return ColoredBox(
+      color: colors.pageCanvas(context.isDarkMode),
+      child: SafeArea(bottom: false, child: content),
+    );
   }
 
   Widget _buildOrderList(
@@ -550,12 +555,14 @@ class _OrdersHubHeader extends StatelessWidget {
                 _HeaderShortcutPill(
                   label: 'Garansi & Klaim',
                   icon: PhosphorIconsRegular.shieldCheck,
+                  domainKey: 'cleaning',
                   onTap: () =>
                       Navigator.of(context).pushNamed(RouteNames.warranties),
                 ),
                 _HeaderShortcutPill(
                   label: 'Booking Baru',
                   icon: PhosphorIconsBold.plus,
+                  domainKey: 'repair',
                   onTap: () =>
                       Navigator.of(context).pushNamed(RouteNames.bookingsNew),
                 ),
@@ -573,16 +580,19 @@ class _HeaderShortcutPill extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onTap,
+    this.domainKey = 'repair',
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+  final String domainKey;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final palette = ServioDomainPalette.resolve(colors, domainKey);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -591,10 +601,10 @@ class _HeaderShortcutPill extends StatelessWidget {
         borderRadius: AppRadius.pillAll,
         child: Ink(
           decoration: BoxDecoration(
-            color: colors.skyLight,
+            color: palette.background,
             borderRadius: AppRadius.pillAll,
             border: Border.all(
-              color: colors.primaryBright.withValues(alpha: 0.25),
+              color: palette.border,
             ),
           ),
           child: InkWell(
@@ -610,13 +620,13 @@ class _HeaderShortcutPill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 15, color: colors.primaryBright),
+                    Icon(icon, size: 15, color: palette.foreground),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       label,
                       maxLines: 1,
                       style: textTheme.caption.copyWith(
-                        color: colors.primaryBright,
+                        color: palette.foreground,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
