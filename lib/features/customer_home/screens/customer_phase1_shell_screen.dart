@@ -17,10 +17,12 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../../product_orders/controllers/product_order_controller.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
 import '../../service_orders/models/product_order_summary_model.dart';
 import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/screens/orders_hub_tab.dart';
+import '../../spay/controllers/spay_wallet_controller.dart';
 import '../widgets/customer_phase1_account_tab.dart';
 import 'customer_home_tab.dart';
 
@@ -34,6 +36,8 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.cartController,
     this.aiController,
     this.serviceOrderController,
+    this.productOrderController,
+    this.spayWalletController,
     this.initialTabIndex = 0,
     this.initialAiQuery,
   });
@@ -44,6 +48,8 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final CartController? cartController;
   final AiDiagnosisController? aiController;
   final ServiceOrderController? serviceOrderController;
+  final ProductOrderController? productOrderController;
+  final SPayWalletController? spayWalletController;
   final int initialTabIndex;
   final String? initialAiQuery;
 
@@ -60,6 +66,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   CartController? _ownedCartController;
   AiDiagnosisController? _ownedAiController;
   ServiceOrderController? _ownedServiceOrderController;
+  SPayWalletController? _ownedSPayWalletController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
@@ -78,6 +85,10 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
       widget.serviceOrderController ??
       (_ownedServiceOrderController ??= ServiceOrderController());
 
+  SPayWalletController get _spayWalletController =>
+      widget.spayWalletController ??
+      (_ownedSPayWalletController ??= SPayWalletController());
+
   @override
   void initState() {
     super.initState();
@@ -92,12 +103,15 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     _ownedCartController?.dispose();
     _ownedAiController?.dispose();
     _ownedServiceOrderController?.dispose();
+    _ownedSPayWalletController?.dispose();
     super.dispose();
   }
 
   Future<void> _logout() async {
     _cartController.clear();
     _serviceOrderController.resetForLogout();
+    widget.productOrderController?.resetForLogout();
+    _spayWalletController.resetForLogout();
     await widget.session.logout();
     if (!mounted) return;
     Navigator.of(
@@ -133,16 +147,22 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
         _locationController,
         _cartController,
         _serviceOrderController,
+        _spayWalletController,
+        if (widget.productOrderController != null)
+          widget.productOrderController!,
       ]),
       builder: (context, _) {
         final isGuest = widget.session.isGuest;
         final activeLocation = _locationController.activeLocation;
+        final productSummaries =
+            widget.productOrderController?.orderSummaries ??
+            _serviceOrderController.productOrders;
         final activeOrdersCount = isGuest
             ? 0
             : _serviceOrderController.orders
                       .where((o) => !o.subStatus.isTerminal)
                       .length +
-                  _serviceOrderController.productOrders
+                  productSummaries
                       .where(
                         (p) =>
                             p.status != ProductOrderStatus.selesai &&
@@ -157,6 +177,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             locationController: _locationController,
             cartController: _cartController,
             serviceOrderController: _serviceOrderController,
+            spayWalletController: _spayWalletController,
             onOpenAiTab: () => setState(() => _currentIndex = 1),
             onOpenAiWithQuery: (query) => setState(() {
               _pendingAiQuery = query;
@@ -189,6 +210,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           2 => OrdersHubTab(
             session: widget.session,
             serviceOrderController: _serviceOrderController,
+            productOrderController: widget.productOrderController,
           ),
           3 => _CustomerTabPreview(
             title: 'Pusat Notifikasi',

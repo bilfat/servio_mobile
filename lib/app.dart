@@ -17,6 +17,9 @@ import 'features/auth/screens/register_customer_screen.dart';
 import 'features/auth/screens/worker_invitation_screen.dart';
 import 'features/bookings/screens/booking_wizard_screen.dart';
 import 'features/bookings/screens/bookings_list_screen.dart';
+import 'features/cart/screens/cart_screen.dart';
+import 'features/checkout/screens/product_checkout_screen.dart';
+import 'features/checkout/screens/product_payment_screen.dart';
 import 'features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'features/discovery/screens/categories_screen.dart';
 import 'features/discovery/screens/category_detail_screen.dart';
@@ -28,6 +31,9 @@ import 'features/discovery/screens/service_detail_screen.dart';
 import 'features/discovery/screens/services_catalog_screen.dart';
 import 'features/discovery/screens/unified_search_screen.dart';
 import 'features/onboarding/screens/onboarding_screen.dart';
+import 'features/product_orders/controllers/product_order_controller.dart';
+import 'features/product_orders/screens/product_order_detail_screen.dart';
+import 'features/product_orders/screens/shipment_tracking_screen.dart';
 import 'features/service_orders/controllers/service_order_controller.dart';
 import 'features/service_orders/screens/live_service_tracking_screen.dart';
 import 'features/service_orders/screens/proof_review_screen.dart';
@@ -35,6 +41,8 @@ import 'features/service_orders/screens/quotation_review_screen.dart';
 import 'features/service_orders/screens/service_completion_screen.dart';
 import 'features/service_orders/screens/service_order_detail_screen.dart';
 import 'features/service_orders/screens/service_payment_screen.dart';
+import 'features/spay/controllers/spay_wallet_controller.dart';
+import 'features/spay/screens/spay_wallet_screen.dart';
 import 'features/splash/screens/splash_screen.dart';
 import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 
@@ -60,6 +68,8 @@ class _ServioAppState extends State<ServioApp> {
   late final CartController _cartController;
   late final AiDiagnosisController _aiController;
   late final ServiceOrderController _serviceOrderController;
+  late final SPayWalletController _spayWalletController;
+  late final ProductOrderController _productOrderController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -75,6 +85,10 @@ class _ServioAppState extends State<ServioApp> {
     _cartController = CartController();
     _aiController = AiDiagnosisController();
     _serviceOrderController = ServiceOrderController();
+    _spayWalletController = SPayWalletController();
+    _productOrderController = ProductOrderController(
+      spayWalletController: _spayWalletController,
+    );
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -107,6 +121,8 @@ class _ServioAppState extends State<ServioApp> {
           cartController: _cartController,
           aiController: _aiController,
           serviceOrderController: _serviceOrderController,
+          productOrderController: _productOrderController,
+          spayWalletController: _spayWalletController,
         ),
         workerDashboard: (_, _) => WorkerPhase1ShellScreen(
           session: _sessionController,
@@ -120,6 +136,8 @@ class _ServioAppState extends State<ServioApp> {
             cartController: _cartController,
             aiController: _aiController,
             serviceOrderController: _serviceOrderController,
+            productOrderController: _productOrderController,
+            spayWalletController: _spayWalletController,
             initialTabIndex: 1,
             initialAiQuery:
                 args.queryParameters['q'] ??
@@ -132,6 +150,8 @@ class _ServioAppState extends State<ServioApp> {
             cartController: _cartController,
             aiController: _aiController,
             serviceOrderController: _serviceOrderController,
+            productOrderController: _productOrderController,
+            spayWalletController: _spayWalletController,
             initialTabIndex: 2,
           ),
           RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
@@ -141,6 +161,8 @@ class _ServioAppState extends State<ServioApp> {
             cartController: _cartController,
             aiController: _aiController,
             serviceOrderController: _serviceOrderController,
+            productOrderController: _productOrderController,
+            spayWalletController: _spayWalletController,
             initialTabIndex: 3,
           ),
           RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
@@ -150,6 +172,8 @@ class _ServioAppState extends State<ServioApp> {
             cartController: _cartController,
             aiController: _aiController,
             serviceOrderController: _serviceOrderController,
+            productOrderController: _productOrderController,
+            spayWalletController: _spayWalletController,
             initialTabIndex: 4,
           ),
           RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
@@ -191,8 +215,43 @@ class _ServioAppState extends State<ServioApp> {
             serviceOrderController: _serviceOrderController,
           ),
           RouteNames.bookingsNew: (_, args) => _buildBookingWizard(args),
+          RouteNames.cart: (_, _) => CartScreen(
+            cartController: _cartController,
+            session: _sessionController,
+          ),
+          RouteNames.checkoutProducts: (_, args) => ProductCheckoutScreen(
+            cartController: _cartController,
+            locationController: _locationController,
+            session: _sessionController,
+            productOrderController: _productOrderController,
+            selectedItemKeys: args.queryParameters['items'],
+          ),
+          RouteNames.spay: (_, _) => SPayWalletScreen(
+            controller: _spayWalletController,
+          ),
         },
         patternBuilders: [
+          ServioPatternRoute(
+            pattern: '/payments/products/:paymentId',
+            builder: (_, args) => ProductPaymentScreen(
+              paymentId: args.pathParameters['paymentId'] ?? '',
+              productOrderController: _productOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/orders/products/:orderId',
+            builder: (_, args) => ProductOrderDetailScreen(
+              orderId: args.pathParameters['orderId'] ?? '',
+              productOrderController: _productOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/tracking/shipment/:shipmentId',
+            builder: (_, args) => ShipmentTrackingScreen(
+              shipmentId: args.pathParameters['shipmentId'] ?? '',
+              productOrderController: _productOrderController,
+            ),
+          ),
           ServioPatternRoute(
             pattern: '/bookings/:id',
             builder: (_, args) => ServiceOrderDetailScreen(
@@ -352,6 +411,8 @@ class _ServioAppState extends State<ServioApp> {
     _cartController.dispose();
     _aiController.dispose();
     _serviceOrderController.dispose();
+    _productOrderController.dispose();
+    _spayWalletController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }

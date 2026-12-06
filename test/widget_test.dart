@@ -15,9 +15,13 @@ import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/bookings_list_screen.dart';
+import 'package:servio_mobile/features/cart/screens/cart_screen.dart';
+import 'package:servio_mobile/features/checkout/screens/product_checkout_screen.dart';
+import 'package:servio_mobile/features/checkout/screens/product_payment_screen.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
 import 'package:servio_mobile/features/customer_home/widgets/active_order_banner.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_catalog_feed.dart';
+import 'package:servio_mobile/features/customer_home/widgets/home_wallet_loyalty_strip.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
@@ -25,6 +29,8 @@ import 'package:servio_mobile/features/discovery/screens/service_detail_screen.d
 import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
+import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
+import 'package:servio_mobile/features/product_orders/screens/shipment_tracking_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
 import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
@@ -33,7 +39,9 @@ import 'package:servio_mobile/features/service_orders/screens/service_completion
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_sheet.dart';
+import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
+import 'package:servio_mobile/features/spay/screens/spay_wallet_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
 void main() {
@@ -513,6 +521,201 @@ void main() {
       navigator.pushNamed(RouteNames.quotationDetail('qt-108'));
       await tester.pumpAndSettle();
       expect(find.byType(QuotationReviewScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Phase 4 Guest access to /checkout/products and /spay redirects to LoginScreen while /cart opens CartScreen',
+    (tester) async {
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      final navigator = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+
+      // /cart is allowed for Guest
+      navigator.pushNamed(RouteNames.cart);
+      await tester.pumpAndSettle();
+      expect(find.byType(CartScreen), findsOneWidget);
+      navigator.pop();
+      await tester.pumpAndSettle();
+
+      // /checkout/products and /spay redirect Guest -> LoginScreen
+      for (final protectedRoute in [
+        RouteNames.checkoutProducts,
+        RouteNames.spay,
+      ]) {
+        navigator.pushNamed(protectedRoute);
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'ServioApp end-to-end Phase 4 customer journey: Home S-Pay -> Product -> Cart -> Checkout -> Payment -> OrdersHub 05A -> Tracking & S-Pay Refund Withdrawal',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      await sessionController.loginDemoRole(ServioRole.customer);
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      // 1. Live S-Pay balance synced from SPayWalletController on HomeWalletLoyaltyStrip
+      expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
+      expect(find.text('Rp 285.000'), findsOneWidget);
+
+      // 2. Navigate to ProductDetailScreen, add item to Cart, and open /cart
+      final homeNavigator = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+      homeNavigator.pushNamed(RouteNames.productDetail('prd-freon-r32'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductDetailScreen), findsOneWidget);
+
+      await tester.tap(find.text('+ Keranjang').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+ Tambah ke Keranjang'));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Keranjang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CartScreen), findsOneWidget);
+
+      // 3. Proceed to ProductCheckoutScreen -> submit checkout -> ProductPaymentScreen
+      await tester.tap(find.text('Checkout (1)'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductCheckoutScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Buat Pesanan & Bayar'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Buat Pesanan & Bayar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductPaymentScreen), findsOneWidget);
+
+      // 4. Verify payment -> PaymentSuccessView -> ProductOrderDetailScreen
+      await tester.scrollUntilVisible(
+        find.text('Cek Status Pembayaran'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Cek Status Pembayaran'));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+      expect(find.text('Lunas'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Lihat Pesanan Saya'));
+      await tester.tap(find.text('Lihat Pesanan Saya'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductOrderDetailScreen), findsOneWidget);
+
+      // 5. Cancel CONFIRMED order -> 100% refund credits SPayWalletController
+      await tester.scrollUntilVisible(
+        find.text('Batalkan Pesanan (Refund 100%)'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Batalkan Pesanan (Refund 100%)'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Konfirmasi Pembatalan'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Konfirmasi Pembatalan'));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      // Open SPayWalletScreen directly from 05A refunded state -> withdraw 50rb
+      await tester.scrollUntilVisible(
+        find.text('Buka Dompet Refund S-Pay'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Buka Dompet Refund S-Pay'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SPayWalletScreen), findsOneWidget);
+      // 285.000 initial + refunded order total (> 285.000)
+      expect(find.text('Rp 285.000'), findsNothing);
+
+      await tester.ensureVisible(find.text('Tarik ke Rekening Bank'));
+      await tester.tap(find.text('Tarik ke Rekening Bank'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('50rb'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Lanjut Konfirmasi'));
+      await tester.tap(find.text('Lanjut Konfirmasi'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ajukan Pencairan'));
+      await tester.tap(find.text('Ajukan Pencairan'));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      // Return to Home shell and verify live S-Pay balance update on HomeWalletLoyaltyStrip
+      homeNavigator.popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
+      expect(find.text('Rp 285.000'), findsNothing);
+
+      // 6. Verify OrdersHubTab live ProductOrderController sync + Dikirim -> ShipmentTrackingScreen
+      await tester.tap(find.text('Pesanan').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(OrdersHubTab), findsOneWidget);
+
+      await tester.tap(find.textContaining('Pesanan Barang'));
+      await tester.pumpAndSettle();
+      final dikirimTab = find.text('Dikirim').first;
+      await tester.ensureVisible(dikirimTab);
+      await tester.pumpAndSettle();
+      await tester.tap(dikirimTab);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductOrderCard), findsWidgets);
+
+      await tester.tap(find.text('Lacak Paket').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShipmentTrackingScreen), findsOneWidget);
     },
   );
 }

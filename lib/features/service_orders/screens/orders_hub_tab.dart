@@ -8,6 +8,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/empty_state_view.dart';
+import '../../product_orders/controllers/product_order_controller.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/product_order_summary_model.dart';
 import '../models/service_order_models.dart';
@@ -22,6 +23,7 @@ class OrdersHubTab extends StatefulWidget {
     super.key,
     required this.session,
     this.serviceOrderController,
+    this.productOrderController,
     this.initialDomain = OrderHubDomain.service,
     this.initialServiceTab = ServiceOrderHubTab.belumBayar,
     this.initialProductTab = ProductOrderStatus.belumBayar,
@@ -29,6 +31,7 @@ class OrdersHubTab extends StatefulWidget {
 
   final AppSessionController session;
   final ServiceOrderController? serviceOrderController;
+  final ProductOrderController? productOrderController;
   final OrderHubDomain initialDomain;
   final ServiceOrderHubTab initialServiceTab;
   final ProductOrderStatus initialProductTab;
@@ -67,7 +70,12 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     return SafeArea(
       bottom: false,
       child: ListenableBuilder(
-        listenable: Listenable.merge([widget.session, _controller]),
+        listenable: Listenable.merge([
+          widget.session,
+          _controller,
+          if (widget.productOrderController != null)
+            widget.productOrderController!,
+        ]),
         builder: (context, _) {
           if (widget.session.isGuest) {
             return ListView(
@@ -91,7 +99,9 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
           }
 
           final serviceOrders = _controller.orders;
-          final productOrders = _controller.productOrders;
+          final productOrders =
+              widget.productOrderController?.orderSummaries ??
+              _controller.productOrders;
           final serviceCounts = {
             for (final tab in ServiceOrderHubTab.values)
               tab: serviceOrders.where(tab.matches).length,
@@ -234,9 +244,54 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
       ),
       itemCount: filteredProduct.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) =>
-          ProductOrderCard(order: filteredProduct[index]),
+      itemBuilder: (context, index) {
+        final summary = filteredProduct[index];
+        final productController = widget.productOrderController;
+        if (productController == null) {
+          return ProductOrderCard(order: summary);
+        }
+        return ProductOrderCard(
+          order: summary,
+          onTap: () => Navigator.of(
+            context,
+          ).pushNamed(RouteNames.productOrderDetail(summary.id)),
+          onQuickAction: () => _handleProductQuickAction(
+            context,
+            controller: productController,
+            summary: summary,
+          ),
+        );
+      },
     );
+  }
+
+  void _handleProductQuickAction(
+    BuildContext context, {
+    required ProductOrderController controller,
+    required ProductOrderSummaryModel summary,
+  }) {
+    final full = controller.findOrderById(summary.id);
+    if (full == null) {
+      Navigator.of(context).pushNamed(RouteNames.productOrderDetail(summary.id));
+      return;
+    }
+    switch (summary.status) {
+      case ProductOrderStatus.belumBayar:
+        Navigator.of(
+          context,
+        ).pushNamed(RouteNames.productPayment(full.checkoutGroupId));
+      case ProductOrderStatus.dikirim:
+        final target = full.shipmentId.isNotEmpty
+            ? RouteNames.shipmentTracking(full.shipmentId)
+            : RouteNames.productOrderDetail(full.id);
+        Navigator.of(context).pushNamed(target);
+      case ProductOrderStatus.diproses:
+      case ProductOrderStatus.tiba:
+      case ProductOrderStatus.selesai:
+      case ProductOrderStatus.batal:
+      case ProductOrderStatus.penilaian:
+        Navigator.of(context).pushNamed(RouteNames.productOrderDetail(full.id));
+    }
   }
 
   Map<OrderReviewSubFilter, int> _computeReviewSubFilterCounts({

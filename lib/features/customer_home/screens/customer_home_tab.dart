@@ -9,6 +9,7 @@ import '../../discovery/widgets/service_detail_sections.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
 import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/models/service_order_models.dart';
+import '../../spay/controllers/spay_wallet_controller.dart';
 import '../widgets/active_order_banner.dart';
 import '../widgets/ai_promo_sandbox_card.dart';
 import '../widgets/big_category_grid.dart';
@@ -28,6 +29,7 @@ class CustomerHomeTab extends StatefulWidget {
     required this.onOpenOrdersTab,
     required this.onOpenLocationPicker,
     this.serviceOrderController,
+    this.spayWalletController,
     this.onActiveOrderTap,
     this.isFeedLoading = false,
   });
@@ -40,6 +42,7 @@ class CustomerHomeTab extends StatefulWidget {
   final VoidCallback onOpenOrdersTab;
   final VoidCallback onOpenLocationPicker;
   final ServiceOrderController? serviceOrderController;
+  final SPayWalletController? spayWalletController;
   final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
 
@@ -155,12 +158,24 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               onTryAiTap: widget.onOpenAiTab,
             )
           else ...[
-            HomeWalletLoyaltyStrip(
-              user: user,
-              onSpayTap: () => _pushNamed(RouteNames.spay),
-              onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
-              onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
-            ),
+            if (widget.spayWalletController != null)
+              ListenableBuilder(
+                listenable: widget.spayWalletController!,
+                builder: (context, _) => HomeWalletLoyaltyStrip(
+                  user: user,
+                  spayBalance: widget.spayWalletController!.availableBalance,
+                  onSpayTap: () => _pushNamed(RouteNames.spay),
+                  onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
+                  onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
+                ),
+              )
+            else
+              HomeWalletLoyaltyStrip(
+                user: user,
+                onSpayTap: () => _pushNamed(RouteNames.spay),
+                onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
+                onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
+              ),
             const SizedBox(height: AppSpacing.md),
             _buildLiveOrderBanner(),
           ],
