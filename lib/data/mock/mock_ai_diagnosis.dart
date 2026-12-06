@@ -19,12 +19,23 @@ class MockAiDiagnosis {
     String query, {
     List<AiAttachmentItem> attachments = const [],
   }) {
-    final normalized = query.trim().toLowerCase();
+    final normalized = query.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     final attachmentPrefix = attachments.isEmpty
         ? ''
         : 'Berdasarkan keluhan serta ${attachments.length} lampiran visual yang Anda kirim, ';
 
-    if (_matchesAny(normalized, ['mcb', 'listrik', 'korslet', 'jeglek', 'hangus', 'stopkontak'])) {
+    // 1. Listrik & MCB (prioritized for high-urgency K3 safety)
+    if (_matchesAny(normalized, const [
+      'mcb',
+      'listrik',
+      'korslet',
+      'korsleting',
+      'jeglek',
+      'sekring',
+      'saklar',
+      'hangus',
+      'stopkontak',
+    ])) {
       return AiStructuredDiagnosis(
         deviceCategory: 'Instalasi Listrik & Panel MCB',
         urgency: AiDiagnosisUrgency.high,
@@ -55,7 +66,57 @@ class MockAiDiagnosis {
       );
     }
 
-    if (_matchesAny(normalized, ['kulkas', 'freezer', 'pcb', 'bawah tidak dingin', 'es'])) {
+    // 2. AC / Pendingin Ruangan (evaluated before generic "air"/"bocor")
+    if (_matchesAny(normalized, const [
+      'ac',
+      'freon',
+      'r32',
+      'r410a',
+      'evaporator',
+      'indoor',
+      'outdoor',
+      'kompresor',
+    ])) {
+      return AiStructuredDiagnosis(
+        deviceCategory: 'Pendingin Ruangan (AC Split / Inverter)',
+        urgency: AiDiagnosisUrgency.medium,
+        summary:
+            '${attachmentPrefix}penurunan dingin disertai tetesan air umumnya disebabkan evaporator kotor berat atau saluran drainase tersumbat lendir.',
+        causes: const [
+          'Filter & kisi evaporator tertutup debu sehingga aliran udara terhambat',
+          'Selang pembuangan air mampet sehingga air meluap di unit indoor',
+          'Tekanan refrigeran R32/R410A berkurang akibat sambungan flare kendor',
+        ],
+        solutions: const [
+          'Cuci menyeluruh unit indoor-outdoor dan tembak saluran pembuangan',
+          'Cek kebocoran sambungan pipa sebelum melakukan isi ulang freon R32',
+          'Ganti filter AC jika saringan sudah berjamur atau sobek',
+        ],
+        clarifyingQuestion:
+            'Sudah berapa lama AC terakhir kali dicuci rutin dan apakah lampu timer berkedip?',
+        quickReplies: const [
+          'Sudah lebih dari 4 bulan belum cuci',
+          'Ada bunga es di pipa tembaga',
+          'Unit outdoor tidak berputar',
+        ],
+        recommendedServiceIds: const ['srv-perbaikan-ac', 'srv-cuci-ac'],
+        recommendedProductIds: const ['prd-freon-r32', 'prd-filter-ac'],
+        estimatedPriceLabel: 'Rp 85.000 - Rp 650.000',
+      );
+    }
+
+    // 3. Kulkas / Freezer (specific terms only, no raw 2-char "es" substring)
+    if (_matchesAny(normalized, const [
+      'kulkas',
+      'freezer',
+      'chiller',
+      'showcase',
+      'pcb',
+      'bawah tidak dingin',
+      'bunga es',
+      'batu es',
+      'defrost',
+    ])) {
       return AiStructuredDiagnosis(
         deviceCategory: 'Kulkas 2 Pintu / Inverter',
         urgency: AiDiagnosisUrgency.medium,
@@ -84,38 +145,26 @@ class MockAiDiagnosis {
       );
     }
 
-    if (_matchesAny(normalized, ['pipa', 'bocor', 'rembes', 'mampet', 'air', 'toren', 'kran'])) {
-      return AiStructuredDiagnosis(
-        deviceCategory: 'Plumbing & Saluran Air Bersih',
-        urgency: AiDiagnosisUrgency.high,
-        summary:
-            '${attachmentPrefix}terdapat indikasi kebocoran sambungan pipa bertekanan atau sumbatan kotoran pada jalur pembuangan.',
-        causes: const [
-          'Karet seal / sambungan drat pipa sudah getas',
-          'Retak halus pada pipa PVC akibat tekanan pompa pendorong',
-          'Endapan lemak atau kerak menyumbat jalur drainase',
-        ],
-        solutions: const [
-          'Lakukan uji tekan pipa untuk menemukan titik bocor tanpa bobok luas',
-          'Ganti seal, kran, atau sambungan pipa bertekanan sesuai standar',
-          'Kuras toren berkala bila air juga keruh atau berlumut',
-        ],
-        safetyWarning:
-            'Peringatan K3: Tutup stopkran utama dan matikan pompa air listrik sementara jika rembesan dekat dengan stopkontak.',
-        clarifyingQuestion:
-            'Apakah rembesan muncul terus-menerus atau hanya saat pompa air menyala?',
-        quickReplies: const [
-          'Rembes terus meski pompa mati',
-          'Bocor hanya saat pompa hidup',
-          'Air juga keluar keruh dari kran',
-        ],
-        recommendedServiceIds: const ['srv-pipa-bocor', 'srv-kuras-toren'],
-        recommendedProductIds: const ['prd-seal-pipa'],
-        estimatedPriceLabel: 'Rp 175.000 - Rp 550.000',
-      );
-    }
-
-    if (_matchesAny(normalized, ['ban', 'mobil', 'kempes', 'oli', 'mesin', 'tune up', 'aki'])) {
+    // 4. Otomotif (evaluated before generic "bocor" so "ban bocor halus" routes here)
+    if (_matchesAny(normalized, const [
+      'ban',
+      'mobil',
+      'motor',
+      'kempes',
+      'oli',
+      'mesin',
+      'tune up',
+      'tune-up',
+      'aki',
+      'velg',
+      'tambal',
+    ])) {
+      final isTireEmergency = _matchesAny(normalized, const [
+        'ban',
+        'kempes',
+        'velg',
+        'tambal',
+      ]);
       return AiStructuredDiagnosis(
         deviceCategory: 'Otomotif & Kendaraan Pribadi',
         urgency: AiDiagnosisUrgency.medium,
@@ -138,16 +187,31 @@ class MockAiDiagnosis {
           'Bisa sekalian tune up & ganti oli',
           'Hanya cek tekanan ban & aki',
         ],
-        recommendedServiceIds: const [
-          'srv-tuneup-mobil',
-          'srv-tambal-ban-darurat',
-        ],
-        recommendedProductIds: const ['prd-oli-mesin', 'prd-pompa-ban'],
+        recommendedServiceIds: isTireEmergency
+            ? const ['srv-tambal-ban-darurat', 'srv-tuneup-mobil']
+            : const ['srv-tuneup-mobil', 'srv-tambal-ban-darurat'],
+        recommendedProductIds: isTireEmergency
+            ? const ['prd-pompa-ban', 'prd-oli-mesin']
+            : const ['prd-oli-mesin', 'prd-pompa-ban'],
         estimatedPriceLabel: 'Rp 95.000 - Rp 950.000',
       );
     }
 
-    if (_matchesAny(normalized, ['rayap', 'hama', 'kecoa', 'tikus', 'sofa', 'kasur', 'tungau', 'debu', 'bersih'])) {
+    // 5. Sanitasi & Pengendalian Hama
+    if (_matchesAny(normalized, const [
+      'rayap',
+      'hama',
+      'kecoa',
+      'tikus',
+      'sofa',
+      'kasur',
+      'karpet',
+      'tungau',
+      'debu',
+      'bersih',
+      'disinfektan',
+      'fogging',
+    ])) {
       return AiStructuredDiagnosis(
         deviceCategory: 'Sanitasi Hunian & Pengendalian Hama',
         urgency: AiDiagnosisUrgency.routine,
@@ -180,32 +244,46 @@ class MockAiDiagnosis {
       );
     }
 
-    if (_matchesAny(normalized, ['ac', 'freon', 'netes', 'dingin', 'kompresor'])) {
+    // 6. Plumbing & Saluran Air (evaluated after device-specific domains)
+    if (_matchesAny(normalized, const [
+      'pipa',
+      'bocor',
+      'rembes',
+      'mampet',
+      'toren',
+      'kran',
+      'wastafel',
+      'saluran',
+      'pompa air',
+      'air',
+    ])) {
       return AiStructuredDiagnosis(
-        deviceCategory: 'Pendingin Ruangan (AC Split / Inverter)',
-        urgency: AiDiagnosisUrgency.medium,
+        deviceCategory: 'Plumbing & Saluran Air Bersih',
+        urgency: AiDiagnosisUrgency.high,
         summary:
-            '${attachmentPrefix}penurunan dingin disertai tetesan air umumnya disebabkan evaporator kotor berat atau saluran drainase tersumbat lendir.',
+            '${attachmentPrefix}terdapat indikasi kebocoran sambungan pipa bertekanan atau sumbatan kotoran pada jalur pembuangan.',
         causes: const [
-          'Filter & kisi evaporator tertutup debu sehingga aliran udara terhambat',
-          'Selang pembuangan air mampet sehingga air meluap di unit indoor',
-          'Tekanan refrigeran R32/R410A berkurang akibat sambungan flare kendor',
+          'Karet seal / sambungan drat pipa sudah getas',
+          'Retak halus pada pipa PVC akibat tekanan pompa pendorong',
+          'Endapan lemak atau kerak menyumbat jalur drainase',
         ],
         solutions: const [
-          'Cuci menyeluruh unit indoor-outdoor dan tembak saluran pembuangan',
-          'Cek kebocoran sambungan pipa sebelum melakukan isi ulang freon R32',
-          'Ganti filter AC jika saringan sudah berjamur atau sobek',
+          'Lakukan uji tekan pipa untuk menemukan titik bocor tanpa bobok luas',
+          'Ganti seal, kran, atau sambungan pipa bertekanan sesuai standar',
+          'Kuras toren berkala bila air juga keruh atau berlumut',
         ],
+        safetyWarning:
+            'Peringatan K3: Tutup stopkran utama dan matikan pompa air listrik sementara jika rembesan dekat dengan stopkontak.',
         clarifyingQuestion:
-            'Sudah berapa lama AC terakhir kali dicuci rutin dan apakah lampu timer berkedip?',
+            'Apakah rembesan muncul terus-menerus atau hanya saat pompa air menyala?',
         quickReplies: const [
-          'Sudah lebih dari 4 bulan belum cuci',
-          'Ada bunga es di pipa tembaga',
-          'Unit outdoor tidak berputar',
+          'Rembes terus meski pompa mati',
+          'Bocor hanya saat pompa hidup',
+          'Air juga keluar keruh dari kran',
         ],
-        recommendedServiceIds: const ['srv-perbaikan-ac', 'srv-cuci-ac'],
-        recommendedProductIds: const ['prd-freon-r32', 'prd-filter-ac'],
-        estimatedPriceLabel: 'Rp 85.000 - Rp 650.000',
+        recommendedServiceIds: const ['srv-pipa-bocor', 'srv-kuras-toren'],
+        recommendedProductIds: const ['prd-seal-pipa'],
+        estimatedPriceLabel: 'Rp 175.000 - Rp 550.000',
       );
     }
 
@@ -232,9 +310,14 @@ class MockAiDiagnosis {
     );
   }
 
-  static bool _matchesAny(String text, List<String> keywords) {
+  /// Matches whole words and normalized multi-word phrases using word boundaries.
+  static bool _matchesAny(String normalizedText, List<String> keywords) {
     for (final keyword in keywords) {
-      if (text.contains(keyword)) return true;
+      final escaped = RegExp.escape(keyword.trim().toLowerCase());
+      final boundaryPattern = RegExp(r'(?:^|\b)' + escaped + r'(?:\b|$)');
+      if (boundaryPattern.hasMatch(normalizedText)) {
+        return true;
+      }
     }
     return false;
   }

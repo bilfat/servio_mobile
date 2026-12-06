@@ -326,5 +326,83 @@ void main() {
       expect(electrical.safetyWarning, isNotEmpty);
       expect(electrical.summary, contains('2'));
     });
+
+    test('routes every quickSymptomChip and domain query accurately without substring collisions', () {
+      // Quick chip 0: AC with "menetes" and "air" must route to AC, not Kulkas ("es") or Plumbing ("air")
+      final chipAc = MockAiDiagnosis.analyzeSymptom(
+        MockAiDiagnosis.quickSymptomChips[0],
+      );
+      expect(chipAc.deviceCategory, contains('AC'));
+      expect(chipAc.recommendedServiceIds.first, 'srv-perbaikan-ac');
+
+      // Quick chip 1: MCB / Listrik
+      final chipListrik = MockAiDiagnosis.analyzeSymptom(
+        MockAiDiagnosis.quickSymptomChips[1],
+      );
+      expect(chipListrik.deviceCategory, contains('Listrik'));
+      expect(chipListrik.recommendedServiceIds.first, 'srv-listrik-mcb');
+      expect(chipListrik.safetyWarning, isNotNull);
+      expect(chipListrik.safetyWarning, isNotEmpty);
+
+      // Quick chip 2: Kulkas 2 pintu
+      final chipKulkas = MockAiDiagnosis.analyzeSymptom(
+        MockAiDiagnosis.quickSymptomChips[2],
+      );
+      expect(chipKulkas.deviceCategory, contains('Kulkas'));
+      expect(chipKulkas.recommendedServiceIds.first, 'srv-kulkas-pcb');
+
+      // Quick chip 3: Ban mobil kempes / bocor halus must route to Otomotif, not Plumbing ("bocor") or Kulkas ("es")
+      final chipBan = MockAiDiagnosis.analyzeSymptom(
+        MockAiDiagnosis.quickSymptomChips[3],
+      );
+      expect(chipBan.deviceCategory, contains('Otomotif'));
+      expect(chipBan.recommendedServiceIds.first, 'srv-tambal-ban-darurat');
+
+      // Domain queries including tricky words ("netes", "rembes", "kompresor", "mesin")
+      final acDirect = MockAiDiagnosis.analyzeSymptom(
+        'AC kamar netes air dan kompresor panas',
+      );
+      expect(acDirect.recommendedServiceIds.first, 'srv-perbaikan-ac');
+
+      final plumbing = MockAiDiagnosis.analyzeSymptom(
+        'Pipa air kamar mandi bocor rembes ke tembok',
+      );
+      expect(plumbing.deviceCategory, contains('Plumbing'));
+      expect(plumbing.recommendedServiceIds.first, 'srv-pipa-bocor');
+      expect(plumbing.safetyWarning, isNotNull);
+      expect(plumbing.safetyWarning, isNotEmpty);
+
+      final autoTuneUp = MockAiDiagnosis.analyzeSymptom(
+        'Mesin mobil bergetar dan perlu ganti oli tune up',
+      );
+      expect(autoTuneUp.deviceCategory, contains('Otomotif'));
+      expect(autoTuneUp.recommendedServiceIds.first, 'srv-tuneup-mobil');
+
+      final pest = MockAiDiagnosis.analyzeSymptom(
+        'Banyak rayap di lemari kayu dan sofa berdebu',
+      );
+      expect(pest.deviceCategory, contains('Sanitasi'));
+      expect(pest.recommendedServiceIds.first, 'srv-pest-rayap');
+
+      final fallback = MockAiDiagnosis.analyzeSymptom(
+        'Keluhan umum peralatan rumah tangga',
+      );
+      expect(fallback.deviceCategory, contains('Rumah Tangga'));
+      expect(fallback.recommendedServiceIds.first, 'srv-cuci-ac');
+    });
+
+    test('AiChatMessage.copyWith supports clearFeedbackVote toggle', () {
+      final msg = AiChatMessage(
+        id: 'msg-1',
+        sender: AiChatSender.assistant,
+        text: 'Hasil analisa',
+        timestamp: DateTime(2026, 12, 6),
+        feedbackVote: AiFeedbackVote.up,
+      );
+      expect(msg.feedbackVote, AiFeedbackVote.up);
+
+      final toggledOff = msg.copyWith(clearFeedbackVote: true);
+      expect(toggledOff.feedbackVote, isNull);
+    });
   });
 }

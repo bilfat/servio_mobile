@@ -102,6 +102,7 @@ class AiChatMessage {
     List<AiAttachmentItem>? attachments,
     AiStructuredDiagnosis? diagnosis,
     AiFeedbackVote? feedbackVote,
+    bool clearFeedbackVote = false,
   }) {
     return AiChatMessage(
       id: id ?? this.id,
@@ -110,7 +111,7 @@ class AiChatMessage {
       timestamp: timestamp ?? this.timestamp,
       attachments: attachments ?? this.attachments,
       diagnosis: diagnosis ?? this.diagnosis,
-      feedbackVote: feedbackVote ?? this.feedbackVote,
+      feedbackVote: clearFeedbackVote ? null : (feedbackVote ?? this.feedbackVote),
     );
   }
 }
