@@ -9,6 +9,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_text_field.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
 import '../widgets/worker_active_job_hero.dart';
@@ -116,16 +118,38 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                       )
                                     : null,
                               ),
-                              child: Text(
-                                tab.labelId,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.microLabel.copyWith(
-                                  color: _selectedTab == tab
-                                      ? colors.primaryBright
-                                      : colors.textSecondary,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    switch (tab) {
+                                      WorkerDashboardTab.operational =>
+                                        PhosphorIconsRegular.wrench,
+                                      WorkerDashboardTab.schedule =>
+                                        PhosphorIconsRegular.calendarBlank,
+                                      WorkerDashboardTab.performanceSop =>
+                                        PhosphorIconsRegular.shieldCheck,
+                                    },
+                                    size: 13,
+                                    color: _selectedTab == tab
+                                        ? colors.primaryBright
+                                        : colors.textSecondary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Flexible(
+                                    child: Text(
+                                      tab.labelId,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.microLabel.copyWith(
+                                        color: _selectedTab == tab
+                                            ? colors.primaryBright
+                                            : colors.textSecondary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -195,6 +219,8 @@ class _OperationalView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         WorkerKpiGrid(controller: controller),
+        const SizedBox(height: AppSpacing.md),
+        _OperationalFieldPanel(controller: controller),
         const SizedBox(height: AppSpacing.lg),
         WorkerActiveJobHero(
           job: controller.heroActiveJob,
@@ -298,6 +324,172 @@ class _OperationalView extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
+      ],
+    );
+  }
+}
+
+class _OperationalFieldPanel extends StatelessWidget {
+  const _OperationalFieldPanel({required this.controller});
+
+  final WorkerPortalController controller;
+
+  Future<void> _openSosDialog(BuildContext context) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => const _SosPromptDialog(),
+    );
+    if (note != null && context.mounted) {
+      controller.triggerEmergencySos(note: note);
+      FloatingToast.show(
+        context,
+        message: 'Sinyal Darurat SOS dikirim ke pusat kendali bengkel!',
+        type: ToastType.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final sosActive = controller.sosActive;
+    final checkedIn = controller.isCheckedIn;
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Operasional Shift & Darurat',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              StatusBadge(
+                label: sosActive
+                    ? 'SOS AKTIF'
+                    : (checkedIn ? 'Shift Aktif' : 'Belum Check-In'),
+                tone: sosActive
+                    ? StatusBadgeTone.error
+                    : (checkedIn
+                          ? StatusBadgeTone.success
+                          : StatusBadgeTone.neutral),
+                compact: true,
+              ),
+            ],
+          ),
+          if (controller.lastCheckInLabel != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              controller.lastCheckInLabel!,
+              style: textTheme.caption.copyWith(color: colors.success),
+            ),
+          ],
+          if (sosActive && controller.sosNotes != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'SOS (${controller.sosTriggeredAtLabel}): ${controller.sosNotes}',
+              style: textTheme.caption.copyWith(color: colors.error),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ServioButton.outline(
+                key: const Key('dashboard_checkin_button'),
+                label: checkedIn ? 'Perbarui Check-In' : 'Check-In Shift',
+                icon: PhosphorIconsRegular.mapPin,
+                isExpanded: false,
+                onPressed: () {
+                  controller.checkIn();
+                  FloatingToast.show(
+                    context,
+                    message: 'Check-In shift operasional tercatat.',
+                    type: ToastType.success,
+                  );
+                },
+              ),
+              ServioButton.outline(
+                key: const Key('dashboard_sos_button'),
+                label: sosActive ? 'Batalkan SOS' : 'Darurat SOS',
+                icon: PhosphorIconsRegular.warningOctagon,
+                isExpanded: false,
+                onPressed: sosActive
+                    ? () {
+                        controller.clearEmergencySos();
+                        FloatingToast.show(
+                          context,
+                          message: 'Status Darurat SOS ditutup.',
+                          type: ToastType.info,
+                        );
+                      }
+                    : () => _openSosDialog(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SosPromptDialog extends StatefulWidget {
+  const _SosPromptDialog();
+
+  @override
+  State<_SosPromptDialog> createState() => _SosPromptDialogState();
+}
+
+class _SosPromptDialogState extends State<_SosPromptDialog> {
+  final TextEditingController _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Aktifkan Sinyal Darurat (SOS)'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Koordinator bengkel akan menerima notifikasi prioritas beserta koordinat shift Anda.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ServioTextField(
+              key: const Key('dashboard_sos_note_field'),
+              controller: _noteController,
+              hint: 'Jelaskan kendala darurat di lapangan...',
+              maxLines: 2,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_noteController.text),
+          child: const Text('Kirim Sinyal SOS'),
+        ),
       ],
     );
   }

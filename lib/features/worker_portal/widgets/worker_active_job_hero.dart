@@ -114,6 +114,28 @@ class WorkerActiveJobHero extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Row(
+            children: [
+              Icon(
+                PhosphorIconsRegular.user,
+                size: 16,
+                color: colors.primaryBright,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  '${current.customerName ?? 'Pelanggan Servio'} · ${current.customerPhone ?? '0812-0000-0000'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.caption.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
@@ -139,20 +161,20 @@ class WorkerActiveJobHero extends StatelessWidget {
                 label: 'Telepon',
                 icon: PhosphorIconsRegular.phone,
                 isExpanded: false,
-                onPressed: () => FloatingToast.show(
+                onPressed: () => _openContactDialog(
                   context,
-                  message: 'Menghubungi pelanggan ${current.orderNumber}.',
-                  type: ToastType.info,
+                  current,
+                  isWhatsApp: false,
                 ),
               ),
               ServioButton.outline(
                 label: 'WhatsApp',
                 icon: PhosphorIconsRegular.whatsappLogo,
                 isExpanded: false,
-                onPressed: () => FloatingToast.show(
+                onPressed: () => _openContactDialog(
                   context,
-                  message: 'Membuka koordinasi WhatsApp untuk ${current.orderNumber}.',
-                  type: ToastType.info,
+                  current,
+                  isWhatsApp: true,
                 ),
               ),
             ],
@@ -224,6 +246,59 @@ class WorkerActiveJobHero extends StatelessWidget {
         tone: WorkerButtonTone.primary,
       ),
     };
+  }
+
+  Future<void> _openContactDialog(
+    BuildContext context,
+    ServiceOrderModel order, {
+    required bool isWhatsApp,
+  }) async {
+    final customerName = order.customerName ?? 'Pelanggan Servio';
+    final phone = order.customerPhone ?? '0812-8899-0011';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        title: Text(
+          isWhatsApp ? 'Koordinasi WhatsApp Pelanggan' : 'Panggilan Telepon',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Pelanggan: $customerName'),
+              const SizedBox(height: AppSpacing.xs),
+              Text('Nomor Kontak: $phone'),
+              if (isWhatsApp) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Template: "Halo $customerName, saya teknisi Servio untuk order ${order.orderNumber} (${order.serviceTitle})."',
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dlgCtx).pop(true),
+            child: Text(isWhatsApp ? 'Kirim via WhatsApp' : 'Hubungi Sekarang'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      FloatingToast.show(
+        context,
+        message: isWhatsApp
+            ? 'Membuka koordinasi WhatsApp dengan $customerName ($phone).'
+            : 'Menghubungi $customerName ($phone) untuk ${order.orderNumber}.',
+        type: ToastType.info,
+      );
+    }
   }
 }
 

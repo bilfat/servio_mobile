@@ -33,10 +33,14 @@ class InvitationPreviewCard extends StatelessWidget {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const StatusBadge(
-                  label: 'Undangan Teknisi Terverifikasi',
+                StatusBadge(
+                  label: preview.isStaff
+                      ? 'Undangan Staf Terverifikasi'
+                      : 'Undangan Teknisi Terverifikasi',
                   icon: PhosphorIconsFill.sealCheck,
-                  tone: StatusBadgeTone.success,
+                  tone: preview.isStaff
+                      ? StatusBadgeTone.info
+                      : StatusBadgeTone.success,
                 ),
                 StatusBadge(
                   label: preview.employeeId,
@@ -48,12 +52,19 @@ class InvitationPreviewCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
+            preview.isStaff ? 'Unit Kerja / Entitas:' : 'Mitra / Bengkel:',
+            style: context.servioText.microLabel.copyWith(
+              color: colors.textMuted,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
             preview.organizationName,
             style: context.servioText.h2.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '${preview.roleLabel} · ${preview.maskedEmail}',
+            '${preview.isStaff ? 'Tujuan Akun Staf' : 'Tujuan Akun Teknisi'}: ${preview.roleLabel} · ${preview.maskedEmail}',
             style: context.servioText.bodySecondary.copyWith(
               color: colors.textSecondary,
             ),

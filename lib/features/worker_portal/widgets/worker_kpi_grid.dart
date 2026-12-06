@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -24,18 +25,24 @@ class WorkerKpiGrid extends StatelessWidget {
         value: '${controller.ongoingOrders.length}',
         sub: 'Aktif lapangan',
         tone: StatusBadgeTone.primary,
+        icon: PhosphorIconsDuotone.wrench,
+        showLiveDot: controller.ongoingOrders.isNotEmpty,
       ),
       (
         label: 'Tugas Hari Ini',
         value: '${controller.todayOrders.length}',
         sub: 'Siap berangkat',
         tone: StatusBadgeTone.warning,
+        icon: PhosphorIconsDuotone.calendarCheck,
+        showLiveDot: false,
       ),
       (
         label: 'Terjadwal Mendatang',
         value: '${controller.futureOrders.length}',
         sub: 'Jadwal hari-H',
         tone: StatusBadgeTone.info,
+        icon: PhosphorIconsDuotone.clock,
+        showLiveDot: false,
       ),
       (
         label: 'Selesai Bulan Ini',
@@ -43,6 +50,8 @@ class WorkerKpiGrid extends StatelessWidget {
         sub:
             '${controller.fullRepairCompletedCount} Servis · ${controller.diagnosisOnlyCompletedCount} Diagnosa',
         tone: StatusBadgeTone.success,
+        icon: PhosphorIconsDuotone.checkCircle,
+        showLiveDot: false,
       ),
     ];
 
@@ -68,14 +77,31 @@ class WorkerKpiGrid extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.caption.copyWith(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Icon(item.icon, size: 15, color: toneColor.foreground),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (item.showLiveDot)
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colors.success,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
               ),
               Text(
                 item.value,

@@ -1,4 +1,10 @@
-/// Preview metadata returned when validating a Worker invitation token.
+/// Category distinguishing field technicians from internal staff invitations.
+enum WorkerInvitationKind {
+  worker,
+  staff,
+}
+
+/// Preview metadata returned when validating a Worker or Staff invitation token.
 class WorkerInvitationPreview {
   const WorkerInvitationPreview({
     required this.token,
@@ -8,6 +14,7 @@ class WorkerInvitationPreview {
     required this.workerName,
     required this.employeeId,
     required this.phone,
+    this.kind = WorkerInvitationKind.worker,
   });
 
   final String token;
@@ -17,4 +24,7 @@ class WorkerInvitationPreview {
   final String workerName;
   final String employeeId;
   final String phone;
+  final WorkerInvitationKind kind;
+
+  bool get isStaff => kind == WorkerInvitationKind.staff;
 }

@@ -28,6 +28,7 @@ class WorkerActivationForm extends StatelessWidget {
     required this.isLoading,
     required this.onSubmit,
     this.errorMessage,
+    this.isStaff = false,
   });
 
   final GlobalKey<FormState> formKey;
@@ -44,6 +45,7 @@ class WorkerActivationForm extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onSubmit;
   final String? errorMessage;
+  final bool isStaff;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +76,7 @@ class WorkerActivationForm extends StatelessWidget {
           ],
           ServioTextField(
             controller: passwordController,
-            label: 'Kata Sandi Akun Teknisi',
+            label: isStaff ? 'Kata Sandi Akun Staf' : 'Kata Sandi Akun Teknisi',
             hint: 'Minimal ${AppConstants.minPasswordLength} karakter',
             prefixIcon: PhosphorIconsRegular.lockKey,
             obscureText: true,
@@ -98,101 +100,105 @@ class WorkerActivationForm extends StatelessWidget {
               passwordController.text,
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          ServioTextField(
-            controller: displayNameController,
-            label: 'Nama Lengkap Sesuai KTP',
-            hint: 'Nama lengkap Anda',
-            prefixIcon: PhosphorIconsRegular.identificationCard,
-            textInputAction: TextInputAction.next,
-            enabled: !isLoading,
-            validator: (value) =>
-                FormValidators.validateRequired(value, 'Nama lengkap sesuai KTP'),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ServioTextField(
-            controller: phoneController,
-            label: 'Nomor Telepon / WhatsApp',
-            hint: '0812xxxxxxxx',
-            prefixIcon: PhosphorIconsRegular.phone,
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.next,
-            enabled: !isLoading,
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) return null;
-              return FormValidators.validatePhone(value);
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'Jenis Kelamin',
-            style: context.servioText.bodySecondary.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
+          if (!isStaff) ...[
+            const SizedBox(height: AppSpacing.md),
+            ServioTextField(
+              controller: displayNameController,
+              label: 'Nama Lengkap Sesuai KTP',
+              hint: 'Nama lengkap Anda',
+              prefixIcon: PhosphorIconsRegular.identificationCard,
+              textInputAction: TextInputAction.next,
+              enabled: !isLoading,
+              validator: (value) => FormValidators.validateRequired(
+                value,
+                'Nama lengkap sesuai KTP',
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs + 2),
-          Row(
-            children: [
-              _GenderChip(
-                label: 'Laki-laki',
-                selected: gender == 'LAKI_LAKI',
-                onTap: () => onGenderChanged('LAKI_LAKI'),
+            const SizedBox(height: AppSpacing.md),
+            ServioTextField(
+              controller: phoneController,
+              label: 'Nomor Telepon / WhatsApp',
+              hint: '0812xxxxxxxx',
+              prefixIcon: PhosphorIconsRegular.phone,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              enabled: !isLoading,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) return null;
+                return FormValidators.validatePhone(value);
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Jenis Kelamin',
+              style: context.servioText.bodySecondary.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              _GenderChip(
-                label: 'Perempuan',
-                selected: gender == 'PEREMPUAN',
-                onTap: () => onGenderChanged('PEREMPUAN'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ServioTextField(
-            controller: birthDateController,
-            label: 'Tanggal Lahir',
-            hint: 'Pilih tanggal lahir (YYYY-MM-DD)',
-            prefixIcon: PhosphorIconsRegular.calendarBlank,
-            readOnly: true,
-            enabled: !isLoading,
-            onTap: isLoading ? null : onPickBirthDate,
-            validator: (value) =>
-                FormValidators.validateRequired(value, 'Tanggal lahir'),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: Checkbox(
-                  value: sopAgreed,
-                  onChanged: isLoading
-                      ? null
-                      : (value) => onSopChanged(value ?? false),
+            ),
+            const SizedBox(height: AppSpacing.xs + 2),
+            Row(
+              children: [
+                _GenderChip(
+                  label: 'Laki-laki',
+                  selected: gender == 'LAKI_LAKI',
+                  onTap: () => onGenderChanged('LAKI_LAKI'),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Text(
-                    'Setuju SOP Kerja & Etika Layanan SERVIO (wajib dipatuhi selama bertugas).',
-                    style: context.servioText.bodySecondary.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w500,
+                const SizedBox(width: AppSpacing.sm),
+                _GenderChip(
+                  label: 'Perempuan',
+                  selected: gender == 'PEREMPUAN',
+                  onTap: () => onGenderChanged('PEREMPUAN'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ServioTextField(
+              controller: birthDateController,
+              label: 'Tanggal Lahir',
+              hint: 'Pilih tanggal lahir (YYYY-MM-DD)',
+              prefixIcon: PhosphorIconsRegular.calendarBlank,
+              readOnly: true,
+              enabled: !isLoading,
+              onTap: isLoading ? null : onPickBirthDate,
+              validator: (value) =>
+                  FormValidators.validateRequired(value, 'Tanggal lahir'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Checkbox(
+                    value: sopAgreed,
+                    onChanged: isLoading
+                        ? null
+                        : (value) => onSopChanged(value ?? false),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      'Setuju SOP Kerja & Etika Layanan SERVIO (wajib dipatuhi selama bertugas).',
+                      style: context.servioText.bodySecondary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           ServioButton.workerHighContrast(
-            label: 'Aktifkan Akun Teknisi',
+            label: isStaff ? 'Aktifkan Akun Staf' : 'Aktifkan Akun Teknisi',
             icon: PhosphorIconsBold.checkCircle,
             isLoading: isLoading,
-            onPressed: sopAgreed ? onSubmit : null,
+            onPressed: (isStaff || sopAgreed) ? onSubmit : null,
           ),
         ],
       ),

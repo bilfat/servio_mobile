@@ -62,10 +62,15 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
   ChatController get _chatController =>
       widget.chatController ?? (_ownedChatController ??= ChatController.forWorker());
 
+  bool _didRedirectNonWorker = false;
+
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialTabIndex.clamp(0, 3);
+    if (widget.session.isWorker) {
+      _workerController.loadReadinessPreference();
+    }
   }
 
   @override
@@ -98,6 +103,27 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
         _chatController,
       ]),
       builder: (context, _) {
+        if (widget.session.isInitialized && !widget.session.isWorker) {
+          if (!_didRedirectNonWorker) {
+            _didRedirectNonWorker = true;
+            final target = widget.session.isCustomer
+                ? RouteNames.customerShell
+                : RouteNames.login;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!context.mounted) return;
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                target,
+                (_) => false,
+              );
+            });
+          }
+          return const Scaffold(
+            body: Center(
+              child: Text('Mengalihkan sesuai peran akun...'),
+            ),
+          );
+        }
+
         final user = widget.session.currentUser;
         final isOnline = _workerController.isOnline;
 
@@ -136,6 +162,7 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
             orgName: user?.organizationName ?? 'PT Servio Mandiri Teknik',
             employeeId: user?.employeeId ?? 'WRK-001',
             isOnline: isOnline,
+            avatarLabel: _workerController.avatarLabel ?? user?.avatarLabel,
             notifCount: _notifController.unreadCount,
             onToggleOnline: () {
               _workerController.toggleReadiness();

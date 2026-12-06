@@ -37,6 +37,7 @@ import 'features/auth/screens/partner_registration_screen.dart';
 import 'features/auth/screens/register_customer_screen.dart';
 import 'features/auth/screens/reset_password_screen.dart';
 import 'features/auth/screens/worker_invitation_screen.dart';
+import 'features/auth/screens/worker_quick_activate_screen.dart';
 import 'features/bookings/screens/booking_wizard_screen.dart';
 import 'features/bookings/screens/bookings_list_screen.dart';
 import 'features/cart/screens/cart_screen.dart';
@@ -160,6 +161,12 @@ class _ServioAppState extends State<ServioApp> {
         forgotPassword: (_, _) =>
             ForgotPasswordScreen(session: _sessionController),
         workerInvitation: (_, args) => WorkerInvitationScreen(
+          session: _sessionController,
+          initialToken:
+              args.queryParameters['token'] ??
+              (args.extra is String ? args.extra as String : null),
+        ),
+        workerActivate: (_, args) => WorkerQuickActivateScreen(
           session: _sessionController,
           initialToken:
               args.queryParameters['token'] ??

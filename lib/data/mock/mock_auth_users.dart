@@ -39,6 +39,7 @@ class MockAuthUsers {
 
   static const String demoOtpCode = '123456';
   static const String demoInvitationToken = 'INV-TECH-2026';
+  static const String demoStaffInvitationToken = 'INV-STAFF-2026';
   static const String demoCustomerEmail = 'customer@servio.id';
   static const String demoWorkerEmail = 'ahmad.teknisi@servio.id';
   static const String demoPassword = '12345678';
@@ -75,12 +76,29 @@ class MockAuthUsers {
         workerName: 'Ahmad Teknisi Baru',
         employeeId: 'SMT-AHM-206',
         phone: '081299988877',
+        kind: WorkerInvitationKind.worker,
+      );
+
+  static const WorkerInvitationPreview demoStaffInvitation =
+      WorkerInvitationPreview(
+        token: demoStaffInvitationToken,
+        organizationName: 'Staf Internal SERVIO',
+        roleLabel: 'Customer Service / Admin',
+        maskedEmail: 'bu***@servio.id',
+        workerName: 'Budi Santoso Staff',
+        employeeId: 'STF-OPS-104',
+        phone: '081355566677',
+        kind: WorkerInvitationKind.staff,
       );
 
   static const Map<String, MockWorkerInvitationRecord> _invitations = {
     demoInvitationToken: MockWorkerInvitationRecord(
       preview: demoWorkerInvitation,
       email: 'ahmad.baru@servio.id',
+    ),
+    demoStaffInvitationToken: MockWorkerInvitationRecord(
+      preview: demoStaffInvitation,
+      email: 'budi.staff@servio.id',
     ),
   };
 

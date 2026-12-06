@@ -28,12 +28,14 @@ class WorkerK3ChecklistTab extends StatelessWidget {
     final textTheme = context.servioText;
     final totalK3 = controller.k3Checklist.length;
     final checkedK3 = controller.k3CheckedCount;
-    final rate = ((controller.fullRepairCompletedCount /
-                (controller.completedMonthCount == 0
-                    ? 1
-                    : controller.completedMonthCount)) *
-            100)
-        .round();
+    final totalAssigned =
+        controller.completedMonthCount +
+        controller.ongoingOrders.length +
+        controller.todayOrders.length +
+        controller.futureOrders.length;
+    final rate = totalAssigned == 0
+        ? 0
+        : ((controller.completedMonthCount / totalAssigned) * 100).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

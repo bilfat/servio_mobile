@@ -11,6 +11,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../controllers/worker_order_transitions.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
 
@@ -63,11 +64,16 @@ class _WorkerScheduleTabState extends State<WorkerScheduleTab> {
               label: 'Sinkron Data',
               icon: PhosphorIconsRegular.arrowsClockwise,
               isExpanded: false,
-              onPressed: () => FloatingToast.show(
-                context,
-                message: 'Data jadwal teknisi disinkronkan (${jobs.length} tugas).',
-                type: ToastType.success,
-              ),
+              onPressed: () async {
+                await widget.controller.refreshJobs();
+                if (!context.mounted) return;
+                FloatingToast.show(
+                  context,
+                  message:
+                      'Data jadwal disinkronkan (${widget.controller.lastSyncLabel}).',
+                  type: ToastType.success,
+                );
+              },
             ),
           ],
         ),
@@ -86,7 +92,8 @@ class _WorkerScheduleTabState extends State<WorkerScheduleTab> {
             children: [
               for (final pill in WorkerScheduleFilter.values) ...[
                 _ScheduleFilterChip(
-                  label: pill.labelId,
+                  label:
+                      '${pill.labelId} (${widget.controller.filteredSchedule(pill).length})',
                   selected: _filter == pill,
                   onTap: () => setState(() => _filter = pill),
                 ),
@@ -104,54 +111,95 @@ class _WorkerScheduleTabState extends State<WorkerScheduleTab> {
           )
         else
           for (final job in jobs) ...[
-            InkWell(
-              onTap: () => widget.onOpenJobDetail(job.id),
-              borderRadius: AppRadius.cardAll,
-              child: GlassContainer(
-                tier: GlassTier.solid,
-                borderRadius: AppRadius.cardAll,
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        alignment: WrapAlignment.spaceBetween,
+            Builder(
+              builder: (context) {
+                final isToday = WorkerOrderTransitions.isTodaySchedule(job);
+                return InkWell(
+                  onTap: () => widget.onOpenJobDetail(job.id),
+                  borderRadius: AppRadius.cardAll,
+                  child: Container(
+                    decoration: isToday
+                        ? BoxDecoration(
+                            borderRadius: AppRadius.cardAll,
+                            border: Border.all(
+                              color: colors.warning,
+                              width: 1.5,
+                            ),
+                          )
+                        : null,
+                    child: GlassContainer(
+                      tier: GlassTier.solid,
+                      borderRadius: AppRadius.cardAll,
+                      padding: AppSpacing.cardPadding,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          StatusBadge(
-                            label: job.subStatus.labelId,
-                            tone: StatusBadgeTone.primary,
-                            compact: true,
+                          SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              alignment: WrapAlignment.spaceBetween,
+                              children: [
+                                Wrap(
+                                  spacing: AppSpacing.xs,
+                                  runSpacing: AppSpacing.xs,
+                                  children: [
+                                    StatusBadge(
+                                      label: job.subStatus.labelId,
+                                      tone: StatusBadgeTone.primary,
+                                      compact: true,
+                                    ),
+                                    if (isToday)
+                                      const StatusBadge(
+                                        label: 'Hari Ini',
+                                        tone: StatusBadgeTone.warning,
+                                        compact: true,
+                                      ),
+                                  ],
+                                ),
+                                Text(
+                                  job.orderNumber,
+                                  style: AppTypography.tabularStyle(
+                                    textTheme.microLabel.copyWith(
+                                      color: colors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(height: AppSpacing.xs),
                           Text(
-                            job.orderNumber,
-                            style: AppTypography.tabularStyle(
-                              textTheme.microLabel.copyWith(
-                                color: colors.textMuted,
+                            job.serviceTitle,
+                            style: textTheme.h3.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${job.customerName ?? 'Pelanggan'} · ${job.scheduledDateLabel} · ${job.scheduledTimeLabel} · ${job.cityLabel}',
+                            style: textTheme.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'Buka Detail →',
+                              style: textTheme.microLabel.copyWith(
+                                color: colors.primaryBright,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      job.serviceTitle,
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${job.scheduledDateLabel} · ${job.scheduledTimeLabel} · ${job.cityLabel}',
-                      style: textTheme.caption.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.sm),
           ],

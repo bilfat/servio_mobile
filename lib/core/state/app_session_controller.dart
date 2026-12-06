@@ -432,9 +432,37 @@ class AppSessionController extends ChangeNotifier {
       );
     }
 
+    final isStaff = record.preview.isStaff;
+
     final passwordError = FormValidators.validatePassword(password);
     if (passwordError != null) {
       return AuthActionResult.failure(passwordError);
+    }
+
+    if (isStaff) {
+      final staffUser = AppUser(
+        id: 'usr-stf-${DateTime.now().millisecondsSinceEpoch}',
+        name: displayName.trim().isEmpty
+            ? record.preview.workerName
+            : displayName.trim(),
+        email: record.email,
+        phone: phone.trim().isEmpty ? record.preview.phone : phone.trim(),
+        role: ServioRole.worker,
+        isVerified: true,
+        employeeId: record.preview.employeeId,
+        organizationName: record.preview.organizationName,
+      );
+      _accounts[record.email] = MockAuthAccountRecord(
+        user: staffUser,
+        password: password,
+      );
+      _usedInvitationTokens.add(record.preview.token);
+      notifyListeners();
+      return AuthActionResult.success(
+        role: ServioRole.worker,
+        user: staffUser,
+        message: 'Akun Staf Berhasil Diaktifkan!',
+      );
     }
 
     final nameError = FormValidators.validateRequired(
@@ -494,6 +522,54 @@ class AppSessionController extends ChangeNotifier {
     return AuthActionResult.success(
       role: ServioRole.worker,
       user: workerUser,
+      message: 'Akun Teknisi Berhasil Diaktifkan!',
+    );
+  }
+
+  /// Quick invitation acceptance for `/worker/activate` mirroring Web `worker/activate`.
+  Future<AuthActionResult> acceptWorkerQuickActivation({
+    required String token,
+    required String password,
+    required String confirmPassword,
+  }) async {
+    final record = MockAuthUsers.findInvitation(token);
+    if (record == null) {
+      return const AuthActionResult.failure(
+        'Token undangan tidak ditemukan atau tidak valid.',
+      );
+    }
+    if (_usedInvitationTokens.contains(record.preview.token)) {
+      return const AuthActionResult.failure(
+        'Undangan ini sudah pernah digunakan.',
+      );
+    }
+    final passwordError = FormValidators.validatePassword(password);
+    if (passwordError != null) {
+      return AuthActionResult.failure(passwordError);
+    }
+    if (password != confirmPassword) {
+      return const AuthActionResult.failure('Konfirmasi password tidak cocok.');
+    }
+
+    final activatedUser = AppUser(
+      id: 'usr-wrk-${DateTime.now().millisecondsSinceEpoch}',
+      name: record.preview.workerName,
+      email: record.email,
+      phone: record.preview.phone,
+      role: ServioRole.worker,
+      isVerified: true,
+      employeeId: record.preview.employeeId,
+      organizationName: record.preview.organizationName,
+    );
+    _accounts[record.email] = MockAuthAccountRecord(
+      user: activatedUser,
+      password: password,
+    );
+    _usedInvitationTokens.add(record.preview.token);
+    notifyListeners();
+    return AuthActionResult.success(
+      role: ServioRole.worker,
+      user: activatedUser,
       message: 'Akun Teknisi Berhasil Diaktifkan!',
     );
   }

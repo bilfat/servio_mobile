@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
@@ -173,9 +174,22 @@ class WorkerPortalController extends ChangeNotifier {
     return null;
   }
 
+  static const String readinessPrefKey = 'servio_worker_readiness';
+
+  Future<void> loadReadinessPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getBool(readinessPrefKey);
+    if (saved == null || saved == _isOnline) return;
+    _isOnline = saved;
+    notifyListeners();
+  }
+
   void toggleReadiness() {
     _isOnline = !_isOnline;
     notifyListeners();
+    SharedPreferences.getInstance().then(
+      (prefs) => prefs.setBool(readinessPrefKey, _isOnline),
+    );
   }
 
   void toggleAvailability() {

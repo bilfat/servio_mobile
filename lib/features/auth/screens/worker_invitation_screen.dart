@@ -46,12 +46,14 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
   bool _sopAgreed = false;
   bool _isLoading = false;
   bool _showRawToken = false;
+  bool _staffActivated = false;
   String? _tokenError;
   String? _submitError;
 
   @override
   void initState() {
     super.initState();
+    _birthDateController.text = '1998-05-12';
     final initial = widget.initialToken?.trim();
     if (initial != null && initial.isNotEmpty) {
       _tokenController.text = initial;
@@ -89,10 +91,32 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
     _tokenError = null;
     _preview = preview;
     if (extracted != null && extracted.isNotEmpty) {
-      _tokenController.text = extracted.toUpperCase();
+      if (_tokenController.text != extracted.toUpperCase()) {
+        _tokenController.text = extracted.toUpperCase();
+        _tokenController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _tokenController.text.length),
+        );
+      }
     }
     _displayNameController.text = preview.workerName;
     _phoneController.text = preview.phone;
+  }
+
+  void _onTokenChanged(String value) {
+    final preview = widget.session.previewWorkerInvitation(value);
+    if (preview != null) {
+      setState(() {
+        _tokenError = null;
+        _preview = preview;
+        _displayNameController.text = preview.workerName;
+        _phoneController.text = preview.phone;
+      });
+    } else if (_preview != null) {
+      setState(() {
+        _preview = null;
+        _tokenError = null;
+      });
+    }
   }
 
   Future<void> _pickBirthDate() async {
@@ -133,6 +157,10 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
     setState(() => _isLoading = false);
 
     if (result.isSuccess) {
+      if (_preview!.isStaff) {
+        setState(() => _staffActivated = true);
+        return;
+      }
       FloatingToast.show(
         context,
         message: result.message ?? 'Akun Teknisi Berhasil Diaktifkan!',
@@ -157,16 +185,59 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
         top: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
+          child: _staffActivated
+              ? Container(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceCard,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(color: colors.success),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Icon(
+                        PhosphorIconsFill.checkCircle,
+                        size: 48,
+                        color: colors.success,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Akun Staf Berhasil Diaktifkan!',
+                        style: context.servioText.h2.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Kata sandi & akun staf internal Anda kini aktif di ${_preview?.organizationName ?? 'SERVIO'}.',
+                        style: context.servioText.bodySecondary.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      ServioButton.workerHighContrast(
+                        label: 'Masuk ke Portal Login',
+                        icon: PhosphorIconsRegular.signIn,
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pushNamedAndRemoveUntil(RouteNames.login, (_) => false),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Aktivasi Undangan Bengkel',
+                'Aktivasi Undangan Bengkel & Staf',
                 style: context.servioText.h1.copyWith(color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Tempel tautan undangan atau masukkan kode token dari Provider bengkel Anda.',
+                'Tempel tautan undangan atau masukkan kode token dari Provider bengkel atau Admin SERVIO.',
                 style: context.servioText.bodySecondary.copyWith(
                   color: colors.textSecondary,
                 ),
@@ -181,6 +252,7 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                 enableObscureToggle: true,
                 textInputAction: TextInputAction.search,
                 errorText: _tokenError,
+                onChanged: _onTokenChanged,
                 onFieldSubmitted: (_) => _inspectToken(),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -197,6 +269,16 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                       label: 'Token Demo: ${MockAuthUsers.demoInvitationToken}',
                       icon: PhosphorIconsRegular.sparkle,
                       tone: StatusBadgeTone.info,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () =>
+                        _inspectToken(MockAuthUsers.demoStaffInvitationToken),
+                    borderRadius: AppRadius.pillAll,
+                    child: const StatusBadge(
+                      label: 'Staf: ${MockAuthUsers.demoStaffInvitationToken}',
+                      icon: PhosphorIconsRegular.identificationBadge,
+                      tone: StatusBadgeTone.primary,
                     ),
                   ),
                   ActionChip(
@@ -239,6 +321,7 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                   onPickBirthDate: _pickBirthDate,
                   isLoading: _isLoading,
                   errorMessage: _submitError,
+                  isStaff: _preview!.isStaff,
                   onSubmit: _activateWorker,
                 ),
               ],

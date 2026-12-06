@@ -76,6 +76,7 @@ class ServioRouteBuilders {
     this.register,
     this.forgotPassword,
     this.workerInvitation,
+    this.workerActivate,
     this.customerHome,
     this.workerDashboard,
     this.extraBuilders = const <String, ServioRouteBuilder>{},
@@ -88,6 +89,7 @@ class ServioRouteBuilders {
   final ServioRouteBuilder? register;
   final ServioRouteBuilder? forgotPassword;
   final ServioRouteBuilder? workerInvitation;
+  final ServioRouteBuilder? workerActivate;
   final ServioRouteBuilder? customerHome;
   final ServioRouteBuilder? workerDashboard;
   final Map<String, ServioRouteBuilder> extraBuilders;
@@ -102,8 +104,8 @@ class ServioRouteBuilders {
       RouteNames.login => login,
       RouteNames.register => register,
       RouteNames.forgotPassword => forgotPassword,
-      RouteNames.workerInvitation || RouteNames.workerActivate =>
-        workerInvitation,
+      RouteNames.workerInvitation => workerInvitation,
+      RouteNames.workerActivate => workerActivate ?? workerInvitation,
       RouteNames.customerHome || RouteNames.customerShell => customerHome,
       RouteNames.workerDashboard || RouteNames.workerShell => workerDashboard,
       _ => extraBuilders[path],
