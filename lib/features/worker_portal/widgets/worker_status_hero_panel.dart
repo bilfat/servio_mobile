@@ -29,6 +29,9 @@ class WorkerStatusHeroPanel extends StatelessWidget {
     required this.onReportIssue,
     required this.onOpenMaterials,
     required this.onOpenProof,
+    this.onOpenSummaryModal,
+    this.onOpenActivityHistoryModal,
+    this.onOpenFollowUpDraft,
   });
 
   final ServiceOrderModel order;
@@ -44,6 +47,9 @@ class WorkerStatusHeroPanel extends StatelessWidget {
   final VoidCallback onReportIssue;
   final VoidCallback onOpenMaterials;
   final VoidCallback onOpenProof;
+  final VoidCallback? onOpenSummaryModal;
+  final VoidCallback? onOpenActivityHistoryModal;
+  final VoidCallback? onOpenFollowUpDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -87,10 +93,47 @@ class WorkerStatusHeroPanel extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           ..._buildActions(context),
+          if (_hasQuickModalBar) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (onOpenSummaryModal != null)
+                  ServioButton.outline(
+                    label: 'Ringkasan Order',
+                    icon: PhosphorIconsRegular.fileText,
+                    isExpanded: false,
+                    onPressed: onOpenSummaryModal,
+                  ),
+                if (onOpenActivityHistoryModal != null)
+                  ServioButton.outline(
+                    label: 'Riwayat Aktivitas',
+                    icon: PhosphorIconsRegular.clockClockwise,
+                    isExpanded: false,
+                    onPressed: onOpenActivityHistoryModal,
+                  ),
+                if (order.followUpDraft != null &&
+                    onOpenFollowUpDraft != null)
+                  ServioButton.workerHighContrast(
+                    label: 'Lanjutkan Perbaikan',
+                    icon: PhosphorIconsBold.arrowClockwise,
+                    workerTone: WorkerButtonTone.warning,
+                    isExpanded: false,
+                    onPressed: onOpenFollowUpDraft,
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+
+  bool get _hasQuickModalBar =>
+      onOpenSummaryModal != null ||
+      onOpenActivityHistoryModal != null ||
+      (order.followUpDraft != null && onOpenFollowUpDraft != null);
 
   List<Widget> _buildActions(BuildContext context) {
     if (order.mainStatus == ServiceOrderMainStatus.cancelled ||

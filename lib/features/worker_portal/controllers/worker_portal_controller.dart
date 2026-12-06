@@ -36,6 +36,9 @@ class WorkerPortalController extends ChangeNotifier {
   final List<WorkerCompetencyNode> _competencies;
   List<WorkerMaterialUsageItem> _materials;
   final Map<String, WorkerProofReadings> _proofByJob = <String, WorkerProofReadings>{};
+  final Set<String> _readyConfirmedJobIds = <String>{};
+  final Map<String, List<WorkerLegacySopStep>> _legacySopStepsByJob =
+      <String, List<WorkerLegacySopStep>>{};
   int _nextMaterialSeq = 10;
   DateTime _lastSyncedAt = DateTime.now();
   String _lastSyncLabel = 'Baru saja';
@@ -456,6 +459,91 @@ class WorkerPortalController extends ChangeNotifier {
     return saved;
   }
 
+  bool isJobReadyConfirmed(String jobId) =>
+      _readyConfirmedJobIds.contains(jobId.trim());
+
+  void markJobReady(String jobId) {
+    _readyConfirmedJobIds.add(jobId.trim());
+    notifyListeners();
+  }
+
+  List<WorkerLegacySopStep> sopStepsForJob(String jobId) {
+    final key = jobId.trim();
+    return UnmodifiableListView(
+      _legacySopStepsByJob[key] ??= _defaultLegacySopSteps(key),
+    );
+  }
+
+  void toggleSopStep(String jobId, String stepId) {
+    final key = jobId.trim();
+    final steps = _legacySopStepsByJob[key] ??= _defaultLegacySopSteps(key);
+    final idx = steps.indexWhere((s) => s.id == stepId);
+    if (idx < 0) return;
+    steps[idx] = steps[idx].copyWith(isCompleted: !steps[idx].isCompleted);
+    notifyListeners();
+  }
+
+  List<WorkerLegacySopStep> _defaultLegacySopSteps(String jobId) {
+    final completed = findJobById(jobId)?.mainStatus ==
+        ServiceOrderMainStatus.completed;
+    return [
+      WorkerLegacySopStep(
+        id: 'sop-1',
+        title: 'Verifikasi Tegangan, MCB & APD Kerja',
+        description:
+            'Pastikan sarung tangan isolasi terpasang dan sumber listrik unit aman sebelum pembongkaran.',
+        requiresPhoto: false,
+        isCompleted: completed,
+      ),
+      WorkerLegacySopStep(
+        id: 'sop-2',
+        title: 'Inspeksi Fisik & Dokumentasi Kondisi Awal',
+        description:
+            'Ambil foto kondisi unit sebelum pengerjaan serta catat temuan komponen utama.',
+        requiresPhoto: true,
+        isCompleted: completed,
+      ),
+      WorkerLegacySopStep(
+        id: 'sop-3',
+        title: 'Eksekusi Perbaikan / Penggantian Komponen',
+        description:
+            'Laksanakan tindakan perbaikan dan pemasangan suku cadang sesuai standar pabrikan.',
+        requiresPhoto: true,
+        isCompleted: completed,
+      ),
+      WorkerLegacySopStep(
+        id: 'sop-4',
+        title: 'Pengujian Fungsi, Kebersihan Area & Serah Terima',
+        description:
+            'Pastikan parameter suhu/arus stabil dan area kerja pelanggan bersih kembali.',
+        requiresPhoto: true,
+        isCompleted: completed,
+      ),
+    ];
+  }
+
+  /// Records follow-up booking confirmation from a `WorkerFollowUpDraftModel`.
+  ServiceOrderModel? confirmFollowUpDraft(
+    String sourceJobId, {
+    required String dateLabel,
+    required String timeSlot,
+  }) {
+    return _mutateOrder(sourceJobId, (current) {
+      final event = ServiceOrderTimelineEvent(
+        id: 'tl-followup-${DateTime.now().millisecondsSinceEpoch}',
+        title: 'Jadwal Lanjutan Bebas Survei (Rp 0) Diajukan',
+        description:
+            'Kunjungan lanjutan dijadwalkan pada $dateLabel ($timeSlot) tanpa biaya diagnosa ulang.',
+        timestampLabel: '${_formatWibTime(DateTime.now())} WIB',
+        actor: current.workerName ?? 'Teknisi',
+        subStatus: current.subStatus,
+      );
+      return current.copyWith(
+        timeline: [...current.timeline, event],
+      );
+    });
+  }
+
   void resetForLogout() {
     _isOnline = true;
     _isAvailable = true;
@@ -473,6 +561,8 @@ class WorkerPortalController extends ChangeNotifier {
       MockWorkerPortal.createInitialMaterials(),
     );
     _proofByJob.clear();
+    _readyConfirmedJobIds.clear();
+    _legacySopStepsByJob.clear();
     _lastSyncedAt = DateTime.now();
     _lastSyncLabel = 'Baru saja';
     _operationalAlert = const WorkerOperationalAlertState();

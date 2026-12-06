@@ -7,20 +7,24 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
 
-/// Expandable 14-stage lifecycle banner for `05B` Service Order Detail (`CUST-13`).
+/// Expandable 14-stage lifecycle banner for `05B` Service Order Detail (`CUST-13` & `WORK-03`).
 class ServiceStageBanner extends StatefulWidget {
   const ServiceStageBanner({
     super.key,
     required this.order,
     this.initiallyExpanded = false,
+    this.isWorkerMode = false,
   });
 
   final ServiceOrderModel order;
   final bool initiallyExpanded;
+  final bool isWorkerMode;
 
   @override
   State<ServiceStageBanner> createState() => _ServiceStageBannerState();
@@ -59,6 +63,8 @@ class _ServiceStageBannerState extends State<ServiceStageBanner> {
         widget.order.mainStatus == ServiceOrderMainStatus.completed;
     final progress = (currentStage.number / ServiceOrderStage.allStages.length)
         .clamp(0.0, 1.0);
+    final refundAmount = widget.order.refundAmountIdr ??
+        (widget.order.surveyFee > 0 ? widget.order.surveyFee : 50000);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -75,13 +81,45 @@ class _ServiceStageBannerState extends State<ServiceStageBanner> {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.xs,
               children: [
-                Text(
-                  'Tahap ${currentStage.number} dari ${ServiceOrderStage.allStages.length}',
-                  style: AppTypography.tabularStyle(
-                    textTheme.microLabel.copyWith(
-                      color: isCancelled ? colors.error : colors.primaryBright,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Tahap ${currentStage.number} dari ${ServiceOrderStage.allStages.length}',
+                      style: AppTypography.tabularStyle(
+                        textTheme.microLabel.copyWith(
+                          color: isCancelled
+                              ? colors.error
+                              : isCompleted
+                              ? colors.success
+                              : colors.primaryBright,
+                        ),
+                      ),
                     ),
-                  ),
+                    if (widget.isWorkerMode && isCancelled)
+                      StatusBadge(
+                        label:
+                            'Refund 100% S-Pay (${CurrencyFormatter.formatIdr(refundAmount)})',
+                        icon: PhosphorIconsFill.shieldCheck,
+                        tone: StatusBadgeTone.success,
+                        compact: true,
+                      ),
+                    if (widget.isWorkerMode && !isCancelled)
+                      StatusBadge(
+                        label: widget.order.warrantyDays > 0
+                            ? 'Garansi ${widget.order.warrantyDays} Hari${isCompleted ? ' Aktif' : ''}'
+                            : 'Tanpa Garansi Tambahan',
+                        icon: PhosphorIconsFill.shieldCheck,
+                        tone: widget.order.warrantyDays > 0
+                            ? (isCompleted
+                                  ? StatusBadgeTone.success
+                                  : StatusBadgeTone.info)
+                            : StatusBadgeTone.neutral,
+                        compact: true,
+                      ),
+                  ],
                 ),
                 _StageExpandToggleButton(
                   expanded: _expanded,
@@ -97,6 +135,18 @@ class _ServiceStageBannerState extends State<ServiceStageBanner> {
             overflow: TextOverflow.ellipsis,
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
+          if (widget.isWorkerMode) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _resolveWorkerStageDescription(
+                widget.order,
+                currentStage.number,
+              ),
+              style: textTheme.caption.copyWith(
+                color: isCancelled ? colors.error : colors.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           ClipRRect(
             borderRadius: AppRadius.pillAll,
@@ -160,6 +210,59 @@ class _ServiceStageBannerState extends State<ServiceStageBanner> {
         ],
       ),
     );
+  }
+
+  String _resolveWorkerStageDescription(
+    ServiceOrderModel order,
+    int stageNumber,
+  ) {
+    if (order.mainStatus == ServiceOrderMainStatus.cancelled) {
+      final reason = order.cancelReason?.trim() ?? '';
+      return reason.isNotEmpty
+          ? 'Alasan: "$reason". Alur pengerjaan resmi terhenti di Tahap $stageNumber dan dana survei dikembalikan 100% ke saldo S-Pay pelanggan.'
+          : 'Alur pengerjaan resmi terhenti di Tahap $stageNumber dan dana survei dikembalikan 100% ke saldo S-Pay pelanggan.';
+    }
+    if (order.mainStatus == ServiceOrderMainStatus.completed) {
+      return 'Pekerjaan selesai sukses dan dikonfirmasi baik oleh pelanggan. Riwayat kinerja tercatat di rekapitulasi performa teknisi.';
+    }
+    if (order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit) {
+      return 'Pembayaran pengerjaan telah lunas diverifikasi! Segera rapikan peralatan kerja dan tekan "Akhiri Kunjungan".';
+    }
+    if (order.subStatus == ServiceOrderSubStatus.visitClosed ||
+        order.subStatus ==
+            ServiceOrderSubStatus.awaitingCustomerConfirmation) {
+      return 'Kunjungan lapangan telah resmi Anda tutup. Menunggu konfirmasi akhir dari pelanggan.';
+    }
+    return switch (stageNumber) {
+      1 => 'Order baru masuk dalam antrean sistem penyedia jasa.',
+      2 =>
+        order.subStatus == ServiceOrderSubStatus.assignedPending
+            ? 'Tugas baru masuk! Tinjau detail keluhan dan putuskan untuk Menerima atau Menolak tugas.'
+            : 'Penyedia jasa sedang meninjau dan menugaskan teknisi untuk jadwal ini.',
+      3 =>
+        'Jadwal kunjungan telah terkonfirmasi. Bersiap berangkat ke lokasi hunian pelanggan.',
+      4 =>
+        'Anda sedang dalam perjalanan ke lokasi pelanggan. Berkendaralah dengan aman.',
+      5 =>
+        'Anda telah tiba di lokasi hunian pelanggan. Siapkan peralatan inspeksi unit.',
+      6 =>
+        'Lakukan pengujian fisik, analisa kerusakan, dan isi formulir hasil diagnosa lapangan.',
+      7 =>
+        'Menunggu persetujuan rincian biaya oleh pelanggan sebelum perbaikan dapat dimulai.',
+      8 => 'Menunggu konfirmasi pelunasan tagihan pengerjaan oleh pelanggan.',
+      9 =>
+        'Estimasi disetujui dan siap dikerjakan. Mulai pengerjaan fisik di lokasi.',
+      10 =>
+        'Pengerjaan sedang berjalan. Laksanakan tindakan servis terstandar sesuai rincian.',
+      11 =>
+        'Pekerjaan fisik telah selesai. Bukti foto dan hasil pengujian unit telah diunggah.',
+      12 =>
+        'Pembayaran terverifikasi. Akhiri kunjungan dan berikan rekomendasi perawatan kepada pelanggan.',
+      13 =>
+        'Kunjungan lapangan selesai ditutup. Menunggu konfirmasi akhir pelanggan.',
+      _ =>
+        'Pekerjaan selesai sukses dan tercatat di riwayat performa kerja teknisi Anda.',
+    };
   }
 }
 

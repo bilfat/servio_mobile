@@ -1,0 +1,749 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_bottom_sheet.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../../service_orders/models/service_order_enums.dart';
+import '../../service_orders/models/service_order_models.dart';
+import '../../service_orders/widgets/simulated_route_map_card.dart';
+import '../../service_orders/widgets/work_proof_card.dart';
+
+/// Dedicated rose cancellation / rejection card with Section 50 S-Pay 100% refund box.
+class WorkerCancelledRefundCard extends StatelessWidget {
+  const WorkerCancelledRefundCard({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final isRejected =
+        order.assignmentStatus == 'REJECTED' ||
+        order.subStatus == ServiceOrderSubStatus.cancelledProviderRejected;
+    final refundAmount =
+        order.refundAmountIdr ??
+        (order.surveyFee > 0 ? order.surveyFee : 50000);
+    final actorName =
+        order.cancelledByName ??
+        (isRejected ? order.providerName : 'Pelanggan / Sistem');
+    final timestampText =
+        order.cancelledAtLabel ?? 'Dibatalkan / dihentikan oleh sistem';
+    final reasonText = (order.cancelReason?.trim().isNotEmpty ?? false)
+        ? order.cancelReason!.trim()
+        : 'Pesanan tidak dapat dilanjutkan.';
+
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.errorSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.error.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(PhosphorIconsFill.xCircle, size: 22, color: colors.error),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isRejected
+                          ? 'Penugasan Ditolak / Dikembalikan'
+                          : 'Pesanan Telah Dibatalkan',
+                      style: textTheme.h3.copyWith(color: colors.error),
+                    ),
+                    Text(
+                      timestampText,
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const StatusBadge(
+                label: 'Status: Batal',
+                tone: StatusBadgeTone.error,
+                compact: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            width: double.infinity,
+            padding: AppSpacing.cardPadding,
+            decoration: BoxDecoration(
+              color: colors.surfaceCard,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: colors.error.withValues(alpha: 0.25)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    Text(
+                      'Alasan Pembatalan / Penolakan',
+                      style: textTheme.microLabel.copyWith(color: colors.error),
+                    ),
+                    Text(
+                      'Pihak: $actorName',
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '"$reasonText"',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            width: double.infinity,
+            padding: AppSpacing.cardPadding,
+            decoration: BoxDecoration(
+              color: colors.successSubtle,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: colors.success.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          PhosphorIconsFill.shieldCheck,
+                          size: 16,
+                          color: colors.success,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            'Jaminan S-Pay 100% Refund (Section 50)',
+                            style: textTheme.caption.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const StatusBadge(
+                      label: 'Refund Sukses 100%',
+                      tone: StatusBadgeTone.success,
+                      compact: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      Text(
+                        'Nominal Biaya Survei / Diagnosis:',
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        CurrencyFormatter.formatIdr(refundAmount),
+                        style: AppTypography.tabularStyle(
+                          textTheme.bodyPrimary.copyWith(
+                            color: colors.success,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Dana biaya survei dikembalikan utuh tanpa potongan ke saldo dompet S-Pay pelanggan.',
+                  style: textTheme.microLabel.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Callout banner when `order.followUpDraft != null`.
+class WorkerFollowUpOfferCard extends StatelessWidget {
+  const WorkerFollowUpOfferCard({
+    super.key,
+    required this.onOpenFollowUp,
+  });
+
+  final VoidCallback onOpenFollowUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.warningSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    PhosphorIconsFill.arrowClockwise,
+                    size: 18,
+                    color: colors.warning,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      'Tersedia Opsi Lanjutkan Perbaikan',
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              ServioButton.workerHighContrast(
+                label: 'Lanjutkan Perbaikan',
+                workerTone: WorkerButtonTone.warning,
+                isExpanded: false,
+                onPressed: onOpenFollowUp,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Hasil pemeriksaan sebelumnya tersimpan dan kunjungan lanjutan bebas biaya diagnosa kedua (Rp 0).',
+            style: textTheme.caption.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Assigned Technician Profile Card (`Teknisi Bertugas Resmi`).
+class WorkerAssignedProfileCard extends StatelessWidget {
+  const WorkerAssignedProfileCard({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final workerName = order.workerName?.trim().isNotEmpty == true
+        ? order.workerName!.trim()
+        : 'Ahmad Teknisi';
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
+                'Teknisi Bertugas Resmi',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              const StatusBadge(
+                label: 'Teknisi Terverifikasi',
+                icon: PhosphorIconsFill.sealCheck,
+                tone: StatusBadgeTone.success,
+                compact: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              SizedBox(
+                width: 56,
+                height: 56,
+                child: ServioPhotoPreviewArt(
+                  label: workerName,
+                  kind: ServioPhotoArtKind.pod,
+                  height: 56,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      workerName,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      order.workerPhone ?? '+62 812-8800-4455',
+                      style: AppTypography.tabularStyle(
+                        textTheme.caption.copyWith(color: colors.textSecondary),
+                      ),
+                    ),
+                    if (order.workerRating != null)
+                      Text(
+                        'Rating ${order.workerRating!.toStringAsFixed(1)} · ${order.providerName}',
+                        style: textTheme.microLabel.copyWith(
+                          color: colors.success,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Customer Contact, Address, Schedule & Simulated Call/Maps Card.
+class WorkerCustomerLocationCard extends StatelessWidget {
+  const WorkerCustomerLocationCard({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  Future<void> _showContactSheet(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final name = order.customerName?.trim().isNotEmpty == true
+        ? order.customerName!.trim()
+        : 'Pelanggan Servio';
+    final phone = order.customerPhone?.trim().isNotEmpty == true
+        ? order.customerPhone!.trim()
+        : '+62 812-0000-0000';
+
+    return ServioBottomSheet.show<void>(
+      context,
+      title: 'Hubungi Pelanggan',
+      subtitle: '$name · $phone',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: AppSpacing.cardPadding,
+            decoration: BoxDecoration(
+              color: colors.surfaceSoft,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: colors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: textTheme.bodyPrimary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  phone,
+                  style: AppTypography.tabularStyle(
+                    textTheme.bodySecondary.copyWith(color: colors.primaryBright),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${order.addressStreet}, ${order.cityLabel}',
+                  style: textTheme.caption.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ServioButton.workerHighContrast(
+            label: 'Telepon Pelanggan (Simulasi)',
+            icon: PhosphorIconsFill.phoneCall,
+            workerTone: WorkerButtonTone.success,
+            onPressed: () {
+              Navigator.of(context).pop();
+              FloatingToast.show(
+                context,
+                message: 'Panggilan simulasi tersambung ke $name ($phone).',
+                type: ToastType.success,
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ServioButton.outline(
+            label: 'WhatsApp Pelanggan (Simulasi)',
+            icon: PhosphorIconsRegular.whatsappLogo,
+            onPressed: () {
+              Navigator.of(context).pop();
+              FloatingToast.show(
+                context,
+                message: 'Pesan WhatsApp simulasi dibuka untuk $name.',
+                type: ToastType.info,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showMapsPreviewSheet(BuildContext context) {
+    return ServioBottomSheet.show<void>(
+      context,
+      title: 'Peta Rute Kunjungan',
+      subtitle: '${order.addressStreet}, ${order.cityLabel}',
+      stickyFooter: ServioButton.primary(
+        label: 'Tutup Peta Rute',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      child: SimulatedRouteMapCard(
+        trackingStatus: order.trackingActive
+            ? order.trackingStatus
+            : TrackingStatus.departed,
+        etaMinutes: order.trackingEtaMinutes > 0 ? order.trackingEtaMinutes : 15,
+        distanceKm: order.trackingDistanceKm > 0 ? order.trackingDistanceKm : 2.8,
+        originLabel: order.providerName,
+        destinationLabel: '${order.addressStreet}, ${order.cityLabel}',
+        workerName: order.workerName,
+        latitude: order.trackingLat,
+        longitude: order.trackingLng,
+        lastUpdatedLabel: order.trackingLastUpdatedLabel,
+        isTelemetryStale: order.isTelemetryStale,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final customerName = order.customerName?.trim().isNotEmpty == true
+        ? order.customerName!.trim()
+        : 'Pelanggan Servio';
+    final customerPhone = order.customerPhone?.trim().isNotEmpty == true
+        ? order.customerPhone!.trim()
+        : '-';
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Alamat Pengerjaan & Jadwal',
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Icon(
+                PhosphorIconsFill.user,
+                size: 16,
+                color: colors.primaryBright,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  '$customerName · $customerPhone',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${order.addressStreet}, ${order.cityLabel}',
+            style: textTheme.bodyPrimary.copyWith(
+              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (order.addressNotes.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Patokan: ${order.addressNotes}',
+              style: textTheme.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Jadwal: ${order.scheduledDateLabel} · ${order.scheduledTimeLabel}',
+            style: textTheme.caption.copyWith(
+              color: colors.primaryBright,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              ServioButton.outline(
+                label: 'Hubungi Pelanggan',
+                icon: PhosphorIconsRegular.phone,
+                isExpanded: false,
+                onPressed: () => _showContactSheet(context),
+              ),
+              ServioButton.outline(
+                label: 'Buka Peta Rute',
+                icon: PhosphorIconsRegular.navigationArrow,
+                isExpanded: false,
+                onPressed: () => _showMapsPreviewSheet(context),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Service & Warranty Info Card + Complaint Symptoms & Visual Thumbnails.
+class WorkerServiceWarrantyComplaintCard extends StatelessWidget {
+  const WorkerServiceWarrantyComplaintCard({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final serviceModeLabel = order.serviceMode == 'WORKSHOP'
+        ? 'Bengkel / Workshop'
+        : 'Kunjungan ke Rumah';
+    final subcat = order.subcategoryName?.trim().isNotEmpty == true
+        ? order.subcategoryName!.trim()
+        : (order.categoryName ?? 'Layanan Terstandar');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassContainer(
+          tier: GlassTier.solid,
+          borderRadius: AppRadius.cardAll,
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Layanan Dipesan & Garansi',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 64,
+                    height: 64,
+                    child: ServioPhotoPreviewArt(
+                      label: order.serviceThumbnailLabel ?? order.serviceTitle,
+                      kind: ServioPhotoArtKind.after,
+                      height: 64,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            StatusBadge(
+                              label: subcat,
+                              tone: StatusBadgeTone.info,
+                              compact: true,
+                            ),
+                            StatusBadge(
+                              label: serviceModeLabel,
+                              tone: StatusBadgeTone.neutral,
+                              compact: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          order.serviceTitle,
+                          style: textTheme.bodyPrimary.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          order.providerName,
+                          style: textTheme.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              if (order.warrantyDays > 0) ...[
+                StatusBadge(
+                  label: 'Garansi ${order.warrantyDays} Hari Servio',
+                  icon: PhosphorIconsFill.shieldCheck,
+                  tone: StatusBadgeTone.success,
+                  compact: true,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Jaminan purnajual terproteksi: Perbaikan ulang gratis untuk kendala komponen yang sama selama ${order.warrantyDays} hari kalender.',
+                  style: textTheme.microLabel.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ] else
+                const StatusBadge(
+                  label: 'Tanpa Garansi Tambahan',
+                  tone: StatusBadgeTone.neutral,
+                  compact: true,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        GlassContainer(
+          tier: GlassTier.solid,
+          borderRadius: AppRadius.cardAll,
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Keluhan & Foto Kerusakan Awal',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${order.brand} — ${order.issueDetails}',
+                style: textTheme.bodySecondary.copyWith(
+                  color: colors.textPrimary,
+                ),
+              ),
+              if (order.symptoms.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final sym in order.symptoms)
+                      StatusBadge(
+                        label: sym,
+                        tone: StatusBadgeTone.warning,
+                        compact: true,
+                      ),
+                  ],
+                ),
+              ],
+              if (order.attachmentNames.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (final photo in order.attachmentNames)
+                      SizedBox(
+                        width: 120,
+                        child: InkWell(
+                          onTap: () => showProofPhotoPreviewSheet(
+                            context,
+                            stageTag: 'KELUHAN',
+                            fileName: photo,
+                          ),
+                          borderRadius: AppRadius.inputAll,
+                          child: ServioPhotoPreviewArt(
+                            label: photo,
+                            kind: ServioPhotoArtKind.damage,
+                            badgeText: 'KELUHAN',
+                            height: 76,
+                            showFooterLabel: true,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -410,3 +410,31 @@ class WorkerOperationalAlertState {
   }
 }
 
+/// Interactive SOP step item for Legacy (`SRV-*`/`SC-*`/`WRK-*`) Workspace.
+class WorkerLegacySopStep {
+  const WorkerLegacySopStep({
+    required this.id,
+    required this.title,
+    required this.description,
+    this.requiresPhoto = false,
+    this.isCompleted = false,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final bool requiresPhoto;
+  final bool isCompleted;
+
+  WorkerLegacySopStep copyWith({bool? isCompleted}) {
+    return WorkerLegacySopStep(
+      id: id,
+      title: title,
+      description: description,
+      requiresPhoto: requiresPhoto,
+      isCompleted: isCompleted ?? this.isCompleted,
+    );
+  }
+}
+
+

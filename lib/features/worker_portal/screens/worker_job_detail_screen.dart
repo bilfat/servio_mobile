@@ -2,29 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../../core/utils/currency_formatter.dart';
 import '../../../features/chat/controllers/chat_controller.dart';
 import '../../../features/chat/models/chat_models.dart';
 import '../../../features/chat/screens/chat_room_screen.dart';
 import '../../../features/service_orders/models/service_order_enums.dart';
 import '../../../features/service_orders/models/service_order_models.dart';
 import '../../../features/service_orders/widgets/service_stage_banner.dart';
+import '../../../features/service_orders/widgets/service_timeline_card.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../widgets/reject_assignment_sheet.dart';
-import '../widgets/warranty_claim_detail_sheet.dart';
+import '../widgets/worker_activity_history_sheet.dart';
 import '../widgets/worker_diagnosis_sheet.dart';
 import '../widgets/worker_finish_work_sheet.dart';
+import '../widgets/worker_follow_up_draft_sheet.dart';
 import '../widgets/worker_in_person_consent_sheet.dart';
+import '../widgets/worker_job_detail_cards.dart';
+import '../widgets/worker_job_execution_cards.dart';
+import '../widgets/worker_legacy_workspace_section.dart';
+import '../widgets/worker_order_summary_sheet.dart';
 import '../widgets/worker_report_issue_sheet.dart';
 import '../widgets/worker_status_hero_panel.dart';
 
@@ -85,8 +87,11 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
   void _openChat(ServiceOrderModel order, {required bool isProvider}) {
     final convId = _chat.openOrCreateConversation(
       partnerId: isProvider ? order.providerId : 'cust-${order.id}',
-      partnerName: isProvider ? order.providerName : 'Pelanggan ${order.orderNumber}',
-      partnerRole: isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
+      partnerName: isProvider
+          ? order.providerName
+          : (order.customerName ?? 'Pelanggan ${order.orderNumber}'),
+      partnerRole:
+          isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
       organizationName: isProvider ? 'Bengkel Induk' : order.cityLabel,
       context: ChatContextPayload(
         type: ChatContextType.orderJasa,
@@ -112,12 +117,14 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     final reason = await RejectAssignmentSheet.show(
       context,
       orderNumber: order.orderNumber,
+      serviceTitle: order.serviceTitle,
+      responseDeadlineLabel: order.responseDeadlineLabel,
     );
     if (reason == null || !mounted) return;
     _controller.rejectAssignment(order.id, reason: reason);
     FloatingToast.show(
       context,
-      message: 'Tugas ${order.orderNumber} ditolak.',
+      message: 'Penugasan ${order.orderNumber} ditolak.',
       type: ToastType.info,
     );
   }
@@ -194,6 +201,28 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     );
   }
 
+  Future<void> _handleFollowUpDraft(ServiceOrderModel order) async {
+    final draft = order.followUpDraft;
+    if (draft == null) return;
+    final confirmed = await WorkerFollowUpDraftSheet.show(
+      context,
+      order: order,
+      draft: draft,
+    );
+    if (confirmed == null || !mounted) return;
+    _controller.confirmFollowUpDraft(
+      order.id,
+      dateLabel: confirmed.dateLabel,
+      timeSlot: confirmed.timeSlot,
+    );
+    FloatingToast.show(
+      context,
+      message:
+          'Jadwal lanjutan Rp 0 dibuat untuk ${confirmed.dateLabel} (${confirmed.timeSlot}).',
+      type: ToastType.success,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -214,15 +243,31 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
         }
 
         final colors = context.servioColors;
-        final textTheme = context.servioText;
-        final isLegacy = order.id.startsWith('SRV-') ||
+        final cleanOrderNum = order.orderNumber.replaceFirst('#', '');
+        final isLegacyId = order.id.startsWith('SRV-') ||
             order.id.startsWith('SC-') ||
             order.id.startsWith('WRK-');
+        final isLegacyWorkspace = isLegacyId ||
+            cleanOrderNum.startsWith('SRV-') ||
+            cleanOrderNum.startsWith('SC-') ||
+            cleanOrderNum.startsWith('WRK-');
+        final isCancelledOrRejected =
+            order.mainStatus == ServiceOrderMainStatus.cancelled ||
+            order.assignmentStatus == 'REJECTED';
 
         return FocusedPageScaffold(
           title: 'Lembar Kerja ${order.orderNumber}',
           subtitle: order.serviceTitle,
           actions: [
+            IconButton(
+              key: const Key('worker_header_report_issue_button'),
+              onPressed: () => _handleReportIssue(order),
+              tooltip: 'Laporkan Kendala',
+              icon: Icon(
+                PhosphorIconsRegular.warningCircle,
+                color: colors.warning,
+              ),
+            ),
             IconButton(
               onPressed: () => _openChat(order, isProvider: false),
               tooltip: 'Chat Pelanggan',
@@ -244,7 +289,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: [
-                  if (isLegacy)
+                  if (isLegacyId)
                     const StatusBadge(
                       label: 'LEGACY WORKSPACE',
                       tone: StatusBadgeTone.warning,
@@ -252,13 +297,15 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                     ),
                   StatusBadge(
                     label: order.subStatus.labelId,
-                    tone: StatusBadgeTone.primary,
+                    tone: isCancelledOrRejected
+                        ? StatusBadgeTone.error
+                        : StatusBadgeTone.primary,
                     compact: true,
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              ServiceStageBanner(order: order),
+              ServiceStageBanner(order: order, isWorkerMode: true),
               const SizedBox(height: AppSpacing.md),
               WorkerStatusHeroPanel(
                 order: order,
@@ -309,7 +356,22 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                 onReportIssue: () => _handleReportIssue(order),
                 onOpenMaterials: () => _openMaterials(order),
                 onOpenProof: () => _openProof(order),
+                onOpenSummaryModal: () =>
+                    WorkerOrderSummarySheet.show(context, order: order),
+                onOpenActivityHistoryModal: () =>
+                    WorkerActivityHistorySheet.show(context, order: order),
+                onOpenFollowUpDraft: () => _handleFollowUpDraft(order),
               ),
+              if (isCancelledOrRejected) ...[
+                const SizedBox(height: AppSpacing.md),
+                WorkerCancelledRefundCard(order: order),
+              ],
+              if (order.followUpDraft != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                WorkerFollowUpOfferCard(
+                  onOpenFollowUp: () => _handleFollowUpDraft(order),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Wrap(
                 spacing: AppSpacing.sm,
@@ -339,206 +401,54 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                     isExpanded: false,
                     onPressed: () => _openProof(order),
                   ),
+                  ServioButton.outline(
+                    label: 'Laporkan Kendala',
+                    icon: PhosphorIconsRegular.warningCircle,
+                    isExpanded: false,
+                    onPressed: () => _handleReportIssue(order),
+                  ),
                 ],
               ),
+              if (order.workerName != null &&
+                  order.workerName!.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                WorkerAssignedProfileCard(order: order),
+              ],
               const SizedBox(height: AppSpacing.md),
-              _InfoSectionCard(
-                title: 'Alamat Pengerjaan & Jadwal',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${order.addressStreet}, ${order.cityLabel}',
-                      style: textTheme.bodyPrimary.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (order.addressNotes.isNotEmpty)
-                      Text(
-                        'Patokan: ${order.addressNotes}',
-                        style: textTheme.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    Text(
-                      'Jadwal: ${order.scheduledDateLabel} · ${order.scheduledTimeLabel}',
-                      style: textTheme.caption.copyWith(
-                        color: colors.primaryBright,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              WorkerCustomerLocationCard(order: order),
               const SizedBox(height: AppSpacing.md),
-              _InfoSectionCard(
-                title: 'Keluhan & Foto Kerusakan Awal',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${order.brand} — ${order.issueDetails}',
-                      style: textTheme.bodySecondary.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (order.attachmentNames.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          for (final photo in order.attachmentNames)
-                            ActionChip(
-                              avatar: Icon(
-                                PhosphorIconsRegular.image,
-                                size: 14,
-                                color: colors.primaryBright,
-                              ),
-                              label: Text(photo),
-                              onPressed: () =>
-                                  WarrantyClaimDetailSheet.showPhotoLightbox(
-                                    context,
-                                    photo,
-                                  ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              WorkerServiceWarrantyComplaintCard(order: order),
               if (order.diagnosis != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                _InfoSectionCard(
-                  title: 'Ringkasan Pekerjaan Teknisi (v${order.diagnosis!.version})',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Temuan: ${order.diagnosis!.findings}',
-                        style: textTheme.bodySecondary.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _SummaryMoneyRow(
-                        label: 'Nilai Jasa Disetujui',
-                        amount: order.workTotal,
-                      ),
-                      _SummaryMoneyRow(
-                        label: 'Nilai Bahan & Sparepart',
-                        amount: order.sparepartTotal,
-                      ),
-                      Divider(height: AppSpacing.md, color: colors.border),
-                      _SummaryMoneyRow(
-                        label: 'Total Nilai Pengerjaan',
-                        amount: order.executionGrossTotal,
-                        highlight: true,
-                      ),
-                    ],
-                  ),
+                WorkerDiagnosisDetailCard(
+                  order: order,
+                  diagnosis: order.diagnosis!,
                 ),
               ],
               if (order.proof != null) ...[
                 const SizedBox(height: AppSpacing.md),
-                _InfoSectionCard(
-                  title: 'Bukti Hasil Pekerjaan & Pengujian',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        order.proof!.summary,
-                        style: textTheme.bodySecondary.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Foto Before (${order.proof!.beforeLabels.length}) · Foto After (${order.proof!.afterLabels.length})',
-                        style: textTheme.caption.copyWith(color: colors.success),
-                      ),
-                    ],
-                  ),
+                WorkerExecutionProofCard(proof: order.proof!),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              WorkerFinancialSummaryCard(order: order),
+              const SizedBox(height: AppSpacing.md),
+              ServiceTimelineCard(
+                order: order,
+                onOpenHistory: () =>
+                    WorkerActivityHistorySheet.show(context, order: order),
+              ),
+              if (isLegacyWorkspace) ...[
+                const SizedBox(height: AppSpacing.md),
+                WorkerLegacyWorkspaceSection(
+                  order: order,
+                  controller: _controller,
+                  initiallyExpanded: isLegacyId,
                 ),
               ],
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _InfoSectionCard extends StatelessWidget {
-  const _InfoSectionCard({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: textTheme.h3.copyWith(color: colors.textPrimary)),
-          const SizedBox(height: AppSpacing.xs),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryMoneyRow extends StatelessWidget {
-  const _SummaryMoneyRow({
-    required this.label,
-    required this.amount,
-    this.highlight = false,
-  });
-
-  final String label;
-  final int amount;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: (highlight ? textTheme.h3 : textTheme.caption).copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            CurrencyFormatter.formatIdr(amount),
-            style: AppTypography.tabularStyle(
-              (highlight ? textTheme.h3 : textTheme.caption).copyWith(
-                color: highlight ? colors.primaryBright : colors.textPrimary,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
