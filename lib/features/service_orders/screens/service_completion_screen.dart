@@ -1,0 +1,277 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/router/route_names.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/countdown_timer_pill.dart';
+import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../controllers/service_order_controller.dart';
+import '../models/service_order_enums.dart';
+import '../models/service_order_models.dart';
+import '../widgets/order_review_warranty_sheets.dart';
+import '../widgets/service_completion_sections.dart';
+
+/// Focused Service Completion & Escrow Release screen (`CUST-15`, `/completion/:orderId`).
+class ServiceCompletionScreen extends StatefulWidget {
+  const ServiceCompletionScreen({
+    super.key,
+    required this.orderId,
+    this.serviceOrderController,
+  });
+
+  final String orderId;
+  final ServiceOrderController? serviceOrderController;
+
+  @override
+  State<ServiceCompletionScreen> createState() =>
+      _ServiceCompletionScreenState();
+}
+
+class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
+  static const int _initialEscrowSeconds = 1421; // 23:41
+
+  ServiceOrderController? _ownedController;
+  Timer? _countdownTimer;
+  int _remainingSeconds = _initialEscrowSeconds;
+  bool _disputeSubmitted = false;
+
+  ServiceOrderController get _controller =>
+      widget.serviceOrderController ??
+      (_ownedController ??= ServiceOrderController());
+
+  @override
+  void initState() {
+    super.initState();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_remainingSeconds > 0) {
+        setState(() => _remainingSeconds--);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  void _confirmCompletion(ServiceOrderModel order) {
+    AppMotion.mediumHaptic();
+    final updated = _controller.confirmCompletion(order.id);
+    if (!mounted) return;
+    if (updated == null) {
+      FloatingToast.show(
+        context,
+        message: 'Konfirmasi selesai tidak tersedia untuk status saat ini.',
+        type: ToastType.error,
+      );
+      return;
+    }
+    _countdownTimer?.cancel();
+    FloatingToast.show(
+      context,
+      message: 'Pekerjaan selesai! Dana Escrow dilepas ke ${updated.providerName}.',
+      type: ToastType.success,
+    );
+  }
+
+  Future<void> _openComplaintDialog(ServiceOrderModel order) async {
+    AppMotion.lightHaptic();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = dialogContext.servioColors;
+        final textTheme = dialogContext.servioText;
+        return AlertDialog(
+          title: Text(
+            'Ajukan Mediasi & Komplain?',
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+          content: Text(
+            'Dana Escrow untuk ${order.orderNumber} akan ditahan sementara oleh tim Mediasi Servio hingga kendala diselesaikan.',
+            style: textTheme.bodySecondary.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                'Lanjutkan ke Mediasi',
+                style: textTheme.bodySecondary.copyWith(
+                  color: colors.error,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _disputeSubmitted = true);
+    FloatingToast.show(
+      context,
+      message: 'Komplain dicatat ke Mediasi Servio (complaints/disp-901).',
+      type: ToastType.warning,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final order = _controller.findOrderById(widget.orderId);
+        if (order == null) {
+          return FocusedPageScaffold(
+            title: 'Konfirmasi Penyelesaian',
+            subtitle: widget.orderId,
+            body: EmptyStateView(
+              title: 'Pesanan Tidak Ditemukan',
+              message:
+                  'Data penyelesaian untuk pesanan "${widget.orderId}" tidak tersedia.',
+              icon: PhosphorIconsRegular.sealCheck,
+              actionLabel: 'Kembali',
+              onAction: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final isCompleted = order.mainStatus == ServiceOrderMainStatus.completed;
+        final canConfirm = !order.subStatus.isTerminal && !_disputeSubmitted;
+
+        return FocusedPageScaffold(
+          title: 'Konfirmasi Penyelesaian',
+          subtitle: '${order.orderNumber} · ${order.providerName}',
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xxl,
+            ),
+            children: [
+              GlassContainer(
+                tier: GlassTier.solid,
+                borderRadius: AppRadius.cardAll,
+                padding: AppSpacing.cardPadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          StatusBadge(
+                            label: isCompleted
+                                ? 'Escrow Dilepas'
+                                : _disputeSubmitted
+                                ? 'Dalam Mediasi'
+                                : 'Menunggu Konfirmasi',
+                            tone: isCompleted
+                                ? StatusBadgeTone.success
+                                : _disputeSubmitted
+                                ? StatusBadgeTone.error
+                                : StatusBadgeTone.warning,
+                          ),
+                          if (!isCompleted)
+                            CountdownTimerPill(
+                              remainingSeconds: _remainingSeconds,
+                              prefixLabel: 'Auto-Release',
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      order.serviceTitle,
+                      style: textTheme.h3.copyWith(color: colors.textPrimary),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Teknisi: ${order.workerName ?? '-'} · ${order.scheduledDateLabel}',
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              CompletionEscrowProtectionCard(order: order),
+              const SizedBox(height: AppSpacing.md),
+              CompletionCostSummaryCard(order: order),
+              if (_disputeSubmitted) ...[
+                const SizedBox(height: AppSpacing.md),
+                MediationTicketNotice(orderNumber: order.orderNumber),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              if (!isCompleted) ...[
+                ServioButton.primary(
+                  label: 'Konfirmasi Pekerjaan Selesai',
+                  icon: PhosphorIconsRegular.sealCheck,
+                  onPressed: canConfirm ? () => _confirmCompletion(order) : null,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ServioButton.outline(
+                  label: 'Laporkan Kendala / Komplain',
+                  icon: PhosphorIconsRegular.warningCircle,
+                  onPressed: _disputeSubmitted
+                      ? null
+                      : () => _openComplaintDialog(order),
+                ),
+              ] else ...[
+                ServioButton.primary(
+                  label: order.isReviewed
+                      ? 'Ulasan Terkirim (${order.customerRating}★)'
+                      : 'Beri Ulasan Layanan',
+                  icon: PhosphorIconsRegular.star,
+                  onPressed: order.isReviewed
+                      ? null
+                      : () => showOrderReviewSheet(
+                          context,
+                          controller: _controller,
+                          orderId: order.id,
+                        ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ServioButton.outline(
+                  label: 'Lihat Detail Pesanan',
+                  icon: PhosphorIconsRegular.receipt,
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushReplacementNamed(RouteNames.orderDetail(order.id)),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

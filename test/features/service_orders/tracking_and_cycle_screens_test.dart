@@ -1,0 +1,602 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/quotation_review_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_completion_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
+import 'package:servio_mobile/features/service_orders/widgets/simulated_route_map_card.dart';
+import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
+import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
+import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') return null;
+          return null;
+        });
+  });
+
+  tearDown(() {
+    FloatingToast.dismiss();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
+  });
+
+  Widget buildHarness(
+    WidgetTester tester, {
+    required Widget home,
+    List<String>? pushedRoutes,
+    ThemeData? theme,
+    double width = 390,
+    double height = 844,
+    double textScale = 1.0,
+  }) {
+    tester.view.physicalSize = Size(width, height);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    return MediaQuery(
+      data: MediaQueryData(
+        size: Size(width, height),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: MaterialApp(
+        theme: theme ?? AppTheme.light(),
+        onGenerateRoute: (settings) {
+          if (settings.name != null) {
+            pushedRoutes?.add(settings.name!);
+          }
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => Scaffold(body: Text('Route: ${settings.name}')),
+          );
+        },
+        home: home,
+      ),
+    );
+  }
+
+  Future<void> scrollToAndTap(WidgetTester tester, Finder finder) async {
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+  }
+
+  group('LiveServiceTrackingScreen (CUST-14)', () {
+    testWidgets(
+      'advances ord-104 OTW -> Dekat Lokasi -> Tiba, copies link, and opens chat',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            pushedRoutes: pushedRoutes,
+            home: LiveServiceTrackingScreen(
+              orderId: 'ord-104',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SimulatedRouteMapCard), findsOneWidget);
+        expect(find.textContaining('Teknisi Sedang OTW'), findsWidgets);
+        expect(find.textContaining('12 menit'), findsWidgets);
+        expect(find.textContaining('3.4 km'), findsWidgets);
+
+        await scrollToAndTap(
+          tester,
+          find.text('Simulasikan Gerakan Teknisi'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.findOrderById('ord-104')!.trackingStatus,
+          TrackingStatus.nearby,
+        );
+        expect(find.textContaining('Dekat Lokasi Anda'), findsWidgets);
+        expect(find.textContaining('3 menit'), findsWidgets);
+        expect(find.textContaining('0.6 km'), findsWidgets);
+
+        FloatingToast.dismiss();
+        await tester.pump();
+        await scrollToAndTap(
+          tester,
+          find.text('Simulasikan Gerakan Teknisi'),
+        );
+        await tester.pumpAndSettle();
+
+        final arrivedOrder = controller.findOrderById('ord-104')!;
+        expect(arrivedOrder.trackingStatus, TrackingStatus.arrived);
+        expect(arrivedOrder.subStatus, ServiceOrderSubStatus.workerArrived);
+        expect(find.textContaining('Teknisi Telah Tiba'), findsWidgets);
+
+        FloatingToast.dismiss();
+        await tester.pump();
+        await scrollToAndTap(tester, find.text('Salin Link Tracking'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('disalin'), findsOneWidget);
+        FloatingToast.dismiss();
+        await tester.pumpAndSettle();
+
+        await scrollToAndTap(tester, find.text('Chat Teknisi'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, contains(RouteNames.chat));
+      },
+    );
+
+    testWidgets(
+      'shows inactive telemetry warning on non-tracking order and EmptyStateView on unknown id',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: LiveServiceTrackingScreen(
+              orderId: 'ord-102',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SimulatedRouteMapCard), findsOneWidget);
+        expect(find.textContaining('Pelacakan Belum Aktif'), findsWidgets);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: LiveServiceTrackingScreen(
+              orderId: 'ord-unknown-999',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EmptyStateView), findsOneWidget);
+      },
+    );
+  });
+
+  group('QuotationReviewScreen (CUST-15)', () {
+    testWidgets(
+      'displays surveyFeeDeduction, validates negoNote >= 5 chars, and negotiates',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: QuotationReviewScreen(
+              quotationId: 'qt-108',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(CountdownTimerPill), findsOneWidget);
+        expect(find.textContaining('Rp 45.000'), findsWidgets);
+        expect(find.textContaining('Rp 570.000'), findsWidgets);
+
+        await scrollToAndTap(tester, find.text('Tolak / Negosiasi'));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Submit < 5 chars -> blocked
+        await tester.enterText(find.byType(TextFormField).first, 'Hai');
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.ensureVisible(find.text('Kirim Negosiasi'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.text('Kirim Negosiasi'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('minimal 5 karakter'), findsOneWidget);
+        expect(
+          controller.findQuotationById('qt-108')!.status,
+          QuotationStatus.pendingCustomer,
+        );
+
+        // Submit >= 5 chars -> succeeds
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Mohon diskon jasa pemasangan modul PCB.',
+        );
+        await tester.ensureVisible(find.text('Kirim Negosiasi'));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.text('Kirim Negosiasi'));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final updated = controller.findQuotationById('qt-108')!;
+        expect(updated.status, QuotationStatus.negotiating);
+        expect(updated.negoNote, 'Mohon diskon jasa pemasangan modul PCB.');
+        await tester.scrollUntilVisible(
+          find.text('Dalam Negosiasi'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Dalam Negosiasi'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'accepts quotation qt-108 and routes to /payments/ord-108',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            pushedRoutes: pushedRoutes,
+            home: QuotationReviewScreen(
+              quotationId: 'qt-108',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await scrollToAndTap(tester, find.text('Terima Kuotasi'));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(
+          controller.findQuotationById('qt-108')!.status,
+          QuotationStatus.accepted,
+        );
+        expect(pushedRoutes, contains(RouteNames.servicePayment('ord-108')));
+      },
+    );
+
+    testWidgets(
+      'resolves by orderId fallback and disables CTAs on non-pending qt-106',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: QuotationReviewScreen(
+              quotationId: 'ord-108',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('#SRV-2026-108'), findsOneWidget);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: QuotationReviewScreen(
+              key: const ValueKey('qt-106-non-pending'),
+              quotationId: 'qt-106',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Disetujui'), findsWidgets);
+        await scrollToAndTap(tester, find.text('Terima Kuotasi'));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Route: /payments/ord-106'), findsNothing);
+      },
+    );
+  });
+
+  group('ProofReviewScreen (CUST-15)', () {
+    testWidgets(
+      'filters Semua | Before | After, renders testedParameters & SOP, validates revisionNotes, and approves',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            pushedRoutes: pushedRoutes,
+            home: ProofReviewScreen(
+              orderId: 'ord-109',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('before_suhu_26c.jpg'), findsOneWidget);
+        expect(find.text('after_suhu_13c.jpg'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Tekanan Refrigeran R32'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Tekanan Refrigeran R32'), findsOneWidget);
+        expect(find.text('145 PSI'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Vakum jalur refrigeran sebelum pengisian'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.text('Vakum jalur refrigeran sebelum pengisian'),
+          findsOneWidget,
+        );
+
+        // Scroll back to filter pills
+        await tester.scrollUntilVisible(
+          find.text('Before'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        // Filter Before
+        await tester.tap(find.text('Before'));
+        await tester.pumpAndSettle();
+        expect(find.text('before_suhu_26c.jpg'), findsOneWidget);
+        expect(find.text('after_suhu_13c.jpg'), findsNothing);
+
+        // Filter After
+        await tester.tap(find.text('After'));
+        await tester.pumpAndSettle();
+        expect(find.text('before_suhu_26c.jpg'), findsNothing);
+        expect(find.text('after_suhu_13c.jpg'), findsOneWidget);
+
+        // Filter Semua
+        await tester.tap(find.text('Semua'));
+        await tester.pumpAndSettle();
+        expect(find.text('before_suhu_26c.jpg'), findsOneWidget);
+        expect(find.text('after_suhu_13c.jpg'), findsOneWidget);
+
+        // Minta Revisi validation (< 5 chars blocked, >= 5 chars succeeds)
+        await scrollToAndTap(tester, find.text('Minta Revisi'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextFormField).first, 'Kur');
+        await tester.tap(find.text('Kirim Permintaan Revisi'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('minimal 5 karakter'), findsOneWidget);
+
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Mohon lampirkan foto drainase setelah pembersihan.',
+        );
+        await tester.tap(find.text('Kirim Permintaan Revisi'));
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.findProofReviewByOrderId('ord-109')!.proof.status,
+          ProofReviewStatus.revisionRequested,
+        );
+        expect(
+          controller.findProofReviewByOrderId('ord-109')!.proof.revisionNotes,
+          'Mohon lampirkan foto drainase setelah pembersihan.',
+        );
+
+        // Setujui Bukti -> routes to /completion/ord-109
+        FloatingToast.dismiss();
+        await tester.pump();
+        await scrollToAndTap(tester, find.text('Setujui Bukti'));
+        await tester.pumpAndSettle();
+
+        expect(
+          controller.findProofReviewByOrderId('ord-109')!.proof.status,
+          ProofReviewStatus.verified,
+        );
+        expect(pushedRoutes, contains(RouteNames.serviceCompletion('ord-109')));
+      },
+    );
+  });
+
+  group('ServiceCompletionScreen (CUST-15)', () {
+    testWidgets(
+      'shows 23:41 escrow countdown, handles complaint mediation dialog, and confirms completion',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: ServiceCompletionScreen(
+              orderId: 'ord-109',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(CountdownTimerPill), findsOneWidget);
+        expect(find.textContaining('23:41'), findsOneWidget);
+
+        // Complaint / mediation dialog
+        await scrollToAndTap(tester, find.text('Laporkan Kendala / Komplain'));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.textContaining('Mediasi'), findsWidgets);
+        await tester.tap(find.text('Lanjutkan ke Mediasi'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('disp-901'), findsWidgets);
+        FloatingToast.dismiss();
+
+        // Confirm completion on a fresh ord-109 state
+        final confirmController = ServiceOrderController();
+        addTearDown(confirmController.dispose);
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: ServiceCompletionScreen(
+              key: const ValueKey('confirm-flow'),
+              orderId: 'ord-109',
+              serviceOrderController: confirmController,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        await scrollToAndTap(tester, find.text('Konfirmasi Pekerjaan Selesai'));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final completed = confirmController.findOrderById('ord-109')!;
+        expect(completed.mainStatus, ServiceOrderMainStatus.completed);
+        expect(completed.subStatus, ServiceOrderSubStatus.completedNormal);
+      },
+    );
+  });
+
+  group('ServicePaymentScreen (CUST-15)', () {
+    testWidgets(
+      'selects methods, copies VA, runs simulated Cek Status Pembayaran, and updates order',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            pushedRoutes: pushedRoutes,
+            home: ServicePaymentScreen(
+              paymentId: 'ord-106',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(CountdownTimerPill), findsOneWidget);
+        expect(find.textContaining('30:00'), findsOneWidget);
+        expect(find.text('QRIS (Semua E-Wallet & Bank)'), findsOneWidget);
+        expect(find.text('BCA Virtual Account'), findsWidgets);
+        expect(find.text('Mandiri Virtual Account'), findsOneWidget);
+        expect(find.text('GoPay'), findsOneWidget);
+
+        // Switch to BCA VA and copy VA
+        await scrollToAndTap(tester, find.text('BCA Virtual Account').first);
+        await tester.pump(const Duration(milliseconds: 100));
+        await scrollToAndTap(tester, find.text('Salin VA'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.textContaining('VA disalin'), findsOneWidget);
+
+        // Check payment status -> loading -> complete after 1200ms
+        await scrollToAndTap(tester, find.text('Cek Status Pembayaran'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.textContaining('Memverifikasi'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 1100));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final paid = controller.findOrderById('ord-106')!;
+        expect(paid.isExecutionPaid, isTrue);
+        expect(paid.subStatus, ServiceOrderSubStatus.priceApproved);
+        expect(paid.paymentMethod, ServicePaymentMethod.bcaVa);
+        expect(pushedRoutes, contains(RouteNames.orderDetail('ord-106')));
+      },
+    );
+
+    testWidgets(
+      'disposes safely mid-loading without pending timers or setState exceptions',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: ServicePaymentScreen(
+              paymentId: 'ord-105',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+
+        await scrollToAndTap(tester, find.text('Cek Status Pembayaran'));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // Dispose immediately while verification timer is active
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pump(const Duration(seconds: 2));
+
+        expect(tester.takeException(), isNull);
+        expect(controller.findOrderById('ord-105')!.isSurveyPaid, isFalse);
+      },
+    );
+  });
+
+  group('Zero Overflow Safety (360px + 1.3x textScaler Dark Mode)', () {
+    testWidgets('all 5 Task 6 screens render cleanly without overflow', (
+      tester,
+    ) async {
+      final controller = ServiceOrderController();
+      addTearDown(controller.dispose);
+
+      final screens = <Widget>[
+        LiveServiceTrackingScreen(
+          orderId: 'ord-104',
+          serviceOrderController: controller,
+        ),
+        QuotationReviewScreen(
+          quotationId: 'qt-108',
+          serviceOrderController: controller,
+        ),
+        ProofReviewScreen(
+          orderId: 'ord-109',
+          serviceOrderController: controller,
+        ),
+        ServiceCompletionScreen(
+          orderId: 'ord-109',
+          serviceOrderController: controller,
+        ),
+        ServicePaymentScreen(
+          paymentId: 'ord-106',
+          serviceOrderController: controller,
+        ),
+      ];
+
+      for (final screen in screens) {
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            theme: AppTheme.dark(),
+            width: 360,
+            height: 740,
+            textScale: 1.3,
+            home: screen,
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Overflow on ${screen.runtimeType}',
+        );
+      }
+    });
+  });
+}
