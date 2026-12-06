@@ -1,0 +1,160 @@
+import '../../../core/constants/app_constants.dart';
+import '../../../data/mock/mock_products.dart';
+import '../../../data/mock/mock_providers_merchants.dart';
+import 'product_model.dart';
+import 'storefront_model.dart';
+
+/// Sort options supported by [ProductsCatalogScreen] and [ProductFilterSheet].
+enum ProductSortOption {
+  nearest('Terdekat'),
+  priceAsc('Termurah'),
+  priceDesc('Termahal'),
+  ratingDesc('Rating Tertinggi');
+
+  const ProductSortOption(this.label);
+  final String label;
+}
+
+/// Immutable filter state for [ProductsCatalogScreen] and [ProductFilterSheet].
+class ProductFilterCriteria {
+  const ProductFilterCriteria({
+    this.sortBy = ProductSortOption.nearest,
+    this.categoryIds = const <String>{},
+    this.brands = const <String>{},
+    this.maxPrice = defaultMaxPrice,
+    this.readyStockOnly = false,
+    this.withinRadiusOnly = true,
+  });
+
+  static const double minPriceBound = 50000.0;
+  static const double defaultMaxPrice = 3000000.0;
+  static const ProductFilterCriteria empty = ProductFilterCriteria();
+
+  final ProductSortOption sortBy;
+  final Set<String> categoryIds;
+  final Set<String> brands;
+  final double maxPrice;
+  final bool readyStockOnly;
+  final bool withinRadiusOnly;
+
+  bool get hasActiveFilters =>
+      categoryIds.isNotEmpty ||
+      brands.isNotEmpty ||
+      maxPrice < defaultMaxPrice ||
+      readyStockOnly ||
+      !withinRadiusOnly ||
+      sortBy != ProductSortOption.nearest;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (categoryIds.isNotEmpty) count += categoryIds.length;
+    if (brands.isNotEmpty) count += brands.length;
+    if (maxPrice < defaultMaxPrice) count++;
+    if (readyStockOnly) count++;
+    if (!withinRadiusOnly) count++;
+    if (sortBy != ProductSortOption.nearest) count++;
+    return count;
+  }
+
+  ProductFilterCriteria copyWith({
+    ProductSortOption? sortBy,
+    Set<String>? categoryIds,
+    Set<String>? brands,
+    double? maxPrice,
+    bool? readyStockOnly,
+    bool? withinRadiusOnly,
+  }) {
+    return ProductFilterCriteria(
+      sortBy: sortBy ?? this.sortBy,
+      categoryIds: categoryIds ?? this.categoryIds,
+      brands: brands ?? this.brands,
+      maxPrice: maxPrice ?? this.maxPrice,
+      readyStockOnly: readyStockOnly ?? this.readyStockOnly,
+      withinRadiusOnly: withinRadiusOnly ?? this.withinRadiusOnly,
+    );
+  }
+}
+
+/// Pure filtering and sorting logic for [ProductsCatalogScreen] (`CUST-06`).
+class ProductsCatalogEngine {
+  const ProductsCatalogEngine._();
+
+  /// Filters and sorts [MockProducts.all] by search query, merchant, 80km radius, & criteria.
+  static List<ProductItemModel> filterProducts({
+    required String query,
+    String? merchantId,
+    required ProductFilterCriteria criteria,
+    required double Function(ProductItemModel product) distanceTo,
+  }) {
+    final normalizedQuery = query.trim().toLowerCase();
+    final filtered = MockProducts.all.where((product) {
+      if (merchantId != null &&
+          merchantId.isNotEmpty &&
+          product.merchantId != merchantId) {
+        return false;
+      }
+      if (normalizedQuery.isNotEmpty) {
+        final matchesText =
+            product.title.toLowerCase().contains(normalizedQuery) ||
+            product.brandName.toLowerCase().contains(normalizedQuery) ||
+            product.merchantName.toLowerCase().contains(normalizedQuery) ||
+            product.description.toLowerCase().contains(normalizedQuery);
+        if (!matchesText) return false;
+      }
+      if (criteria.withinRadiusOnly &&
+          distanceTo(product) > AppConstants.maxCoverageRadiusKm) {
+        return false;
+      }
+      if (criteria.categoryIds.isNotEmpty &&
+          !criteria.categoryIds.contains(product.categoryId)) {
+        return false;
+      }
+      if (criteria.brands.isNotEmpty &&
+          !criteria.brands.contains(product.brandName)) {
+        return false;
+      }
+      if (criteria.maxPrice < ProductFilterCriteria.defaultMaxPrice &&
+          product.minPrice > criteria.maxPrice) {
+        return false;
+      }
+      if (criteria.readyStockOnly && !product.hasStock) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    switch (criteria.sortBy) {
+      case ProductSortOption.nearest:
+        filtered.sort((a, b) => distanceTo(a).compareTo(distanceTo(b)));
+      case ProductSortOption.priceAsc:
+        filtered.sort((a, b) => a.minPrice.compareTo(b.minPrice));
+      case ProductSortOption.priceDesc:
+        filtered.sort((a, b) => b.minPrice.compareTo(a.minPrice));
+      case ProductSortOption.ratingDesc:
+        filtered.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return filtered;
+  }
+
+  /// Returns merchants matching [query] sorted by distance to active location.
+  static List<MerchantStorefrontModel> matchingMerchants({
+    required String query,
+    required bool withinRadiusOnly,
+    required double Function(MerchantStorefrontModel merchant) distanceTo,
+  }) {
+    final q = query.trim().toLowerCase();
+    final list = MockProvidersMerchants.merchants.where((m) {
+      if (withinRadiusOnly &&
+          distanceTo(m) > AppConstants.maxCoverageRadiusKm) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      return m.name.toLowerCase().contains(q) ||
+          m.city.toLowerCase().contains(q) ||
+          m.brandSpecialties.any((b) => b.toLowerCase().contains(q));
+    }).toList();
+
+    list.sort((a, b) => distanceTo(a).compareTo(distanceTo(b)));
+    return list;
+  }
+}

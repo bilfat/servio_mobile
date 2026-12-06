@@ -1,0 +1,327 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
+import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/distance_calculator.dart';
+import '../../../data/mock/mock_providers_merchants.dart';
+import '../../../data/mock/mock_services.dart';
+import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_text_field.dart';
+import '../models/service_model.dart';
+import '../models/storefront_model.dart';
+import '../widgets/discovery_filter_pill.dart';
+import '../widgets/reviews_distribution_section.dart';
+import '../widgets/service_card.dart';
+import '../widgets/service_detail_sections.dart';
+import '../widgets/storefront_hero_header.dart';
+
+enum _ProviderTab { catalog, reviews }
+enum _ProviderSort { featured, priceAsc, priceDesc }
+
+/// Service Provider Storefront screen (`CUST-08`) with Dark Hero, Katalog Jasa, & Reputasi tabs.
+class ProviderStorefrontScreen extends StatefulWidget {
+  const ProviderStorefrontScreen({
+    super.key,
+    required this.providerId,
+    this.session,
+    this.locationController,
+  });
+
+  final String providerId;
+  final AppSessionController? session;
+  final LocationController? locationController;
+
+  @override
+  State<ProviderStorefrontScreen> createState() =>
+      _ProviderStorefrontScreenState();
+}
+
+class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  AppSessionController? _ownedSession;
+  LocationController? _ownedLocation;
+
+  _ProviderTab _activeTab = _ProviderTab.catalog;
+  _ProviderSort _sort = _ProviderSort.featured;
+  String _query = '';
+  int? _selectedRatingFilter;
+
+  AppSessionController get _session =>
+      widget.session ?? (_ownedSession ??= AppSessionController());
+
+  LocationController get _location =>
+      widget.locationController ?? (_ownedLocation ??= LocationController());
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _ownedSession?.dispose();
+    _ownedLocation?.dispose();
+    super.dispose();
+  }
+
+  List<ServiceItemModel> _filteredServices(String providerId) {
+    final q = _query.trim().toLowerCase();
+    final list = MockServices.byProvider(providerId).where((s) {
+      if (q.isEmpty) return true;
+      return s.title.toLowerCase().contains(q) ||
+          s.description.toLowerCase().contains(q);
+    }).toList();
+
+    switch (_sort) {
+      case _ProviderSort.featured:
+        list.sort((a, b) => b.completedJobs.compareTo(a.completedJobs));
+      case _ProviderSort.priceAsc:
+        list.sort((a, b) => a.minPrice.compareTo(b.minPrice));
+      case _ProviderSort.priceDesc:
+        list.sort((a, b) => b.minPrice.compareTo(a.minPrice));
+    }
+    return list;
+  }
+
+  void _handleBookProvider(
+    ProviderStorefrontModel provider,
+    List<ServiceItemModel> services,
+  ) {
+    if (!_session.isAuthenticated || _session.isGuest) {
+      showGuestBookingGateSheet(
+        context,
+        subtitle: 'Mitra: ${provider.name}',
+      );
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      RouteNames.bookingsNew,
+      arguments: services.isNotEmpty ? services.first.id : provider.id,
+    );
+  }
+
+  void _handleContact(ProviderStorefrontModel provider) {
+    showStorefrontContactSheet(
+      context,
+      storeName: provider.name,
+      phoneDisplay: provider.phoneDisplay,
+      operatingHours: provider.operatingHours,
+      onStartChat: () {
+        if (!_session.isAuthenticated || _session.isGuest) {
+          showGuestBookingGateSheet(
+            context,
+            subtitle: 'Masuk untuk chat langsung dengan ${provider.name}',
+          );
+          return;
+        }
+        Navigator.of(context).pushNamed(
+          RouteNames.chat,
+          arguments: provider.id,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final provider = MockProvidersMerchants.findProviderById(widget.providerId);
+
+    if (provider == null) {
+      return FocusedPageScaffold(
+        title: 'Profil Mitra',
+        body: EmptyStateView(
+          title: 'Mitra Tidak Ditemukan',
+          message: 'Profil penyedia jasa yang Anda cari tidak tersedia.',
+          actionLabel: 'Kembali',
+          onAction: () => Navigator.of(context).maybePop(),
+        ),
+      );
+    }
+
+    final reviews = MockProvidersMerchants.reviewsForBusiness(provider.id);
+    final summary = MockProvidersMerchants.ratingSummaryForBusiness(
+      provider.id,
+    );
+
+    return AnimatedBuilder(
+      animation: _location,
+      builder: (context, _) {
+        final active = _location.activeLocation;
+        final distanceKm = DistanceCalculator.calculateKm(
+          active.latitude,
+          active.longitude,
+          provider.latitude,
+          provider.longitude,
+        );
+        final services = _filteredServices(provider.id);
+
+        return FocusedPageScaffold(
+          title: provider.name,
+          subtitle: provider.city,
+          bottomBar: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: ServioButton.primary(
+              label: 'Pesan Jasa dari Mitra Ini',
+              useBrandGradient: true,
+              onPressed: () => _handleBookProvider(provider, services),
+            ),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+              StorefrontHeroHeader.provider(
+                provider: provider,
+                distanceKm: distanceKm,
+                onRatingTap: () =>
+                    setState(() => _activeTab = _ProviderTab.reviews),
+                onShareTap: () => showStorefrontShareSheet(
+                  context,
+                  storeName: provider.name,
+                  shareUrl: 'https://servio.id/providers/${provider.id}',
+                ),
+                onContactTap: () => _handleContact(provider),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  DiscoveryFilterPill(
+                    key: const ValueKey('provider_tab_catalog'),
+                    label: 'Katalog Jasa',
+                    icon: PhosphorIconsRegular.wrench,
+                    trailingBadge: '${services.length}',
+                    selected: _activeTab == _ProviderTab.catalog,
+                    onTap: () =>
+                        setState(() => _activeTab = _ProviderTab.catalog),
+                  ),
+                  DiscoveryFilterPill(
+                    key: const ValueKey('provider_tab_reviews'),
+                    label: 'Reputasi & Ulasan',
+                    icon: PhosphorIconsFill.star,
+                    trailingBadge: '${reviews.length}',
+                    selected: _activeTab == _ProviderTab.reviews,
+                    onTap: () =>
+                        setState(() => _activeTab = _ProviderTab.reviews),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              if (_activeTab == _ProviderTab.catalog) ...[
+                ServioTextField(
+                  controller: _searchController,
+                  hint: 'Cari layanan di ${provider.name}...',
+                  prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                  onChanged: (value) => setState(() => _query = value),
+                  suffix: _query.isNotEmpty
+                      ? IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          tooltip: 'Hapus pencarian',
+                          icon: Icon(
+                            PhosphorIconsRegular.x,
+                            size: 18,
+                            color: colors.textSecondary,
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      DiscoveryFilterPill(
+                        label: 'Unggulan',
+                        selected: _sort == _ProviderSort.featured,
+                        onTap: () =>
+                            setState(() => _sort = _ProviderSort.featured),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      DiscoveryFilterPill(
+                        label: 'Termurah',
+                        selected: _sort == _ProviderSort.priceAsc,
+                        onTap: () =>
+                            setState(() => _sort = _ProviderSort.priceAsc),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      DiscoveryFilterPill(
+                        label: 'Termahal',
+                        selected: _sort == _ProviderSort.priceDesc,
+                        onTap: () =>
+                            setState(() => _sort = _ProviderSort.priceDesc),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (services.isEmpty)
+                  EmptyStateView(
+                    title: 'Layanan Tidak Ditemukan',
+                    message: 'Tidak ada jasa yang sesuai dengan pencarian Anda.',
+                    actionLabel: 'Reset Pencarian',
+                    onAction: () {
+                      _searchController.clear();
+                      setState(() => _query = '');
+                    },
+                  )
+                else
+                  Column(
+                    children: [
+                      for (var i = 0; i < services.length; i++) ...[
+                        if (i > 0) const SizedBox(height: AppSpacing.md),
+                        ServiceCard(
+                          service: services[i],
+                          distanceKm: DistanceCalculator.calculateKm(
+                            active.latitude,
+                            active.longitude,
+                            services[i].latitude,
+                            services[i].longitude,
+                          ),
+                          onTap: () => Navigator.of(context).pushNamed(
+                            RouteNames.serviceDetail(services[i].id),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                const SizedBox(height: AppSpacing.lg),
+                const StorefrontTrustRow(
+                  items: [
+                    'Teknisi Terverifikasi',
+                    'Garansi Pengerjaan',
+                    'Escrow Servio',
+                  ],
+                ),
+              ] else
+                ReviewsDistributionSection(
+                  summary: summary,
+                  reviews: reviews,
+                  selectedRatingFilter: _selectedRatingFilter,
+                  onRatingFilterChanged: (star) =>
+                      setState(() => _selectedRatingFilter = star),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
