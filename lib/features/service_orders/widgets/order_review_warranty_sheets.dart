@@ -13,22 +13,9 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../after_sales/models/after_sales_enums.dart';
-import '../controllers/service_order_controller.dart';
 import '../models/service_order_models.dart';
 
-/// Opens the 1–5 star service rating & review modal (`OrderReviewModal`).
-Future<bool?> showOrderReviewSheet(
-  BuildContext context, {
-  required ServiceOrderController controller,
-  required String orderId,
-}) {
-  return ServioBottomSheet.show<bool>(
-    context,
-    title: 'Beri Ulasan Layanan',
-    subtitle: 'Bagikan pengalaman Anda bersama teknisi mitra',
-    child: OrderReviewSheet(controller: controller, orderId: orderId),
-  );
-}
+export 'service_order_review_sheet.dart';
 
 /// Opens the quick warranty claim modal linked to a completed service order.
 Future<bool?> showWarrantyClaimQuickSheet(
@@ -45,130 +32,6 @@ Future<bool?> showWarrantyClaimQuickSheet(
       afterSalesController: afterSalesController,
     ),
   );
-}
-
-/// Interactive 1–5 star rating and review submission sheet.
-class OrderReviewSheet extends StatefulWidget {
-  const OrderReviewSheet({
-    super.key,
-    required this.controller,
-    required this.orderId,
-  });
-
-  final ServiceOrderController controller;
-  final String orderId;
-
-  @override
-  State<OrderReviewSheet> createState() => _OrderReviewSheetState();
-}
-
-class _OrderReviewSheetState extends State<OrderReviewSheet> {
-  final TextEditingController _commentController = TextEditingController();
-  int _rating = 5;
-
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
-  }
-
-  String get _ratingLabel => switch (_rating) {
-    1 => 'Sangat Kurang',
-    2 => 'Kurang Memuaskan',
-    3 => 'Cukup Baik',
-    4 => 'Memuaskan',
-    _ => 'Sangat Puas',
-  };
-
-  void _submit() {
-    AppMotion.mediumHaptic();
-    final updated = widget.controller.submitOrderReview(
-      widget.orderId,
-      rating: _rating,
-      review: _commentController.text,
-    );
-    if (!mounted) return;
-    if (updated == null) {
-      FloatingToast.show(
-        context,
-        message: 'Ulasan hanya dapat dikirim untuk pesanan yang selesai.',
-        type: ToastType.error,
-      );
-      return;
-    }
-    FloatingToast.show(
-      context,
-      message: 'Terima kasih! Ulasan $_rating★ berhasil dikirim.',
-      type: ToastType.success,
-    );
-    Navigator.of(context).pop(true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final order = widget.controller.findOrderById(widget.orderId);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (order != null)
-          Text(
-            '${order.serviceTitle} · ${order.workerName ?? order.providerName}',
-            style: textTheme.bodySecondary.copyWith(color: colors.textSecondary),
-          ),
-        const SizedBox(height: AppSpacing.md),
-        Center(
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.xs,
-            children: [
-              for (var star = 1; star <= 5; star++)
-                IconButton(
-                  onPressed: () {
-                    AppMotion.selectionHaptic();
-                    setState(() => _rating = star);
-                  },
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  tooltip: 'Bintang $star',
-                  icon: Icon(
-                    star <= _rating
-                        ? PhosphorIconsFill.star
-                        : PhosphorIconsRegular.star,
-                    size: 28,
-                    color: star <= _rating ? colors.warning : colors.border,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Center(
-          child: Text(
-            '$_rating/5 · $_ratingLabel',
-            style: textTheme.caption.copyWith(
-              color: colors.primaryBright,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        ServioTextField(
-          controller: _commentController,
-          label: 'Ulasan Anda (Opsional)',
-          hint: 'Ceritakan ketepatan waktu, kerapian kerja, & hasil perbaikan',
-          maxLines: 3,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        ServioButton.primary(
-          label: 'Kirim Ulasan',
-          icon: PhosphorIconsRegular.paperPlaneTilt,
-          onPressed: _submit,
-        ),
-      ],
-    );
-  }
 }
 
 /// Quick warranty claim modal for completed orders with direct route to Warranty Center.

@@ -266,6 +266,15 @@ class MockProductOrders05a {
         customerRating: 5,
         customerReview:
             'Barang segel ori LG, langsung dipasang teknisi dan kulkas normal.',
+        customerMerchantRating: 5,
+        customerReviewTags: const [
+          'Kualitas Produk Original & Sesuai',
+          'Kemasan Aman & Rapi',
+        ],
+        customerReviewedAtLabel: '3 hari lalu',
+        partnerReviewReply:
+            'Terima kasih banyak! Senang modul PCB original LG langsung cocok dan kulkas kembali normal.',
+        partnerReviewReplyAtLabel: '2 hari lalu',
         pod: MockProductOrders05aExtra.buildDeliveredPod(
           prefix: 'ord205',
           deliveredAtLabel: '3 hari lalu, 14:20 WIB',

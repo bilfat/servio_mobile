@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -25,6 +26,7 @@ class SPayWalletScreen extends StatefulWidget {
 class _SPayWalletScreenState extends State<SPayWalletScreen> {
   SPayWalletController? _ownedController;
   bool _isBalanceHidden = false;
+  int _selectedTab = 0;
 
   SPayWalletController get _controller =>
       widget.controller ?? (_ownedController ??= SPayWalletController());
@@ -35,19 +37,45 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
     super.dispose();
   }
 
+  void _handleRefresh() {
+    _controller.refreshWallet();
+    FloatingToast.show(
+      context,
+      message: 'Saldo & mutasi S-Pay berhasil diperbarui.',
+      type: ToastType.success,
+    );
+  }
+
+  void _openWithdrawSheet() {
+    SPayWithdrawSheet.show(context, controller: _controller);
+  }
+
   void _openRefundDetail(SPayRefundItem refund) {
     RefundDetailSheet.show(
       context,
       refund: refund,
+      canWithdraw:
+          _controller.availableBalance >=
+          SPayWalletController.minWithdrawalAmount,
       onOpenOrder: (orderId) {
+        if (orderId.isEmpty) {
+          Navigator.of(context).pushNamed(RouteNames.customerOrders);
+          return;
+        }
         final target = orderId.startsWith('prd-')
             ? RouteNames.productOrderDetail(orderId)
             : RouteNames.orderDetail(orderId);
         Navigator.of(context).pushNamed(target);
       },
-      onOpenWarranty: (_) {
-        Navigator.of(context).pushNamed(RouteNames.warranties);
+      onOpenWarranty: (claimId) {
+        if (claimId.isNotEmpty) {
+          Navigator.of(context).pushNamed(RouteNames.warrantyDetail(claimId));
+        } else {
+          Navigator.of(context).pushNamed(RouteNames.warranties);
+        }
       },
+      onOpenMovements: () => setState(() => _selectedTab = 1),
+      onOpenWithdraw: _openWithdrawSheet,
     );
   }
 
@@ -66,6 +94,14 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
     return FocusedPageScaffold(
       title: 'Dompet S-Pay Refund',
       subtitle: 'Khusus saldo pengembalian dana & pencairan bank',
+      actions: [
+        IconButton(
+          onPressed: _handleRefresh,
+          tooltip: 'Refresh',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(PhosphorIconsRegular.arrowsClockwise),
+        ),
+      ],
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
@@ -79,6 +115,17 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _handleRefresh,
+                    icon: const Icon(
+                      PhosphorIconsRegular.arrowsClockwise,
+                      size: 16,
+                    ),
+                    label: const Text('Refresh'),
+                  ),
+                ),
                 SPayBalanceHeroCard(
                   availableBalance: _controller.availableBalance,
                   pendingRefundTotal: _controller.pendingRefundTotal,
@@ -87,14 +134,13 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
                   isBalanceHidden: _isBalanceHidden,
                   onToggleHidden: () =>
                       setState(() => _isBalanceHidden = !_isBalanceHidden),
-                  onWithdrawTap: () => SPayWithdrawSheet.show(
-                    context,
-                    controller: _controller,
-                  ),
+                  onWithdrawTap: _openWithdrawSheet,
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 SPayTabsSection(
                   controller: _controller,
+                  selectedTab: _selectedTab,
+                  onTabChanged: (idx) => setState(() => _selectedTab = idx),
                   onRefundTap: _openRefundDetail,
                   onAddBankTap: () => AddBankAccountSheet.show(
                     context,

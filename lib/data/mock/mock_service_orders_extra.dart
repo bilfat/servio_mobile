@@ -236,6 +236,16 @@ class MockServiceOrdersExtra {
         warrantyDays: 30,
         customerRating: 5,
         customerReview: 'Mekanik datang tepat waktu, scan OBD2 detail dan tarikan mesin jadi halus.',
+        customerProviderRating: 5,
+        customerWorkerRating: 5,
+        customerReviewTags: const [
+          'Sangat Tepat Waktu',
+          'Penjelasan Sangat Jelas',
+        ],
+        customerReviewedAtLabel: '4 hari lalu',
+        partnerReviewReply:
+            'Terima kasih banyak! Kami tunggu jadwal tune-up berkala berikutnya di OtoCare Express.',
+        partnerReviewReplyAtLabel: '3 hari lalu',
         createdAtLabel: '5 hari lalu',
         diagnosis: const ServiceOrderDiagnosis(
           version: 1,

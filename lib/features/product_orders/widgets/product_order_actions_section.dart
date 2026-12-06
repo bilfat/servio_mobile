@@ -186,20 +186,18 @@ class ProductOrderActionsSection extends StatelessWidget {
     }
 
     if (status == CanonicalOrderStatus.completed) {
-      if (!order.isReviewed) {
-        addSpacer();
-        actions.add(
-          ServioButton.primary(
-            label: 'Beri Ulasan',
-            icon: PhosphorIconsRegular.star,
-            onPressed: () => showOrderReviewModal(
-              context,
-              controller: controller,
-              order: order,
-            ),
+      addSpacer();
+      actions.add(
+        ServioButton.primary(
+          label: order.isReviewed ? 'Lihat Ulasan Saya' : 'Beri Ulasan',
+          icon: PhosphorIconsRegular.star,
+          onPressed: () => showOrderReviewModal(
+            context,
+            controller: controller,
+            order: order,
           ),
-        );
-      }
+        ),
+      );
       addSpacer();
       actions.add(
         ServioButton.outline(

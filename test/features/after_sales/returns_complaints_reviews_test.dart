@@ -156,13 +156,25 @@ void main() {
         );
         await tester.tap(find.text('Ajukan Banding (Minta Refund Penuh)'));
         await tester.pumpAndSettle();
+        expect(find.textContaining('Supervisor Resolusi Servio (2x24 jam)'), findsWidgets);
+        await tester.enterText(
+          find.byKey(const Key('appeal_reason_field')),
+          'Unit outdoor masih mati total setelah teknisi datang.',
+        );
+        await tester.ensureVisible(find.text('Konfirmasi Banding'));
         await tester.tap(find.text('Konfirmasi Banding'));
         await tester.pumpAndSettle();
         expect(
           controller.findDisputeById('disp-901')?.status,
-          DisputeCaseStatus.resolvedRefund,
+          DisputeCaseStatus.underAppeal,
         );
-        expect(spay.availableBalance, initialSpay + 275000);
+        expect(spay.availableBalance, initialSpay);
+        await tester.scrollUntilVisible(
+          find.text('Banding Dalam Peninjauan'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Banding Dalam Peninjauan'), findsOneWidget);
       },
     );
 

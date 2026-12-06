@@ -276,16 +276,14 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
               ] else ...[
                 ServioButton.primary(
                   label: order.isReviewed
-                      ? 'Ulasan Terkirim (${order.customerRating}★)'
+                      ? 'Lihat Ulasan (${order.customerRating}★)'
                       : 'Beri Ulasan Layanan',
                   icon: PhosphorIconsRegular.star,
-                  onPressed: order.isReviewed
-                      ? null
-                      : () => showOrderReviewSheet(
-                          context,
-                          controller: _controller,
-                          orderId: order.id,
-                        ),
+                  onPressed: () => showOrderReviewSheet(
+                    context,
+                    controller: _controller,
+                    orderId: order.id,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 ServioButton.outline(

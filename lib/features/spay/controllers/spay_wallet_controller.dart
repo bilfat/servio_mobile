@@ -26,7 +26,7 @@ class SPayWalletController extends ChangeNotifier {
   static const String sourceLabel = 'REFUND_ONLY';
   static const bool isWalletPaymentEnabled = false;
   static const int minWithdrawalAmount = 20000;
-  static const int biFastAdminFee = 2500;
+  static const int biFastAdminFee = 0;
 
   int _availableBalance;
   int _withdrawalLocked;
@@ -188,10 +188,17 @@ class SPayWalletController extends ChangeNotifier {
     );
   }
 
+  /// Refreshes S-Pay ledger state and notifies observers (`CUST-21`).
+  void refreshWallet() {
+    notifyListeners();
+  }
+
   /// Stage 2 withdrawal submission: debits [_availableBalance], locks funds, and records ledger debit.
+  /// When [simulateFailure] is `true`, records a `FAILED` attempt without deducting balance.
   WithdrawalRequestModel? submitWithdrawal({
     required int amount,
     required String bankId,
+    bool simulateFailure = false,
   }) {
     if (amount < minWithdrawalAmount || amount > _availableBalance) {
       return null;
@@ -206,6 +213,25 @@ class SPayWalletController extends ChangeNotifier {
 
     final seq = _nextSequence++;
     final refNo = 'WDL-2026-${seq.toString().padLeft(4, '0')}';
+
+    if (simulateFailure) {
+      final failedRequest = WithdrawalRequestModel(
+        id: 'wd-$seq',
+        referenceNumber: refNo,
+        bankDestinationId: bank.id,
+        bankLabel: bank.bank.shortName,
+        maskedAccountNumber: bank.maskedAccountNumber,
+        accountHolderName: bank.accountHolderName,
+        grossAmount: amount,
+        transferFee: biFastAdminFee,
+        netAmount: amount - biFastAdminFee,
+        status: WithdrawalStatus.failed,
+        createdAtLabel: 'Baru saja',
+      );
+      _withdrawals.insert(0, failedRequest);
+      notifyListeners();
+      return failedRequest;
+    }
 
     _availableBalance -= amount;
     _withdrawalLocked += amount;

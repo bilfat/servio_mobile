@@ -7,7 +7,7 @@ class MockSpayWallet {
   static const int initialAvailableBalance = 285000;
   static const int initialWithdrawalLocked = 50000;
   static const int minWithdrawalAmount = 20000;
-  static const int biFastTransferFee = 2500;
+  static const int biFastTransferFee = 0;
 
   static List<SPayRefundItem> createInitialRefunds() {
     return const [
@@ -19,7 +19,12 @@ class MockSpayWallet {
         amount: 130000,
         title: 'Pembatalan Order #PRD-2026-206',
         orderId: 'prd-ord-206',
+        productSubtotalIdr: 115000,
+        shippingCustomerIdr: 15000,
+        appFeeAllocatedIdr: 0,
         createdAtLabel: '6 hari lalu, 11:45 WIB',
+        fundedAtLabel: '6 hari lalu, 11:46 WIB',
+        creditedAtLabel: '6 hari lalu, 11:47 WIB',
         timelineNotes: [
           'Permintaan pembatalan disetujui sistem',
           'Dana Rp 130.000 dikreditkan penuh ke saldo S-Pay Refund',
@@ -32,8 +37,15 @@ class MockSpayWallet {
         status: SPayRefundStatus.succeeded,
         amount: 205000,
         title: 'Klaim Garansi & Retur #WRM-2026-01',
+        orderId: 'ord-109',
         warrantyClaimId: 'wrm-01',
+        caseId: 'case-wrm-01',
+        productSubtotalIdr: 195000,
+        shippingCustomerIdr: 10000,
+        appFeeAllocatedIdr: 0,
         createdAtLabel: '8 hari lalu, 15:20 WIB',
+        fundedAtLabel: '8 hari lalu, 15:25 WIB',
+        creditedAtLabel: '8 hari lalu, 15:30 WIB',
         timelineNotes: [
           'Tim After-Sales menyetujui kompensasi klaim garansi',
           'Dana Rp 205.000 berhasil masuk ke saldo S-Pay Refund',
@@ -46,8 +58,14 @@ class MockSpayWallet {
         status: SPayRefundStatus.processing,
         amount: 85000,
         title: 'Kompensasi Klaim Sparepart #WRM-2026-04',
+        orderId: 'prd-ord-205',
         warrantyClaimId: 'wrm-04',
+        caseId: 'case-wrm-02',
+        productSubtotalIdr: 85000,
+        shippingCustomerIdr: 0,
+        appFeeAllocatedIdr: 0,
         createdAtLabel: 'Hari ini, 09:10 WIB',
+        fundedAtLabel: 'Hari ini, 09:15 WIB',
         timelineNotes: [
           'Klaim disetujui oleh tim SERVIO After-Sales',
           'Sedang dalam proses kliring ke ledger S-Pay',
@@ -61,6 +79,9 @@ class MockSpayWallet {
         amount: 65000,
         title: 'Pengembalian Selisih Order Jasa #SRV-2026-103',
         orderId: 'ord-103',
+        productSubtotalIdr: 65000,
+        shippingCustomerIdr: 0,
+        appFeeAllocatedIdr: 0,
         createdAtLabel: 'Hari ini, 11:05 WIB',
         timelineNotes: [
           'Menunggu verifikasi final rekonsiliasi pembayaran',
@@ -131,7 +152,7 @@ class MockSpayWallet {
         accountHolderName: 'Budi Santoso',
         grossAmount: 50000,
         transferFee: biFastTransferFee,
-        netAmount: 47500,
+        netAmount: 50000,
         status: WithdrawalStatus.processing,
         createdAtLabel: 'Hari ini, 08:15 WIB',
       ),
@@ -144,7 +165,7 @@ class MockSpayWallet {
         accountHolderName: 'Budi Santoso',
         grossAmount: 50000,
         transferFee: biFastTransferFee,
-        netAmount: 47500,
+        netAmount: 50000,
         status: WithdrawalStatus.succeeded,
         createdAtLabel: '7 hari lalu, 14:10 WIB',
       ),

@@ -14,6 +14,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../controllers/spay_wallet_controller.dart';
 import '../models/spay_models.dart';
 import 'refund_detail_sheet.dart';
+import 'spay_movement_detail_sheet.dart';
 
 /// Four-tab ledger section for `SPayWalletScreen` (`CUST-21`).
 class SPayTabsSection extends StatefulWidget {
@@ -23,31 +24,46 @@ class SPayTabsSection extends StatefulWidget {
     required this.onRefundTap,
     required this.onAddBankTap,
     required this.onVerifyBankTap,
+    this.selectedTab,
+    this.onTabChanged,
   });
 
   final SPayWalletController controller;
   final ValueChanged<SPayRefundItem> onRefundTap;
   final VoidCallback onAddBankTap;
   final ValueChanged<BankDestinationModel> onVerifyBankTap;
+  final int? selectedTab;
+  final ValueChanged<int>? onTabChanged;
 
   @override
   State<SPayTabsSection> createState() => _SPayTabsSectionState();
 }
 
 class _SPayTabsSectionState extends State<SPayTabsSection> {
-  static const List<String> _tabLabels = [
-    'Riwayat Refund',
-    'Riwayat Mutasi Saldo',
-    'Rekening Bank',
-    'Riwayat Pencairan',
-  ];
+  int _internalSelectedTab = 0;
 
-  int _selectedTab = 0;
+  int get _activeTab => widget.selectedTab ?? _internalSelectedTab;
+
+  void _selectTab(int idx) {
+    if (widget.onTabChanged != null) {
+      widget.onTabChanged!(idx);
+    } else {
+      setState(() => _internalSelectedTab = idx);
+    }
+  }
+
+  List<String> get _tabLabels => [
+    'Riwayat Refund (${widget.controller.refunds.length})',
+    'Riwayat Mutasi (${widget.controller.movements.length})',
+    'Rekening Bank (${widget.controller.banks.length})',
+    'Pencairan (${widget.controller.withdrawals.length})',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final labels = _tabLabels;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,9 +72,9 @@ class _SPayTabsSectionState extends State<SPayTabsSection> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (var i = 0; i < _tabLabels.length; i++) ...[
+              for (var i = 0; i < labels.length; i++) ...[
                 InkWell(
-                  onTap: () => setState(() => _selectedTab = i),
+                  onTap: () => _selectTab(i),
                   borderRadius: AppRadius.pillAll,
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 48),
@@ -68,21 +84,21 @@ class _SPayTabsSectionState extends State<SPayTabsSection> {
                     ),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _selectedTab == i
+                      color: _activeTab == i
                           ? colors.primary
                           : colors.surfaceCard,
                       borderRadius: AppRadius.pillAll,
                       border: Border.all(
-                        color: _selectedTab == i
+                        color: _activeTab == i
                             ? colors.primary
                             : colors.border,
                       ),
                     ),
                     child: Text(
-                      _tabLabels[i],
+                      labels[i],
                       maxLines: 1,
                       style: textTheme.caption.copyWith(
-                        color: _selectedTab == i
+                        color: _activeTab == i
                             ? ServioColorTokens.onPrimary
                             : colors.textPrimary,
                         fontWeight: FontWeight.w600,
@@ -90,19 +106,18 @@ class _SPayTabsSectionState extends State<SPayTabsSection> {
                     ),
                   ),
                 ),
-                if (i < _tabLabels.length - 1)
-                  const SizedBox(width: AppSpacing.sm),
+                if (i < labels.length - 1) const SizedBox(width: AppSpacing.sm),
               ],
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        switch (_selectedTab) {
+        switch (_activeTab) {
           0 => _RefundList(
               refunds: widget.controller.refunds,
               onTap: widget.onRefundTap,
             ),
-          1 => _MovementList(movements: widget.controller.movements),
+          1 => SPayMovementTabView(movements: widget.controller.movements),
           2 => _BankAccountsList(
               banks: widget.controller.banks,
               onAddBankTap: widget.onAddBankTap,
@@ -128,7 +143,8 @@ class _RefundList extends StatelessWidget {
     if (refunds.isEmpty) {
       return const EmptyStateView(
         title: 'Belum Ada Riwayat Refund',
-        message: 'Pengembalian dana dari pembatalan atau garansi akan muncul di sini.',
+        message:
+            'Pengembalian dana dari pembatalan atau garansi akan muncul di sini.',
         icon: PhosphorIconsRegular.arrowCounterClockwise,
       );
     }
@@ -167,10 +183,24 @@ class _RefundList extends StatelessWidget {
                             ),
                           ),
                         ),
-                        StatusBadge(
-                          label: item.status.labelId,
-                          tone: RefundDetailSheet.resolveStatusTone(item.status),
-                          compact: true,
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            if (item.caseId != null)
+                              StatusBadge(
+                                label: 'Kasus #${item.caseId}',
+                                tone: StatusBadgeTone.info,
+                                compact: true,
+                              ),
+                            StatusBadge(
+                              label: item.status.labelId,
+                              tone: RefundDetailSheet.resolveStatusTone(
+                                item.status,
+                              ),
+                              compact: true,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -201,8 +231,13 @@ class _RefundList extends StatelessWidget {
                         '+${CurrencyFormatter.formatIdr(item.amount)}',
                         style: AppTypography.tabularStyle(
                           textTheme.bodyPrimary.copyWith(
-                            color: colors.success,
+                            color: item.isReversed
+                                ? colors.error
+                                : colors.success,
                             fontWeight: FontWeight.w700,
+                            decoration: item.isReversed
+                                ? TextDecoration.lineThrough
+                                : null,
                           ),
                         ),
                       ),
@@ -210,93 +245,6 @@ class _RefundList extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ],
-    );
-  }
-}
-
-class _MovementList extends StatelessWidget {
-  const _MovementList({required this.movements});
-
-  final List<SPayMovementItem> movements;
-
-  @override
-  Widget build(BuildContext context) {
-    if (movements.isEmpty) {
-      return const EmptyStateView(
-        title: 'Mutasi Ledger Kosong',
-        message: 'Belum ada kredit refund maupun debit pencairan tercatat.',
-        icon: PhosphorIconsRegular.listBullets,
-      );
-    }
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Column(
-      children: [
-        for (final item in movements) ...[
-          GlassContainer(
-            tier: GlassTier.solid,
-            borderRadius: AppRadius.cardAll,
-            padding: AppSpacing.cardPadding,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  item.type.isCredit
-                      ? PhosphorIconsFill.arrowCircleDownLeft
-                      : PhosphorIconsFill.arrowCircleUpRight,
-                  size: 24,
-                  color: item.type.isCredit ? colors.success : colors.error,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title,
-                        style: textTheme.bodyPrimary.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        '${item.referenceCode} · ${item.createdAtLabel}',
-                        style: textTheme.caption.copyWith(
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Saldo akhir: ${CurrencyFormatter.formatIdr(item.balanceAfter)}',
-                        style: AppTypography.tabularStyle(
-                          textTheme.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  item.type.isCredit
-                      ? '+${CurrencyFormatter.formatIdr(item.amount)}'
-                      : '-${CurrencyFormatter.formatIdr(item.amount)}',
-                  style: AppTypography.tabularStyle(
-                    textTheme.bodyPrimary.copyWith(
-                      color: item.type.isCredit ? colors.success : colors.error,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -334,7 +282,8 @@ class _BankAccountsList extends StatelessWidget {
         if (banks.isEmpty)
           const EmptyStateView(
             title: 'Belum Ada Rekening Bank',
-            message: 'Tambahkan rekening bank tujuan untuk mencairkan saldo S-Pay.',
+            message:
+                'Tambahkan rekening bank tujuan untuk mencairkan saldo S-Pay.',
             icon: PhosphorIconsRegular.bank,
           )
         else
@@ -411,7 +360,8 @@ class _WithdrawalHistoryList extends StatelessWidget {
     if (withdrawals.isEmpty) {
       return const EmptyStateView(
         title: 'Belum Ada Riwayat Pencairan',
-        message: 'Pengajuan pencairan saldo ke rekening bank akan tercatat di sini.',
+        message:
+            'Pengajuan pencairan saldo ke rekening bank akan tercatat di sini.',
         icon: PhosphorIconsRegular.paperPlaneTilt,
       );
     }

@@ -115,7 +115,8 @@ void main() {
       expect(quote, isNotNull);
       expect(quote!.grossAmount, 100000);
       expect(quote.transferFee, SPayWalletController.biFastAdminFee);
-      expect(quote.netAmount, 97500);
+      expect(quote.transferFee, 0);
+      expect(quote.netAmount, 100000);
 
       // Unverified bank must be blocked
       expect(
@@ -132,7 +133,7 @@ void main() {
       final wd = wallet.submitWithdrawal(amount: 100000, bankId: 'bnk-bca-1');
       expect(wd, isNotNull);
       expect(wd!.status, WithdrawalStatus.requested);
-      expect(wd.netAmount, 97500);
+      expect(wd.netAmount, 100000);
       expect(wallet.availableBalance, beforeAvailable - 100000);
       expect(wallet.withdrawalLocked, beforeLocked + 100000);
       expect(wallet.movements.first.type, SPayMovementType.debitWithdrawal);

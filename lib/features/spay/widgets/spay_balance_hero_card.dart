@@ -37,17 +37,16 @@ class SPayBalanceHeroCard extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final canWithdraw =
-        availableBalance >= SPayWalletController.minWithdrawalAmount &&
-        hasVerifiedBank;
+        availableBalance >= SPayWalletController.minWithdrawalAmount;
 
     final String? blockedNotice;
-    if (availableBalance < SPayWalletController.minWithdrawalAmount) {
+    if (!canWithdraw) {
       blockedNotice =
           'Minimal penarikan ${CurrencyFormatter.formatIdr(SPayWalletController.minWithdrawalAmount)}. '
           'Saldo refund akan terakumulasi otomatis.';
     } else if (!hasVerifiedBank) {
       blockedNotice =
-          'Tambahkan dan verifikasi minimal satu rekening bank untuk mencairkan saldo.';
+          'Belum ada rekening terverifikasi. Tambahkan langsung saat tarik dana.';
     } else {
       blockedNotice = null;
     }

@@ -251,7 +251,7 @@ class MockAccountFeatures {
         categoryCode: 'ESCROW',
         categoryLabel: 'Escrow',
         question: 'Berapa biaya admin pencairan S-Pay Refund ke bank?',
-        answer: 'Biaya transfer BI-FAST flat sebesar Rp 2.500 dengan minimal pencairan Rp 20.000.',
+        answer: 'Biaya transfer BI-FAST Gratis (Rp 0) dengan minimal pencairan Rp 20.000.',
       ),
       SupportFaqItem(
         id: 'faq-12',

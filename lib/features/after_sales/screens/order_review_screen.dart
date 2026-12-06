@@ -5,7 +5,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_after_sales.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
@@ -14,6 +13,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
+import '../widgets/review_shared_widgets.dart';
 import '../widgets/star_rating_picker.dart';
 
 /// Permanent 1x multi-target rating & review screen (`/reviews/:orderId`, `CUST-26`).
@@ -113,6 +113,13 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
                         color: colors.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    ReviewTimestampsStrip(
+                      orderedAtLabel: record.orderedAtLabel,
+                      submittedAtLabel: record.isSubmitted
+                          ? record.submittedAtLabel
+                          : null,
+                    ),
                   ],
                 ),
               ),
@@ -149,32 +156,24 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
                         ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Tag Cepat',
+                        'Kelebihan yang Paling Menonjol (Tag Cepat)',
                         style: textTheme.caption.copyWith(
                           color: colors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          for (final tag in MockAfterSales.reviewPresetTags)
-                            FilterChip(
-                              label: Text(tag),
-                              selected: _selectedTags.contains(tag),
-                              onSelected: (selected) {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedTags.add(tag);
-                                  } else {
-                                    _selectedTags.remove(tag);
-                                  }
-                                });
-                              },
-                            ),
-                        ],
+                      ReviewPresetTagSelector(
+                        selectedTags: _selectedTags.toList(growable: false),
+                        onToggle: (tag) {
+                          setState(() {
+                            if (_selectedTags.contains(tag)) {
+                              _selectedTags.remove(tag);
+                            } else {
+                              _selectedTags.add(tag);
+                            }
+                          });
+                        },
                       ),
                       const SizedBox(height: AppSpacing.md),
                       ServioTextField(
@@ -185,18 +184,20 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
                         maxLines: 3,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.xs,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          for (var i = 0; i < _photoLabels.length; i++)
-                            Chip(
-                              label: Text(_photoLabels[i]),
-                              onDeleted: () =>
-                                  setState(() => _photoLabels.removeAt(i)),
-                            ),
-                        ],
+                      Text(
+                        'Pratinjau Foto Dokumentasi',
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ReviewPhotoThumbnailGrid(
+                        photoLabels: _photoLabels,
+                        onRemoveAt: (idx) =>
+                            setState(() => _photoLabels.removeAt(idx)),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
                       ServioButton.outline(
                         label: 'Tambah Foto Ulasan (${_photoLabels.length}/3)',
                         icon: PhosphorIconsRegular.camera,
@@ -260,12 +261,9 @@ class _ReadOnlyReviewView extends StatelessWidget {
             ),
           if (record.selectedTags.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final t in record.selectedTags) Chip(label: Text(t)),
-              ],
+            ReviewPresetTagSelector(
+              selectedTags: record.selectedTags,
+              readOnly: true,
             ),
           ],
           if (record.comment.isNotEmpty) ...[
@@ -277,41 +275,13 @@ class _ReadOnlyReviewView extends StatelessWidget {
           ],
           if (record.photoLabels.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              children: [
-                for (final p in record.photoLabels) Chip(label: Text(p)),
-              ],
-            ),
+            ReviewPhotoThumbnailGrid(photoLabels: record.photoLabels),
           ],
           if (record.partnerReply != null) ...[
             const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: AppSpacing.cardPadding,
-              decoration: BoxDecoration(
-                color: colors.skyLight,
-                borderRadius: AppRadius.inputAll,
-                border: Border.all(color: colors.sky.withValues(alpha: 0.4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Balasan Resmi Mitra',
-                    style: textTheme.caption.copyWith(
-                      color: colors.primaryBright,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    record.partnerReply!,
-                    style: textTheme.bodySecondary.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
+            ReviewBusinessReplyCard(
+              partnerName: record.partnerName,
+              replyText: record.partnerReply!,
             ),
           ],
         ],

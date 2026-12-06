@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -15,8 +17,12 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/spay_wallet_controller.dart';
 import '../models/spay_models.dart';
+import 'add_bank_account_sheet.dart';
+import 'spay_withdraw_steps.dart';
 
-/// Two-stage S-Pay refund withdrawal modal (`CUST-21`): Stage 1 quote -> Stage 2 confirmation.
+enum _WithdrawStep { form, confirm, processing, receipt }
+
+/// Multi-step S-Pay refund withdrawal modal (`CUST-21`): Form -> Confirm -> Processing -> Receipt.
 class SPayWithdrawSheet extends StatefulWidget {
   const SPayWithdrawSheet({super.key, required this.controller});
 
@@ -29,7 +35,7 @@ class SPayWithdrawSheet extends StatefulWidget {
     return ServioBottomSheet.show<WithdrawalRequestModel>(
       context,
       title: 'Tarik Saldo S-Pay Refund',
-      subtitle: 'Transfer BI-FAST ke rekening bank terverifikasi',
+      subtitle: 'Transfer BI-FAST Gratis (Rp 0) ke rekening terverifikasi',
       child: SPayWithdrawSheet(controller: controller),
     );
   }
@@ -41,8 +47,12 @@ class SPayWithdrawSheet extends StatefulWidget {
 class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
   final TextEditingController _amountController = TextEditingController();
   late String _selectedBankId;
+  _WithdrawStep _step = _WithdrawStep.form;
   WithdrawalQuoteModel? _confirmedQuote;
+  WithdrawalRequestModel? _lastResult;
+  bool _simulateFailure = false;
   String? _amountError;
+  Timer? _processingTimer;
 
   @override
   void initState() {
@@ -53,6 +63,7 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
 
   @override
   void dispose() {
+    _processingTimer?.cancel();
     _amountController.dispose();
     super.dispose();
   }
@@ -64,6 +75,48 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
 
   void _selectPreset(int amount) {
     _amountController.text = amount.toString();
+    setState(() => _amountError = null);
+  }
+
+  Future<void> _openInlineAddBank() async {
+    final created = await AddBankAccountSheet.show(
+      context,
+      controller: widget.controller,
+    );
+    if (created == null || !mounted) return;
+    final verified = widget.controller.verifyBankAccount(created.id);
+    setState(() {
+      _selectedBankId = (verified ?? created).id;
+      _amountError = null;
+    });
+    FloatingToast.show(
+      context,
+      message: 'Rekening ${(verified ?? created).bank.shortName} aktif & siap dicairkan.',
+      type: ToastType.success,
+    );
+  }
+
+  void _calculateQuotePreview() {
+    final amount = _parsedAmount;
+    if (amount < SPayWalletController.minWithdrawalAmount) {
+      setState(() {
+        _amountError =
+            'Minimal penarikan ${CurrencyFormatter.formatIdr(SPayWalletController.minWithdrawalAmount)}';
+      });
+      return;
+    }
+    if (amount > widget.controller.availableBalance) {
+      setState(() => _amountError = 'Nominal melebihi saldo tersedia');
+      return;
+    }
+    final quote = widget.controller.quoteWithdrawal(
+      amount,
+      bankId: _selectedBankId,
+    );
+    if (quote == null) {
+      setState(() => _amountError = 'Pilih rekening bank terverifikasi');
+      return;
+    }
     setState(() => _amountError = null);
   }
 
@@ -93,47 +146,70 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
     setState(() {
       _amountError = null;
       _confirmedQuote = quote;
+      _step = _WithdrawStep.confirm;
     });
   }
 
-  void _submitWithdrawal() {
+  void _startProcessingWithdrawal() {
     final quote = _confirmedQuote;
     if (quote == null) return;
-
-    final request = widget.controller.submitWithdrawal(
-      amount: quote.grossAmount,
-      bankId: quote.bankDestinationId,
-    );
-    if (request == null) {
-      FloatingToast.show(
-        context,
-        message: 'Pencairan gagal diproses. Periksa kembali saldo dan rekening.',
-        type: ToastType.error,
+    setState(() => _step = _WithdrawStep.processing);
+    _processingTimer?.cancel();
+    _processingTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      final request = widget.controller.submitWithdrawal(
+        amount: quote.grossAmount,
+        bankId: quote.bankDestinationId,
+        simulateFailure: _simulateFailure,
       );
-      return;
-    }
-
-    FloatingToast.show(
-      context,
-      message: 'Pengajuan pencairan ${request.referenceNumber} diproses.',
-      type: ToastType.success,
-    );
-    Navigator.of(context).pop(request);
+      if (request == null) {
+        FloatingToast.show(
+          context,
+          message:
+              'Pencairan gagal diproses. Periksa kembali saldo dan rekening.',
+          type: ToastType.error,
+        );
+        setState(() => _step = _WithdrawStep.confirm);
+        return;
+      }
+      setState(() {
+        _lastResult = request;
+        _step = _WithdrawStep.receipt;
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final verified = widget.controller.verifiedBanks;
-    if (_confirmedQuote != null) {
-      final selectedBank = verified.firstWhere(
-        (b) => b.id == _confirmedQuote!.bankDestinationId,
-        orElse: () => verified.first,
-      );
-      return _StageTwoConfirmation(
+    final selectedBank = verified.cast<BankDestinationModel?>().firstWhere(
+          (b) => b?.id == (_confirmedQuote?.bankDestinationId ?? _selectedBankId),
+          orElse: () => verified.isNotEmpty ? verified.first : null,
+        );
+
+    if (_step == _WithdrawStep.confirm &&
+        _confirmedQuote != null &&
+        selectedBank != null) {
+      return WithdrawStageConfirmation(
         quote: _confirmedQuote!,
         bank: selectedBank,
-        onBack: () => setState(() => _confirmedQuote = null),
-        onConfirm: _submitWithdrawal,
+        simulateFailure: _simulateFailure,
+        onBack: () => setState(() => _step = _WithdrawStep.form),
+        onConfirm: _startProcessingWithdrawal,
+      );
+    }
+    if (_step == _WithdrawStep.processing &&
+        _confirmedQuote != null &&
+        selectedBank != null) {
+      return WithdrawProcessingView(
+        amount: _confirmedQuote!.grossAmount,
+        bank: selectedBank,
+      );
+    }
+    if (_step == _WithdrawStep.receipt && _lastResult != null) {
+      return WithdrawReceiptResultView(
+        request: _lastResult!,
+        onDone: () => Navigator.of(context).pop(_lastResult),
       );
     }
 
@@ -148,72 +224,124 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Rekening Tujuan Terverifikasi',
-          style: textTheme.caption.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        for (final bank in verified) ...[
-          InkWell(
-            onTap: () => setState(() => _selectedBankId = bank.id),
-            borderRadius: AppRadius.inputAll,
-            child: Container(
-              padding: AppSpacing.cardPadding,
-              decoration: BoxDecoration(
-                color: _selectedBankId == bank.id
-                    ? colors.skyLight
-                    : colors.surfaceSoft,
-                borderRadius: AppRadius.inputAll,
-                border: Border.all(
-                  color: _selectedBankId == bank.id
-                      ? colors.primaryBright
-                      : colors.border,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    PhosphorIconsBold.bank,
-                    size: 20,
-                    color: _selectedBankId == bank.id
-                        ? colors.primaryBright
-                        : colors.textSecondary,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${bank.bank.shortName} ${bank.maskedAccountNumber}',
-                          style: textTheme.bodyPrimary.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          bank.accountHolderName,
-                          style: textTheme.caption.copyWith(
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const StatusBadge(
-                    label: 'Terverifikasi',
-                    tone: StatusBadgeTone.success,
-                    compact: true,
-                  ),
-                ],
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [
+            Text(
+              'Rekening Tujuan Terverifikasi',
+              style: textTheme.caption.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
+            TextButton.icon(
+              onPressed: _openInlineAddBank,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(PhosphorIconsBold.plus, size: 14),
+              label: const Text('+ Tambah Rekening Baru'),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (verified.isEmpty)
+          Container(
+            padding: AppSpacing.cardPadding,
+            decoration: BoxDecoration(
+              color: colors.skyLight,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: colors.primaryBright),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Belum Ada Rekening Terverifikasi',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Tambahkan rekening bank baru untuk langsung diverifikasi dan mencairkan dana.',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ServioButton.primary(
+                  label: '+ Tambah Rekening Baru',
+                  icon: PhosphorIconsBold.plus,
+                  onPressed: _openInlineAddBank,
+                ),
+              ],
+            ),
+          )
+        else
+          for (final bank in verified) ...[
+            InkWell(
+              onTap: () => setState(() => _selectedBankId = bank.id),
+              borderRadius: AppRadius.inputAll,
+              child: Container(
+                padding: AppSpacing.cardPadding,
+                decoration: BoxDecoration(
+                  color: _selectedBankId == bank.id
+                      ? colors.skyLight
+                      : colors.surfaceSoft,
+                  borderRadius: AppRadius.inputAll,
+                  border: Border.all(
+                    color: _selectedBankId == bank.id
+                        ? colors.primaryBright
+                        : colors.border,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      PhosphorIconsBold.bank,
+                      size: 20,
+                      color: _selectedBankId == bank.id
+                          ? colors.primaryBright
+                          : colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${bank.bank.shortName} ${bank.maskedAccountNumber}',
+                            style: textTheme.bodyPrimary.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            bank.accountHolderName,
+                            style: textTheme.caption.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const StatusBadge(
+                      label: 'Terverifikasi',
+                      tone: StatusBadgeTone.success,
+                      compact: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
         const SizedBox(height: AppSpacing.md),
         Text(
           'Nominal Penarikan (Saldo: ${CurrencyFormatter.formatIdr(widget.controller.availableBalance)})',
@@ -250,7 +378,8 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
             _PresetChip(
               label: 'Tarik Semua',
               selected: currentAmount == widget.controller.availableBalance,
-              enabled: widget.controller.availableBalance >=
+              enabled:
+                  widget.controller.availableBalance >=
                   SPayWalletController.minWithdrawalAmount,
               onTap: () => _selectPreset(widget.controller.availableBalance),
             ),
@@ -268,179 +397,51 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: (_) => setState(() => _amountError = null),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        ServioButton.outline(
+          label: 'Hitung Estimasi Biaya Transfer',
+          icon: PhosphorIconsRegular.arrowsClockwise,
+          onPressed: verified.isEmpty ? null : _calculateQuotePreview,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Mode Simulasi Gateway Pencairan',
+          style: textTheme.caption.copyWith(
+            color: colors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: _PresetChip(
+                label: 'Simulasi Berhasil',
+                selected: !_simulateFailure,
+                enabled: true,
+                onTap: () => setState(() => _simulateFailure = false),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _PresetChip(
+                label: 'Simulasi Gagal',
+                selected: _simulateFailure,
+                enabled: true,
+                onTap: () => setState(() => _simulateFailure = true),
+              ),
+            ),
+          ],
+        ),
         if (liveQuote != null) ...[
           const SizedBox(height: AppSpacing.md),
-          _QuoteBreakdownCard(quote: liveQuote),
+          WithdrawQuoteBreakdownCard(quote: liveQuote),
         ],
         const SizedBox(height: AppSpacing.lg),
         ServioButton.primary(
           label: 'Lanjut Konfirmasi',
           icon: PhosphorIconsBold.arrowRight,
           onPressed: verified.isEmpty ? null : _goToConfirmation,
-        ),
-      ],
-    );
-  }
-}
-
-class _StageTwoConfirmation extends StatelessWidget {
-  const _StageTwoConfirmation({
-    required this.quote,
-    required this.bank,
-    required this.onBack,
-    required this.onConfirm,
-  });
-
-  final WithdrawalQuoteModel quote;
-  final BankDestinationModel bank;
-  final VoidCallback onBack;
-  final VoidCallback onConfirm;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Konfirmasi Penarikan',
-          style: textTheme.h3.copyWith(color: colors.textPrimary),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          'Pastikan rekening tujuan dan rincian biaya BI-FAST sudah benar.',
-          style: textTheme.caption.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Container(
-          padding: AppSpacing.cardPadding,
-          decoration: BoxDecoration(
-            color: colors.surfaceSoft,
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${bank.bank.shortName} ${bank.maskedAccountNumber}',
-                style: textTheme.h3.copyWith(color: colors.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'a.n. ${bank.accountHolderName}',
-                style: textTheme.caption.copyWith(color: colors.textSecondary),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              StatusBadge(
-                label: quote.railLabel,
-                tone: StatusBadgeTone.info,
-                compact: true,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _QuoteBreakdownCard(quote: quote),
-        const SizedBox(height: AppSpacing.lg),
-        ServioButton.primary(
-          label: 'Ajukan Pencairan',
-          icon: PhosphorIconsBold.checkCircle,
-          onPressed: onConfirm,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        ServioButton.outline(
-          label: 'Ubah Nominal',
-          onPressed: onBack,
-        ),
-      ],
-    );
-  }
-}
-
-class _QuoteBreakdownCard extends StatelessWidget {
-  const _QuoteBreakdownCard({required this.quote});
-
-  final WithdrawalQuoteModel quote;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Container(
-      padding: AppSpacing.cardPadding,
-      decoration: BoxDecoration(
-        color: colors.skyLight,
-        borderRadius: AppRadius.inputAll,
-        border: Border.all(color: colors.sky.withValues(alpha: 0.45)),
-      ),
-      child: Column(
-        children: [
-          _BreakdownRow(
-            label: 'Nominal Penarikan',
-            value: CurrencyFormatter.formatIdr(quote.grossAmount),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          _BreakdownRow(
-            label: 'Biaya Admin BI-FAST',
-            value: CurrencyFormatter.formatIdr(quote.transferFee),
-          ),
-          Divider(height: AppSpacing.lg, color: colors.border),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Dana Diterima Bersih',
-                  style: textTheme.bodyPrimary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Text(
-                CurrencyFormatter.formatIdr(quote.netAmount),
-                style: AppTypography.tabularStyle(
-                  textTheme.h3.copyWith(color: colors.primaryBright),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BreakdownRow extends StatelessWidget {
-  const _BreakdownRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: textTheme.caption.copyWith(color: colors.textSecondary),
-          ),
-        ),
-        Text(
-          value,
-          style: AppTypography.tabularStyle(
-            textTheme.caption.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ),
       ],
     );
@@ -470,6 +471,7 @@ class _PresetChip extends StatelessWidget {
       borderRadius: AppRadius.pillAll,
       child: Container(
         constraints: const BoxConstraints(minHeight: 40),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
@@ -477,12 +479,11 @@ class _PresetChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? colors.primary : colors.surfaceSoft,
           borderRadius: AppRadius.pillAll,
-          border: Border.all(
-            color: selected ? colors.primary : colors.border,
-          ),
+          border: Border.all(color: selected ? colors.primary : colors.border),
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: textTheme.caption.copyWith(
             color: selected
                 ? ServioColorTokens.onPrimary

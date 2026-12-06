@@ -118,15 +118,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tab 1: Riwayat Mutasi Saldo
-        await tester.ensureVisible(find.text('Riwayat Mutasi Saldo'));
-        await tester.tap(find.text('Riwayat Mutasi Saldo'));
+        await tester.ensureVisible(find.textContaining('Riwayat Mutasi'));
+        await tester.tap(find.textContaining('Riwayat Mutasi'));
         await tester.pumpAndSettle();
         expect(find.text('+Rp 130.000'), findsOneWidget);
         expect(find.text('-Rp 50.000'), findsOneWidget);
 
         // Tab 2: Rekening Bank -> add bank + verify demo
-        await tester.ensureVisible(find.text('Rekening Bank'));
-        await tester.tap(find.text('Rekening Bank'));
+        await tester.ensureVisible(find.textContaining('Rekening Bank ('));
+        await tester.tap(find.textContaining('Rekening Bank ('));
         await tester.pumpAndSettle();
         expect(find.textContaining('5420817890'.substring(6)), findsWidgets);
 
@@ -181,8 +181,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tab 3: Riwayat Pencairan
-        await tester.ensureVisible(find.text('Riwayat Pencairan'));
-        await tester.tap(find.text('Riwayat Pencairan'));
+        await tester.ensureVisible(find.textContaining('Pencairan ('));
+        await tester.tap(find.textContaining('Pencairan ('));
         await tester.pumpAndSettle();
         expect(find.text('WDL-2026-0102'), findsOneWidget);
         expect(find.text('WDL-2026-0101'), findsOneWidget);
@@ -206,8 +206,8 @@ void main() {
         await tester.ensureVisible(find.text('50rb'));
         await tester.tap(find.text('50rb'));
         await tester.pumpAndSettle();
-        expect(find.text('Rp 2.500'), findsOneWidget);
-        expect(find.text('Rp 47.500'), findsOneWidget);
+        expect(find.text('Gratis (Rp 0)'), findsOneWidget);
+        expect(find.text('Rp 50.000'), findsWidgets);
 
         // Stage 1 -> Stage 2 confirmation
         await tester.ensureVisible(find.text('Lanjut Konfirmasi'));
@@ -216,11 +216,15 @@ void main() {
         expect(find.text('Konfirmasi Penarikan'), findsOneWidget);
         expect(find.text('BI-FAST Instant'), findsOneWidget);
 
-        // Stage 2 submit
+        // Stage 2 submit -> Processing -> Struk Resmi -> Done
         await tester.ensureVisible(find.text('Ajukan Pencairan'));
         await tester.tap(find.text('Ajukan Pencairan'));
+        await tester.pump(const Duration(milliseconds: 500));
         await tester.pumpAndSettle();
-        await tester.pump(const Duration(seconds: 4));
+        expect(find.text('Struk Resmi Pencairan Dana'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Selesai & Kembali'));
+        await tester.tap(find.text('Selesai & Kembali'));
         await tester.pumpAndSettle();
         expect(find.byType(SPayWithdrawSheet), findsNothing);
 
@@ -276,8 +280,8 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open AddBankAccountSheet
-        await tester.ensureVisible(find.text('Rekening Bank'));
-        await tester.tap(find.text('Rekening Bank'));
+        await tester.ensureVisible(find.textContaining('Rekening Bank ('));
+        await tester.tap(find.textContaining('Rekening Bank ('));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.ensureVisible(find.text('Tambah Rekening'));

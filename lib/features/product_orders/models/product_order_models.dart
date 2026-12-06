@@ -127,6 +127,15 @@ class ProductOrderModel {
     this.cancelReason,
     this.customerRating,
     this.customerReview,
+    this.customerMerchantRating,
+    this.customerMerchantReview,
+    this.customerItemRatings = const <String, int>{},
+    this.customerItemReviews = const <String, String>{},
+    this.customerReviewTags = const <String>[],
+    this.customerReviewPhotos = const <String>[],
+    this.customerReviewedAtLabel,
+    this.partnerReviewReply,
+    this.partnerReviewReplyAtLabel,
     this.returnRecord,
     this.warrantyClaimId,
   });
@@ -170,6 +179,15 @@ class ProductOrderModel {
   final String? cancelReason;
   final int? customerRating;
   final String? customerReview;
+  final int? customerMerchantRating;
+  final String? customerMerchantReview;
+  final Map<String, int> customerItemRatings;
+  final Map<String, String> customerItemReviews;
+  final List<String> customerReviewTags;
+  final List<String> customerReviewPhotos;
+  final String? customerReviewedAtLabel;
+  final String? partnerReviewReply;
+  final String? partnerReviewReplyAtLabel;
   final ProductReturnRecord? returnRecord;
   final String? warrantyClaimId;
 
@@ -224,6 +242,15 @@ class ProductOrderModel {
     String? cancelReason,
     int? customerRating,
     String? customerReview,
+    int? customerMerchantRating,
+    String? customerMerchantReview,
+    Map<String, int>? customerItemRatings,
+    Map<String, String>? customerItemReviews,
+    List<String>? customerReviewTags,
+    List<String>? customerReviewPhotos,
+    String? customerReviewedAtLabel,
+    String? partnerReviewReply,
+    String? partnerReviewReplyAtLabel,
     ProductReturnRecord? returnRecord,
     String? warrantyClaimId,
   }) {
@@ -270,6 +297,19 @@ class ProductOrderModel {
       cancelReason: cancelReason ?? this.cancelReason,
       customerRating: customerRating ?? this.customerRating,
       customerReview: customerReview ?? this.customerReview,
+      customerMerchantRating:
+          customerMerchantRating ?? this.customerMerchantRating,
+      customerMerchantReview:
+          customerMerchantReview ?? this.customerMerchantReview,
+      customerItemRatings: customerItemRatings ?? this.customerItemRatings,
+      customerItemReviews: customerItemReviews ?? this.customerItemReviews,
+      customerReviewTags: customerReviewTags ?? this.customerReviewTags,
+      customerReviewPhotos: customerReviewPhotos ?? this.customerReviewPhotos,
+      customerReviewedAtLabel:
+          customerReviewedAtLabel ?? this.customerReviewedAtLabel,
+      partnerReviewReply: partnerReviewReply ?? this.partnerReviewReply,
+      partnerReviewReplyAtLabel:
+          partnerReviewReplyAtLabel ?? this.partnerReviewReplyAtLabel,
       returnRecord: returnRecord ?? this.returnRecord,
       warrantyClaimId: warrantyClaimId ?? this.warrantyClaimId,
     );

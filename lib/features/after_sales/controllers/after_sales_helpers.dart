@@ -229,13 +229,31 @@ class AfterSalesHelpers {
   }
 
   static ReturnEligibilityResult evaluateReturnEligibility({
+    String orderItemId = 'item-01',
     required int quantity,
     required ReturnReasonCode reason,
     required ReturnConditionClaim condition,
     required bool hasUnboxingVideo,
     int daysSinceDelivered = 1,
     bool isWarrantyEligible = true,
+    int totalPurchasedQuantity = 2,
   }) {
+    final safePurchased = totalPurchasedQuantity < 1 ? 1 : totalPurchasedQuantity;
+    final requested = quantity < 1 ? 1 : quantity;
+    final policySource = orderItemId.trim().startsWith('item-')
+        ? 'Kebijakan Retur Standar Servio'
+        : 'Kebijakan Retur Item #$orderItemId';
+    final isEvidenceRequired =
+        reason == ReturnReasonCode.defective ||
+        reason == ReturnReasonCode.damaged ||
+        reason == ReturnReasonCode.wrongItem ||
+        reason == ReturnReasonCode.missingItem;
+    final evidenceCode =
+        isEvidenceRequired ? 'EVIDENCE_REQUIRED' : 'EVIDENCE_NOT_REQUIRED';
+    final evidenceLabel = isEvidenceRequired
+        ? 'Wajib Video Unboxing & Foto'
+        : 'Tidak Diwajibkan Bukti Tambahan';
+
     if (daysSinceDelivered > 7) {
       return ReturnEligibilityResult(
         verdict: ReturnEligibilityVerdict.returnWindowExpired,
@@ -245,42 +263,167 @@ class AfterSalesHelpers {
           'Batas retur 7 hari telah berakhir; gunakan jalur Garansi Produk jika masih berlaku.',
         ],
         suggestWarrantyDiversion: isWarrantyEligible,
+        orderItemId: orderItemId,
+        policySource: policySource,
+        returnWindowDays: 7,
+        eligibleUntilLabel: 'Berakhir',
+        requestedQuantity: requested,
+        remainingQuantity: 0,
+        totalPurchasedQuantity: safePurchased,
+        evidenceRequirementCode: evidenceCode,
+        evidenceRequirementLabel: evidenceLabel,
       );
     }
     if (condition == ReturnConditionClaim.used &&
         reason == ReturnReasonCode.customerChangedMind) {
-      return const ReturnEligibilityResult(
+      return ReturnEligibilityResult(
         verdict: ReturnEligibilityVerdict.notEligible,
         remainingWindowDays: 3,
         eligibleQuota: 0,
-        evidenceRequirements: [
+        evidenceRequirements: const [
           'Produk yang sudah dipakai tidak dapat diretur dengan alasan berubah pikiran.',
         ],
+        orderItemId: orderItemId,
+        policySource: policySource,
+        returnWindowDays: 7,
+        eligibleUntilLabel: '3 hari tersisa',
+        requestedQuantity: requested,
+        remainingQuantity: safePurchased,
+        totalPurchasedQuantity: safePurchased,
+        evidenceRequirementCode: evidenceCode,
+        evidenceRequirementLabel: evidenceLabel,
       );
     }
+    final remainingDays = (7 - daysSinceDelivered).clamp(1, 7);
     if (!hasUnboxingVideo &&
         (reason == ReturnReasonCode.damaged ||
             reason == ReturnReasonCode.missingItem)) {
+      final allowed = requested > safePurchased ? safePurchased : requested;
       return ReturnEligibilityResult(
         verdict: ReturnEligibilityVerdict.requiresReview,
-        remainingWindowDays: 7 - daysSinceDelivered,
-        eligibleQuota: quantity,
+        remainingWindowDays: remainingDays,
+        eligibleQuota: allowed,
         evidenceRequirements: const [
           'Lampirkan foto paket luar, label pengiriman, dan kondisi produk.',
           'Tanpa video unboxing, klaim ditinjau manual oleh tim QC Servio.',
         ],
         suggestWarrantyDiversion: isWarrantyEligible,
+        orderItemId: orderItemId,
+        policySource: policySource,
+        returnWindowDays: 7,
+        eligibleUntilLabel: '$remainingDays hari tersisa',
+        requestedQuantity: requested,
+        remainingQuantity: safePurchased,
+        totalPurchasedQuantity: safePurchased,
+        evidenceRequirementCode: evidenceCode,
+        evidenceRequirementLabel: evidenceLabel,
+      );
+    }
+    if (requested > safePurchased) {
+      return ReturnEligibilityResult(
+        verdict: ReturnEligibilityVerdict.partiallyEligible,
+        remainingWindowDays: remainingDays,
+        eligibleQuota: safePurchased,
+        evidenceRequirements: [
+          'Kuantitas diajukan ($requested unit) melebihi sisa kuota pembelian ($safePurchased unit). Maksimal $safePurchased unit dapat diretur.',
+        ],
+        suggestWarrantyDiversion:
+            isWarrantyEligible && reason == ReturnReasonCode.defective,
+        orderItemId: orderItemId,
+        policySource: policySource,
+        returnWindowDays: 7,
+        eligibleUntilLabel: '$remainingDays hari tersisa',
+        requestedQuantity: requested,
+        remainingQuantity: safePurchased,
+        totalPurchasedQuantity: safePurchased,
+        evidenceRequirementCode: evidenceCode,
+        evidenceRequirementLabel: evidenceLabel,
       );
     }
     return ReturnEligibilityResult(
       verdict: ReturnEligibilityVerdict.eligible,
-      remainingWindowDays: (7 - daysSinceDelivered).clamp(1, 7),
-      eligibleQuota: quantity,
+      remainingWindowDays: remainingDays,
+      eligibleQuota: requested,
       evidenceRequirements: const [
         'Sertakan kemasan asli, kartu garansi, dan video unboxing/bukti kendala.',
       ],
       suggestWarrantyDiversion:
           isWarrantyEligible && reason == ReturnReasonCode.defective,
+      orderItemId: orderItemId,
+      policySource: policySource,
+      returnWindowDays: 7,
+      eligibleUntilLabel: '$remainingDays hari tersisa',
+      requestedQuantity: requested,
+      remainingQuantity: safePurchased,
+      totalPurchasedQuantity: safePurchased,
+      evidenceRequirementCode: evidenceCode,
+      evidenceRequirementLabel: evidenceLabel,
+    );
+  }
+
+  static DisputeCaseModel buildDisputeMessageUpdate(
+    DisputeCaseModel current, {
+    required String message,
+    List<String> photoLabels = const <String>[],
+  }) {
+    return current.copyWith(
+      messages: [
+        ...current.messages,
+        DisputeMessageItem(
+          senderRoleLabel: 'Pelanggan',
+          senderName: current.customerName,
+          message: message,
+          timeLabel: 'Baru saja',
+          photoLabels: photoLabels.take(3).toList(growable: false),
+        ),
+      ],
+    );
+  }
+
+  static DisputeCaseModel buildSupervisorAppealUpdate(
+    DisputeCaseModel current, {
+    String appealReason = '',
+  }) {
+    final trimmed = appealReason.trim();
+    final effectiveReason = trimmed.isNotEmpty
+        ? trimmed
+        : 'Memohon peninjauan ulang dan pengembalian dana penuh ke S-Pay.';
+    const slaLabel = 'Supervisor Resolusi Servio (2x24 jam)';
+    return current.copyWith(
+      status: DisputeCaseStatus.underAppeal,
+      appealReason: effectiveReason,
+      appealSlaNote: slaLabel,
+      messages: [
+        ...current.messages,
+        DisputeMessageItem(
+          senderRoleLabel: 'Sistem Banding',
+          senderName: 'Supervisor Resolusi Servio',
+          message:
+              'Banding diajukan ($slaLabel). Alasan pelanggan: $effectiveReason',
+          timeLabel: 'Baru saja',
+        ),
+      ],
+    );
+  }
+
+  static OrderReviewRecordModel buildSubmittedReview(
+    OrderReviewRecordModel base, {
+    required int itemRating,
+    required int partnerRating,
+    required int technicianRating,
+    required List<String> tags,
+    required String comment,
+    required List<String> photoLabels,
+  }) {
+    return base.copyWith(
+      isSubmitted: true,
+      itemRating: itemRating,
+      partnerRating: partnerRating,
+      technicianRating: technicianRating,
+      selectedTags: List<String>.unmodifiable(tags),
+      comment: comment.trim(),
+      photoLabels: photoLabels.take(3).toList(growable: false),
+      submittedAtLabel: 'Hari ini',
     );
   }
 }

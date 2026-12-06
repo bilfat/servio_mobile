@@ -7,12 +7,13 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
-import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
+import '../widgets/return_eligibility_cards.dart';
 
 /// Return Eligibility Checker screen (`CUST-25`, `/returns/new`).
 class ReturnEligibilityScreen extends StatefulWidget {
@@ -20,10 +21,12 @@ class ReturnEligibilityScreen extends StatefulWidget {
     super.key,
     this.controller,
     this.initialOrderId = 'prd-ord-204',
+    this.initialOrderItemId = 'item-01',
   });
 
   final AfterSalesController? controller;
   final String initialOrderId;
+  final String initialOrderItemId;
 
   @override
   State<ReturnEligibilityScreen> createState() =>
@@ -31,13 +34,18 @@ class ReturnEligibilityScreen extends StatefulWidget {
 }
 
 class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
+  static const List<String> _presetItemIds = ['item-01', 'item-02', 'item-03'];
+
   AfterSalesController? _ownedController;
   late final TextEditingController _orderIdController;
+  late final TextEditingController _orderItemIdController;
   final TextEditingController _customReasonController = TextEditingController();
   ReturnReasonCode _reason = ReturnReasonCode.defective;
   ReturnConditionClaim _condition = ReturnConditionClaim.defectiveManufacture;
   int _quantity = 1;
-  bool _hasUnboxingVideo = false;
+  bool _hasUnboxingVideo = true;
+  String _resolutionType = 'REFUND';
+  final List<String> _photos = ['foto_bukti_unboxing_1.jpg'];
   ReturnEligibilityResult? _result;
 
   AfterSalesController get _controller =>
@@ -47,25 +55,77 @@ class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
   void initState() {
     super.initState();
     _orderIdController = TextEditingController(text: widget.initialOrderId);
+    _orderItemIdController = TextEditingController(
+      text: widget.initialOrderItemId,
+    );
   }
 
   @override
   void dispose() {
     _orderIdController.dispose();
+    _orderItemIdController.dispose();
     _customReasonController.dispose();
     _ownedController?.dispose();
     super.dispose();
   }
 
   void _evaluate() {
+    final itemId = _orderItemIdController.text.trim().isEmpty
+        ? 'item-01'
+        : _orderItemIdController.text.trim();
     final verdict = _controller.evaluateReturnEligibility(
       orderId: _orderIdController.text.trim(),
+      orderItemId: itemId,
       quantity: _quantity,
       reason: _reason,
       condition: _condition,
       hasUnboxingVideo: _hasUnboxingVideo,
     );
     setState(() => _result = verdict);
+  }
+
+  void _addPhoto() {
+    if (_photos.length >= 3) return;
+    setState(() {
+      _photos.add('foto_bukti_retur_${_photos.length + 1}.jpg');
+    });
+  }
+
+  void _proceedToSubmitReturn() {
+    final res = _result;
+    if (res == null || !res.canReturn) return;
+    final orderId = _orderIdController.text.trim().isEmpty
+        ? 'prd-ord-204'
+        : _orderIdController.text.trim();
+    final itemId = _orderItemIdController.text.trim().isEmpty
+        ? 'item-01'
+        : _orderItemIdController.text.trim();
+    final returnId = 'ret-elig-${orderId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
+    final solution = _resolutionType == 'EXCHANGE' ? 'REPLACEMENT' : 'REFUND';
+    final desc = _reason == ReturnReasonCode.other &&
+            _customReasonController.text.trim().length >= 10
+        ? _customReasonController.text.trim()
+        : 'Pengajuan retur item $itemId dengan alasan ${_reason.labelId} (${_condition.labelId}).';
+
+    _controller.registerProductReturn(
+      returnId: returnId,
+      orderId: orderId,
+      orderNumber: '#${orderId.toUpperCase()}',
+      itemTitle: 'Item Pesanan $itemId',
+      partnerName: 'Mitra Resmi SERVIO',
+      returnQuantity: res.eligibleQuota > 0 ? res.eligibleQuota : _quantity,
+      chosenSolution: solution,
+      reason: _reason.labelId,
+      description: desc,
+      refundAmount: 185000,
+      photoLabels: _photos,
+    );
+    FloatingToast.show(
+      context,
+      message: 'Pengajuan retur $returnId berhasil dibuat ($solution).',
+      type: ToastType.success,
+    );
+    Navigator.of(context).pushNamed(RouteNames.returnDetail(returnId));
   }
 
   @override
@@ -91,12 +151,46 @@ class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ServioTextField(
-                  controller: _orderIdController,
-                  label: 'ID Order Barang',
-                  prefixIcon: PhosphorIconsRegular.receipt,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: ServioTextField(
+                        controller: _orderIdController,
+                        label: 'ID Order',
+                        prefixIcon: PhosphorIconsRegular.receipt,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: ServioTextField(
+                        key: const Key('return_order_item_id_field'),
+                        controller: _orderItemIdController,
+                        label: 'ID Item Order',
+                        hint: 'Contoh: item-01',
+                        prefixIcon: PhosphorIconsRegular.package,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final itemId in _presetItemIds)
+                      ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(itemId),
+                        selected: _orderItemIdController.text.trim() == itemId,
+                        onSelected: (_) => setState(
+                          () => _orderItemIdController.text = itemId,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
                     Expanded(
@@ -216,65 +310,17 @@ class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
           ),
           if (_result != null) ...[
             const SizedBox(height: AppSpacing.md),
-            _EligibilityResultCard(result: _result!),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _EligibilityResultCard extends StatelessWidget {
-  const _EligibilityResultCard({required this.result});
-
-  final ReturnEligibilityResult result;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final tone = switch (result.verdict) {
-      ReturnEligibilityVerdict.eligible => StatusBadgeTone.success,
-      ReturnEligibilityVerdict.partiallyEligible ||
-      ReturnEligibilityVerdict.requiresReview => StatusBadgeTone.warning,
-      ReturnEligibilityVerdict.notEligible ||
-      ReturnEligibilityVerdict.returnWindowExpired => StatusBadgeTone.error,
-    };
-
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          StatusBadge(label: result.verdict.labelId, tone: tone),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Sisa Jendela Retur: ${result.remainingWindowDays} hari · '
-            'Kuota Retur: ${result.eligibleQuota} item',
-            style: AppTypography.tabularStyle(
-              textTheme.caption.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final req in result.evidenceRequirements) ...[
-            Text(
-              '• $req',
-              style: textTheme.bodySecondary.copyWith(color: colors.textPrimary),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (result.suggestWarrantyDiversion) ...[
-            const SizedBox(height: AppSpacing.sm),
-            ServioButton.outline(
-              label: 'Alihkan ke Garansi Produk',
-              icon: PhosphorIconsRegular.shieldCheck,
-              onPressed: () =>
-                  Navigator.of(context).pushNamed(RouteNames.warranties),
+            EligibilityResultCard(result: _result!),
+            const SizedBox(height: AppSpacing.md),
+            Step12HandoffPreviewCard(
+              canProceed: _result!.canReturn,
+              resolutionType: _resolutionType,
+              onResolutionChanged: (val) =>
+                  setState(() => _resolutionType = val),
+              photos: _photos,
+              onAddPhoto: _addPhoto,
+              onRemovePhoto: (idx) => setState(() => _photos.removeAt(idx)),
+              onProceedToReturn: _proceedToSubmitReturn,
             ),
           ],
         ],

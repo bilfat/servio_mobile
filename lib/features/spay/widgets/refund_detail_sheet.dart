@@ -11,59 +11,45 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/spay_models.dart';
 
-/// Bottom sheet displaying detailed source, status, and timeline for an S-Pay refund (`CUST-21`).
+/// Bottom sheet displaying Finance-06 refund breakdown, timestamps, and 4 navigation CTAs (`CUST-21`).
 class RefundDetailSheet extends StatelessWidget {
   const RefundDetailSheet({
     super.key,
     required this.refund,
     this.onOpenOrder,
     this.onOpenWarranty,
+    this.onOpenMovements,
+    this.onOpenWithdraw,
+    this.canWithdraw = true,
   });
 
   final SPayRefundItem refund;
   final ValueChanged<String>? onOpenOrder;
   final ValueChanged<String>? onOpenWarranty;
+  final VoidCallback? onOpenMovements;
+  final VoidCallback? onOpenWithdraw;
+  final bool canWithdraw;
 
   static Future<void> show(
     BuildContext context, {
     required SPayRefundItem refund,
     ValueChanged<String>? onOpenOrder,
     ValueChanged<String>? onOpenWarranty,
+    VoidCallback? onOpenMovements,
+    VoidCallback? onOpenWithdraw,
+    bool canWithdraw = true,
   }) {
-    final hasOrder = refund.orderId != null && onOpenOrder != null;
-    final hasWarranty =
-        refund.warrantyClaimId != null && onOpenWarranty != null;
-
-    Widget? footer;
-    if (hasOrder) {
-      footer = ServioButton.outline(
-        label: 'Lihat Detail Order',
-        icon: PhosphorIconsRegular.receipt,
-        onPressed: () {
-          Navigator.of(context).pop();
-          onOpenOrder(refund.orderId!);
-        },
-      );
-    } else if (hasWarranty) {
-      footer = ServioButton.outline(
-        label: 'Lihat Klaim Garansi',
-        icon: PhosphorIconsRegular.shieldCheck,
-        onPressed: () {
-          Navigator.of(context).pop();
-          onOpenWarranty(refund.warrantyClaimId!);
-        },
-      );
-    }
-
     return ServioBottomSheet.show<void>(
       context,
       title: 'Detail Pengembalian Dana',
       subtitle: refund.referenceNumber,
-      stickyFooter: footer,
       child: RefundDetailSheet(
         refund: refund,
         onOpenOrder: onOpenOrder,
         onOpenWarranty: onOpenWarranty,
+        onOpenMovements: onOpenMovements,
+        onOpenWithdraw: onOpenWithdraw,
+        canWithdraw: canWithdraw,
       ),
     );
   }
@@ -82,6 +68,10 @@ class RefundDetailSheet extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final tone = resolveStatusTone(refund.status);
+    final hasBreakdown =
+        refund.productSubtotalIdr != null ||
+        refund.shippingCustomerIdr != null ||
+        refund.appFeeAllocatedIdr != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,33 +86,55 @@ class RefundDetailSheet extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      refund.title,
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
                   StatusBadge(
                     label: refund.status.labelId,
                     tone: tone,
                     compact: true,
                   ),
+                  StatusBadge(
+                    label: refund.source.labelId,
+                    tone: StatusBadgeTone.info,
+                    compact: true,
+                  ),
+                  if (refund.caseId != null)
+                    StatusBadge(
+                      label: 'Kasus #${refund.caseId}',
+                      tone: StatusBadgeTone.neutral,
+                      compact: true,
+                    ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                CurrencyFormatter.formatIdr(refund.amount),
-                style: AppTypography.tabularStyle(
-                  textTheme.h2.copyWith(color: colors.success),
-                ),
+                refund.title,
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.sm),
-              _MetaLine(label: 'Sumber', value: refund.source.labelId),
-              const SizedBox(height: AppSpacing.xs),
-              _MetaLine(label: 'Waktu', value: refund.createdAtLabel),
+              Text(
+                '+${CurrencyFormatter.formatIdr(refund.amount)}',
+                style: AppTypography.tabularStyle(
+                  textTheme.h2.copyWith(
+                    color: refund.isReversed ? colors.error : colors.success,
+                    decoration: refund.isReversed
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+              ),
+              if (refund.isReversed) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Dana refund dibalikkan / reversal (disesuaikan)',
+                  style: textTheme.caption.copyWith(color: colors.error),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              _MetaLine(label: 'Referensi', value: refund.referenceNumber),
               if (refund.orderId != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 _MetaLine(label: 'ID Order', value: refund.orderId!),
@@ -131,44 +143,148 @@ class RefundDetailSheet extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 _MetaLine(label: 'ID Klaim', value: refund.warrantyClaimId!),
               ],
+              if (hasBreakdown) ...[
+                Divider(height: AppSpacing.lg, color: colors.border),
+                _MetaLine(
+                  label: 'Subtotal Item',
+                  value: CurrencyFormatter.formatIdr(
+                    refund.productSubtotalIdr ?? 0,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _MetaLine(
+                  label: 'Alokasi Ongkir',
+                  value: CurrencyFormatter.formatIdr(
+                    refund.shippingCustomerIdr ?? 0,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                _MetaLine(
+                  label: 'Biaya Aplikasi',
+                  value: CurrencyFormatter.formatIdr(
+                    refund.appFeeAllocatedIdr ?? 0,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          'Linimasa Proses Refund',
-          style: textTheme.h3.copyWith(color: colors.textPrimary),
-        ),
         const SizedBox(height: AppSpacing.md),
-        for (var i = 0; i < refund.timelineNotes.length; i++) ...[
-          Row(
+        Container(
+          padding: AppSpacing.cardPadding,
+          decoration: BoxDecoration(
+            color: colors.successSubtle,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(color: colors.success.withValues(alpha: 0.3)),
+          ),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: i == refund.timelineNotes.length - 1
-                      ? colors.success
-                      : colors.primaryBright,
-                  borderRadius: AppRadius.pillAll,
+              Text(
+                'Linimasa Proses Finance 06',
+                style: textTheme.caption.copyWith(
+                  color: colors.success,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  refund.timelineNotes[i],
-                  style: textTheme.bodyPrimary.copyWith(
+              const SizedBox(height: AppSpacing.sm),
+              _MetaLine(
+                label: '1. Pengajuan',
+                value: refund.createdAtLabel,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _MetaLine(
+                label: '2. Pendanaan',
+                value: refund.fundedAtLabel ?? 'Menunggu alokasi Finance',
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _MetaLine(
+                label: '3. Dikreditkan',
+                value: refund.creditedAtLabel ??
+                    (refund.status == SPayRefundStatus.succeeded
+                        ? refund.createdAtLabel
+                        : 'Menunggu penyelesaian Finance'),
+              ),
+            ],
+          ),
+        ),
+        if (refund.timelineNotes.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Catatan Audit Refund',
+            style: textTheme.caption.copyWith(
+              color: colors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          for (final note in refund.timelineNotes) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '• ',
+                  style: textTheme.bodySecondary.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (i < refund.timelineNotes.length - 1)
-            const SizedBox(height: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    note,
+                    style: textTheme.bodySecondary.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
         ],
+        const SizedBox(height: AppSpacing.md),
+        ServioButton.outline(
+          label: 'Lihat Klaim',
+          icon: PhosphorIconsRegular.shieldCheck,
+          onPressed: onOpenWarranty == null
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  onOpenWarranty!(refund.warrantyClaimId ?? '');
+                },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ServioButton.outline(
+          label: 'Lihat Order Asal',
+          icon: PhosphorIconsRegular.receipt,
+          onPressed: onOpenOrder == null
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  onOpenOrder!(refund.orderId ?? '');
+                },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ServioButton.secondary(
+          label: 'Lihat Mutasi',
+          icon: PhosphorIconsRegular.listBullets,
+          onPressed: onOpenMovements == null
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  onOpenMovements!();
+                },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        ServioButton.primary(
+          label: 'Tarik Dana',
+          icon: PhosphorIconsBold.bank,
+          onPressed: (!canWithdraw || onOpenWithdraw == null)
+              ? null
+              : () {
+                  Navigator.of(context).pop();
+                  onOpenWithdraw!();
+                },
+        ),
       ],
     );
   }
@@ -189,7 +305,7 @@ class _MetaLine extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 88,
+          width: 108,
           child: Text(
             label,
             style: textTheme.caption.copyWith(color: colors.textMuted),
@@ -198,9 +314,11 @@ class _MetaLine extends StatelessWidget {
         Expanded(
           child: Text(
             value,
-            style: textTheme.caption.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w600,
+            style: AppTypography.tabularStyle(
+              textTheme.caption.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

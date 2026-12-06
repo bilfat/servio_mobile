@@ -15,6 +15,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
+import '../widgets/complaint_mediation_cards.dart';
 
 /// Three-party dispute & escrow mediation screen (`/complaints/:caseId`, `CUST-26`).
 class ComplaintMediationScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class ComplaintMediationScreen extends StatefulWidget {
 class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
   AfterSalesController? _ownedController;
   final TextEditingController _replyController = TextEditingController();
+  final List<String> _pendingPhotoLabels = <String>[];
 
   AfterSalesController get _controller =>
       widget.controller ?? (_ownedController ??= AfterSalesController());
@@ -46,17 +48,30 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
     super.dispose();
   }
 
-  Future<void> _confirmAction({
-    required String title,
-    required String message,
-    required String confirmLabel,
-    required VoidCallback onConfirmed,
-  }) async {
+  void _attachEvidencePhoto() {
+    if (_pendingPhotoLabels.length >= 3) {
+      FloatingToast.show(
+        context,
+        message: 'Maksimal 3 foto bukti per balasan.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    setState(() {
+      _pendingPhotoLabels.add(
+        'bukti_mediasi_${_pendingPhotoLabels.length + 1}.jpg',
+      );
+    });
+  }
+
+  Future<void> _confirmAcceptSolution(DisputeCaseModel dispute) async {
     final approved = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
+        title: const Text('Terima Solusi Mediasi?'),
+        content: const Text(
+          'Mitra akan dijadwalkan melakukan perbaikan ulang sesuai putusan CS.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogCtx).pop(false),
@@ -64,14 +79,34 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: Text(confirmLabel),
+            child: const Text('Ya, Terima Solusi'),
           ),
         ],
       ),
     );
     if (approved == true && mounted) {
-      onConfirmed();
+      _controller.acceptMediationSolution(dispute.id);
+      FloatingToast.show(
+        context,
+        message: 'Solusi mediasi disetujui (Perbaikan Ulang).',
+        type: ToastType.success,
+      );
     }
+  }
+
+  Future<void> _openAppealSheet(DisputeCaseModel dispute) async {
+    final appealReason = await SupervisorAppealSheet.show(
+      context,
+      escrowHeldAmount: dispute.escrowHeldAmount,
+    );
+    if (appealReason == null || !mounted) return;
+    _controller.appealFullRefund(dispute.id, appealReason: appealReason);
+    FloatingToast.show(
+      context,
+      message:
+          'Banding diajukan ke Supervisor Resolusi Servio (maks. 2x24 jam).',
+      type: ToastType.info,
+    );
   }
 
   @override
@@ -100,6 +135,7 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
             dispute.status == DisputeCaseStatus.resolvedRework ||
             dispute.status == DisputeCaseStatus.resolvedRefund ||
             dispute.status == DisputeCaseStatus.resolved;
+        final isUnderAppeal = dispute.status == DisputeCaseStatus.underAppeal;
 
         return FocusedPageScaffold(
           title: dispute.caseNumber,
@@ -112,6 +148,12 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
               AppSpacing.xxl,
             ),
             children: [
+              if (isUnderAppeal) ...[
+                SupervisorAppealBanner(dispute: dispute),
+                const SizedBox(height: AppSpacing.md),
+              ],
+              DisputeReasonAndPartiesCards(dispute: dispute),
+              const SizedBox(height: AppSpacing.md),
               GlassContainer(
                 tier: GlassTier.solid,
                 borderRadius: AppRadius.cardAll,
@@ -177,29 +219,29 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: [
-                            StatusBadge(
-                              label: '${msg.senderRoleLabel} · ${msg.senderName}',
-                              tone: msg.senderRoleLabel.contains('Mediator')
-                                  ? StatusBadgeTone.info
-                                  : StatusBadgeTone.neutral,
-                              compact: true,
-                            ),
-                            Text(
-                              msg.timeLabel,
-                              style: textTheme.microLabel.copyWith(
-                                color: colors.textMuted,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: StatusBadge(
+                                label: '${msg.senderRoleLabel} · ${msg.senderName}',
+                                tone: msg.senderRoleLabel.contains('Mediator') ||
+                                        msg.senderRoleLabel.contains('Banding')
+                                    ? StatusBadgeTone.info
+                                    : StatusBadgeTone.neutral,
+                                compact: true,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            msg.timeLabel,
+                            style: textTheme.microLabel.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
@@ -209,14 +251,8 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
                         ),
                       ),
                       if (msg.photoLabels.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          children: [
-                            for (final photo in msg.photoLabels)
-                              Chip(label: Text(photo)),
-                          ],
-                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        MediationPhotoStrip(photoLabels: msg.photoLabels),
                       ],
                     ],
                   ),
@@ -232,6 +268,20 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
                   hint: 'Tulis argumen atau fakta lapangan tambahan...',
                   maxLines: 3,
                 ),
+                if (_pendingPhotoLabels.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  MediationPhotoStrip(
+                    photoLabels: _pendingPhotoLabels,
+                    onRemoveAt: (idx) =>
+                        setState(() => _pendingPhotoLabels.removeAt(idx)),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                ServioButton.outline(
+                  label: 'Tambah Foto Bukti',
+                  icon: PhosphorIconsRegular.paperclip,
+                  onPressed: _attachEvidencePhoto,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 ServioButton.outline(
                   label: 'Kirim Balasan',
@@ -240,50 +290,27 @@ class _ComplaintMediationScreenState extends State<ComplaintMediationScreen> {
                     final res = _controller.sendDisputeMessage(
                       dispute.id,
                       _replyController.text,
+                      photoLabels: _pendingPhotoLabels,
                     );
                     if (res == null) return;
                     _replyController.clear();
+                    setState(() => _pendingPhotoLabels.clear());
                   },
                 ),
                 const SizedBox(height: AppSpacing.md),
                 ServioButton.primary(
                   label: 'Terima Solusi Mediasi',
                   icon: PhosphorIconsBold.handshake,
-                  onPressed: () => _confirmAction(
-                    title: 'Terima Solusi Mediasi?',
-                    message:
-                        'Mitra akan dijadwalkan melakukan perbaikan ulang sesuai putusan CS.',
-                    confirmLabel: 'Ya, Terima Solusi',
-                    onConfirmed: () {
-                      _controller.acceptMediationSolution(dispute.id);
-                      FloatingToast.show(
-                        context,
-                        message: 'Solusi mediasi disetujui (Perbaikan Ulang).',
-                        type: ToastType.success,
-                      );
-                    },
-                  ),
+                  onPressed: () => _confirmAcceptSolution(dispute),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                ServioButton.secondary(
-                  label: 'Ajukan Banding (Minta Refund Penuh)',
-                  icon: PhosphorIconsBold.scales,
-                  onPressed: () => _confirmAction(
-                    title: 'Ajukan Banding Refund Penuh?',
-                    message:
-                        'Dana Escrow sebesar ${CurrencyFormatter.formatIdr(dispute.escrowHeldAmount)} akan dikembalikan ke Dompet Refund S-Pay.',
-                    confirmLabel: 'Konfirmasi Banding',
-                    onConfirmed: () {
-                      _controller.appealFullRefund(dispute.id);
-                      FloatingToast.show(
-                        context,
-                        message:
-                            'Banding dikabulkan! Dana Escrow dikreditkan ke S-Pay.',
-                        type: ToastType.success,
-                      );
-                    },
+                if (!isUnderAppeal) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  ServioButton.secondary(
+                    label: 'Ajukan Banding (Minta Refund Penuh)',
+                    icon: PhosphorIconsBold.scales,
+                    onPressed: () => _openAppealSheet(dispute),
                   ),
-                ),
+                ],
               ],
             ],
           ),

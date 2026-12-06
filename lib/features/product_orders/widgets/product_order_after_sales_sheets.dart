@@ -17,6 +17,8 @@ import '../controllers/product_order_controller.dart';
 import '../models/product_order_models.dart';
 import 'shipment_manifest_timeline.dart';
 
+export 'product_order_review_modal.dart';
+
 /// Opens `ConfirmDeliveredModal` to mark a `DELIVERED` order as `COMPLETED`.
 Future<bool?> showConfirmDeliveredModal(
   BuildContext context, {
@@ -73,20 +75,6 @@ Future<bool?> showWarrantyClaimModal(
     title: 'Klaim Garansi Produk',
     subtitle: '${order.orderNumber} · ${order.merchantName}',
     child: WarrantyClaimModal(controller: controller, order: order),
-  );
-}
-
-/// Opens `OrderReviewModal` for `COMPLETED` product orders.
-Future<bool?> showOrderReviewModal(
-  BuildContext context, {
-  required ProductOrderController controller,
-  required ProductOrderModel order,
-}) {
-  return ServioBottomSheet.show<bool>(
-    context,
-    title: 'Beri Ulasan Produk',
-    subtitle: '${order.orderNumber} · ${order.merchantName}',
-    child: OrderReviewModal(controller: controller, order: order),
   );
 }
 
@@ -409,125 +397,6 @@ class _WarrantyClaimModalState extends State<WarrantyClaimModal> {
             Navigator.of(context).pop(false);
             Navigator.of(context).pushNamed(RouteNames.warranties);
           },
-        ),
-      ],
-    );
-  }
-}
-
-/// Modal 9: 1-5 star interactive `48dp` rating & comment submission for `COMPLETED` orders.
-class OrderReviewModal extends StatefulWidget {
-  const OrderReviewModal({
-    super.key,
-    required this.controller,
-    required this.order,
-  });
-
-  final ProductOrderController controller;
-  final ProductOrderModel order;
-
-  @override
-  State<OrderReviewModal> createState() => _OrderReviewModalState();
-}
-
-class _OrderReviewModalState extends State<OrderReviewModal> {
-  final TextEditingController _commentController = TextEditingController();
-  int _rating = 5;
-
-  @override
-  void dispose() {
-    _commentController.dispose();
-    super.dispose();
-  }
-
-  String get _ratingLabel => switch (_rating) {
-    1 => 'Sangat Kurang',
-    2 => 'Kurang Memuaskan',
-    3 => 'Cukup Baik',
-    4 => 'Memuaskan',
-    _ => 'Sangat Puas',
-  };
-
-  void _submit() {
-    AppMotion.mediumHaptic();
-    final updated = widget.controller.submitOrderReview(
-      widget.order.id,
-      rating: _rating,
-      comment: _commentController.text,
-    );
-    if (!mounted) return;
-    if (updated == null) {
-      FloatingToast.show(
-        context,
-        message: 'Ulasan hanya dapat dikirim pada pesanan selesai.',
-        type: ToastType.error,
-      );
-      return;
-    }
-    FloatingToast.show(
-      context,
-      message: 'Terima kasih! Ulasan $_rating★ berhasil dikirim.',
-      type: ToastType.success,
-    );
-    Navigator.of(context).pop(true);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Center(
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.xs,
-            children: [
-              for (var star = 1; star <= 5; star++)
-                IconButton(
-                  onPressed: () {
-                    AppMotion.selectionHaptic();
-                    setState(() => _rating = star);
-                  },
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  tooltip: 'Bintang $star',
-                  icon: Icon(
-                    star <= _rating
-                        ? PhosphorIconsFill.star
-                        : PhosphorIconsRegular.star,
-                    size: 28,
-                    color: star <= _rating ? colors.warning : colors.border,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Center(
-          child: Text(
-            '$_rating/5 · $_ratingLabel',
-            style: AppTypography.tabularStyle(
-              textTheme.caption.copyWith(
-                color: colors.primaryBright,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        ServioTextField(
-          controller: _commentController,
-          label: 'Ulasan Anda (Opsional)',
-          hint: 'Bagikan kualitas produk dan kecepatan pengiriman toko',
-          maxLines: 3,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        ServioButton.primary(
-          label: 'Kirim Ulasan',
-          icon: PhosphorIconsRegular.paperPlaneTilt,
-          onPressed: _submit,
         ),
       ],
     );

@@ -477,19 +477,23 @@ class AfterSalesController extends ChangeNotifier {
   /// Evaluates `/returns/new` eligibility against Servio rules (`CUST-25`).
   ReturnEligibilityResult evaluateReturnEligibility({
     required String orderId,
+    String orderItemId = 'item-01',
     required int quantity,
     required ReturnReasonCode reason,
     required ReturnConditionClaim condition,
     required bool hasUnboxingVideo,
     int daysSinceDelivered = 1,
     bool isWarrantyEligible = true,
+    int totalPurchasedQuantity = 2,
   }) => AfterSalesHelpers.evaluateReturnEligibility(
+    orderItemId: orderItemId,
     quantity: quantity,
     reason: reason,
     condition: condition,
     hasUnboxingVideo: hasUnboxingVideo,
     daysSinceDelivered: daysSinceDelivered,
     isWarrantyEligible: isWarrantyEligible,
+    totalPurchasedQuantity: totalPurchasedQuantity,
   );
 
   /// Submits 6-field return shipment details on `/returns/:returnId` (`CUST-25`).
@@ -768,23 +772,20 @@ class AfterSalesController extends ChangeNotifier {
     return created;
   }
 
-  /// Sends a customer reply inside `ComplaintMediationScreen` (`CUST-26`).
-  DisputeCaseModel? sendDisputeMessage(String caseId, String message) {
+  /// Sends a customer reply (with optional evidence photos) inside `ComplaintMediationScreen` (`CUST-26`).
+  DisputeCaseModel? sendDisputeMessage(
+    String caseId,
+    String message, {
+    List<String> photoLabels = const <String>[],
+  }) {
     final trimmed = message.trim();
-    if (trimmed.isEmpty) return null;
+    if (trimmed.isEmpty && photoLabels.isEmpty) return null;
     final idx = _disputes.indexWhere((d) => d.id == caseId);
     if (idx < 0) return null;
-    final current = _disputes[idx];
-    final updated = current.copyWith(
-      messages: [
-        ...current.messages,
-        DisputeMessageItem(
-          senderRoleLabel: 'Pelanggan',
-          senderName: 'Rina Pelanggan',
-          message: trimmed,
-          timeLabel: 'Baru saja',
-        ),
-      ],
+    final updated = AfterSalesHelpers.buildDisputeMessageUpdate(
+      _disputes[idx],
+      message: trimmed.isEmpty ? 'Melampirkan foto bukti tambahan.' : trimmed,
+      photoLabels: photoLabels,
     );
     _disputes[idx] = updated;
     notifyListeners();
@@ -803,20 +804,20 @@ class AfterSalesController extends ChangeNotifier {
     return updated;
   }
 
-  /// Escalates dispute for full refund (`RESOLVED_REFUND`) & credits S-Pay Escrow.
-  DisputeCaseModel? appealFullRefund(String caseId) {
+  /// Escalates dispute to Supervisor Resolusi Servio (2x24 jam) without instant S-Pay credit.
+  DisputeCaseModel? appealFullRefund(
+    String caseId, {
+    String appealReason = '',
+  }) {
     final idx = _disputes.indexWhere((d) => d.id == caseId);
     if (idx < 0) return null;
     final current = _disputes[idx];
-    final updated = current.copyWith(
-      status: DisputeCaseStatus.resolvedRefund,
+    if (current.status == DisputeCaseStatus.underAppeal) return current;
+    final updated = AfterSalesHelpers.buildSupervisorAppealUpdate(
+      current,
+      appealReason: appealReason,
     );
     _disputes[idx] = updated;
-    _creditSpayOnce(
-      refId: current.id,
-      amount: current.escrowHeldAmount,
-      title: 'Refund Mediasi ${current.caseNumber}',
-    );
     notifyListeners();
     return updated;
   }
@@ -866,14 +867,14 @@ class AfterSalesController extends ChangeNotifier {
       return null;
     }
 
-    final saved = base.copyWith(
-      isSubmitted: true,
+    final saved = AfterSalesHelpers.buildSubmittedReview(
+      base,
       itemRating: itemRating,
       partnerRating: partnerRating,
       technicianRating: technicianRating,
-      selectedTags: List<String>.unmodifiable(tags),
-      comment: comment.trim(),
-      photoLabels: photoLabels.take(3).toList(growable: false),
+      tags: tags,
+      comment: comment,
+      photoLabels: photoLabels,
     );
     if (existingIdx >= 0) {
       _reviews[existingIdx] = saved;

@@ -281,11 +281,17 @@ class ServiceOrderController extends ChangeNotifier {
     return updated;
   }
 
-  /// Submits a 1..5 star customer rating & review on a completed order.
+  /// Submits a 1..5 star multi-target customer rating & review on a completed order.
   ServiceOrderModel? submitOrderReview(
     String orderId, {
     required int rating,
     required String review,
+    int? providerRating,
+    int? workerRating,
+    String? providerReview,
+    String? workerReview,
+    List<String> tags = const <String>[],
+    List<String> photoLabels = const <String>[],
   }) => _mutateOrder(orderId, (current) {
     if (current.mainStatus != ServiceOrderMainStatus.completed) {
       return null;
@@ -294,6 +300,15 @@ class ServiceOrderController extends ChangeNotifier {
     return current.copyWith(
       customerRating: clampedRating,
       customerReview: review.trim(),
+      customerProviderRating: providerRating?.clamp(1, 5) ?? clampedRating,
+      customerWorkerRating: current.workerName != null
+          ? (workerRating?.clamp(1, 5) ?? clampedRating)
+          : null,
+      customerProviderReview: providerReview?.trim(),
+      customerWorkerReview: workerReview?.trim(),
+      customerReviewTags: List<String>.unmodifiable(tags),
+      customerReviewPhotos: List<String>.unmodifiable(photoLabels.take(3)),
+      customerReviewedAtLabel: 'Hari ini',
       timeline: ServiceOrderTransitions.prependEvent(
         current,
         title: 'Ulasan Pelanggan Dikirim ($clampedRating★)',

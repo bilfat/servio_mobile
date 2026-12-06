@@ -365,6 +365,12 @@ class ProductOrderTransitions {
     ProductOrderModel current, {
     required int rating,
     String? comment,
+    int? merchantRating,
+    String? merchantReview,
+    Map<String, int> itemRatings = const <String, int>{},
+    Map<String, String> itemReviews = const <String, String>{},
+    List<String> tags = const <String>[],
+    List<String> photoLabels = const <String>[],
   }) {
     if (rating < 1 ||
         rating > 5 ||
@@ -373,12 +379,23 @@ class ProductOrderTransitions {
       return null;
     }
     final trimmedComment = comment?.trim();
+    final trimmedMerchantReview = merchantReview?.trim();
     return current.copyWith(
       customerRating: rating,
       customerReview:
           (trimmedComment == null || trimmedComment.isEmpty)
               ? null
               : trimmedComment,
+      customerMerchantRating: merchantRating?.clamp(1, 5) ?? rating,
+      customerMerchantReview:
+          (trimmedMerchantReview == null || trimmedMerchantReview.isEmpty)
+              ? null
+              : trimmedMerchantReview,
+      customerItemRatings: Map<String, int>.unmodifiable(itemRatings),
+      customerItemReviews: Map<String, String>.unmodifiable(itemReviews),
+      customerReviewTags: List<String>.unmodifiable(tags),
+      customerReviewPhotos: List<String>.unmodifiable(photoLabels.take(3)),
+      customerReviewedAtLabel: 'Hari ini',
     );
   }
 

@@ -363,17 +363,29 @@ class ProductOrderController extends ChangeNotifier {
     return updated;
   }
 
-  /// Submits a 1..5 star customer rating & optional comment on a `COMPLETED` product order.
+  /// Submits a 1..5 star multi-target customer rating & optional comment on a `COMPLETED` product order.
   ProductOrderModel? submitOrderReview(
     String orderId, {
     required int rating,
     String? comment,
+    int? merchantRating,
+    String? merchantReview,
+    Map<String, int> itemRatings = const <String, int>{},
+    Map<String, String> itemReviews = const <String, String>{},
+    List<String> tags = const <String>[],
+    List<String> photoLabels = const <String>[],
   }) => _mutateOrder(
     orderId,
     (current) => ProductOrderTransitions.applyOrderReview(
       current,
       rating: rating,
       comment: comment,
+      merchantRating: merchantRating,
+      merchantReview: merchantReview,
+      itemRatings: itemRatings,
+      itemReviews: itemReviews,
+      tags: tags,
+      photoLabels: photoLabels,
     ),
   );
 

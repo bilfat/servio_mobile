@@ -163,10 +163,14 @@ void main() {
     );
     expect(retShipped?.status, ReturnShipmentStatus.returnShipped);
 
-    // Dispute appeal credits S-Pay
-    final appealed = afterSales.appealFullRefund('disp-901');
-    expect(appealed?.status, DisputeCaseStatus.resolvedRefund);
-    expect(spay.availableBalance, initialSpay + 85000 + 275000);
+    // Dispute appeal escalates to Supervisor Resolusi Servio (2x24 jam) without instant S-Pay credit
+    final appealed = afterSales.appealFullRefund(
+      'disp-901',
+      appealReason: 'Memohon pengembalian penuh karena masalah berulang.',
+    );
+    expect(appealed?.status, DisputeCaseStatus.underAppeal);
+    expect(appealed?.appealSlaNote, 'Supervisor Resolusi Servio (2x24 jam)');
+    expect(spay.availableBalance, initialSpay + 85000);
 
     // 1x permanent review enforcement
     final reviewOk = afterSales.submitOrderReview(

@@ -153,7 +153,13 @@ class SPayRefundItem {
     required this.title,
     this.orderId,
     this.warrantyClaimId,
+    this.caseId,
+    this.productSubtotalIdr,
+    this.shippingCustomerIdr,
+    this.appFeeAllocatedIdr,
     required this.createdAtLabel,
+    this.fundedAtLabel,
+    this.creditedAtLabel,
     this.timelineNotes = const <String>[],
   });
 
@@ -165,8 +171,16 @@ class SPayRefundItem {
   final String title;
   final String? orderId;
   final String? warrantyClaimId;
+  final String? caseId;
+  final int? productSubtotalIdr;
+  final int? shippingCustomerIdr;
+  final int? appFeeAllocatedIdr;
   final String createdAtLabel;
+  final String? fundedAtLabel;
+  final String? creditedAtLabel;
   final List<String> timelineNotes;
+
+  bool get isReversed => status == SPayRefundStatus.reversed;
 
   SPayRefundItem copyWith({
     SPayRefundStatus? status,
@@ -181,7 +195,13 @@ class SPayRefundItem {
       title: title,
       orderId: orderId,
       warrantyClaimId: warrantyClaimId,
+      caseId: caseId,
+      productSubtotalIdr: productSubtotalIdr,
+      shippingCustomerIdr: shippingCustomerIdr,
+      appFeeAllocatedIdr: appFeeAllocatedIdr,
       createdAtLabel: createdAtLabel,
+      fundedAtLabel: fundedAtLabel,
+      creditedAtLabel: creditedAtLabel,
       timelineNotes: timelineNotes ?? this.timelineNotes,
     );
   }

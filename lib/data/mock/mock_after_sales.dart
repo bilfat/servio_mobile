@@ -21,9 +21,11 @@ class MockAfterSales {
   static const List<String> reviewPresetTags = [
     'Sangat Tepat Waktu',
     'Pengerjaan Bersih & Rapi',
-    'Penjelasan Jelas & Transparan',
-    'Kualitas Barang Original',
-    'Harga Sesuai Estimasi',
+    'Kualitas Produk Original & Sesuai',
+    'Kemasan Aman & Rapi',
+    'Penjelasan Sangat Jelas',
+    'Pelayanan Ramah & Responsif',
+    'Harga Transparan Sesuai',
   ];
 
   static List<WarrantyCardModel> createInitialWarranties() {
@@ -573,6 +575,10 @@ class MockAfterSales {
         orderId: 'ord-106',
         orderNumber: '#SRV-2026-106',
         title: 'Selisih Biaya Penggantian Kapasitor Outdoor AC',
+        reason:
+            'Outdoor AC masih berdengung dan mati kembali setelah kapasitor diganti.',
+        customerName: 'Rina Pelanggan',
+        providerName: 'Sejuk Jaya Teknik',
         requestedSolution: 'FREE_REWORK',
         status: DisputeCaseStatus.inMediation,
         escrowHeldAmount: 275000,
@@ -614,6 +620,7 @@ class MockAfterSales {
         technicianName: 'Ahmad Teknisi',
         isServiceOrder: true,
         isSubmitted: false,
+        orderedAtLabel: '18 Nov 2026',
       ),
       OrderReviewRecordModel(
         orderId: 'ord-101',
@@ -630,6 +637,8 @@ class MockAfterSales {
         comment: 'AC kembali dingin maksimal dan area kamar dibersihkan setelah kerja.',
         photoLabels: ['ac_bersih.jpg'],
         partnerReply: 'Terima kasih Bu Rina! Senang AC Anda kembali sejuk dan nyaman.',
+        orderedAtLabel: '28 Okt 2026',
+        submittedAtLabel: '01 Nov 2026',
       ),
     ];
   }

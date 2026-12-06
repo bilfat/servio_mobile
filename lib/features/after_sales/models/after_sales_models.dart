@@ -277,6 +277,15 @@ class ReturnEligibilityResult {
     required this.eligibleQuota,
     required this.evidenceRequirements,
     this.suggestWarrantyDiversion = false,
+    this.orderItemId = 'item-01',
+    this.policySource = 'Kebijakan Retur Standar Servio',
+    this.returnWindowDays = 7,
+    this.eligibleUntilLabel = '7 hari pasca diterima',
+    this.requestedQuantity = 1,
+    this.remainingQuantity = 1,
+    this.totalPurchasedQuantity = 2,
+    this.evidenceRequirementCode = 'EVIDENCE_REQUIRED',
+    this.evidenceRequirementLabel = 'Wajib Video Unboxing & Foto',
   });
 
   final ReturnEligibilityVerdict verdict;
@@ -284,6 +293,20 @@ class ReturnEligibilityResult {
   final int eligibleQuota;
   final List<String> evidenceRequirements;
   final bool suggestWarrantyDiversion;
+  final String orderItemId;
+  final String policySource;
+  final int returnWindowDays;
+  final String eligibleUntilLabel;
+  final int requestedQuantity;
+  final int remainingQuantity;
+  final int totalPurchasedQuantity;
+  final String evidenceRequirementCode;
+  final String evidenceRequirementLabel;
+
+  bool get canReturn =>
+      verdict == ReturnEligibilityVerdict.eligible ||
+      verdict == ReturnEligibilityVerdict.partiallyEligible ||
+      verdict == ReturnEligibilityVerdict.requiresReview;
 }
 
 /// Physical product return shipment record (`/returns/:returnId`, `CUST-25`).
@@ -416,6 +439,11 @@ class DisputeCaseModel {
     required this.escrowHeldAmount,
     required this.csRecommendation,
     required this.messages,
+    this.reason = '',
+    this.customerName = 'Rina Pelanggan',
+    this.providerName = 'Sejuk Jaya Teknik',
+    this.appealReason,
+    this.appealSlaNote,
   });
 
   final String id;
@@ -428,10 +456,17 @@ class DisputeCaseModel {
   final int escrowHeldAmount;
   final String csRecommendation;
   final List<DisputeMessageItem> messages;
+  final String reason;
+  final String customerName;
+  final String providerName;
+  final String? appealReason;
+  final String? appealSlaNote;
 
   DisputeCaseModel copyWith({
     DisputeCaseStatus? status,
     List<DisputeMessageItem>? messages,
+    String? appealReason,
+    String? appealSlaNote,
   }) {
     return DisputeCaseModel(
       id: id,
@@ -444,6 +479,11 @@ class DisputeCaseModel {
       escrowHeldAmount: escrowHeldAmount,
       csRecommendation: csRecommendation,
       messages: messages ?? this.messages,
+      reason: reason,
+      customerName: customerName,
+      providerName: providerName,
+      appealReason: appealReason ?? this.appealReason,
+      appealSlaNote: appealSlaNote ?? this.appealSlaNote,
     );
   }
 }
@@ -465,6 +505,8 @@ class OrderReviewRecordModel {
     this.comment = '',
     this.photoLabels = const <String>[],
     this.partnerReply,
+    this.orderedAtLabel = '18 Nov 2026',
+    this.submittedAtLabel = '',
   });
 
   final String orderId;
@@ -481,6 +523,8 @@ class OrderReviewRecordModel {
   final String comment;
   final List<String> photoLabels;
   final String? partnerReply;
+  final String orderedAtLabel;
+  final String submittedAtLabel;
 
   OrderReviewRecordModel copyWith({
     bool? isSubmitted,
@@ -490,6 +534,7 @@ class OrderReviewRecordModel {
     List<String>? selectedTags,
     String? comment,
     List<String>? photoLabels,
+    String? submittedAtLabel,
   }) {
     return OrderReviewRecordModel(
       orderId: orderId,
@@ -506,6 +551,8 @@ class OrderReviewRecordModel {
       comment: comment ?? this.comment,
       photoLabels: photoLabels ?? this.photoLabels,
       partnerReply: partnerReply,
+      orderedAtLabel: orderedAtLabel,
+      submittedAtLabel: submittedAtLabel ?? this.submittedAtLabel,
     );
   }
 }

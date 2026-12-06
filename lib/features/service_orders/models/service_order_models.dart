@@ -200,6 +200,15 @@ class ServiceOrderModel {
     this.providerDecisionStatus = 'PENDING',
     this.customerRating,
     this.customerReview,
+    this.customerProviderRating,
+    this.customerWorkerRating,
+    this.customerProviderReview,
+    this.customerWorkerReview,
+    this.customerReviewTags = const <String>[],
+    this.customerReviewPhotos = const <String>[],
+    this.customerReviewedAtLabel,
+    this.partnerReviewReply,
+    this.partnerReviewReplyAtLabel,
     this.warrantyClaimId,
     this.cancelReason,
     this.warrantyDays = 30,
@@ -245,6 +254,15 @@ class ServiceOrderModel {
   final String providerDecisionStatus;
   final int? customerRating;
   final String? customerReview;
+  final int? customerProviderRating;
+  final int? customerWorkerRating;
+  final String? customerProviderReview;
+  final String? customerWorkerReview;
+  final List<String> customerReviewTags;
+  final List<String> customerReviewPhotos;
+  final String? customerReviewedAtLabel;
+  final String? partnerReviewReply;
+  final String? partnerReviewReplyAtLabel;
   final String? warrantyClaimId;
   final String? cancelReason;
   final int warrantyDays;
@@ -298,6 +316,15 @@ class ServiceOrderModel {
     String? providerDecisionStatus,
     int? customerRating,
     String? customerReview,
+    int? customerProviderRating,
+    int? customerWorkerRating,
+    String? customerProviderReview,
+    String? customerWorkerReview,
+    List<String>? customerReviewTags,
+    List<String>? customerReviewPhotos,
+    String? customerReviewedAtLabel,
+    String? partnerReviewReply,
+    String? partnerReviewReplyAtLabel,
     String? warrantyClaimId,
     String? cancelReason,
   }) {
@@ -343,6 +370,19 @@ class ServiceOrderModel {
           providerDecisionStatus ?? this.providerDecisionStatus,
       customerRating: customerRating ?? this.customerRating,
       customerReview: customerReview ?? this.customerReview,
+      customerProviderRating:
+          customerProviderRating ?? this.customerProviderRating,
+      customerWorkerRating: customerWorkerRating ?? this.customerWorkerRating,
+      customerProviderReview:
+          customerProviderReview ?? this.customerProviderReview,
+      customerWorkerReview: customerWorkerReview ?? this.customerWorkerReview,
+      customerReviewTags: customerReviewTags ?? this.customerReviewTags,
+      customerReviewPhotos: customerReviewPhotos ?? this.customerReviewPhotos,
+      customerReviewedAtLabel:
+          customerReviewedAtLabel ?? this.customerReviewedAtLabel,
+      partnerReviewReply: partnerReviewReply ?? this.partnerReviewReply,
+      partnerReviewReplyAtLabel:
+          partnerReviewReplyAtLabel ?? this.partnerReviewReplyAtLabel,
       warrantyClaimId: warrantyClaimId ?? this.warrantyClaimId,
       cancelReason: cancelReason ?? this.cancelReason,
       warrantyDays: warrantyDays,
