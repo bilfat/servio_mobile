@@ -3,30 +3,36 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
+import '../../../core/state/cart_controller.dart';
+import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../shared/layouts/customer_shell_scaffold.dart';
-import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/shopee_top_header.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../location/widgets/location_picker_sheet.dart';
 import '../widgets/customer_phase1_account_tab.dart';
-import '../widgets/customer_phase1_home_tab.dart';
+import 'customer_home_tab.dart';
 
-/// Phase 1 5-tab Customer shell preview with Telegram bottom bar and Theme Switcher.
+/// Persistent 5-tab Customer shell integrating Super-Home, Location, Cart, and Theme Switcher.
 class CustomerPhase1ShellScreen extends StatefulWidget {
   const CustomerPhase1ShellScreen({
     super.key,
     required this.session,
     this.themeController,
+    this.locationController,
+    this.cartController,
     this.initialTabIndex = 0,
   });
 
   final AppSessionController session;
   final ThemeController? themeController;
+  final LocationController? locationController;
+  final CartController? cartController;
   final int initialTabIndex;
 
   @override
@@ -37,9 +43,18 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
 class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   late int _currentIndex;
   ThemeController? _ownedThemeController;
+  LocationController? _ownedLocationController;
+  CartController? _ownedCartController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
+
+  LocationController get _locationController =>
+      widget.locationController ??
+      (_ownedLocationController ??= LocationController());
+
+  CartController get _cartController =>
+      widget.cartController ?? (_ownedCartController ??= CartController());
 
   @override
   void initState() {
@@ -50,6 +65,8 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   @override
   void dispose() {
     _ownedThemeController?.dispose();
+    _ownedLocationController?.dispose();
+    _ownedCartController?.dispose();
     super.dispose();
   }
 
@@ -61,26 +78,34 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     ).pushNamedAndRemoveUntil(RouteNames.login, (_) => false);
   }
 
-  void _showPhaseHint(String feature) {
-    FloatingToast.show(
+  Future<void> _openLocationPicker() {
+    return LocationPickerSheet.show(
       context,
-      message: '$feature akan diaktifkan lengkap pada fase berikutnya.',
-      type: ToastType.info,
+      locationController: _locationController,
+      isCustomer: !widget.session.isGuest,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.session,
+      listenable: Listenable.merge([
+        widget.session,
+        _locationController,
+        _cartController,
+      ]),
       builder: (context, _) {
         final isGuest = widget.session.isGuest;
+        final activeLocation = _locationController.activeLocation;
+
         final body = switch (_currentIndex) {
-          0 => CustomerPhase1HomeTab(
+          0 => CustomerHomeTab(
             session: widget.session,
-            onOpenLogin: () =>
-                Navigator.of(context).pushNamed(RouteNames.login),
+            locationController: _locationController,
+            cartController: _cartController,
             onOpenAiTab: () => setState(() => _currentIndex = 1),
+            onOpenOrdersTab: () => setState(() => _currentIndex = 2),
+            onOpenLocationPicker: _openLocationPicker,
           ),
           1 => _CustomerTabPreview(
             title: 'Tanya AI (Smart Discovery)',
@@ -89,17 +114,19 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
                 ? 'Masuk sebagai Pelanggan untuk mengirim keluhan teks, foto, dan video kerusakan ke AI Servio.'
                 : 'Kirim keluhan, foto, atau video perangkat Anda untuk estimasi kerusakan dan rekomendasi katalog.',
             icon: PhosphorIconsFill.sparkle,
-            actionLabel: isGuest ? 'Masuk / Daftar Pelanggan' : null,
-            onAction: isGuest
-                ? () => Navigator.of(context).pushNamed(RouteNames.login)
-                : null,
+            actionLabel: isGuest
+                ? 'Masuk / Daftar Pelanggan'
+                : 'Buka Layar Smart Discovery',
+            onAction: () => Navigator.of(context).pushNamed(
+              isGuest ? RouteNames.login : RouteNames.smartDiscovery,
+            ),
           ),
           2 => _CustomerTabPreview(
             title: 'Pesanan Saya',
             badge: 'Order Jasa & Order Barang',
             description: isGuest
                 ? 'Masuk untuk melacak order servis teknisi dan pengiriman sparepart Anda.'
-                : 'Belum ada pesanan aktif pada simulasi Phase 1.',
+                : 'Pantau jadwal teknisi, estimasi biaya, dan status pengiriman sparepart Anda.',
             icon: PhosphorIconsFill.receipt,
             actionLabel: isGuest ? 'Masuk untuk Lihat Pesanan' : null,
             onAction: isGuest
@@ -138,14 +165,17 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           ),
           topHeader: _currentIndex == 0
               ? ShopeeTopHeader(
-                  locationLabel: 'Jakarta Selatan (GPS Aktif)',
-                  cartCount: isGuest ? 0 : 2,
+                  locationLabel: activeLocation.label,
+                  cartCount: _cartController.totalItemCount,
                   chatUnreadCount: isGuest ? 0 : 1,
-                  onSearchTap: () => _showPhaseHint('Pencarian Katalog'),
+                  onSearchTap: () =>
+                      Navigator.of(context).pushNamed(RouteNames.search),
                   onAiCameraTap: () => setState(() => _currentIndex = 1),
-                  onCartTap: () => _showPhaseHint('Keranjang Belanja'),
-                  onChatTap: () => _showPhaseHint('Inbox Chat'),
-                  onLocationTap: () => _showPhaseHint('Pemilih Lokasi GPS'),
+                  onCartTap: () =>
+                      Navigator.of(context).pushNamed(RouteNames.cart),
+                  onChatTap: () =>
+                      Navigator.of(context).pushNamed(RouteNames.chat),
+                  onLocationTap: _openLocationPicker,
                 )
               : null,
           body: body,

@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
+import '../../../core/state/cart_controller.dart';
+import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../widgets/active_order_banner.dart';
+import '../widgets/ai_promo_sandbox_card.dart';
+import '../widgets/big_category_grid.dart';
+import '../widgets/guest_home_hero_card.dart';
+import '../widgets/home_catalog_feed.dart';
+import '../widgets/home_wallet_loyalty_strip.dart';
+
+/// Complete Super-Home Tab 0 combining Gojek 2x4 Big Categories and Shopee catalog feed (`CUST-01`).
+class CustomerHomeTab extends StatefulWidget {
+  const CustomerHomeTab({
+    super.key,
+    required this.session,
+    required this.locationController,
+    required this.cartController,
+    required this.onOpenAiTab,
+    required this.onOpenOrdersTab,
+    required this.onOpenLocationPicker,
+    this.isFeedLoading = false,
+  });
+
+  final AppSessionController session;
+  final LocationController locationController;
+  final CartController cartController;
+  final VoidCallback onOpenAiTab;
+  final VoidCallback onOpenOrdersTab;
+  final VoidCallback onOpenLocationPicker;
+  final bool isFeedLoading;
+
+  @override
+  State<CustomerHomeTab> createState() => _CustomerHomeTabState();
+}
+
+class _CustomerHomeTabState extends State<CustomerHomeTab> {
+  final GlobalKey _catalogSectionKey = GlobalKey();
+  bool _isRefreshing = false;
+
+  Future<void> _handleRefresh() async {
+    setState(() => _isRefreshing = true);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted) {
+      setState(() => _isRefreshing = false);
+    }
+  }
+
+  void _scrollToCatalog() {
+    final targetContext = _catalogSectionKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  void _pushNamed(String routeName, {Object? arguments}) {
+    Navigator.of(context).pushNamed(routeName, arguments: arguments);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isGuest = widget.session.isGuest;
+    final user = widget.session.currentUser;
+
+    return RefreshIndicator(
+      onRefresh: _handleRefresh,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.bottomNavClearance(context),
+        ),
+        children: [
+          if (isGuest)
+            GuestHomeHeroCard(
+              onLoginTap: () => _pushNamed(RouteNames.login),
+              onRegisterTap: () => _pushNamed(RouteNames.register),
+              onExploreCatalogTap: _scrollToCatalog,
+              onTryAiTap: widget.onOpenAiTab,
+            )
+          else ...[
+            HomeWalletLoyaltyStrip(
+              user: user,
+              onSpayTap: () => _pushNamed(RouteNames.spay),
+              onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
+              onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ActiveOrderBanner(onTap: widget.onOpenOrdersTab),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          BigCategoryGrid(
+            onDomainTap: (domain) =>
+                _pushNamed(RouteNames.searchWith(category: domain.id)),
+            onProductsTap: () => _pushNamed(RouteNames.products),
+            onAllCategoriesTap: () => _pushNamed(RouteNames.categories),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          AiPromoSandboxCard(
+            onOpenFullAi: (_) => widget.onOpenAiTab(),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            key: _catalogSectionKey,
+            child: HomeCatalogFeed(
+              locationController: widget.locationController,
+              cartController: widget.cartController,
+              isLoading: widget.isFeedLoading || _isRefreshing,
+              onServiceTap: (service) =>
+                  _pushNamed(RouteNames.serviceDetail(service.id)),
+              onProductTap: (product) =>
+                  _pushNamed(RouteNames.productDetail(product.id)),
+              onProviderTap: (provider) =>
+                  _pushNamed(RouteNames.providerStorefront(provider.id)),
+              onProviderBookTap: (provider) => _pushNamed(
+                RouteNames.bookingsNew,
+                arguments: provider.id,
+              ),
+              onMerchantTap: (merchantId) =>
+                  _pushNamed(RouteNames.merchantStorefront(merchantId)),
+              onViewAllTap: (tab) => switch (tab) {
+                HomeFeedTab.services => _pushNamed(RouteNames.services),
+                HomeFeedTab.products => _pushNamed(RouteNames.products),
+                HomeFeedTab.providers =>
+                  _pushNamed(RouteNames.searchWith(category: 'providers')),
+              },
+              onChangeLocationTap: widget.onOpenLocationPicker,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

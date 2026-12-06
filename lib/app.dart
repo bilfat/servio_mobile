@@ -4,6 +4,8 @@ import 'core/constants/app_constants.dart';
 import 'core/router/app_router.dart';
 import 'core/router/route_names.dart';
 import 'core/state/app_session_controller.dart';
+import 'core/state/cart_controller.dart';
+import 'core/state/location_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
@@ -33,6 +35,8 @@ class ServioApp extends StatefulWidget {
 class _ServioAppState extends State<ServioApp> {
   late final ThemeController _themeController;
   late final AppSessionController _sessionController;
+  late final LocationController _locationController;
+  late final CartController _cartController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -44,6 +48,8 @@ class _ServioAppState extends State<ServioApp> {
     _ownsSessionController = widget.sessionController == null;
     _themeController = widget.themeController ?? ThemeController();
     _sessionController = widget.sessionController ?? AppSessionController();
+    _locationController = LocationController();
+    _cartController = CartController();
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -72,6 +78,8 @@ class _ServioAppState extends State<ServioApp> {
         customerHome: (_, _) => CustomerPhase1ShellScreen(
           session: _sessionController,
           themeController: _themeController,
+          locationController: _locationController,
+          cartController: _cartController,
         ),
         workerDashboard: (_, _) => WorkerPhase1ShellScreen(
           session: _sessionController,
@@ -81,21 +89,29 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.smartDiscovery: (_, _) => CustomerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
+            locationController: _locationController,
+            cartController: _cartController,
             initialTabIndex: 1,
           ),
           RouteNames.customerOrders: (_, _) => CustomerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
+            locationController: _locationController,
+            cartController: _cartController,
             initialTabIndex: 2,
           ),
           RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
+            locationController: _locationController,
+            cartController: _cartController,
             initialTabIndex: 3,
           ),
           RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
             session: _sessionController,
             themeController: _themeController,
+            locationController: _locationController,
+            cartController: _cartController,
             initialTabIndex: 4,
           ),
           RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
@@ -120,6 +136,8 @@ class _ServioAppState extends State<ServioApp> {
 
   @override
   void dispose() {
+    _locationController.dispose();
+    _cartController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }
