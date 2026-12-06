@@ -1,25 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_count_badge.dart';
-import '../../../shared/widgets/status_badge.dart';
 
-/// Shopee-style `Pesanan Saya` shortcut block with 5 semantic icon wells (`CUST-27`).
+/// 2-column `Pesanan Saya` shortcut block (`Pesanan Barang` | `Pesanan Jasa`) with live badges.
 class ShopeeOrdersShortcutCard extends StatelessWidget {
   const ShopeeOrdersShortcutCard({
     super.key,
-    required this.unpaidCount,
-    required this.processingCount,
-    required this.activeDeliveryCount,
-    required this.reviewCount,
-    required this.warrantyCount,
+    this.unpaidCount = 0,
+    this.processingCount = 0,
+    this.activeDeliveryCount = 0,
+    this.reviewCount = 0,
+    this.warrantyCount = 0,
+    this.productOrderCount,
+    this.serviceOrderCount,
     required this.onViewAll,
-    required this.onWarrantyTap,
+    this.onProductOrdersTap,
+    this.onServiceOrdersTap,
+    this.onWarrantyTap,
   });
 
   final int unpaidCount;
@@ -27,51 +31,25 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
   final int activeDeliveryCount;
   final int reviewCount;
   final int warrantyCount;
+  final int? productOrderCount;
+  final int? serviceOrderCount;
   final VoidCallback onViewAll;
-  final VoidCallback onWarrantyTap;
+  final VoidCallback? onProductOrdersTap;
+  final VoidCallback? onServiceOrdersTap;
+  final VoidCallback? onWarrantyTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
-    final shortcuts = [
-      (
-        icon: PhosphorIconsRegular.wallet,
-        label: 'Belum Bayar',
-        count: unpaidCount,
-        tone: StatusBadgeTone.warning,
-        onTap: onViewAll,
-      ),
-      (
-        icon: PhosphorIconsRegular.package,
-        label: 'Diproses',
-        count: processingCount,
-        tone: StatusBadgeTone.primary,
-        onTap: onViewAll,
-      ),
-      (
-        icon: PhosphorIconsRegular.truck,
-        label: 'Berlangsung',
-        count: activeDeliveryCount,
-        tone: StatusBadgeTone.info,
-        onTap: onViewAll,
-      ),
-      (
-        icon: PhosphorIconsRegular.star,
-        label: 'Beri Nilai',
-        count: reviewCount,
-        tone: StatusBadgeTone.success,
-        onTap: onViewAll,
-      ),
-      (
-        icon: PhosphorIconsRegular.shieldCheck,
-        label: 'Garansi & Retur',
-        count: warrantyCount,
-        tone: StatusBadgeTone.secondary,
-        onTap: onWarrantyTap,
-      ),
-    ];
+    final resolvedProductCount =
+        productOrderCount ?? (processingCount + activeDeliveryCount);
+    final resolvedServiceCount =
+        serviceOrderCount ?? (unpaidCount + reviewCount);
+
+    final productPalette = ServioDomainPalette.resolve(colors, 'maintenance');
+    final servicePalette = ServioDomainPalette.resolve(colors, 'ac');
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -102,30 +80,39 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = (constraints.maxWidth - (AppSpacing.xs * 4)) / 3;
-              return Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final entry in shortcuts)
-                    SizedBox(
-                      width: constraints.maxWidth < 330 ? itemWidth : null,
-                      child: _OrderShortcutWellTile(
-                        icon: entry.icon,
-                        label: entry.label,
-                        count: entry.count,
-                        toneColors: StatusBadge.resolveToneColors(
-                          colors,
-                          entry.tone,
-                        ),
-                        onTap: entry.onTap,
-                      ),
-                    ),
-                ],
-              );
-            },
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _OrderDomainGridCard(
+                    cardKey: const Key('profile_orders_product_card'),
+                    icon: PhosphorIconsFill.package,
+                    title: 'Pesanan Barang',
+                    subtitle: resolvedProductCount > 0
+                        ? '$resolvedProductCount pesanan aktif'
+                        : 'Sparepart & produk',
+                    count: resolvedProductCount,
+                    palette: productPalette,
+                    onTap: onProductOrdersTap ?? onViewAll,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _OrderDomainGridCard(
+                    cardKey: const Key('profile_orders_service_card'),
+                    icon: PhosphorIconsFill.wrench,
+                    title: 'Pesanan Jasa',
+                    subtitle: resolvedServiceCount > 0
+                        ? '$resolvedServiceCount pesanan aktif'
+                        : 'Booking & teknisi',
+                    count: resolvedServiceCount,
+                    palette: servicePalette,
+                    onTap: onServiceOrdersTap ?? onViewAll,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -133,19 +120,23 @@ class ShopeeOrdersShortcutCard extends StatelessWidget {
   }
 }
 
-class _OrderShortcutWellTile extends StatelessWidget {
-  const _OrderShortcutWellTile({
+class _OrderDomainGridCard extends StatelessWidget {
+  const _OrderDomainGridCard({
+    required this.cardKey,
     required this.icon,
-    required this.label,
+    required this.title,
+    required this.subtitle,
     required this.count,
-    required this.toneColors,
+    required this.palette,
     required this.onTap,
   });
 
+  final Key cardKey;
   final IconData icon;
-  final String label;
+  final String title;
+  final String subtitle;
   final int count;
-  final ({Color foreground, Color background}) toneColors;
+  final ({Color background, Color foreground, Color border}) palette;
   final VoidCallback onTap;
 
   @override
@@ -153,54 +144,54 @@ class _OrderShortcutWellTile extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.inputAll,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: 56,
-          minHeight: 56,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: AppSpacing.xs,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: cardKey,
+        onTap: onTap,
+        borderRadius: AppRadius.inputAll,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 88),
+          decoration: BoxDecoration(
+            color: palette.background.withValues(alpha: 0.45),
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: palette.border),
           ),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: toneColors.background,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: toneColors.foreground.withValues(alpha: 0.24),
-                      ),
+                      color: colors.surfaceCard,
+                      borderRadius: AppRadius.inputAll,
+                      border: Border.all(color: palette.border),
                     ),
                     alignment: Alignment.center,
-                    child: Icon(
-                      icon,
-                      size: 20,
-                      color: toneColors.foreground,
-                    ),
+                    child: Icon(icon, size: 20, color: palette.foreground),
                   ),
-                  if (count > 0)
-                    Positioned(
-                      right: -6,
-                      top: -4,
-                      child: ServioCountBadge(count: count),
-                    ),
+                  if (count > 0) ServioCountBadge(count: count),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                label,
-                textAlign: TextAlign.center,
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodyPrimary.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.microLabel.copyWith(

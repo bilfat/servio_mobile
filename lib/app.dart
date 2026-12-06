@@ -64,6 +64,7 @@ import 'features/product_orders/controllers/product_order_controller.dart';
 import 'features/product_orders/screens/product_order_detail_screen.dart';
 import 'features/product_orders/screens/shipment_tracking_screen.dart';
 import 'features/service_orders/controllers/service_order_controller.dart';
+import 'features/service_orders/models/order_hub_filters.dart';
 import 'features/service_orders/screens/live_service_tracking_screen.dart';
 import 'features/service_orders/screens/orders_hub_tab.dart';
 import 'features/service_orders/screens/proof_review_screen.dart';
@@ -203,11 +204,14 @@ class _ServioAppState extends State<ServioApp> {
                 args.queryParameters['q'] ??
                 (args.extra is String ? args.extra as String : null),
           ),
-          RouteNames.customerOrders: (_, _) => OrdersHubTab(
+          RouteNames.customerOrders: (_, args) => OrdersHubTab(
             showScaffoldAppBar: true,
             session: _sessionController,
             serviceOrderController: _serviceOrderController,
             productOrderController: _productOrderController,
+            initialDomain: args.queryParameters['domain'] == 'product'
+                ? OrderHubDomain.product
+                : OrderHubDomain.service,
           ),
           RouteNames.notifications: (_, _) => CustomerNotificationsScreen(
             showScaffoldAppBar: true,

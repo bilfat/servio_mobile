@@ -29,11 +29,15 @@ class CustomerAccountHubTab extends StatelessWidget {
     required this.onRegister,
     required this.onLogout,
     this.onOpenOrdersTab,
+    this.onProductOrdersTap,
+    this.onServiceOrdersTap,
     this.unpaidCount = 1,
     this.processingCount = 1,
     this.activeDeliveryCount = 2,
     this.reviewCount = 1,
     this.warrantyCount = 2,
+    this.productOrderCount,
+    this.serviceOrderCount,
     this.unreadNotifCount = 0,
     this.cartCount = 0,
     this.chatUnreadCount = 0,
@@ -46,11 +50,15 @@ class CustomerAccountHubTab extends StatelessWidget {
   final VoidCallback onRegister;
   final VoidCallback onLogout;
   final VoidCallback? onOpenOrdersTab;
+  final VoidCallback? onProductOrdersTap;
+  final VoidCallback? onServiceOrdersTap;
   final int unpaidCount;
   final int processingCount;
   final int activeDeliveryCount;
   final int reviewCount;
   final int warrantyCount;
+  final int? productOrderCount;
+  final int? serviceOrderCount;
   final int unreadNotifCount;
   final int cartCount;
   final int chatUnreadCount;
@@ -150,9 +158,23 @@ class CustomerAccountHubTab extends StatelessWidget {
                       activeDeliveryCount: activeDeliveryCount,
                       reviewCount: reviewCount,
                       warrantyCount: warrantyCount,
+                      productOrderCount: productOrderCount,
+                      serviceOrderCount: serviceOrderCount,
                       onViewAll:
                           onOpenOrdersTab ??
                           () => _push(context, RouteNames.customerOrders),
+                      onProductOrdersTap:
+                          onProductOrdersTap ??
+                          () => _push(
+                            context,
+                            RouteNames.customerOrdersWith(domain: 'product'),
+                          ),
+                      onServiceOrdersTap:
+                          onServiceOrdersTap ??
+                          () => _push(
+                            context,
+                            RouteNames.customerOrdersWith(domain: 'service'),
+                          ),
                       onWarrantyTap: () => _push(context, RouteNames.warranties),
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -161,109 +183,134 @@ class CustomerAccountHubTab extends StatelessWidget {
                       onTap: () => _push(context, RouteNames.notifications),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _MenuGroupSection(
+                    _MenuGroupGridSection(
+                      sectionKey: const Key('profile_wallet_protection_grid'),
                       title: 'Dompet & Perlindungan',
                       items: [
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.wallet,
+                          icon: PhosphorIconsFill.wallet,
+                          domainKey: 'ac',
                           title: 'S-Pay Refund',
-                          subtitle: 'Saldo refund & pencairan bank BI-FAST',
+                          subtitle: 'Saldo refund & cairkan bank',
                           onTap: () => _push(context, RouteNames.spay),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.coins,
+                          icon: PhosphorIconsFill.coins,
+                          domainKey: 'appliance',
                           title: 'Servio Koin & Voucher',
-                          subtitle: 'Klaim promo & cek tier loyalitas',
+                          subtitle: 'Klaim promo & tier loyalitas',
                           onTap: () => _push(context, RouteNames.loyalty),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.shieldCheck,
+                          icon: PhosphorIconsFill.shieldCheck,
+                          domainKey: 'plumbing',
                           title: 'Pusat Garansi & Komplain',
-                          subtitle: 'Ajukan klaim, retur & pantau SLA 72 jam',
+                          subtitle: 'Klaim, retur & pantau SLA 72j',
+                          badgeCount: warrantyCount,
                           onTap: () => _push(context, RouteNames.warranties),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.scales,
+                          icon: PhosphorIconsFill.scales,
+                          domainKey: 'automotive',
                           title: 'Pusat Mediasi & Sengketa',
-                          subtitle:
-                              'Diskusi 3 pihak & perlindungan dana escrow',
+                          subtitle: 'Mediasi 3 pihak & escrow aman',
                           onTap: () => _push(
                             context,
                             RouteNames.complaintDetail('disp-901'),
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _MenuGroupGridSection(
+                      sectionKey: const Key('profile_activity_settings_grid'),
+                      title: 'Aktivitas & Pengaturan Akun',
+                      items: [
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.calendarCheck,
+                          icon: PhosphorIconsFill.calendarCheck,
+                          domainKey: 'environment',
                           title: 'Perawatan Berkala',
                           subtitle:
                               accountController != null &&
                                   accountController!.overdueMaintenanceCount > 0
-                              ? '${accountController!.overdueMaintenanceCount} aset jatuh tempo servis'
-                              : 'Pengingat jadwal servis rutin aset',
+                              ? '${accountController!.overdueMaintenanceCount} aset jatuh tempo'
+                              : 'Jadwal servis rutin aset',
+                          badgeCount:
+                              accountController?.overdueMaintenanceCount ?? 0,
                           onTap: () => _push(context, RouteNames.maintenance),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _MenuGroupSection(
-                      title: 'Aktivitas & Pengaturan Akun',
-                      items: [
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.bookBookmark,
+                          icon: PhosphorIconsFill.bookBookmark,
+                          domainKey: 'ac',
                           title: 'Buku Logbook Servis',
-                          subtitle: 'Riwayat perbaikan aset & ekspor logbook',
+                          subtitle: 'Riwayat perbaikan & ekspor',
                           onTap: () => _push(context, RouteNames.history),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.heart,
+                          icon: PhosphorIconsFill.heart,
+                          domainKey: 'automotive',
                           title: 'Favorit',
-                          subtitle: 'Layanan & produk tersimpan',
+                          subtitle: 'Layanan & produk simpanan',
                           onTap: () => _push(context, RouteNames.favorites),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.sparkle,
+                          icon: PhosphorIconsFill.sparkle,
+                          domainKey: 'maintenance',
                           title: 'Rekomendasi Cerdas',
-                          subtitle: 'Saran perawatan hemat biaya',
+                          subtitle: 'Saran perawatan hemat',
                           onTap: () =>
                               _push(context, RouteNames.recommendations),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.userList,
+                          icon: PhosphorIconsFill.userList,
+                          domainKey: 'sparepart',
                           title: 'Profil & Buku Alamat Saya',
-                          subtitle: 'Identitas, NIK 16 digit & daftar alamat',
+                          subtitle: 'Identitas, NIK & alamat',
                           onTap: () =>
                               _push(context, RouteNames.customerProfile),
                         ),
                         _AccountMenuItem(
-                          icon: PhosphorIconsRegular.lockKey,
+                          icon: PhosphorIconsFill.lockKey,
+                          domainKey: 'electrical',
                           title: 'Keamanan & Sesi Perangkat',
-                          subtitle: 'Ubah kata sandi & kelola sesi aktif',
+                          subtitle: 'Ubah sandi & sesi aktif',
                           onTap: () => _push(context, RouteNames.security),
                         ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  _MenuGroupSection(
+                  _MenuGroupGridSection(
+                    sectionKey: const Key('profile_help_guide_grid'),
                     title: 'Bantuan & Panduan SERVIO',
                     items: [
                       _AccountMenuItem(
-                        icon: PhosphorIconsRegular.lifebuoy,
+                        icon: PhosphorIconsFill.lifebuoy,
+                        domainKey: 'ac',
                         title: 'Pusat Bantuan 24/7',
-                        subtitle: 'Cari jawaban & hubungi tim dukungan',
+                        subtitle: 'Cari solusi & tim dukungan',
                         onTap: () => _push(context, RouteNames.support),
                       ),
                       _AccountMenuItem(
-                        icon: PhosphorIconsRegular.compass,
+                        icon: PhosphorIconsFill.compass,
+                        domainKey: 'plumbing',
                         title: 'Cara Kerja & SOP',
-                        subtitle: '4 langkah perlindungan konsumen Servio',
+                        subtitle: '4 langkah perlindungan Servio',
                         onTap: () => _push(context, RouteNames.howItWorks),
                       ),
                       _AccountMenuItem(
-                        icon: PhosphorIconsRegular.question,
+                        icon: PhosphorIconsFill.question,
+                        domainKey: 'maintenance',
                         title: 'FAQ & Perlindungan',
-                        subtitle: 'Tanya jawab garansi, escrow & sparepart',
+                        subtitle: 'Garansi, escrow & sparepart',
                         onTap: () => _push(context, RouteNames.faq),
+                      ),
+                      _AccountMenuItem(
+                        icon: PhosphorIconsFill.headset,
+                        domainKey: 'environment',
+                        title: 'Hubungi Kami',
+                        subtitle: 'Kirim tiket ke layanan resmi',
+                        onTap: () => _push(context, RouteNames.contact),
                       ),
                     ],
                   ),
@@ -688,9 +735,14 @@ class _NotificationsMenuCard extends StatelessWidget {
   }
 }
 
-class _MenuGroupSection extends StatelessWidget {
-  const _MenuGroupSection({required this.title, required this.items});
+class _MenuGroupGridSection extends StatelessWidget {
+  const _MenuGroupGridSection({
+    this.sectionKey,
+    required this.title,
+    required this.items,
+  });
 
+  final Key? sectionKey;
   final String title;
   final List<_AccountMenuItem> items;
 
@@ -700,49 +752,114 @@ class _MenuGroupSection extends StatelessWidget {
     final textTheme = context.servioText;
 
     return GlassContainer(
+      key: sectionKey,
       tier: GlassTier.solid,
       borderRadius: AppRadius.cardAll,
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      padding: AppSpacing.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              AppSpacing.xs,
-            ),
-            child: Text(
-              title,
-              style: textTheme.h3.copyWith(color: colors.textPrimary),
-            ),
-          ),
-          for (var i = 0; i < items.length; i++) ...[
-            ListTile(
-              onTap: items[i].onTap,
-              leading: Icon(items[i].icon, color: colors.primaryBright),
-              title: Text(
-                items[i].title,
-                style: textTheme.bodyPrimary.copyWith(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                items[i].subtitle,
-                style: textTheme.caption.copyWith(color: colors.textMuted),
-              ),
-              trailing: Icon(
-                PhosphorIconsRegular.caretRight,
-                size: 16,
-                color: colors.textMuted,
+          Text(title, style: textTheme.h3.copyWith(color: colors.textPrimary)),
+          const SizedBox(height: AppSpacing.sm),
+          for (var i = 0; i < items.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.sm),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _AccountGridTile(item: items[i])),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: i + 1 < items.length
+                        ? _AccountGridTile(item: items[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
               ),
             ),
-            if (i < items.length - 1)
-              Divider(height: 1, color: colors.border),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AccountGridTile extends StatelessWidget {
+  const _AccountGridTile({required this.item});
+
+  final _AccountMenuItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final palette = ServioDomainPalette.resolve(colors, item.domainKey);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: item.onTap,
+        borderRadius: AppRadius.inputAll,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 92),
+          decoration: BoxDecoration(
+            color: colors.surfaceSubtle,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: colors.border),
+          ),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: palette.background,
+                      borderRadius: AppRadius.inputAll,
+                      border: Border.all(color: palette.border),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      item.icon,
+                      size: 18,
+                      color: palette.foreground,
+                    ),
+                  ),
+                  if (item.badgeCount > 0)
+                    ServioCountBadge(count: item.badgeCount)
+                  else
+                    Icon(
+                      PhosphorIconsRegular.caretRight,
+                      size: 14,
+                      color: colors.textMuted,
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.caption.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                item.subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.microLabel.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -751,13 +868,17 @@ class _MenuGroupSection extends StatelessWidget {
 class _AccountMenuItem {
   const _AccountMenuItem({
     required this.icon,
+    required this.domainKey,
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
+  final String domainKey;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final int badgeCount;
 }

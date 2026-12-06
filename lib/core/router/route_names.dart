@@ -181,6 +181,18 @@ class RouteNames {
     ).toString();
   }
 
+  /// Builds `/orders` pre-selecting `product` (`Pesanan Barang`) or `service` (`Pesanan Jasa`).
+  static String customerOrdersWith({String? domain}) {
+    final trimmed = domain?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return customerOrders;
+    }
+    return Uri(
+      path: customerOrders,
+      queryParameters: {'domain': trimmed},
+    ).toString();
+  }
+
   // Worker Shell & Sub-pages
   /// Dedicated route constant for entering the Worker Shell from Auth flows.
   static const String workerShell = '/worker';

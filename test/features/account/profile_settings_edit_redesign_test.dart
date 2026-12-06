@@ -25,6 +25,7 @@ import 'package:servio_mobile/features/customer_home/screens/customer_phase1_she
 import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/features/notifications/screens/customer_notifications_screen.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
+import 'package:servio_mobile/features/service_orders/models/order_hub_filters.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
 import 'package:servio_mobile/shared/layouts/focused_page_scaffold.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
@@ -129,8 +130,108 @@ void main() {
         // NIK verification nudge is visible when user has no NIK
         expect(find.text('Lengkapi Profil & NIK 16 Digit'), findsOneWidget);
 
-        // ShopeeOrdersShortcutCard renders 5 distinct circular icon wells
+        // ShopeeOrdersShortcutCard renders 2-column grid (Pesanan Barang | Pesanan Jasa) with badges
         expect(find.byType(ShopeeOrdersShortcutCard), findsOneWidget);
+        final productOrderCard = find.byKey(
+          const Key('profile_orders_product_card'),
+        );
+        final serviceOrderCard = find.byKey(
+          const Key('profile_orders_service_card'),
+        );
+        expect(productOrderCard, findsOneWidget);
+        expect(serviceOrderCard, findsOneWidget);
+        expect(find.text('Pesanan Barang'), findsOneWidget);
+        expect(find.text('Pesanan Jasa'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: productOrderCard,
+            matching: find.byType(ServioCountBadge),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: serviceOrderCard,
+            matching: find.byType(ServioCountBadge),
+          ),
+          findsOneWidget,
+        );
+        final productRect = tester.getRect(productOrderCard);
+        final serviceRect = tester.getRect(serviceOrderCard);
+        expect(productRect.left, lessThan(serviceRect.left));
+        expect(productRect.top, closeTo(serviceRect.top, 0.5));
+        expect(productRect.height, closeTo(serviceRect.height, 0.5));
+
+        // 2-column grid sections render equal-height paired cards for Wallet, Activity & Help
+        expect(
+          find.byKey(const Key('profile_wallet_protection_grid')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('profile_activity_settings_grid')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('profile_help_guide_grid')),
+          findsOneWidget,
+        );
+        expect(find.text('S-Pay Refund'), findsOneWidget);
+        expect(find.text('Servio Koin & Voucher'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('S-Pay Refund')).dy,
+          closeTo(
+            tester.getTopLeft(find.text('Servio Koin & Voucher')).dy,
+            1.0,
+          ),
+        );
+        expect(
+          tester.getTopLeft(find.text('S-Pay Refund')).dx,
+          lessThan(tester.getTopLeft(find.text('Servio Koin & Voucher')).dx),
+        );
+        await tester.scrollUntilVisible(
+          find.text('Hubungi Kami'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Hubungi Kami'), findsOneWidget);
+
+        // Tapping Pesanan Barang -> /orders?domain=product, Pesanan Jasa -> /orders?domain=service
+        await tester.scrollUntilVisible(
+          productOrderCard,
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(productOrderCard);
+        await tester.pumpAndSettle();
+        await tester.tap(productOrderCard);
+        await tester.pumpAndSettle();
+        expect(
+          pushed,
+          contains(RouteNames.customerOrdersWith(domain: 'product')),
+        );
+        Navigator.of(
+          tester.element(
+            find.text(
+              'Route: ${RouteNames.customerOrdersWith(domain: 'product')}',
+            ),
+          ),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        await tester.tap(serviceOrderCard);
+        await tester.pumpAndSettle();
+        expect(
+          pushed,
+          contains(RouteNames.customerOrdersWith(domain: 'service')),
+        );
+        Navigator.of(
+          tester.element(
+            find.text(
+              'Route: ${RouteNames.customerOrdersWith(domain: 'service')}',
+            ),
+          ),
+        ).pop();
+        await tester.pumpAndSettle();
 
         // Solusi N1 notifications tile below orders shortcut shows unread badge
         final notifTile = find.byKey(const Key('profile_notifications_tile'));
@@ -147,6 +248,17 @@ void main() {
           find.descendant(of: notifTile, matching: find.text('4')),
           findsOneWidget,
         );
+
+        // Scroll back to header before tapping top gear / avatar / cart / chat
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('profile_settings_btn')),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('profile_settings_btn')),
+        );
+        await tester.pumpAndSettle();
 
         // Tapping gear -> /settings
         await tester.tap(find.byKey(const Key('profile_settings_btn')));
@@ -465,6 +577,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(OrdersHubTab), findsOneWidget);
         expect(find.byType(FocusedPageScaffold), findsOneWidget);
+        expect(
+          tester.widget<OrdersHubTab>(find.byType(OrdersHubTab)).initialDomain,
+          OrderHubDomain.service,
+        );
+        nav.pop();
+        await tester.pumpAndSettle();
+
+        nav.pushNamed(RouteNames.customerOrdersWith(domain: 'product'));
+        await tester.pumpAndSettle();
+        expect(find.byType(OrdersHubTab), findsOneWidget);
+        expect(
+          tester.widget<OrdersHubTab>(find.byType(OrdersHubTab)).initialDomain,
+          OrderHubDomain.product,
+        );
         nav.pop();
         await tester.pumpAndSettle();
 

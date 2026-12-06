@@ -273,6 +273,26 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             chatUnreadCount: isGuest ? 0 : _chatController.totalUnreadCount,
             onOpenOrdersTab: () =>
                 Navigator.of(context).pushNamed(RouteNames.customerOrders),
+            onProductOrdersTap: () => Navigator.of(
+              context,
+            ).pushNamed(RouteNames.customerOrdersWith(domain: 'product')),
+            onServiceOrdersTap: () => Navigator.of(
+              context,
+            ).pushNamed(RouteNames.customerOrdersWith(domain: 'service')),
+            productOrderCount: isGuest
+                ? 0
+                : productSummaries
+                      .where(
+                        (p) =>
+                            p.status != ProductOrderStatus.selesai &&
+                            p.status != ProductOrderStatus.batal,
+                      )
+                      .length,
+            serviceOrderCount: isGuest
+                ? 0
+                : _serviceOrderController.orders
+                      .where((o) => !o.subStatus.isTerminal)
+                      .length,
             onLogin: () => Navigator.of(context).pushNamed(RouteNames.login),
             onRegister: () =>
                 Navigator.of(context).pushNamed(RouteNames.register),
