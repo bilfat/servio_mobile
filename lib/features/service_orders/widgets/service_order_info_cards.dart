@@ -1,0 +1,350 @@
+import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../models/service_order_models.dart';
+
+export 'diagnosis_summary_card.dart';
+export 'payment_breakdown_card.dart';
+export 'work_proof_card.dart';
+
+/// Card showing assigned technician details, rating, and direct Chat / Telepon actions (`CUST-13`).
+class AssignedWorkerCard extends StatelessWidget {
+  const AssignedWorkerCard({
+    super.key,
+    required this.order,
+    required this.onChatWorker,
+    required this.onCallWorker,
+  });
+
+  final ServiceOrderModel order;
+  final VoidCallback onChatWorker;
+  final VoidCallback onCallWorker;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final name = order.workerName?.trim() ?? 'Teknisi Mitra';
+    final initials = _extractInitials(name);
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Teknisi Bertugas',
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: colors.sky,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.border),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  initials,
+                  style: textTheme.bodyPrimary.copyWith(
+                    color: colors.primaryBright,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      order.providerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (order.workerRating != null)
+                StatusBadge(
+                  label: order.workerRating!.toStringAsFixed(1),
+                  tone: StatusBadgeTone.warning,
+                  icon: PhosphorIconsFill.star,
+                  compact: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: ServioButton.outline(
+                  label: 'Chat',
+                  icon: PhosphorIconsRegular.chatCircleText,
+                  onPressed: onChatWorker,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: ServioButton.outline(
+                  label: 'Telepon',
+                  icon: PhosphorIconsRegular.phone,
+                  onPressed: onCallWorker,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _extractInitials(String rawName) {
+    final cleaned = rawName
+        .replaceFirst(RegExp(r'^(Teknisi|Tim)\s+', caseSensitive: false), '')
+        .trim();
+    final parts = cleaned
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'TK';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+}
+
+/// Card summarizing service details, unit brand, complaint, media attachments, address & schedule (`CUST-13`).
+class OrderOverviewCard extends StatelessWidget {
+  const OrderOverviewCard({super.key, required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                PhosphorIconsFill.info,
+                size: 20,
+                color: colors.primaryBright,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Detail Layanan & Keluhan',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _InfoTile(
+            icon: PhosphorIconsRegular.wrench,
+            label: 'Layanan & Mitra',
+            value: '${order.serviceTitle}\n${order.providerName}',
+          ),
+          _InfoTile(
+            icon: PhosphorIconsRegular.devices,
+            label: 'Unit / Perangkat',
+            value: order.brand,
+          ),
+          _InfoTile(
+            icon: PhosphorIconsRegular.chatText,
+            label: 'Keluhan Awal',
+            value: order.issueDetails,
+          ),
+          if (order.attachmentNames.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Lampiran Foto Keluhan',
+              style: textTheme.caption.copyWith(
+                color: colors.textMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final name in order.attachmentNames)
+                    StatusBadge(
+                      label: name,
+                      icon: PhosphorIconsRegular.image,
+                      compact: true,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          _InfoTile(
+            icon: PhosphorIconsRegular.mapPin,
+            label: 'Alamat Layanan',
+            value: order.addressNotes.isEmpty
+                ? '${order.addressStreet}, ${order.cityLabel}'
+                : '${order.addressStreet}, ${order.cityLabel}\nCatatan: ${order.addressNotes}',
+          ),
+          _InfoTile(
+            icon: PhosphorIconsRegular.calendarBlank,
+            label: 'Jadwal Kunjungan (${order.scheduleMode})',
+            value: '${order.scheduledDateLabel} · ${order.scheduledTimeLabel}',
+          ),
+          if (order.customerRating != null)
+            _InfoTile(
+              icon: PhosphorIconsFill.star,
+              label: 'Ulasan Anda (${order.customerRating}★)',
+              value: order.customerReview ?? 'Terima kasih atas ulasan Anda.',
+              isLast: true,
+            )
+          else
+            _InfoTile(
+              icon: PhosphorIconsRegular.shieldCheck,
+              label: 'Perlindungan Garansi',
+              value: '${order.warrantyDays} Hari setelah layanan selesai',
+              isLast: true,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.isLast = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: colors.textMuted),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: textTheme.caption.copyWith(
+                    color: colors.textMuted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Banner notifying that a legacy `SRV-`/`SC-` route parameter resolved to a `05B` order.
+class LegacyOrderCompatibilityBanner extends StatelessWidget {
+  const LegacyOrderCompatibilityBanner({super.key, required this.rawOrderId});
+
+  final String rawOrderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.infoSubtle,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: colors.info.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(PhosphorIconsFill.info, size: 18, color: colors.info),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Kompatibilitas ID Legacy ($rawOrderId) dipetakan ke order 05B.',
+              style: textTheme.caption.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          const StatusBadge(
+            label: 'Legacy',
+            tone: StatusBadgeTone.info,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+}

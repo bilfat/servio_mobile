@@ -1,0 +1,427 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
+import 'package:servio_mobile/features/service_orders/widgets/current_order_status_panel.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
+import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
+import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Widget buildDetailHarness({
+    required String orderId,
+    required ServiceOrderController controller,
+    List<String>? pushedRoutes,
+    ThemeData? theme,
+    double width = 390,
+    double height = 844,
+    double textScale = 1.0,
+    void Function(BuildContext, dynamic)? onOpenDiagnosisModal,
+    void Function(BuildContext, dynamic)? onOpenSparepartModal,
+    void Function(BuildContext, dynamic)? onOpenConfirmCompletionModal,
+    void Function(BuildContext, dynamic)? onOpenActivityHistoryModal,
+    void Function(BuildContext, dynamic)? onOpenFollowUpModal,
+  }) {
+    return MediaQuery(
+      data: MediaQueryData(
+        size: Size(width, height),
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: MaterialApp(
+        theme: theme ?? AppTheme.light(),
+        onGenerateRoute: (settings) {
+          if (settings.name != null) {
+            pushedRoutes?.add(settings.name!);
+          }
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => Scaffold(body: Text('Route: ${settings.name}')),
+          );
+        },
+        home: ServiceOrderDetailScreen(
+          orderId: orderId,
+          serviceOrderController: controller,
+          onOpenDiagnosisModal: onOpenDiagnosisModal,
+          onOpenSparepartModal: onOpenSparepartModal,
+          onOpenConfirmCompletionModal: onOpenConfirmCompletionModal,
+          onOpenActivityHistoryModal: onOpenActivityHistoryModal,
+          onOpenFollowUpModal: onOpenFollowUpModal,
+        ),
+      ),
+    );
+  }
+
+  group('ServiceOrderDetailScreen - Stage Banner & Timeline', () {
+    testWidgets(
+      'expands 14-stage stepper and 8-step vertical timeline audit log',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        var historyModalOpened = false;
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-104',
+            controller: controller,
+            onOpenActivityHistoryModal: (_, _) => historyModalOpened = true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceStageBanner), findsOneWidget);
+        expect(find.textContaining('Tahap 4 dari 14'), findsOneWidget);
+        expect(find.text('Lihat Semua 14 Tahap'), findsOneWidget);
+
+        // Expand 14-stage stepper
+        await tester.tap(find.text('Lihat Semua 14 Tahap'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tutup 14 Tahap'), findsOneWidget);
+        expect(find.text('Order'), findsOneWidget);
+        expect(find.text('OTW'), findsOneWidget);
+        final horizontalStepper = find.descendant(
+          of: find.byType(ServiceStageBanner),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.text('Selesai'),
+          200,
+          scrollable: horizontalStepper,
+        );
+        expect(find.text('Selesai'), findsOneWidget);
+
+        // Scroll down to 8-step timeline
+        final timelineFinder = find.byType(ServiceTimelineCard);
+        await tester.scrollUntilVisible(
+          timelineFinder,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(timelineFinder, findsOneWidget);
+
+        expect(find.text('Pesanan Dibuat'), findsOneWidget);
+        expect(find.text('Selesai & Garansi'), findsOneWidget);
+
+        final auditToggle = find.textContaining('Log Aktivitas');
+        await tester.ensureVisible(auditToggle);
+        await tester.tap(auditToggle);
+        await tester.pumpAndSettle();
+        expect(find.text('Teknisi Sedang Menuju Lokasi'), findsOneWidget);
+
+        final fullHistoryBtn = find.text('Lihat Riwayat Lengkap');
+        await tester.ensureVisible(fullHistoryBtn);
+        await tester.tap(fullHistoryBtn);
+        await tester.pumpAndSettle();
+        expect(historyModalOpened, isTrue);
+      },
+    );
+  });
+
+  group('ServiceOrderDetailScreen - All 5 Main Status Hero Panels', () {
+    testWidgets('PENDING_PAYMENT (ord-105) shows countdown & Bayar Sekarang route', (
+      tester,
+    ) async {
+      final controller = ServiceOrderController();
+      addTearDown(controller.dispose);
+      final pushedRoutes = <String>[];
+
+      await tester.pumpWidget(
+        buildDetailHarness(
+          orderId: 'ord-105',
+          controller: controller,
+          pushedRoutes: pushedRoutes,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CurrentOrderStatusPanel), findsOneWidget);
+      expect(find.text('Menunggu Bayar Survei'), findsAtLeastNWidgets(1));
+      expect(find.text('Customer'), findsOneWidget);
+      expect(find.byType(CountdownTimerPill), findsOneWidget);
+      expect(find.text('Bayar Sekarang'), findsOneWidget);
+
+      await tester.tap(find.text('Bayar Sekarang'));
+      await tester.pumpAndSettle();
+      expect(pushedRoutes, contains(RouteNames.servicePayment('ord-105')));
+    });
+
+    testWidgets('SCHEDULED (ord-107) shows worker card and scheduled status', (
+      tester,
+    ) async {
+      final controller = ServiceOrderController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        buildDetailHarness(orderId: 'ord-107', controller: controller),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Teknisi Terjadwal'), findsAtLeastNWidgets(1));
+      expect(find.text('Teknisi'), findsOneWidget);
+      expect(find.text('Tim Rina Kusuma (2 Cleaner)'), findsAtLeastNWidgets(1));
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Telepon'), findsOneWidget);
+    });
+
+    testWidgets('IN_PROGRESS tracking (ord-104) navigates to live tracking', (
+      tester,
+    ) async {
+      final controller = ServiceOrderController();
+      addTearDown(controller.dispose);
+      final pushedRoutes = <String>[];
+
+      await tester.pumpWidget(
+        buildDetailHarness(
+          orderId: 'ord-104',
+          controller: controller,
+          pushedRoutes: pushedRoutes,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Teknisi Sedang OTW'), findsAtLeastNWidgets(1));
+      expect(find.text('Lacak Teknisi'), findsOneWidget);
+
+      await tester.tap(find.text('Lacak Teknisi'));
+      await tester.pumpAndSettle();
+      expect(pushedRoutes, contains(RouteNames.trackingService('ord-104')));
+    });
+
+    testWidgets(
+      'IN_PROGRESS consent (ord-108) shows diagnosis summary & modal hooks',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        var diagnosisOpened = false;
+        var sparepartOpened = false;
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-108',
+            controller: controller,
+            onOpenDiagnosisModal: (_, _) => diagnosisOpened = true,
+            onOpenSparepartModal: (_, _) => sparepartOpened = true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Menunggu Persetujuan Biaya'), findsAtLeastNWidgets(1));
+        expect(find.text('Tinjau & Setujui Diagnosa'), findsOneWidget);
+        expect(find.text('Ubah Sumber Sparepart'), findsOneWidget);
+
+        await tester.tap(find.text('Tinjau & Setujui Diagnosa'));
+        await tester.pumpAndSettle();
+        expect(diagnosisOpened, isTrue);
+
+        await tester.tap(find.text('Ubah Sumber Sparepart'));
+        await tester.pumpAndSettle();
+        expect(sparepartOpened, isTrue);
+
+        // Scroll to DiagnosisSummaryCard
+        await tester.scrollUntilVisible(
+          find.textContaining('Modul PCB Digital Kulkas'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.textContaining('Modul PCB inverter gagal mengirim tegangan'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'IN_PROGRESS awaiting confirmation (ord-109) shows proof card & Before-After preview',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        var confirmOpened = false;
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-109',
+            controller: controller,
+            onOpenConfirmCompletionModal: (_, _) => confirmOpened = true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Menunggu Konfirmasi Anda'), findsAtLeastNWidgets(1));
+        expect(find.text('Konfirmasi Pekerjaan Selesai'), findsOneWidget);
+        expect(find.text('Lihat Bukti'), findsOneWidget);
+
+        await tester.tap(find.text('Konfirmasi Pekerjaan Selesai'));
+        await tester.pumpAndSettle();
+        expect(confirmOpened, isTrue);
+
+        // Scroll to WorkProofCard and tap Before thumbnail
+        final beforeThumb = find.text('before_suhu_26c.jpg');
+        await tester.scrollUntilVisible(
+          beforeThumb,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(beforeThumb);
+        await tester.pumpAndSettle();
+        await tester.tap(beforeThumb);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pratinjau Foto Bukti'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('COMPLETED (ord-102) shows Beri Ulasan & Ajukan Garansi', (
+      tester,
+    ) async {
+      final controller = ServiceOrderController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        buildDetailHarness(orderId: 'ord-102', controller: controller),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Selesai'), findsAtLeastNWidgets(1));
+      expect(find.text('Beri Ulasan'), findsOneWidget);
+      expect(find.text('Ajukan Garansi'), findsOneWidget);
+    });
+
+    testWidgets(
+      'CANCELLED_SPAREPART_UNAVAILABLE (ord-103) shows warning banner & Pesan Ulang Bebas Survei',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-103',
+            controller: controller,
+            pushedRoutes: pushedRoutes,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Batal: Sparepart Kosong'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('Dihentikan pada Tahap 7'), findsOneWidget);
+        expect(find.text('Pesan Ulang Bebas Survei'), findsOneWidget);
+
+        await tester.tap(find.text('Pesan Ulang Bebas Survei'));
+        await tester.pumpAndSettle();
+        expect(
+          pushedRoutes.any((r) => r.contains('rebookOrderId=ord-103')),
+          isTrue,
+        );
+      },
+    );
+  });
+
+  group('ServiceOrderDetailScreen - Exhaustive SubStatus, Legacy & Empty State', () {
+    test('OrderStatusHeroConfig covers all 27 ServiceOrderSubStatus values', () {
+      final base = ServiceOrderController().findOrderById('ord-104')!;
+      for (final subStatus in ServiceOrderSubStatus.values) {
+        final sample = base.copyWith(
+          mainStatus: subStatus.mainStatus,
+          subStatus: subStatus,
+        );
+        final config = OrderStatusHeroConfig.fromOrder(sample);
+        expect(config.title, isNotEmpty);
+        expect(config.responsibleParty, isNotEmpty);
+        expect(config.nextStepHint, isNotEmpty);
+      }
+    });
+
+    testWidgets(
+      'resolves SRV- legacy ID with badge and shows EmptyStateView for unknown ID',
+      (tester) async {
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildDetailHarness(orderId: 'SRV-2026-104', controller: controller),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Kompatibilitas ID Legacy'), findsOneWidget);
+        expect(find.text('#SRV-2026-104'), findsAtLeastNWidgets(1));
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-unknown-999',
+            controller: controller,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EmptyStateView), findsOneWidget);
+        expect(find.text('Pesanan Jasa Tidak Ditemukan'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders ord-108 & ord-109 at 360px + 1.3x textScaler Dark Mode with zero overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = ServiceOrderController();
+        addTearDown(controller.dispose);
+
+        for (final id in const ['ord-108', 'ord-109']) {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 740),
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: MaterialApp(
+                theme: AppTheme.dark(),
+                home: ServiceOrderDetailScreen(
+                  key: ValueKey(id),
+                  orderId: id,
+                  serviceOrderController: controller,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          // Expand 14-stage banner
+          await tester.tap(find.text('Lihat Semua 14 Tahap'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          // Scroll all the way down through every card
+          final scrollable = find.byType(Scrollable).first;
+          await tester.fling(scrollable, const Offset(0, -600), 1000);
+          await tester.pumpAndSettle();
+          await tester.fling(scrollable, const Offset(0, -600), 1000);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  });
+}
