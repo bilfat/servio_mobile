@@ -11,6 +11,8 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
+import '../../after_sales/models/after_sales_enums.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_models.dart';
 
@@ -32,12 +34,16 @@ Future<bool?> showOrderReviewSheet(
 Future<bool?> showWarrantyClaimQuickSheet(
   BuildContext context, {
   required ServiceOrderModel order,
+  AfterSalesController? afterSalesController,
 }) {
   return ServioBottomSheet.show<bool>(
     context,
     title: 'Klaim Garansi Layanan',
     subtitle: '${order.orderNumber} · Garansi ${order.warrantyDays} Hari',
-    child: WarrantyClaimQuickSheet(order: order),
+    child: WarrantyClaimQuickSheet(
+      order: order,
+      afterSalesController: afterSalesController,
+    ),
   );
 }
 
@@ -167,9 +173,14 @@ class _OrderReviewSheetState extends State<OrderReviewSheet> {
 
 /// Quick warranty claim modal for completed orders with direct route to Warranty Center.
 class WarrantyClaimQuickSheet extends StatefulWidget {
-  const WarrantyClaimQuickSheet({super.key, required this.order});
+  const WarrantyClaimQuickSheet({
+    super.key,
+    required this.order,
+    this.afterSalesController,
+  });
 
   final ServiceOrderModel order;
+  final AfterSalesController? afterSalesController;
 
   @override
   State<WarrantyClaimQuickSheet> createState() =>
@@ -193,6 +204,19 @@ class _WarrantyClaimQuickSheetState extends State<WarrantyClaimQuickSheet> {
       return;
     }
     AppMotion.mediumHaptic();
+    widget.afterSalesController?.registerOrderWarrantyClaim(
+      claimId: 'wrm-srv-${widget.order.id}',
+      orderId: widget.order.id,
+      orderNumber: widget.order.orderNumber,
+      itemTitle: widget.order.serviceTitle,
+      partnerId: widget.order.providerId,
+      partnerName: widget.order.providerName,
+      category: AfterSalesCategory.service,
+      reason: issue,
+      claimAmountIdr: widget.order.grandTotal,
+      technicianName: widget.order.workerName,
+      claimedQuantity: 1,
+    );
     FloatingToast.show(
       context,
       message:

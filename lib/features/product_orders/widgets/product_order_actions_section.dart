@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../controllers/product_order_controller.dart';
 import '../models/product_order_enums.dart';
 import '../models/product_order_models.dart';
@@ -21,11 +22,13 @@ class ProductOrderActionsSection extends StatelessWidget {
     required this.controller,
     required this.order,
     required this.checkout,
+    this.afterSalesController,
   });
 
   final ProductOrderController controller;
   final ProductOrderModel order;
   final CheckoutGroupModel? checkout;
+  final AfterSalesController? afterSalesController;
 
   bool get _isUnpaidExpired {
     if (!order.canonicalStatus.isUnpaid || order.paymentDeadline == null) {
@@ -182,17 +185,59 @@ class ProductOrderActionsSection extends StatelessWidget {
       );
     }
 
-    if (status == CanonicalOrderStatus.completed && !order.isReviewed) {
+    if (status == CanonicalOrderStatus.completed) {
+      if (!order.isReviewed) {
+        addSpacer();
+        actions.add(
+          ServioButton.primary(
+            label: 'Beri Ulasan',
+            icon: PhosphorIconsRegular.star,
+            onPressed: () => showOrderReviewModal(
+              context,
+              controller: controller,
+              order: order,
+            ),
+          ),
+        );
+      }
+      addSpacer();
+      actions.add(
+        ServioButton.outline(
+          label: 'Halaman Ulasan Lengkap',
+          icon: PhosphorIconsRegular.starHalf,
+          onPressed: () => Navigator.of(
+            context,
+          ).pushNamed(RouteNames.orderReview(order.id)),
+        ),
+      );
+    }
+
+    if (order.returnRecord != null) {
       addSpacer();
       actions.add(
         ServioButton.primary(
-          label: 'Beri Ulasan',
-          icon: PhosphorIconsRegular.star,
-          onPressed: () => showOrderReviewModal(
+          label: 'Pantau Retur',
+          icon: PhosphorIconsRegular.package,
+          onPressed: () => Navigator.of(
             context,
-            controller: controller,
-            order: order,
-          ),
+          ).pushNamed(RouteNames.returnDetail(order.returnRecord!.id)),
+        ),
+      );
+    }
+
+    if (order.returnRecord != null || order.warrantyClaimId != null) {
+      final resolvedAfterSales =
+          afterSalesController ?? controller.afterSalesController;
+      final disputeId =
+          resolvedAfterSales?.findDisputeByOrderId(order.id)?.id ?? 'disp-901';
+      addSpacer();
+      actions.add(
+        ServioButton.outline(
+          label: 'Buka Mediasi',
+          icon: PhosphorIconsRegular.scales,
+          onPressed: () => Navigator.of(
+            context,
+          ).pushNamed(RouteNames.complaintDetail(disputeId)),
         ),
       );
     }
@@ -227,6 +272,16 @@ class ProductOrderActionsSection extends StatelessWidget {
           ),
         );
       }
+      addSpacer();
+      actions.add(
+        ServioButton.outline(
+          label: 'Cek Kelayakan Retur / Garansi',
+          icon: PhosphorIconsRegular.clipboardText,
+          onPressed: () => Navigator.of(
+            context,
+          ).pushNamed('${RouteNames.returnsNew}?orderId=${order.id}'),
+        ),
+      );
     }
 
     if (order.paymentStatus == CheckoutPaymentStatus.paid) {

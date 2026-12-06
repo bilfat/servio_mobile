@@ -135,6 +135,13 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
                 onTapKpi: (tabIdx) => setState(() => _activeTab = tabIdx),
               ),
               const SizedBox(height: AppSpacing.md),
+              ServioButton.outline(
+                label: 'Cek Kelayakan Retur',
+                icon: PhosphorIconsRegular.clipboardText,
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(RouteNames.returnsNew),
+              ),
+              const SizedBox(height: AppSpacing.md),
               ServioTextField(
                 controller: _searchController,
                 hint: 'Cari produk, jasa, mitra, atau nomor klaim...',
@@ -224,28 +231,37 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
     }
     return [
       for (final c in items) ...[
-        _SubmissionCaseCard(
-          claimCase: c,
-          onOpenDetail: () => _openDetail(c.id),
-          onEscalate: () {
-            _controller.escalateOverdueClaim(c.id);
-            FloatingToast.show(
+        () {
+          final linkedReturn = _controller.findReturnForCase(c);
+          return _SubmissionCaseCard(
+            claimCase: c,
+            onOpenDetail: () => _openDetail(c.id),
+            onOpenReturnDetail: linkedReturn != null
+                ? () => Navigator.of(
+                    context,
+                  ).pushNamed(RouteNames.returnDetail(linkedReturn.id))
+                : null,
+            onEscalate: () {
+              _controller.escalateOverdueClaim(c.id);
+              FloatingToast.show(
+                context,
+                message:
+                    'Klaim ${c.caseNumber} dieskalasikan ke Dukungan Servio.',
+                type: ToastType.warning,
+              );
+            },
+            onDecideProposal: () => WarrantyDecisionSheets.showSolutionDecision(
               context,
-              message: 'Klaim ${c.caseNumber} dieskalasikan ke Dukungan Servio.',
-              type: ToastType.warning,
-            );
-          },
-          onDecideProposal: () => WarrantyDecisionSheets.showSolutionDecision(
-            context,
-            controller: _controller,
-            claimCase: c,
-          ),
-          onFillShipping: () => ReturnShippingFormSheet.show(
-            context,
-            controller: _controller,
-            claimCase: c,
-          ),
-        ),
+              controller: _controller,
+              claimCase: c,
+            ),
+            onFillShipping: () => ReturnShippingFormSheet.show(
+              context,
+              controller: _controller,
+              claimCase: c,
+            ),
+          );
+        }(),
         const SizedBox(height: AppSpacing.md),
       ],
     ];
@@ -546,6 +562,7 @@ class _SubmissionCaseCard extends StatelessWidget {
     required this.onEscalate,
     required this.onDecideProposal,
     required this.onFillShipping,
+    this.onOpenReturnDetail,
   });
 
   final WarrantyClaimCaseModel claimCase;
@@ -553,6 +570,7 @@ class _SubmissionCaseCard extends StatelessWidget {
   final VoidCallback onEscalate;
   final VoidCallback onDecideProposal;
   final VoidCallback onFillShipping;
+  final VoidCallback? onOpenReturnDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -629,6 +647,14 @@ class _SubmissionCaseCard extends StatelessWidget {
             ServioButton.primary(
               label: 'Isi Data & Resi Retur Fisik',
               onPressed: onFillShipping,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (onOpenReturnDetail != null) ...[
+            ServioButton.outline(
+              label: 'Detail Pengembalian',
+              icon: PhosphorIconsRegular.package,
+              onPressed: onOpenReturnDetail,
             ),
             const SizedBox(height: AppSpacing.xs),
           ],

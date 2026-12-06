@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -70,6 +71,17 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
 
         final colors = context.servioColors;
         final textTheme = context.servioText;
+        final linkedReturn = claimCase != null
+            ? _controller.findReturnForCase(claimCase)
+            : null;
+        final linkedDispute = claimCase != null
+            ? _controller.findDisputeByOrderId(claimCase.orderId)
+            : null;
+        final showMediationCta =
+            claimCase != null &&
+            (claimCase.isSlaOverdue ||
+                claimCase.escalatedToSupport ||
+                linkedDispute != null);
 
         return FocusedPageScaffold(
           title: claimCase?.caseNumber ?? warranty!.orderNumber,
@@ -253,6 +265,29 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
                         controller: _controller,
                         claimCase: claimCase,
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (linkedReturn != null) ...[
+                    ServioButton.outline(
+                      label: 'Pantau Retur',
+                      icon: PhosphorIconsRegular.package,
+                      onPressed: () => Navigator.of(
+                        context,
+                      ).pushNamed(RouteNames.returnDetail(linkedReturn.id)),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (showMediationCta) ...[
+                    ServioButton.outline(
+                      label: 'Pusat Mediasi & Sengketa',
+                      icon: PhosphorIconsRegular.scales,
+                      onPressed: () {
+                        final disputeId = linkedDispute?.id ?? 'disp-901';
+                        Navigator.of(
+                          context,
+                        ).pushNamed(RouteNames.complaintDetail(disputeId));
+                      },
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],

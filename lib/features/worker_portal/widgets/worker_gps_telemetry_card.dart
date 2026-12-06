@@ -90,3 +90,4 @@ class WorkerGpsTelemetryCard extends StatelessWidget {
     );
   }
 }
+

@@ -19,11 +19,15 @@ class ProductOrderCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.onQuickAction,
+    this.quickActionLabel,
+    this.quickActionIcon,
   });
 
   final ProductOrderSummaryModel order;
   final VoidCallback? onTap;
   final VoidCallback? onQuickAction;
+  final String? quickActionLabel;
+  final IconData? quickActionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +194,7 @@ class ProductOrderCard extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        cta.icon,
+                                        quickActionIcon ?? cta.icon,
                                         size: 16,
                                         color: cta.isPrimary
                                             ? ServioColorTokens.onPrimary
@@ -198,7 +202,7 @@ class ProductOrderCard extends StatelessWidget {
                                       ),
                                       const SizedBox(width: AppSpacing.xs),
                                       Text(
-                                        cta.label,
+                                        quickActionLabel ?? cta.label,
                                         maxLines: 1,
                                         style: textTheme.caption.copyWith(
                                           color: cta.isPrimary

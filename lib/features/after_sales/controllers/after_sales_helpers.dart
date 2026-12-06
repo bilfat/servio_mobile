@@ -64,6 +64,163 @@ class AfterSalesHelpers {
     );
   }
 
+  static WarrantyClaimCaseModel buildProductReturnCase({
+    required int seq,
+    required String returnId,
+    required String orderId,
+    required String orderNumber,
+    required String itemTitle,
+    required String partnerName,
+    required int returnQuantity,
+    required String chosenSolution,
+    required String reason,
+    required String description,
+    required int refundAmount,
+    required List<String> photoLabels,
+  }) {
+    final solution = chosenSolution == 'REFUND'
+        ? ClaimSolutionType.refund
+        : ClaimSolutionType.replacement;
+    return WarrantyClaimCaseModel(
+      id: 'case-$returnId',
+      caseNumber: '#CLM-2026-$seq',
+      warrantyId: null,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      partnerName: partnerName,
+      category: AfterSalesCategory.product,
+      status: AfterSalesMainStatus.awaitingReturn,
+      chosenSolution: solution,
+      selectedReason: reason,
+      description: description,
+      claimedQuantity: returnQuantity,
+      claimAmountIdr: refundAmount,
+      slaCountdownLabel: 'Menunggu kirim retur ke Gudang QC',
+      evidencePhotos: photoLabels,
+      timelineSteps: [
+        ClaimTimelineStep(
+          title: 'Retur Produk Diajukan',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: description,
+          isCompleted: true,
+        ),
+        const ClaimTimelineStep(
+          title: 'Siap Dikirim ke Gudang QC',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Menunggu resi',
+          note: 'Kemas produk & input nomor resi pengiriman balik.',
+          isCompleted: false,
+          isCurrent: true,
+        ),
+        ClaimTimelineStep(
+          title: solution == ClaimSolutionType.refund
+              ? 'Refund S-Pay'
+              : 'Kirim Unit Pengganti',
+          actorLabel: 'Servio QC & Toko',
+          timestampLabel: 'Menunggu',
+          note: 'Diproses maks 1x24 jam setelah paket tiba di Gudang QC.',
+          isCompleted: false,
+        ),
+      ],
+    );
+  }
+
+  static ReturnShipmentModel buildProductReturnShipment({
+    required String returnId,
+    required String orderId,
+    required String orderNumber,
+    required String itemTitle,
+    required String chosenSolution,
+    required int refundAmount,
+  }) {
+    final digits = returnId.replaceAll(RegExp(r'[^0-9]'), '');
+    final suffix = digits.isEmpty ? '0300' : digits.padLeft(4, '0');
+    final effectiveRefund = chosenSolution == 'REFUND' ? refundAmount : 0;
+    return ReturnShipmentModel(
+      id: returnId,
+      returnNumber: 'RMA-2026-$suffix',
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      status: ReturnShipmentStatus.waitingReturn,
+      warehouseAddress:
+          'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+      refundAmount: effectiveRefund,
+      qcSummary:
+          'Siapkan kemasan asli & bukti foto; tim QC memproses maks 1x24 jam setelah paket tiba.',
+      financeStatusLabel: chosenSolution == 'REFUND'
+          ? 'Menunggu Inspeksi QC (Refund S-Pay)'
+          : 'Menunggu Inspeksi QC (Tukar Barang)',
+    );
+  }
+
+  static WarrantyClaimCaseModel buildExternalWarrantyCase({
+    required int seq,
+    required String claimId,
+    required String? warrantyId,
+    required String orderId,
+    required String orderNumber,
+    required String itemTitle,
+    required String partnerName,
+    required AfterSalesCategory category,
+    required String reason,
+    required int claimAmountIdr,
+    required int claimedQuantity,
+  }) {
+    return WarrantyClaimCaseModel(
+      id: claimId,
+      caseNumber: '#CLM-2026-$seq',
+      warrantyId: warrantyId,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      partnerName: partnerName,
+      category: category,
+      status: AfterSalesMainStatus.submitted,
+      chosenSolution: category == AfterSalesCategory.service
+          ? ClaimSolutionType.rework
+          : ClaimSolutionType.replacement,
+      selectedReason: reason,
+      description: reason,
+      claimedQuantity: claimedQuantity < 1 ? 1 : claimedQuantity,
+      claimAmountIdr: claimAmountIdr,
+      slaCountdownLabel: 'SLA Respon 72j berjalan',
+      timelineSteps: [
+        ClaimTimelineStep(
+          title: 'Klaim Diajukan',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: reason,
+          isCompleted: true,
+          isCurrent: true,
+        ),
+        const ClaimTimelineStep(
+          title: 'Ditinjau Mitra',
+          actorLabel: 'Mitra / Toko',
+          timestampLabel: 'Menunggu respon (maks 72j)',
+          note: 'Menunggu peninjauan klaim.',
+          isCompleted: false,
+        ),
+        const ClaimTimelineStep(
+          title: 'Proses Penyelesaian',
+          actorLabel: 'Servio / Mitra',
+          timestampLabel: 'Menunggu',
+          note: 'Eksekusi solusi terpilih.',
+          isCompleted: false,
+        ),
+        const ClaimTimelineStep(
+          title: 'Selesai',
+          actorLabel: 'Sistem Servio',
+          timestampLabel: 'Menunggu',
+          note: 'Penutupan kasus garansi.',
+          isCompleted: false,
+        ),
+      ],
+    );
+  }
+
   static ReturnEligibilityResult evaluateReturnEligibility({
     required int quantity,
     required ReturnReasonCode reason,

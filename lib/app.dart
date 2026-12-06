@@ -124,14 +124,15 @@ class _ServioAppState extends State<ServioApp> {
     _aiController = AiDiagnosisController();
     _serviceOrderController = ServiceOrderController();
     _spayWalletController = SPayWalletController();
-    _productOrderController = ProductOrderController(
-      spayWalletController: _spayWalletController,
-    );
-    _notificationController = CustomerNotificationController();
-    _chatController = ChatController();
     _afterSalesController = AfterSalesController(
       spayWalletController: _spayWalletController,
     );
+    _productOrderController = ProductOrderController(
+      spayWalletController: _spayWalletController,
+      afterSalesController: _afterSalesController,
+    );
+    _notificationController = CustomerNotificationController();
+    _chatController = ChatController();
     _accountHubController = AccountHubController();
     _workerPortalController = WorkerPortalController();
     _workerNotifController = WorkerNotificationController();
@@ -351,6 +352,7 @@ class _ServioAppState extends State<ServioApp> {
             builder: (_, args) => ProductOrderDetailScreen(
               orderId: args.pathParameters['orderId'] ?? '',
               productOrderController: _productOrderController,
+              afterSalesController: _afterSalesController,
             ),
           ),
           ServioPatternRoute(
@@ -365,6 +367,7 @@ class _ServioAppState extends State<ServioApp> {
             builder: (_, args) => ServiceOrderDetailScreen(
               orderId: args.pathParameters['id'] ?? '',
               serviceOrderController: _serviceOrderController,
+              afterSalesController: _afterSalesController,
             ),
           ),
           ServioPatternRoute(
@@ -372,6 +375,7 @@ class _ServioAppState extends State<ServioApp> {
             builder: (_, args) => ServiceOrderDetailScreen(
               orderId: args.pathParameters['id'] ?? '',
               serviceOrderController: _serviceOrderController,
+              afterSalesController: _afterSalesController,
             ),
           ),
           ServioPatternRoute(
@@ -400,6 +404,7 @@ class _ServioAppState extends State<ServioApp> {
             builder: (_, args) => ServiceCompletionScreen(
               orderId: args.pathParameters['id'] ?? '',
               serviceOrderController: _serviceOrderController,
+              afterSalesController: _afterSalesController,
             ),
           ),
           ServioPatternRoute(

@@ -16,6 +16,7 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
@@ -28,10 +29,12 @@ class ServiceCompletionScreen extends StatefulWidget {
     super.key,
     required this.orderId,
     this.serviceOrderController,
+    this.afterSalesController,
   });
 
   final String orderId;
   final ServiceOrderController? serviceOrderController;
+  final AfterSalesController? afterSalesController;
 
   @override
   State<ServiceCompletionScreen> createState() =>
@@ -136,12 +139,19 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
       },
     );
     if (!mounted || confirmed != true) return;
+    widget.afterSalesController?.ensureServiceDispute(
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      title: 'Komplain Penyelesaian ${order.serviceTitle}',
+      escrowHeldAmount: order.grandTotal,
+    );
     setState(() => _disputeSubmitted = true);
     FloatingToast.show(
       context,
       message: 'Komplain dicatat ke Mediasi Servio (complaints/disp-901).',
       type: ToastType.warning,
     );
+    Navigator.of(context).pushNamed(RouteNames.complaintDetail('disp-901'));
   }
 
   @override
@@ -276,6 +286,14 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                           controller: _controller,
                           orderId: order.id,
                         ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ServioButton.outline(
+                  label: 'Ulasan Lengkap',
+                  icon: PhosphorIconsRegular.starHalf,
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamed(RouteNames.orderReview(order.id)),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 ServioButton.outline(

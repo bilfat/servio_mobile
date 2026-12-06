@@ -50,3 +50,4 @@ class WorkerNotificationController extends ChangeNotifier {
     notifyListeners();
   }
 }
+

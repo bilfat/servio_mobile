@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/data/mock/mock_product_orders_05a.dart';
+import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
+import 'package:servio_mobile/features/after_sales/models/after_sales_enums.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_checkout_builder.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_transitions.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
@@ -15,9 +17,11 @@ import 'package:servio_mobile/features/spay/models/spay_models.dart';
 class ProductOrderController extends ChangeNotifier {
   ProductOrderController({
     SPayWalletController? spayWalletController,
+    AfterSalesController? afterSalesController,
     List<ProductOrderModel>? initialOrders,
     List<CheckoutGroupModel>? initialCheckouts,
   }) : _spayWalletController = spayWalletController,
+       _afterSalesController = afterSalesController,
        _orders = List<ProductOrderModel>.of(
          initialOrders ?? MockProductOrders05a.createInitialOrders(),
        ),
@@ -26,12 +30,14 @@ class ProductOrderController extends ChangeNotifier {
        );
 
   final SPayWalletController? _spayWalletController;
+  final AfterSalesController? _afterSalesController;
   List<ProductOrderModel> _orders;
   List<CheckoutGroupModel> _checkouts;
   int _nextCheckoutSeq = 210;
   int _nextOrderSeq = 210;
   int _nextDocSeq = 300;
 
+  AfterSalesController? get afterSalesController => _afterSalesController;
   List<ProductOrderModel> get orders => UnmodifiableListView(_orders);
   List<CheckoutGroupModel> get checkouts => UnmodifiableListView(_checkouts);
 
@@ -295,6 +301,29 @@ class ProductOrderController extends ChangeNotifier {
       );
     }
 
+    final record = updated.returnRecord;
+    if (record != null) {
+      final primaryTitle = updated.items.isNotEmpty
+          ? updated.items.first.title
+          : 'Pesanan Produk ${updated.orderNumber}';
+      final itemTitle = updated.items.length > 1
+          ? '$primaryTitle (+${updated.items.length - 1} produk)'
+          : '$primaryTitle (${record.returnQuantity} unit)';
+      _afterSalesController?.registerProductReturn(
+        returnId: record.id,
+        orderId: updated.id,
+        orderNumber: updated.orderNumber,
+        itemTitle: itemTitle,
+        partnerName: updated.merchantName,
+        returnQuantity: record.returnQuantity,
+        chosenSolution: record.chosenSolution,
+        reason: record.reason,
+        description: record.description,
+        refundAmount: updated.refundAmount ?? updated.itemsSubtotal,
+        photoLabels: record.photoLabels,
+      );
+    }
+
     notifyListeners();
     return updated;
   }
@@ -313,7 +342,24 @@ class ProductOrderController extends ChangeNotifier {
         reason: reason,
       ),
     );
-    if (updated != null) _nextDocSeq++;
+    if (updated != null) {
+      _nextDocSeq++;
+      final primaryTitle = updated.items.isNotEmpty
+          ? updated.items.first.title
+          : 'Pesanan Produk ${updated.orderNumber}';
+      _afterSalesController?.registerOrderWarrantyClaim(
+        claimId: claimId,
+        orderId: updated.id,
+        orderNumber: updated.orderNumber,
+        itemTitle: primaryTitle,
+        partnerId: updated.merchantId,
+        partnerName: updated.merchantName,
+        category: AfterSalesCategory.product,
+        reason: reason,
+        claimAmountIdr: updated.itemsSubtotal,
+        claimedQuantity: updated.totalQuantity,
+      );
+    }
     return updated;
   }
 

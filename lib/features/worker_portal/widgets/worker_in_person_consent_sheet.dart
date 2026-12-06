@@ -125,3 +125,4 @@ class _InPersonConsentBodyState extends State<_InPersonConsentBody> {
     );
   }
 }
+

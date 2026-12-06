@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../models/service_order_models.dart';
 
 /// Escrow protection & warranty card for [ServiceCompletionScreen].
@@ -193,6 +195,14 @@ class MediationTicketNotice extends StatelessWidget {
           Text(
             'Laporan kendala untuk $orderNumber telah diteruskan ke Pusat Mediasi Servio. Pelepasan dana Escrow ditangguhkan sementara.',
             style: textTheme.caption.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ServioButton.outline(
+            label: 'Buka Pusat Mediasi',
+            icon: PhosphorIconsRegular.scales,
+            onPressed: () => Navigator.of(
+              context,
+            ).pushNamed(RouteNames.complaintDetail('disp-901')),
           ),
         ],
       ),

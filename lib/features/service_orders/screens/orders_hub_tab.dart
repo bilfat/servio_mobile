@@ -221,6 +221,7 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     }
 
     if (isService) {
+      final isReviewTab = _activeServiceTab == ServiceOrderHubTab.penilaian;
       return ListView.separated(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
@@ -230,11 +231,26 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
         ),
         itemCount: filteredService.length,
         separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-        itemBuilder: (context, index) =>
-            ServiceOrderCard(order: filteredService[index]),
+        itemBuilder: (context, index) {
+          final order = filteredService[index];
+          return ServiceOrderCard(
+            order: order,
+            quickActionLabel: isReviewTab
+                ? (order.isReviewed ? 'Lihat Ulasan' : 'Beri Ulasan')
+                : null,
+            quickActionIcon: isReviewTab ? PhosphorIconsRegular.star : null,
+            onQuickAction: isReviewTab
+                ? () => Navigator.of(
+                    context,
+                  ).pushNamed(RouteNames.orderReview(order.id))
+                : null,
+          );
+        },
       );
     }
 
+    final isProductReviewTab =
+        _activeProductTab == ProductOrderStatus.penilaian;
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -248,18 +264,41 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
         final summary = filteredProduct[index];
         final productController = widget.productOrderController;
         if (productController == null) {
-          return ProductOrderCard(order: summary);
+          return ProductOrderCard(
+            order: summary,
+            quickActionLabel: isProductReviewTab
+                ? (summary.isReviewed ? 'Lihat Ulasan' : 'Beri Nilai')
+                : null,
+            quickActionIcon: isProductReviewTab
+                ? PhosphorIconsRegular.star
+                : null,
+            onQuickAction: isProductReviewTab
+                ? () => Navigator.of(
+                    context,
+                  ).pushNamed(RouteNames.orderReview(summary.id))
+                : null,
+          );
         }
         return ProductOrderCard(
           order: summary,
+          quickActionLabel: isProductReviewTab
+              ? (summary.isReviewed ? 'Lihat Ulasan' : 'Beri Nilai')
+              : null,
+          quickActionIcon: isProductReviewTab
+              ? PhosphorIconsRegular.star
+              : null,
           onTap: () => Navigator.of(
             context,
           ).pushNamed(RouteNames.productOrderDetail(summary.id)),
-          onQuickAction: () => _handleProductQuickAction(
-            context,
-            controller: productController,
-            summary: summary,
-          ),
+          onQuickAction: isProductReviewTab
+              ? () => Navigator.of(
+                  context,
+                ).pushNamed(RouteNames.orderReview(summary.id))
+              : () => _handleProductQuickAction(
+                  context,
+                  controller: productController,
+                  summary: summary,
+                ),
         );
       },
     );
@@ -285,11 +324,12 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
             ? RouteNames.shipmentTracking(full.shipmentId)
             : RouteNames.productOrderDetail(full.id);
         Navigator.of(context).pushNamed(target);
+      case ProductOrderStatus.penilaian:
+        Navigator.of(context).pushNamed(RouteNames.orderReview(full.id));
       case ProductOrderStatus.diproses:
       case ProductOrderStatus.tiba:
       case ProductOrderStatus.selesai:
       case ProductOrderStatus.batal:
-      case ProductOrderStatus.penilaian:
         Navigator.of(context).pushNamed(RouteNames.productOrderDetail(full.id));
     }
   }

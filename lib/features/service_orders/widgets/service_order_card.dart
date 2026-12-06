@@ -20,11 +20,15 @@ class ServiceOrderCard extends StatelessWidget {
     required this.order,
     this.onTap,
     this.onQuickAction,
+    this.quickActionLabel,
+    this.quickActionIcon,
   });
 
   final ServiceOrderModel order;
   final VoidCallback? onTap;
   final VoidCallback? onQuickAction;
+  final String? quickActionLabel;
+  final IconData? quickActionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -174,8 +178,8 @@ class ServiceOrderCard extends StatelessWidget {
                         ],
                       ),
                       _CardQuickActionButton(
-                        label: cta.label,
-                        icon: cta.icon,
+                        label: quickActionLabel ?? cta.label,
+                        icon: quickActionIcon ?? cta.icon,
                         isPrimary: cta.isPrimary,
                         onPressed: onQuickAction ?? cta.onTap,
                       ),

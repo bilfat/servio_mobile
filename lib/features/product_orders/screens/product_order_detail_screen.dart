@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../controllers/product_order_controller.dart';
 import '../models/product_order_models.dart';
 import '../widgets/pod_gallery_card.dart';
@@ -22,10 +23,12 @@ class ProductOrderDetailScreen extends StatefulWidget {
     super.key,
     required this.orderId,
     this.productOrderController,
+    this.afterSalesController,
   });
 
   final String orderId;
   final ProductOrderController? productOrderController;
+  final AfterSalesController? afterSalesController;
 
   @override
   State<ProductOrderDetailScreen> createState() =>
@@ -104,6 +107,9 @@ class _ProductOrderDetailScreenState extends State<ProductOrderDetailScreen> {
                 controller: _controller,
                 order: order,
                 checkout: checkout,
+                afterSalesController:
+                    widget.afterSalesController ??
+                    _controller.afterSalesController,
               ),
             ],
           ),

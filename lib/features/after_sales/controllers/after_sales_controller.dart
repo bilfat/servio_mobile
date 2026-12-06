@@ -333,13 +333,213 @@ class AfterSalesController extends ChangeNotifier {
   }
 
   ReturnShipmentModel? findReturnById(String id) {
-    final idx = _returns.indexWhere((r) => r.id == id);
-    return idx < 0 ? null : _returns[idx];
+    final normalized = id.trim();
+    final directIdx = _returns.indexWhere((r) => r.id == normalized);
+    if (directIdx >= 0) return _returns[directIdx];
+    final fallbackIdx = _returns.indexWhere(
+      (r) => r.orderId == normalized || r.returnNumber == normalized,
+    );
+    return fallbackIdx < 0 ? null : _returns[fallbackIdx];
+  }
+
+  /// Resolves the physical return record linked to an after-sales [claimCase], if any.
+  ReturnShipmentModel? findReturnForCase(WarrantyClaimCaseModel claimCase) {
+    for (final r in _returns) {
+      if (r.orderId == claimCase.orderId ||
+          claimCase.id == 'case-${r.id}') {
+        return r;
+      }
+    }
+    return null;
   }
 
   DisputeCaseModel? findDisputeById(String id) {
     final idx = _disputes.indexWhere((d) => d.id == id);
     return idx < 0 ? null : _disputes[idx];
+  }
+
+  /// Resolves an active mediation dispute linked to [orderId], if any.
+  DisputeCaseModel? findDisputeByOrderId(String orderId) {
+    final normalized = orderId.trim();
+    for (final d in _disputes) {
+      if (d.orderId == normalized) return d;
+    }
+    return null;
+  }
+
+  /// Registers a product return from `ProductOrderController` into `AfterSalesController`
+  /// so it immediately appears in `WarrantiesHubScreen`, `WarrantyDetailScreen`, and `ReturnDetailScreen`.
+  WarrantyClaimCaseModel registerProductReturn({
+    required String returnId,
+    required String orderId,
+    required String orderNumber,
+    required String itemTitle,
+    required String partnerName,
+    required int returnQuantity,
+    required String chosenSolution,
+    required String reason,
+    required String description,
+    required int refundAmount,
+    List<String> photoLabels = const <String>[],
+  }) {
+    final existingCaseIdx = _cases.indexWhere(
+      (c) => c.id == 'case-$returnId' || c.orderId == orderId,
+    );
+    if (existingCaseIdx >= 0 && !_returns.any((r) => r.id == returnId)) {
+      _returns.insert(
+        0,
+        AfterSalesHelpers.buildProductReturnShipment(
+          returnId: returnId,
+          orderId: orderId,
+          orderNumber: orderNumber,
+          itemTitle: itemTitle,
+          chosenSolution: chosenSolution,
+          refundAmount: refundAmount,
+        ),
+      );
+      notifyListeners();
+      return _cases[existingCaseIdx];
+    }
+    if (existingCaseIdx >= 0) {
+      return _cases[existingCaseIdx];
+    }
+
+    final shipment = AfterSalesHelpers.buildProductReturnShipment(
+      returnId: returnId,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      chosenSolution: chosenSolution,
+      refundAmount: refundAmount,
+    );
+    _returns.insert(0, shipment);
+
+    final newCase = AfterSalesHelpers.buildProductReturnCase(
+      seq: _nextSeq++,
+      returnId: returnId,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      partnerName: partnerName,
+      returnQuantity: returnQuantity,
+      chosenSolution: chosenSolution,
+      reason: reason,
+      description: description,
+      refundAmount: refundAmount,
+      photoLabels: photoLabels.take(4).toList(growable: false),
+    );
+    _cases.insert(0, newCase);
+    notifyListeners();
+    return newCase;
+  }
+
+  /// Registers a product/service order warranty claim into `AfterSalesController`.
+  WarrantyClaimCaseModel? registerOrderWarrantyClaim({
+    required String claimId,
+    required String orderId,
+    required String orderNumber,
+    required String itemTitle,
+    required String partnerId,
+    required String partnerName,
+    required AfterSalesCategory category,
+    required String reason,
+    required int claimAmountIdr,
+    String? technicianName,
+    int claimedQuantity = 1,
+  }) {
+    final trimmedReason = reason.trim();
+    if (trimmedReason.length < 5) return null;
+
+    final existingIdx = _cases.indexWhere((c) => c.id == claimId);
+    if (existingIdx >= 0) return _cases[existingIdx];
+
+    String? matchedWarrantyId;
+    final warrantyIdx = _warranties.indexWhere((w) => w.orderId == orderId);
+    if (warrantyIdx >= 0) {
+      final existingWarranty = _warranties[warrantyIdx];
+      _warranties[warrantyIdx] = existingWarranty.copyWith(
+        hasClaimHistory: true,
+      );
+      matchedWarrantyId = existingWarranty.id;
+    } else {
+      matchedWarrantyId = 'wrm-$claimId';
+      _warranties.insert(
+        0,
+        WarrantyCardModel(
+          id: matchedWarrantyId,
+          orderId: orderId,
+          orderNumber: orderNumber,
+          title: itemTitle,
+          partnerId: partnerId,
+          partnerName: partnerName,
+          category: category,
+          validUntilLabel: 'Garansi Aktif (Dalam Klaim)',
+          remainingDays: 45,
+          quantity: claimedQuantity < 1 ? 1 : claimedQuantity,
+          termsSummary: category == AfterSalesCategory.service
+              ? 'Garansi layanan purna jual Servio untuk kendala yang sama.'
+              : 'Garansi produk & suku cadang resmi mitra Servio.',
+          technicianName: technicianName,
+          isActive: true,
+          hasClaimHistory: true,
+        ),
+      );
+    }
+
+    final newCase = AfterSalesHelpers.buildExternalWarrantyCase(
+      seq: _nextSeq++,
+      claimId: claimId,
+      warrantyId: matchedWarrantyId,
+      orderId: orderId,
+      orderNumber: orderNumber,
+      itemTitle: itemTitle,
+      partnerName: partnerName,
+      category: category,
+      reason: trimmedReason,
+      claimAmountIdr: claimAmountIdr,
+      claimedQuantity: claimedQuantity,
+    );
+    _cases.insert(0, newCase);
+    notifyListeners();
+    return newCase;
+  }
+
+  /// Ensures a mediation dispute record exists for an escalated service completion order.
+  DisputeCaseModel ensureServiceDispute({
+    required String orderId,
+    required String orderNumber,
+    required String title,
+    required int escrowHeldAmount,
+    String preferredDisputeId = 'disp-901',
+  }) {
+    final byOrder = findDisputeByOrderId(orderId);
+    if (byOrder != null) return byOrder;
+    final byId = findDisputeById(preferredDisputeId);
+    if (byId != null) return byId;
+
+    final created = DisputeCaseModel(
+      id: preferredDisputeId,
+      caseNumber: '#MED-2026-${_nextSeq++}',
+      orderId: orderId,
+      orderNumber: orderNumber,
+      title: title,
+      requestedSolution: 'FREE_REWORK',
+      status: DisputeCaseStatus.inMediation,
+      escrowHeldAmount: escrowHeldAmount,
+      csRecommendation:
+          'Mediator Servio menahan dana Escrow dan menjadwalkan verifikasi ulang tanpa biaya tambahan.',
+      messages: [
+        DisputeMessageItem(
+          senderRoleLabel: 'Pelanggan',
+          senderName: 'Rina Pelanggan',
+          message: 'Mengajukan mediasi penyelesaian untuk $orderNumber.',
+          timeLabel: 'Baru saja',
+        ),
+      ],
+    );
+    _disputes.insert(0, created);
+    notifyListeners();
+    return created;
   }
 
   /// Sends a customer reply inside `ComplaintMediationScreen` (`CUST-26`).

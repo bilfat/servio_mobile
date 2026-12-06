@@ -136,3 +136,4 @@ enum WorkerSparepartStationTab {
     fallback => 'Opsi Alternatif',
   };
 }
+

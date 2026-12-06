@@ -206,3 +206,4 @@ class _ScheduleFilterChip extends StatelessWidget {
     );
   }
 }
+

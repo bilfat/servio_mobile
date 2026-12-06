@@ -471,3 +471,4 @@ class _WorkerPasswordFormState extends State<_WorkerPasswordForm> {
     );
   }
 }
+

@@ -135,6 +135,14 @@ class _SupportHubScreenState extends State<SupportHubScreen> {
                     Navigator.of(context).pushNamed(RouteNames.faq),
               ),
               ServioButton.outline(
+                label: 'Pusat Mediasi & Sengketa',
+                icon: PhosphorIconsRegular.scales,
+                isExpanded: false,
+                onPressed: () => Navigator.of(
+                  context,
+                ).pushNamed(RouteNames.complaintDetail('disp-901')),
+              ),
+              ServioButton.outline(
                 label: 'Cara Kerja SOP',
                 isExpanded: false,
                 onPressed: () =>

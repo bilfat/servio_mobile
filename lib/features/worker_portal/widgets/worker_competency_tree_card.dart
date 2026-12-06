@@ -107,3 +107,4 @@ class WorkerCompetencyTreeCard extends StatelessWidget {
     );
   }
 }
+

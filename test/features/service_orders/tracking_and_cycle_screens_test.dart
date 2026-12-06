@@ -421,10 +421,12 @@ void main() {
       (tester) async {
         final controller = ServiceOrderController();
         addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
 
         await tester.pumpWidget(
           buildHarness(
             tester,
+            pushedRoutes: pushedRoutes,
             home: ServiceCompletionScreen(
               orderId: 'ord-109',
               serviceOrderController: controller,
@@ -436,15 +438,22 @@ void main() {
         expect(find.byType(CountdownTimerPill), findsOneWidget);
         expect(find.textContaining('23:41'), findsOneWidget);
 
-        // Complaint / mediation dialog
+        // Complaint / mediation dialog -> navigates to /complaints/disp-901
         await scrollToAndTap(tester, find.text('Laporkan Kendala / Komplain'));
         await tester.pump(const Duration(milliseconds: 200));
 
         expect(find.textContaining('Mediasi'), findsWidgets);
         await tester.tap(find.text('Lanjutkan ke Mediasi'));
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, contains(RouteNames.complaintDetail('disp-901')));
         expect(find.textContaining('disp-901'), findsWidgets);
         FloatingToast.dismiss();
+        Navigator.of(
+          tester.element(
+            find.text('Route: ${RouteNames.complaintDetail('disp-901')}'),
+          ),
+        ).pop();
+        await tester.pumpAndSettle();
 
         // Confirm completion on a fresh ord-109 state
         final confirmController = ServiceOrderController();

@@ -13,6 +13,7 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/theme_switcher_tile.dart';
 import '../controllers/account_hub_controller.dart';
+import '../widgets/customer_footer_trust_card.dart';
 import '../widgets/shopee_orders_shortcut_card.dart';
 
 /// Complete Shopee-style Tab 5 `Akun` Hub (`CUST-27`, `/account`).
@@ -239,6 +240,13 @@ class CustomerAccountHubTab extends StatelessWidget {
                   onTap: () => _push(context, RouteNames.warranties),
                 ),
                 _AccountMenuItem(
+                  icon: PhosphorIconsRegular.scales,
+                  title: 'Pusat Mediasi & Sengketa',
+                  subtitle: 'Diskusi 3 pihak & perlindungan dana escrow',
+                  onTap: () =>
+                      _push(context, RouteNames.complaintDetail('disp-901')),
+                ),
+                _AccountMenuItem(
                   icon: PhosphorIconsRegular.calendarCheck,
                   title: 'Perawatan Berkala',
                   subtitle:
@@ -321,6 +329,8 @@ class CustomerAccountHubTab extends StatelessWidget {
               onPressed: onLogout,
             ),
           ],
+          const SizedBox(height: AppSpacing.lg),
+          const CustomerFooterTrustCard(),
         ],
       ),
     );

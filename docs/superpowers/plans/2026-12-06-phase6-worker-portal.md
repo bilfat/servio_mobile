@@ -168,3 +168,4 @@
 - [ ] **Step 1:** Add `test/widget_test.dart` Phase 6 tests: Worker/Customer/Guest guard matrix for `/worker/*` routes AND full end-to-end Worker flow (`Login Worker` -> `Dashboard` Hero accept/OTW -> `Pekerjaan` 6-tab & Rework -> `Job Detail` Diagnosis/Consent/Finish + `/materials` + `/proof` -> `Chat` Worker inbox/room context card to Job Detail -> `Notif` Worker -> `Profil` + GPS + `Guide` -> `Logout`).
 - [ ] **Step 2:** Wire `ChatRoomScreen` worker deep link, `WorkerPhase1ShellScreen`, and `ServioApp`; keep `phase1_shells_test.dart` green.
 - [ ] **Step 3:** Run FULL verification gate (`flutter analyze`, full `flutter test`, hardcoded token scan outside `lib/core/theme/`, `>= 1000` line scan across `lib/`, `servio_web_13/` untouched check), commit `feat(phase6-task7): wire full Worker Portal WORK-01-06 into ServioApp and verify E2E`, and complete roadmap.
+

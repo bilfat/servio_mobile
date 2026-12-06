@@ -464,3 +464,4 @@ class WorkerPortalController extends ChangeNotifier {
     return updated;
   }
 }
+

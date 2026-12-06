@@ -226,3 +226,4 @@ class WorkerActiveJobHero extends StatelessWidget {
     };
   }
 }
+

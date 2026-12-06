@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
@@ -31,6 +32,7 @@ class ServiceOrderDetailScreen extends StatefulWidget {
     super.key,
     required this.orderId,
     this.serviceOrderController,
+    this.afterSalesController,
     this.onOpenDiagnosisModal,
     this.onOpenSparepartModal,
     this.onOpenConfirmCompletionModal,
@@ -45,6 +47,7 @@ class ServiceOrderDetailScreen extends StatefulWidget {
 
   final String orderId;
   final ServiceOrderController? serviceOrderController;
+  final AfterSalesController? afterSalesController;
   final OrderModalCallback? onOpenDiagnosisModal;
   final OrderModalCallback? onOpenSparepartModal;
   final OrderModalCallback? onOpenConfirmCompletionModal;
@@ -184,7 +187,11 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
       case OrderStatusActionType.claimWarranty:
         invokeOrDefault(
           widget.onOpenWarrantyModal,
-          () => showWarrantyClaimQuickSheet(context, order: order),
+          () => showWarrantyClaimQuickSheet(
+            context,
+            order: order,
+            afterSalesController: widget.afterSalesController,
+          ),
         );
       case OrderStatusActionType.giveReview:
         invokeOrDefault(
@@ -362,6 +369,16 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
               PaymentBreakdownCard(order: order),
               const SizedBox(height: AppSpacing.md),
               OrderOverviewCard(order: order),
+              if (order.mainStatus == ServiceOrderMainStatus.completed) ...[
+                const SizedBox(height: AppSpacing.md),
+                ServioButton.outline(
+                  label: 'Ulasan Lengkap',
+                  icon: PhosphorIconsRegular.starHalf,
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushNamed(RouteNames.orderReview(order.id)),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
