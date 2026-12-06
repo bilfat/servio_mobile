@@ -65,6 +65,51 @@ void main() {
         RouteNames.productsByMerchant('mrc-1'),
         '/products?merchantId=mrc-1',
       );
+      expect(
+        RouteNames.productPayment('chk-201'),
+        '/payments/products/chk-201',
+      );
+      expect(
+        RouteNames.productOrderDetail('prd-ord-201'),
+        '/orders/products/prd-ord-201',
+      );
+      expect(
+        RouteNames.shipmentTracking('shp-203'),
+        '/tracking/shipment/shp-203',
+      );
+      expect(
+        RouteNames.checkoutProductsWith(items: 'prd-1:var-a,prd-2:var-b'),
+        '/checkout/products?items=prd-1%3Avar-a%2Cprd-2%3Avar-b',
+      );
+      expect(RouteNames.checkoutProductsWith(), RouteNames.checkoutProducts);
+      expect(
+        RouteNames.checkoutProductsWith(items: '   '),
+        RouteNames.checkoutProducts,
+      );
+    });
+
+    test('showsBottomBar returns false for all Phase 4 focused routes', () {
+      expect(RouteNames.showsBottomBar(RouteNames.cart), isFalse);
+      expect(RouteNames.showsBottomBar(RouteNames.checkoutProducts), isFalse);
+      expect(
+        RouteNames.showsBottomBar(
+          RouteNames.checkoutProductsWith(items: 'prd-1:var-a'),
+        ),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.productPayment('chk-201')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.productOrderDetail('prd-ord-201')),
+        isFalse,
+      );
+      expect(
+        RouteNames.showsBottomBar(RouteNames.shipmentTracking('shp-203')),
+        isFalse,
+      );
+      expect(RouteNames.showsBottomBar(RouteNames.spay), isFalse);
     });
   });
 
@@ -267,6 +312,55 @@ void main() {
           ),
           RouteNames.login,
           reason: 'Guest accessing $target should redirect to login',
+        );
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: target,
+            role: ServioRole.customer,
+          ),
+          isNull,
+          reason: 'Customer should access $target',
+        );
+      }
+    });
+
+    test('allows Guest on /cart while blocking Guests on Phase 4 protected routes', () {
+      expect(
+        RouteGuards.resolveRedirect(
+          targetRoute: RouteNames.cart,
+          role: ServioRole.guest,
+        ),
+        isNull,
+      );
+      expect(
+        RouteGuards.resolveRedirect(
+          targetRoute: RouteNames.cart,
+          role: ServioRole.customer,
+        ),
+        isNull,
+      );
+
+      final phase4Protected = [
+        RouteNames.checkoutProducts,
+        RouteNames.checkoutProductsWith(items: 'prd-1:var-a'),
+        RouteNames.productPayment('chk-201'),
+        RouteNames.productOrderDetail('prd-ord-201'),
+        RouteNames.shipmentTracking('shp-203'),
+        RouteNames.spay,
+      ];
+      for (final target in phase4Protected) {
+        expect(
+          RouteGuards.isCustomerProtectedRoute(target),
+          isTrue,
+          reason: '$target should require customer login',
+        );
+        expect(
+          RouteGuards.resolveRedirect(
+            targetRoute: target,
+            role: ServioRole.guest,
+          ),
+          RouteNames.login,
+          reason: 'Guest accessing $target must redirect to login',
         );
         expect(
           RouteGuards.resolveRedirect(

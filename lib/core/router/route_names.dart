@@ -81,6 +81,29 @@ class RouteNames {
   /// Dynamic service payment gateway route path for [paymentId].
   static String servicePayment(String paymentId) => '/payments/$paymentId';
 
+  /// Dynamic product checkout payment gateway route path for [paymentId].
+  static String productPayment(String paymentId) =>
+      '/payments/products/$paymentId';
+
+  /// Dynamic detail route path for a `05A` product order.
+  static String productOrderDetail(String orderId) =>
+      '/orders/products/$orderId';
+
+  /// Dynamic shipment tracking route path for [shipmentId].
+  static String shipmentTracking(String shipmentId) =>
+      '/tracking/shipment/$shipmentId';
+
+  /// Builds a product checkout route pre-populated with optional selected item keys.
+  static String checkoutProductsWith({String? items}) {
+    if (items == null || items.trim().isEmpty) {
+      return checkoutProducts;
+    }
+    return Uri(
+      path: checkoutProducts,
+      queryParameters: {'items': items.trim()},
+    ).toString();
+  }
+
   /// Builds a booking wizard route pre-populated with optional service/provider/rebook params.
   static String bookingsNewWith({
     String? serviceId,
