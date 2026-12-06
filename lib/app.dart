@@ -8,11 +8,15 @@ import 'core/state/cart_controller.dart';
 import 'core/state/location_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'data/mock/mock_providers_merchants.dart';
+import 'data/mock/mock_services.dart';
 import 'features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_customer_screen.dart';
 import 'features/auth/screens/worker_invitation_screen.dart';
+import 'features/bookings/screens/booking_wizard_screen.dart';
+import 'features/bookings/screens/bookings_list_screen.dart';
 import 'features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'features/discovery/screens/categories_screen.dart';
 import 'features/discovery/screens/category_detail_screen.dart';
@@ -24,6 +28,13 @@ import 'features/discovery/screens/service_detail_screen.dart';
 import 'features/discovery/screens/services_catalog_screen.dart';
 import 'features/discovery/screens/unified_search_screen.dart';
 import 'features/onboarding/screens/onboarding_screen.dart';
+import 'features/service_orders/controllers/service_order_controller.dart';
+import 'features/service_orders/screens/live_service_tracking_screen.dart';
+import 'features/service_orders/screens/proof_review_screen.dart';
+import 'features/service_orders/screens/quotation_review_screen.dart';
+import 'features/service_orders/screens/service_completion_screen.dart';
+import 'features/service_orders/screens/service_order_detail_screen.dart';
+import 'features/service_orders/screens/service_payment_screen.dart';
 import 'features/splash/screens/splash_screen.dart';
 import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 
@@ -48,6 +59,7 @@ class _ServioAppState extends State<ServioApp> {
   late final LocationController _locationController;
   late final CartController _cartController;
   late final AiDiagnosisController _aiController;
+  late final ServiceOrderController _serviceOrderController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -62,6 +74,7 @@ class _ServioAppState extends State<ServioApp> {
     _locationController = LocationController();
     _cartController = CartController();
     _aiController = AiDiagnosisController();
+    _serviceOrderController = ServiceOrderController();
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -93,6 +106,7 @@ class _ServioAppState extends State<ServioApp> {
           locationController: _locationController,
           cartController: _cartController,
           aiController: _aiController,
+          serviceOrderController: _serviceOrderController,
         ),
         workerDashboard: (_, _) => WorkerPhase1ShellScreen(
           session: _sessionController,
@@ -105,6 +119,7 @@ class _ServioAppState extends State<ServioApp> {
             locationController: _locationController,
             cartController: _cartController,
             aiController: _aiController,
+            serviceOrderController: _serviceOrderController,
             initialTabIndex: 1,
             initialAiQuery:
                 args.queryParameters['q'] ??
@@ -116,6 +131,7 @@ class _ServioAppState extends State<ServioApp> {
             locationController: _locationController,
             cartController: _cartController,
             aiController: _aiController,
+            serviceOrderController: _serviceOrderController,
             initialTabIndex: 2,
           ),
           RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
@@ -124,6 +140,7 @@ class _ServioAppState extends State<ServioApp> {
             locationController: _locationController,
             cartController: _cartController,
             aiController: _aiController,
+            serviceOrderController: _serviceOrderController,
             initialTabIndex: 3,
           ),
           RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
@@ -132,6 +149,7 @@ class _ServioAppState extends State<ServioApp> {
             locationController: _locationController,
             cartController: _cartController,
             aiController: _aiController,
+            serviceOrderController: _serviceOrderController,
             initialTabIndex: 4,
           ),
           RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
@@ -169,8 +187,61 @@ class _ServioAppState extends State<ServioApp> {
             locationController: _locationController,
             cartController: _cartController,
           ),
+          RouteNames.bookings: (_, _) => BookingsListScreen(
+            serviceOrderController: _serviceOrderController,
+          ),
+          RouteNames.bookingsNew: (_, args) => _buildBookingWizard(args),
         },
         patternBuilders: [
+          ServioPatternRoute(
+            pattern: '/bookings/:id',
+            builder: (_, args) => ServiceOrderDetailScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/orders/:id',
+            builder: (_, args) => ServiceOrderDetailScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/tracking/service/:id',
+            builder: (_, args) => LiveServiceTrackingScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/quotations/:id',
+            builder: (_, args) => QuotationReviewScreen(
+              quotationId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/proof/:id',
+            builder: (_, args) => ProofReviewScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/completion/:id',
+            builder: (_, args) => ServiceCompletionScreen(
+              orderId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
+          ServioPatternRoute(
+            pattern: '/payments/:id',
+            builder: (_, args) => ServicePaymentScreen(
+              paymentId: args.pathParameters['id'] ?? '',
+              serviceOrderController: _serviceOrderController,
+            ),
+          ),
           ServioPatternRoute(
             pattern: '/categories/:id',
             builder: (_, args) => CategoryDetailScreen(
@@ -223,11 +294,56 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
+  BookingWizardScreen _buildBookingWizard(RouteArguments args) {
+    final query = args.queryParameters;
+    final extra = args.extra;
+    final extraMap = extra is Map ? extra : null;
+
+    var serviceId =
+        query['serviceId'] ?? extraMap?['serviceId']?.toString();
+    var providerId =
+        query['providerId'] ?? extraMap?['providerId']?.toString();
+    final cityCode =
+        query['cityCode'] ??
+        query['city'] ??
+        extraMap?['cityCode']?.toString() ??
+        extraMap?['city']?.toString();
+    var rebookOrderId =
+        query['rebookOrderId'] ??
+        query['rebook'] ??
+        extraMap?['rebookOrderId']?.toString() ??
+        extraMap?['rebook']?.toString();
+
+    if (extra is String && extra.trim().isNotEmpty) {
+      final rawExtra = extra.trim();
+      if (MockServices.findById(rawExtra) != null) {
+        serviceId ??= rawExtra;
+      } else if (MockProvidersMerchants.findProviderById(rawExtra) != null ||
+          rawExtra.startsWith('prv-')) {
+        providerId ??= rawExtra;
+      } else if (rawExtra.startsWith('ord-')) {
+        rebookOrderId ??= rawExtra;
+      } else {
+        serviceId ??= rawExtra;
+      }
+    }
+
+    return BookingWizardScreen(
+      serviceOrderController: _serviceOrderController,
+      locationController: _locationController,
+      serviceId: serviceId,
+      providerId: providerId,
+      cityCode: cityCode,
+      rebookOrderId: rebookOrderId,
+    );
+  }
+
   @override
   void dispose() {
     _locationController.dispose();
     _cartController.dispose();
     _aiController.dispose();
+    _serviceOrderController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }

@@ -443,10 +443,19 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Dian Pramesti'), findsOneWidget);
 
-        // Authenticated Customer taps Pesan Jasa Sekarang -> navigates to /bookings/new
+        // Authenticated Customer taps Pesan Jasa Sekarang -> navigates to /bookings/new with query params
         await tester.tap(find.text('Pesan Jasa Sekarang'));
         await tester.pumpAndSettle();
-        expect(pushedRoutes, contains(RouteNames.bookingsNew));
+        expect(
+          pushedRoutes,
+          contains(
+            RouteNames.bookingsNewWith(
+              serviceId: 'srv-cuci-ac',
+              providerId: 'prv-sejuk-jaya',
+              cityCode: 'JKT-SELATAN',
+            ),
+          ),
+        );
       },
     );
 

@@ -202,7 +202,7 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
                   );
                   return;
                 }
-                _pushNamed(RouteNames.bookingsNew, arguments: provider.id);
+                _pushNamed(RouteNames.bookingsNewWith(providerId: provider.id));
               },
               onMerchantTap: (merchantId) =>
                   _pushNamed(RouteNames.merchantStorefront(merchantId)),

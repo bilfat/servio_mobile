@@ -101,8 +101,11 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       return;
     }
     Navigator.of(context).pushNamed(
-      RouteNames.bookingsNew,
-      arguments: service.id,
+      RouteNames.bookingsNewWith(
+        serviceId: service.id,
+        providerId: service.providerId,
+        cityCode: _selectedCityCode,
+      ),
     );
   }
 

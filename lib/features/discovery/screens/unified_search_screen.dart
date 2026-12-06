@@ -184,8 +184,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       return;
     }
     Navigator.of(context).pushNamed(
-      RouteNames.bookingsNew,
-      arguments: provider.id,
+      RouteNames.bookingsNewWith(providerId: provider.id),
     );
   }
 

@@ -129,8 +129,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
                   onBookProvider!(provider);
                 } else {
                   Navigator.of(context).pushNamed(
-                    RouteNames.bookingsNew,
-                    arguments: provider.id,
+                    RouteNames.bookingsNewWith(providerId: provider.id),
                   );
                 }
               },

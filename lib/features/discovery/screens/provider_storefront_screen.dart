@@ -97,8 +97,7 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
       return;
     }
     Navigator.of(context).pushNamed(
-      RouteNames.bookingsNew,
-      arguments: services.isNotEmpty ? services.first.id : provider.id,
+      RouteNames.bookingsNewWith(providerId: provider.id),
     );
   }
 

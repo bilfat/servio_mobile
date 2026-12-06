@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:servio_mobile/app.dart';
+import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/data/mock/mock_ai_diagnosis.dart';
@@ -11,7 +12,11 @@ import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dar
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_guest_gate_card.dart';
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result_card.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/auth/screens/login_screen.dart';
+import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
+import 'package:servio_mobile/features/bookings/screens/bookings_list_screen.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
+import 'package:servio_mobile/features/customer_home/widgets/active_order_banner.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_catalog_feed.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
@@ -20,6 +25,15 @@ import 'package:servio_mobile/features/discovery/screens/service_detail_screen.d
 import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
+import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
+import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/quotation_review_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_completion_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
+import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
+import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_sheet.dart';
+import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
 void main() {
@@ -223,6 +237,282 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CustomerHomeTab), findsOneWidget);
       expect(find.byType(CategoriesScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Guest access to /bookings/new, /orders/ord-104, and /payments/ord-105 redirects to LoginScreen',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      final navigator = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+
+      for (final protectedRoute in [
+        RouteNames.bookingsNew,
+        RouteNames.orderDetail('ord-104'),
+        RouteNames.servicePayment('ord-105'),
+      ]) {
+        navigator.pushNamed(protectedRoute);
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(LoginScreen),
+          findsOneWidget,
+          reason: 'Guest should be redirected to LoginScreen for $protectedRoute',
+        );
+        navigator.pop();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'ServioApp end-to-end Phase 3 customer journey: ServiceDetail -> BookingWizard -> OrderDetail & OrdersHub -> Payment -> LiveTracking -> Diagnosis/Sparepart -> Proof & Completion',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+
+      // 1. Splash -> Onboarding -> Guest Explore -> Login as Customer
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lewati'));
+      await tester.pumpAndSettle();
+      await sessionController.loginDemoRole(ServioRole.customer);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      // 2. Home -> ServiceDetailScreen -> BookingWizardScreen (with prefilled query params)
+      await tester.scrollUntilVisible(
+        find.byType(HomeCatalogFeed),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(ServiceCard).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ServiceCard).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceDetailScreen), findsOneWidget);
+
+      await tester.tap(find.text('Pesan Jasa Sekarang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingWizardScreen), findsOneWidget);
+      expect(find.text('Cuci AC Split & Cek Tekanan Freon'), findsOneWidget);
+
+      // Step 1: Brand + Issue -> Lanjut
+      await tester.enterText(
+        find.byKey(const ValueKey('wizard_brand_field')),
+        'Daikin Split 1 PK',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('wizard_issue_field')),
+        'AC kurang dingin perlu cuci rutin indoor outdoor',
+      );
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+
+      // Step 2: Location (prefilled saved address in JKT-SELATAN) -> Lanjut
+      expect(find.text('Lokasi & Cakupan'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+
+      // Step 3: Schedule (SEKARANG default) -> Lanjut
+      expect(find.text('Jadwal Kunjungan'), findsOneWidget);
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
+
+      // Step 4: Terms (default true) & Submit -> ServiceOrderDetailScreen (#SRV-2026-110)
+      expect(find.text('Ringkasan & Bayar'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('wizard_terms_checkbox')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final termsCheckbox = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(termsCheckbox.value, isTrue);
+      await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
+      expect(find.text('#SRV-2026-110'), findsOneWidget);
+
+      // Pop back from ServiceOrderDetailScreen -> ServiceDetailScreen -> CustomerShell
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      // 3. OrdersHubTab: new order #SRV-2026-110 appears under Menunggu Jadwal
+      await tester.tap(find.text('Pesanan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrdersHubTab), findsOneWidget);
+
+      await tester.tap(find.text('Menunggu Jadwal'));
+      await tester.pumpAndSettle();
+      expect(find.text('#SRV-2026-110'), findsOneWidget);
+
+      // 4. ServicePaymentScreen on ord-105 (Belum Bayar -> Bayar Sekarang -> Cek Status Pembayaran)
+      await tester.tap(find.text('Belum Bayar'));
+      await tester.pumpAndSettle();
+      expect(find.text('#SRV-2026-105'), findsOneWidget);
+
+      await tester.tap(find.text('Bayar Sekarang').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ServicePaymentScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Cek Status Pembayaran'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cek Status Pembayaran'));
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrdersHubTab), findsOneWidget);
+
+      // 5. LiveServiceTrackingScreen on ord-104 via ActiveOrderBanner on Beranda
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActiveOrderBanner), findsOneWidget);
+      await tester.tap(find.byType(ActiveOrderBanner));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveServiceTrackingScreen), findsOneWidget);
+      expect(find.text('#SRV-2026-104 · Cuci AC Split & Cek Tekanan Freon'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      // 6. DiagnosisReviewSheet & SparepartSourceSheet on ord-108
+      final navigator = Navigator.of(
+        tester.element(find.byType(CustomerHomeTab)),
+      );
+      navigator.pushNamed(RouteNames.orderDetail('ord-108'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
+      expect(find.text('#SRV-2026-108'), findsOneWidget);
+
+      await tester.tap(find.text('Ubah Sumber Sparepart'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SparepartSourceSheet), findsOneWidget);
+      await tester.tap(find.text('Milik Pelanggan Sendiri (Rp 0)').first);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Simpan Sumber Sparepart'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Simpan Sumber Sparepart'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SparepartSourceSheet), findsNothing);
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Tinjau & Setujui Diagnosa'));
+      await tester.tap(find.text('Tinjau & Setujui Diagnosa'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiagnosisReviewSheet), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Setujui Biaya'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Setujui Biaya'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DiagnosisReviewSheet), findsNothing);
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      // 7. ProofReviewScreen & ServiceCompletionScreen on ord-109
+      navigator.pushNamed(RouteNames.orderDetail('ord-109'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
+      expect(find.text('#SRV-2026-109'), findsOneWidget);
+
+      await tester.tap(find.text('Lihat Bukti'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProofReviewScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Setujui Bukti'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Setujui Bukti'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceCompletionScreen), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Konfirmasi Pekerjaan Selesai'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Konfirmasi Pekerjaan Selesai'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escrow Dilepas'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      // 8. Verify /bookings, /bookings/:id alias, and /quotations/:id routes
+      navigator.pushNamed(RouteNames.bookings);
+      await tester.pumpAndSettle();
+      expect(find.byType(BookingsListScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      navigator.pushNamed(RouteNames.bookingDetail('ord-104'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
+      expect(find.text('#SRV-2026-104'), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      navigator.pushNamed(RouteNames.quotationDetail('qt-108'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QuotationReviewScreen), findsOneWidget);
     },
   );
 }
