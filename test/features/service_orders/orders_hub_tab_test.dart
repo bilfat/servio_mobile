@@ -19,7 +19,6 @@ import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.
 import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_card.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
-import 'package:servio_mobile/shared/widgets/servio_count_badge.dart';
 
 void main() {
   setUp(() {
@@ -191,6 +190,17 @@ void main() {
         await tester.tap(find.text('Selesai'));
         await tester.pumpAndSettle();
         expect(find.text('#SRV-2026-102'), findsOneWidget);
+        final verticalJasaScroll = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .last;
+        await tester.scrollUntilVisible(
+          find.text('#SRV-2026-101'),
+          180,
+          scrollable: verticalJasaScroll,
+        );
+        await tester.pumpAndSettle();
         expect(find.text('#SRV-2026-101'), findsOneWidget);
 
         // 5. Batal (#SRV-2026-103)
@@ -210,6 +220,12 @@ void main() {
         expect(find.text('Belum Diulas'), findsOneWidget);
         expect(find.text('Sudah Diulas'), findsOneWidget);
         expect(find.text('#SRV-2026-102'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('#SRV-2026-101'),
+          180,
+          scrollable: verticalJasaScroll,
+        );
+        await tester.pumpAndSettle();
         expect(find.text('#SRV-2026-101'), findsOneWidget);
 
         await tester.tap(find.text('Belum Diulas'));
@@ -328,8 +344,25 @@ void main() {
         await tester.tap(penilaianTab);
         await tester.pumpAndSettle();
 
-        expect(find.text('#PRD-2026-207'), findsOneWidget);
+        final verticalProductScroll = find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .last;
+        await tester.scrollUntilVisible(
+          find.text('#PRD-2026-205'),
+          180,
+          scrollable: verticalProductScroll,
+        );
+        await tester.pumpAndSettle();
         expect(find.text('#PRD-2026-205'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('#PRD-2026-207'),
+          180,
+          scrollable: verticalProductScroll,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('#PRD-2026-207'), findsOneWidget);
 
         await tester.tap(find.text('Belum Diulas'));
         await tester.pumpAndSettle();
@@ -344,9 +377,9 @@ void main() {
     );
   });
 
-  group('CustomerPhase1ShellScreen Live Banner, Badge & Dark 360px 1.3x', () {
+  group('CustomerPhase1ShellScreen Live Banner, Profil Orders & Dark 360px 1.3x', () {
     testWidgets(
-      'updates ActiveOrderBanner and Pesanan bottom-bar badge reactively on ServiceOrderController mutations',
+      'updates ActiveOrderBanner and Profil -> Pesanan Saya OrdersHubTab reactively on ServiceOrderController mutations',
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
@@ -365,6 +398,19 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light(),
+            onGenerateRoute: (settings) {
+              if (settings.name == RouteNames.customerOrders) {
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => OrdersHubTab(
+                    session: session,
+                    serviceOrderController: orderController,
+                    showScaffoldAppBar: true,
+                  ),
+                );
+              }
+              return null;
+            },
             home: CustomerPhase1ShellScreen(
               session: session,
               themeController: themeController,
@@ -380,23 +426,12 @@ void main() {
         expect(find.byType(ActiveOrderBanner), findsOneWidget);
         expect(find.text('#SRV-2026-104'), findsOneWidget);
 
-        // Initial non-terminal count: 6 active service + 4 active product = 10
-        final badges = tester.widgetList<ServioCountBadge>(
-          find.byType(ServioCountBadge),
-        );
-        expect(badges.any((b) => b.count == 10), isTrue);
-
-        // Cancel ord-104 -> badge drops to 9 and banner promotes #SRV-2026-108
+        // Cancel ord-104 -> banner promotes #SRV-2026-108
         orderController.cancelOrder('ord-104', reason: 'Jadwal ulang');
         await tester.pumpAndSettle();
-
         expect(find.text('#SRV-2026-108'), findsOneWidget);
-        final updatedBadges = tester.widgetList<ServioCountBadge>(
-          find.byType(ServioCountBadge),
-        );
-        expect(updatedBadges.any((b) => b.count == 9), isTrue);
 
-        // Create new booking -> badge rises back to 10
+        // Create new booking -> Profil -> Lihat Semua opens OrdersHubTab with new order
         orderController.createBooking(
           serviceId: 'srv-cuci-ac',
           serviceTitle: 'Cuci AC Split Kamar Tamu',
@@ -416,13 +451,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final afterCreateBadges = tester.widgetList<ServioCountBadge>(
-          find.byType(ServioCountBadge),
+        await tester.tap(find.text('Profil'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Lihat Semua'),
+          150,
+          scrollable: find.byType(Scrollable).first,
         );
-        expect(afterCreateBadges.any((b) => b.count == 10), isTrue);
-
-        // Switch to Pesanan tab -> new order appears in Menunggu Jadwal
-        await tester.tap(find.text('Pesanan'));
+        await tester.ensureVisible(find.text('Lihat Semua'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lihat Semua'));
         await tester.pumpAndSettle();
         expect(find.byType(OrdersHubTab), findsOneWidget);
 
@@ -433,7 +471,7 @@ void main() {
     );
 
     testWidgets(
-      'renders OrdersHubTab inside CustomerPhase1ShellScreen at 360px + 1.3x Dark Mode with zero overflow across Jasa & Barang',
+      'renders OrdersHubTab from Profil -> Lihat Semua at 360px + 1.3x Dark Mode with zero overflow across Jasa & Barang',
       (tester) async {
         tester.view.physicalSize = const Size(360, 740);
         tester.view.devicePixelRatio = 1.0;
@@ -461,18 +499,43 @@ void main() {
             ),
             child: MaterialApp(
               theme: AppTheme.dark(),
+              onGenerateRoute: (settings) {
+                if (settings.name == RouteNames.customerOrders) {
+                  return MaterialPageRoute<void>(
+                    settings: settings,
+                    builder: (_) => OrdersHubTab(
+                      session: session,
+                      serviceOrderController: orderController,
+                      showScaffoldAppBar: true,
+                    ),
+                  );
+                }
+                return null;
+              },
               home: CustomerPhase1ShellScreen(
                 session: session,
                 themeController: themeController,
                 locationController: locationController,
                 cartController: cartController,
                 serviceOrderController: orderController,
-                initialTabIndex: 2,
+                initialTabIndex: 4,
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.scrollUntilVisible(
+          find.text('Lihat Semua'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Lihat Semua'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lihat Semua'));
+        await tester.pumpAndSettle();
+        expect(find.byType(OrdersHubTab), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // Tap Penilaian in Jasa domain

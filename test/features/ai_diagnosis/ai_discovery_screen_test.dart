@@ -439,7 +439,7 @@ void main() {
               home: CustomerPhase1ShellScreen(
                 session: session,
                 themeController: themeController,
-                initialTabIndex: 1,
+                initialTabIndex: 2,
               ),
             ),
           ),
@@ -472,7 +472,7 @@ void main() {
     );
 
     testWidgets(
-      'CustomerPhase1ShellScreen switches from AiPromoSandboxCard Buka Tanya AI to Tab 1 with prefilled query and disposes safely mid-thinking',
+      'CustomerPhase1ShellScreen opens Tanya AI Tab 2 with prefilled query, preserves state across tabs, and disposes safely mid-thinking',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -492,28 +492,11 @@ void main() {
             home: CustomerPhase1ShellScreen(
               session: session,
               themeController: themeController,
+              initialTabIndex: 2,
+              initialAiQuery: 'AC kamar tidak dingin',
             ),
           ),
         );
-        await tester.pumpAndSettle();
-
-        final openAiButton = find.text('Buka Tanya AI');
-        await tester.scrollUntilVisible(
-          openAiButton,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pumpAndSettle();
-
-        // Enter a symptom in Home sandbox before opening Tanya AI
-        final sandboxField = find.descendant(
-          of: find.byType(TextFormField),
-          matching: find.byType(EditableText),
-        );
-        await tester.enterText(sandboxField.first, 'AC kamar tidak dingin');
-        await tester.pumpAndSettle();
-
-        await tester.tap(openAiButton);
         await tester.pumpAndSettle();
 
         expect(find.byType(AiDiscoveryTab), findsOneWidget);
@@ -525,7 +508,7 @@ void main() {
         );
         expect(composerTextField.controller.text, 'AC kamar tidak dingin');
 
-        // Send prefilled query, switch to Beranda (Tab 0) and back to Tanya AI (Tab 1)
+        // Send prefilled query, switch to Beranda (Tab 0) and back to Tanya AI (Tab 2)
         await tester.tap(find.byKey(const ValueKey('ai_send_button')));
         await tester.pumpAndSettle();
         expect(find.byType(AiStructuredResultCard), findsOneWidget);

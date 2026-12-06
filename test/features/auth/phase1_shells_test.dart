@@ -8,6 +8,7 @@ import 'package:servio_mobile/core/theme/app_spacing.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
+import 'package:servio_mobile/features/account/screens/customer_settings_screen.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
@@ -22,10 +23,14 @@ void main() {
   });
 
   testWidgets(
-    'CustomerPhase1ShellScreen displays 5 tabs, Gojek categories, and live ThemeSwitcherTile in Akun',
+    'CustomerPhase1ShellScreen displays 5 Phase-9 tabs, Gojek categories, and toggles Dark Mode in Pengaturan',
     (tester) async {
       final session = AppSessionController();
       final themeController = ThemeController();
+      addTearDown(() {
+        session.dispose();
+        themeController.dispose();
+      });
 
       await tester.pumpWidget(
         ListenableBuilder(
@@ -34,6 +39,19 @@ void main() {
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),
             themeMode: themeController.themeMode,
+            onGenerateRoute: (settings) {
+              if (settings.name == RouteNames.customerSettings) {
+                return MaterialPageRoute<void>(
+                  settings: settings,
+                  builder: (_) => CustomerSettingsScreen(
+                    session: session,
+                    themeController: themeController,
+                    onLogout: () {},
+                  ),
+                );
+              }
+              return null;
+            },
             home: CustomerPhase1ShellScreen(
               session: session,
               themeController: themeController,
@@ -43,30 +61,24 @@ void main() {
       );
 
       expect(find.text('Beranda'), findsOneWidget);
-      expect(find.text('Tanya AI'), findsWidgets);
-      expect(find.text('Pesanan'), findsOneWidget);
-      expect(find.text('Notif'), findsOneWidget);
-      expect(find.text('Akun'), findsOneWidget);
+      expect(find.text('Jasa'), findsOneWidget);
+      expect(find.text('Tanya AI'), findsOneWidget);
+      expect(find.text('Belanja'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Repair & Teknis'), findsOneWidget);
       expect(find.text('Sparepart Asli'), findsOneWidget);
 
-      await tester.tap(find.text('Akun'));
+      await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
 
-      final switcher = find.byType(ThemeSwitcherTile);
-      await tester.scrollUntilVisible(
-        switcher,
-        300,
-        scrollable: find.descendant(
-          of: find.byType(CustomerAccountHubTab),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await tester.ensureVisible(switcher);
+      expect(find.byType(CustomerAccountHubTab), findsOneWidget);
+      expect(find.byType(ThemeSwitcherTile), findsNothing);
+
+      await tester.tap(find.byTooltip('Pengaturan'));
       await tester.pumpAndSettle();
 
-      expect(switcher, findsOneWidget);
-      await tester.tap(find.text('Gelap'));
+      expect(find.byType(CustomerSettingsScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('settings_dark_mode_switch')));
       await tester.pumpAndSettle();
       expect(themeController.themeMode, ThemeMode.dark);
     },

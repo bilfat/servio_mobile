@@ -206,7 +206,7 @@ void main() {
     );
 
     testWidgets(
-      'Home Tab renders Guest popular search pills + GPS activation, Authenticated Active Warranty & Aset Rumah Saya tiles, & AI Sandbox Lihat Jasa Cocok CTA',
+      'Home Tab renders Guest popular search pills + GPS activation, Authenticated Active Warranty & Aset Rumah Saya tiles, & banner-free Home without AI Sandbox',
       (tester) async {
         final session = AppSessionController();
         final location = LocationController();
@@ -239,29 +239,17 @@ void main() {
         expect(find.byKey(const ValueKey('guest_activate_gps_btn')), findsOneWidget);
         expect(find.byKey(const ValueKey('guest_popular_pill_Servis AC')), findsOneWidget);
 
-        // Sign in and verify Active Warranty + Aset Rumah Saya + AI Sandbox CTA
+        // Sign in and verify Active Warranty + Aset Rumah Saya + banner-free Home
         await session.loginDemoRole(ServioRole.customer);
         await tester.pumpAndSettle();
 
         expect(find.byKey(const ValueKey('home_active_warranty_card')), findsOneWidget);
         expect(find.byKey(const ValueKey('home_my_assets_tile')), findsOneWidget);
-
-        final symptomChip = find.text('AC tidak dingin & menetes air');
-        await tester.scrollUntilVisible(
-          symptomChip,
-          200,
-          scrollable: find.byType(Scrollable).first,
+        expect(
+          find.byKey(const ValueKey('ai_sandbox_matching_services_btn')),
+          findsNothing,
         );
-        await tester.ensureVisible(symptomChip);
-        await tester.pumpAndSettle();
-        await tester.tap(symptomChip);
-        await tester.pumpAndSettle();
-        final matchBtn = find.byKey(
-          const ValueKey('ai_sandbox_matching_services_btn'),
-        );
-        await tester.ensureVisible(matchBtn);
-        await tester.pumpAndSettle();
-        expect(matchBtn, findsOneWidget);
+        expect(find.text('Repair & Teknis'), findsOneWidget);
       },
     );
 

@@ -15,12 +15,15 @@ import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/auth/screens/partner_registration_screen.dart';
+import 'package:servio_mobile/features/auth/screens/register_customer_screen.dart';
 import 'package:servio_mobile/features/auth/screens/reset_password_screen.dart';
+import 'package:servio_mobile/features/auth/widgets/auth_curved_gradient_header.dart';
 import 'package:servio_mobile/features/auth/screens/worker_invitation_screen.dart';
 import 'package:servio_mobile/features/auth/screens/worker_quick_activate_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
 import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
+import 'package:servio_mobile/features/account/screens/customer_settings_screen.dart';
 import 'package:servio_mobile/features/account/screens/faq_screen.dart';
 import 'package:servio_mobile/features/account/screens/how_it_works_screen.dart';
 import 'package:servio_mobile/features/account/screens/loyalty_wallet_screen.dart';
@@ -49,8 +52,11 @@ import 'package:servio_mobile/features/customer_home/widgets/home_wallet_loyalty
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/products_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/service_detail_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
+import 'package:servio_mobile/features/onboarding/screens/onboarding_screen.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
@@ -76,6 +82,7 @@ import 'package:servio_mobile/features/worker_portal/screens/worker_notification
 import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_proof_readings_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:servio_mobile/shared/widgets/shopee_top_header.dart';
 
 void main() {
   setUp(() {
@@ -432,8 +439,10 @@ void main() {
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
 
-      // 3. OrdersHubTab: new order #SRV-2026-110 appears under Menunggu Jadwal
-      await tester.tap(find.text('Pesanan'));
+      // 3. OrdersHubTab via Profil -> Lihat Semua: new order #SRV-2026-110 appears under Menunggu Jadwal
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat Semua'));
       await tester.pumpAndSettle();
       expect(find.byType(OrdersHubTab), findsOneWidget);
 
@@ -460,6 +469,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1300));
       await tester.pumpAndSettle();
       expect(find.byType(OrdersHubTab), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
 
       // 5. LiveServiceTrackingScreen on ord-104 via ActiveOrderBanner on Beranda
       await tester.tap(find.text('Beranda'));
@@ -742,8 +754,10 @@ void main() {
       expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
       expect(find.text('Rp 285.000'), findsNothing);
 
-      // 6. Verify OrdersHubTab live ProductOrderController sync + Dikirim -> ShipmentTrackingScreen
-      await tester.tap(find.text('Pesanan').last);
+      // 6. Verify OrdersHubTab via Profil -> Lihat Semua live ProductOrderController sync + Dikirim -> ShipmentTrackingScreen
+      await tester.tap(find.text('Profil').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat Semua'));
       await tester.pumpAndSettle();
       expect(find.byType(OrdersHubTab), findsOneWidget);
 
@@ -844,13 +858,25 @@ void main() {
         tester.element(find.byType(CustomerHomeTab)),
       );
 
-      // 1. Tab 4 Notif -> CustomerNotificationsScreen -> Tandai Semua Dibaca
-      await tester.tap(find.text('Notif').last);
+      // 1. Profil -> Notifikasi -> CustomerNotificationsScreen -> Tandai Semua Dibaca
+      await tester.tap(find.text('Profil').last);
+      await tester.pumpAndSettle();
+      final notifTile = find.byKey(const Key('profile_notifications_tile'));
+      await tester.scrollUntilVisible(
+        notifTile,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(notifTile);
+      await tester.pumpAndSettle();
+      await tester.tap(notifTile);
       await tester.pumpAndSettle();
       expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
       await tester.tap(find.text('Tandai Semua Dibaca'));
       await tester.pumpAndSettle();
       FloatingToast.dismiss();
+      homeNav.pop();
+      await tester.pumpAndSettle();
 
       // 2. Chat Inbox -> Chat Room
       homeNav.pushNamed(RouteNames.chat);
@@ -892,7 +918,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 5. Shopee Account Hub Tab -> Profile & Security -> Loyalty & Maintenance
-      await tester.tap(find.text('Akun').last);
+      await tester.tap(find.text('Profil').last);
       await tester.pumpAndSettle();
       expect(find.byType(CustomerAccountHubTab), findsOneWidget);
 
@@ -1339,6 +1365,134 @@ void main() {
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Phase 9 Customer UI Redesign E2E: Onboarding editorial assets, Curved Auth, 5-Tab AI-Center Shell, 2-Icon Header, Banner-Free Home S-Pay, Fly-to-Cart, & Shopee Profil -> Settings Switch -> Ubah Profil',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+
+      // 1. Splash -> Onboarding 5-slide editorial stage & side-by-side CTAs
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('Masuk'), findsOneWidget);
+      expect(find.text('Daftar Pelanggan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 2. Curved Auth: Daftar Pelanggan -> RegisterCustomerScreen -> Back -> Masuk -> LoginScreen
+      await tester.tap(find.text('Daftar Pelanggan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterCustomerScreen), findsOneWidget);
+      expect(find.byType(AuthCurvedGradientHeader), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('auth_header_back_btn')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(AuthCurvedGradientHeader), findsOneWidget);
+
+      // Login as Customer via Google SSO button on LoginScreen
+      final googleBtn = find.text('Masuk dengan Google (Simulasi)');
+      await tester.scrollUntilVisible(
+        googleBtn,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(googleBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(googleBtn);
+      await tester.pumpAndSettle();
+
+      // 3. 5-Tab AI-Center Shell + 2-Icon Header + Banner-Free Home with S-Pay Card
+      expect(find.byType(CustomerPhase1ShellScreen), findsOneWidget);
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+      expect(find.byType(ShopeeTopHeader), findsOneWidget);
+      expect(find.text('Beranda'), findsOneWidget);
+      expect(find.text('Jasa'), findsOneWidget);
+      expect(find.text('Tanya AI'), findsOneWidget);
+      expect(find.text('Belanja'), findsOneWidget);
+      expect(find.text('Profil'), findsOneWidget);
+
+      // Strictly 2 right-side icons on ShopeeTopHeader (Keranjang + Chat, no Notifikasi)
+      expect(find.byTooltip('Keranjang'), findsOneWidget);
+      expect(find.byTooltip('Chat'), findsOneWidget);
+      expect(find.byTooltip('Notifikasi'), findsNothing);
+
+      // Web-styled S-Pay Escrow Card + directly BigCategoryGrid (banner-free)
+      expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
+      expect(find.text('Escrow Terproteksi'), findsOneWidget);
+      expect(find.text('1. Titip Dana'), findsOneWidget);
+      expect(find.text('Repair & Teknis'), findsOneWidget);
+      expect(find.text('Buka Tanya AI'), findsNothing);
+
+      // 4. Switch Tabs: Jasa (1) -> Tanya AI (2, header hidden) -> Belanja (3) & Fly-to-Cart
+      await tester.tap(find.text('Jasa'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServicesCatalogScreen), findsOneWidget);
+      expect(find.byType(ShopeeTopHeader), findsOneWidget);
+
+      await tester.tap(find.text('Tanya AI'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiDiscoveryTab), findsOneWidget);
+      expect(find.byType(ShopeeTopHeader), findsNothing);
+
+      await tester.tap(find.text('Belanja'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductsCatalogScreen), findsOneWidget);
+      expect(find.byType(ShopeeTopHeader), findsOneWidget);
+
+      final addCartBtn = find.text('+ Keranjang').first;
+      await tester.ensureVisible(addCartBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addCartBtn);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // 5. Shopee Profil (4) -> Pengaturan (/settings) -> Dark Mode Switch -> Ubah Profil (/profile)
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountHubTab), findsOneWidget);
+      expect(find.byType(ShopeeTopHeader), findsNothing);
+
+      await tester.tap(find.byTooltip('Pengaturan'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerSettingsScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('settings_dark_mode_switch')));
+      await tester.pumpAndSettle();
+      expect(themeController.themeMode, ThemeMode.dark);
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.themeMode, ThemeMode.dark);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Ubah Profil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileDetailScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile_avatar_btn')), findsOneWidget);
+      expect(find.byKey(const Key('profile_row_birthdate')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

@@ -35,7 +35,6 @@ class SPayBalanceHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.servioColors;
     final isDark = context.isDarkMode;
     final textTheme = context.servioText;
     final canWithdraw =
@@ -194,10 +193,10 @@ class SPayBalanceHeroCard extends StatelessWidget {
                       const SizedBox(height: AppSpacing.xs),
                       Row(
                         children: [
-                          Icon(
+                          const Icon(
                             PhosphorIconsRegular.lockKey,
                             size: 16,
-                            color: colors.warning,
+                            color: ServioColorTokens.onPrimary,
                           ),
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(

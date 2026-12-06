@@ -9,7 +9,6 @@ import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
-import 'package:servio_mobile/data/mock/mock_ai_diagnosis.dart';
 import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
@@ -270,13 +269,14 @@ void main() {
     );
 
     testWidgets(
-      'AiPromoSandboxCard runs MockAiDiagnosis inline from quick chip and text input',
+      'CustomerHomeTab renders banner-free layout without AiPromoSandboxCard and shows BigCategoryGrid directly above HomeCatalogFeed',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
+        await session.loginDemoRole(ServioRole.customer);
         final locationController = LocationController();
         final cartController = CartController();
         addTearDown(() {
@@ -285,60 +285,25 @@ void main() {
           cartController.dispose();
         });
 
-        var openedFullAi = false;
-
         await tester.pumpWidget(
           wrapTab(
             session: session,
             locationController: locationController,
             cartController: cartController,
-            onOpenAiTab: () => openedFullAi = true,
           ),
         );
         await tester.pumpAndSettle();
 
-        final sandbox = find.byType(AiPromoSandboxCard);
+        expect(find.byType(AiPromoSandboxCard), findsNothing);
+        expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
+        expect(find.byType(BigCategoryGrid), findsOneWidget);
         await tester.scrollUntilVisible(
-          sandbox,
-          250,
+          find.byType(HomeCatalogFeed),
+          200,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        expect(sandbox, findsOneWidget);
-
-        final firstChip = MockAiDiagnosis.quickSymptomChips.first;
-        final chipFinder = find.text(firstChip);
-        await tester.ensureVisible(chipFinder);
-        await tester.pumpAndSettle();
-        await tester.tap(chipFinder);
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Pendingin Ruangan (AC Split / Inverter)'),
-          findsOneWidget,
-        );
-        expect(find.text('SEDANG'), findsOneWidget);
-
-        // Submit custom symptom via text field
-        final inputFinder = find.descendant(
-          of: sandbox,
-          matching: find.byType(TextFormField),
-        );
-        await tester.ensureVisible(inputFinder);
-        await tester.enterText(inputFinder, 'MCB listrik sering turun');
-        await tester.ensureVisible(find.text('Analisa'));
-        await tester.tap(find.text('Analisa'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Instalasi Listrik & Panel MCB'), findsOneWidget);
-        expect(find.text('TINGGI'), findsOneWidget);
-
-        final openAiCta = find.text('Buka Tanya AI');
-        await tester.ensureVisible(openAiCta);
-        await tester.pumpAndSettle();
-        await tester.tap(openAiCta);
-        await tester.pumpAndSettle();
-        expect(openedFullAi, isTrue);
+        expect(find.byType(HomeCatalogFeed), findsOneWidget);
       },
     );
   });
