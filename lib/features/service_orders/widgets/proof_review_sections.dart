@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_models.dart';
@@ -116,7 +117,6 @@ class _VisualComparisonTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final palette = StatusBadge.resolveToneColors(colors, tone);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -136,12 +136,15 @@ class _VisualComparisonTile extends StatelessWidget {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: palette.background, borderRadius: AppRadius.xsAll),
-                    alignment: Alignment.center,
-                    child: Icon(PhosphorIconsFill.image, size: 22, color: palette.foreground),
+                  SizedBox(
+                    width: 64,
+                    child: ServioPhotoPreviewArt(
+                      label: fileName,
+                      kind: stageTag == 'AFTER'
+                          ? ServioPhotoArtKind.after
+                          : ServioPhotoArtKind.before,
+                      height: 48,
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(

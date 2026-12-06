@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
+import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
 import 'complete_summary_sections.dart';
 
@@ -36,7 +37,14 @@ class CompleteSummarySheet extends StatefulWidget {
 class _CompleteSummarySheetState extends State<CompleteSummarySheet> {
   SummarySectionFilter _selected = SummarySectionFilter.all;
 
-  static const List<SummarySectionFilter> _individualSections = [
+  bool get _hasCancellationSection =>
+      widget.order.mainStatus == ServiceOrderMainStatus.cancelled ||
+      (widget.order.cancelReason != null &&
+          widget.order.cancelReason!.trim().isNotEmpty) ||
+      widget.order.providerDecisionStatus == 'REJECTED';
+
+  List<SummarySectionFilter> get _availableTabs => [
+    SummarySectionFilter.all,
     SummarySectionFilter.partA,
     SummarySectionFilter.partB,
     SummarySectionFilter.partC,
@@ -46,6 +54,20 @@ class _CompleteSummarySheetState extends State<CompleteSummarySheet> {
     SummarySectionFilter.partG,
     SummarySectionFilter.partH,
     SummarySectionFilter.partI,
+    if (_hasCancellationSection) SummarySectionFilter.cancellationRefund,
+  ];
+
+  List<SummarySectionFilter> get _individualSections => [
+    SummarySectionFilter.partA,
+    SummarySectionFilter.partB,
+    SummarySectionFilter.partC,
+    SummarySectionFilter.partD,
+    SummarySectionFilter.partE,
+    SummarySectionFilter.partF,
+    SummarySectionFilter.partG,
+    SummarySectionFilter.partH,
+    SummarySectionFilter.partI,
+    if (_hasCancellationSection) SummarySectionFilter.cancellationRefund,
   ];
 
   @override
@@ -53,6 +75,7 @@ class _CompleteSummarySheetState extends State<CompleteSummarySheet> {
     final visibleSections = _selected == SummarySectionFilter.all
         ? _individualSections
         : <SummarySectionFilter>[_selected];
+    final tabs = _availableTabs;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,7 +85,7 @@ class _CompleteSummarySheetState extends State<CompleteSummarySheet> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final tab in SummarySectionFilter.values) ...[
+              for (final tab in tabs) ...[
                 _SummaryTabChip(
                   label: tab.tabLabel,
                   selected: _selected == tab,
@@ -71,8 +94,7 @@ class _CompleteSummarySheetState extends State<CompleteSummarySheet> {
                     setState(() => _selected = tab);
                   },
                 ),
-                if (tab != SummarySectionFilter.values.last)
-                  const SizedBox(width: AppSpacing.sm),
+                if (tab != tabs.last) const SizedBox(width: AppSpacing.sm),
               ],
             ],
           ),

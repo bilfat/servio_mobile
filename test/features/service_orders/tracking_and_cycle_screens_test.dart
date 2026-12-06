@@ -205,7 +205,7 @@ void main() {
         expect(find.textContaining('Rp 45.000'), findsWidgets);
         expect(find.textContaining('Rp 570.000'), findsWidgets);
 
-        await scrollToAndTap(tester, find.text('Tolak / Negosiasi'));
+        await scrollToAndTap(tester, find.text('Minta Revisi'));
         await tester.pump(const Duration(milliseconds: 300));
 
         // Submit < 5 chars -> blocked

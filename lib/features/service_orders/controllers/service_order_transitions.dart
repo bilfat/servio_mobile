@@ -249,6 +249,10 @@ class ServiceOrderTransitions {
         trackingStatus: TrackingStatus.departed,
         trackingEtaMinutes: 15,
         trackingDistanceKm: 4.2,
+        trackingLat: -6.2615,
+        trackingLng: 106.8106,
+        trackingLastUpdatedLabel: 'Baru saja',
+        isTelemetryStale: false,
         mainStatus: ServiceOrderMainStatus.inProgress,
         subStatus: ServiceOrderSubStatus.workerOtw,
       ),
@@ -257,6 +261,10 @@ class ServiceOrderTransitions {
         trackingStatus: TrackingStatus.nearby,
         trackingEtaMinutes: 3,
         trackingDistanceKm: 0.6,
+        trackingLat: -6.2562,
+        trackingLng: 106.8142,
+        trackingLastUpdatedLabel: 'Baru saja',
+        isTelemetryStale: false,
         mainStatus: ServiceOrderMainStatus.inProgress,
         subStatus: ServiceOrderSubStatus.workerOtw,
       ),
@@ -265,10 +273,154 @@ class ServiceOrderTransitions {
         trackingStatus: TrackingStatus.arrived,
         trackingEtaMinutes: 0,
         trackingDistanceKm: 0.0,
+        trackingLat: -6.2540,
+        trackingLng: 106.8160,
+        trackingLastUpdatedLabel: 'Baru saja',
+        isTelemetryStale: false,
         mainStatus: ServiceOrderMainStatus.inProgress,
         subStatus: ServiceOrderSubStatus.workerArrived,
       ),
     };
+  }
+
+  static ServiceOrderModel? applyTrackingRefresh(
+    ServiceOrderModel current, {
+    bool simulateDrift = true,
+    String? updatedLabel,
+  }) {
+    final label = updatedLabel ?? 'Baru saja';
+    if (!current.trackingActive ||
+        current.trackingStatus == TrackingStatus.inactive ||
+        current.trackingStatus == TrackingStatus.arrived) {
+      return current.copyWith(
+        trackingLastUpdatedLabel: label,
+        isTelemetryStale: false,
+      );
+    }
+
+    if (!simulateDrift) {
+      return current.copyWith(
+        trackingLastUpdatedLabel: label,
+        isTelemetryStale: false,
+      );
+    }
+
+    final nextDistance = (current.trackingDistanceKm - 0.2)
+        .clamp(0.2, 50.0)
+        .toDouble();
+    final nextEta = current.trackingEtaMinutes > 1
+        ? current.trackingEtaMinutes - 1
+        : 1;
+    final nextLat = double.parse(
+      (current.trackingLat + 0.0008).toStringAsFixed(4),
+    );
+    final nextLng = double.parse(
+      (current.trackingLng + 0.0007).toStringAsFixed(4),
+    );
+
+    return current.copyWith(
+      trackingDistanceKm: double.parse(nextDistance.toStringAsFixed(1)),
+      trackingEtaMinutes: nextEta,
+      trackingLat: nextLat,
+      trackingLng: nextLng,
+      trackingLastUpdatedLabel: label,
+      isTelemetryStale: false,
+    );
+  }
+
+  static ServiceOrderModel? applyTrackingStale(
+    ServiceOrderModel current, {
+    required bool isStale,
+  }) {
+    return current.copyWith(
+      isTelemetryStale: isStale,
+      trackingLastUpdatedLabel: isStale ? '15 menit lalu' : 'Baru saja',
+    );
+  }
+
+  static ServiceOrderModel? applyProposeReschedule(
+    ServiceOrderModel current, {
+    required String proposedDateLabel,
+    required String proposedTimeLabel,
+    required String reason,
+  }) {
+    if (current.subStatus.isTerminal) return null;
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.scheduled,
+      subStatus: ServiceOrderSubStatus.rescheduleProposed,
+      proposedDateLabel: proposedDateLabel.trim(),
+      proposedTimeLabel: proposedTimeLabel.trim(),
+      rescheduleReason: reason.trim(),
+      timeline: prependEvent(
+        current,
+        title: 'Usulan Jadwal Ulang Diajukan Mitra',
+        description:
+            'Jadwal baru: ${proposedDateLabel.trim()} · ${proposedTimeLabel.trim()} (${reason.trim()})',
+        actor: current.providerName,
+        subStatus: ServiceOrderSubStatus.rescheduleProposed,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? applyAcceptReschedule(ServiceOrderModel current) {
+    if (current.subStatus != ServiceOrderSubStatus.rescheduleProposed) {
+      return null;
+    }
+    final nextDate = current.proposedDateLabel ?? current.scheduledDateLabel;
+    final nextTime = current.proposedTimeLabel ?? current.scheduledTimeLabel;
+    final hasWorker =
+        current.workerName != null && current.workerName!.trim().isNotEmpty;
+    final nextSub = hasWorker
+        ? ServiceOrderSubStatus.workerAccepted
+        : ServiceOrderSubStatus.unassigned;
+
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.scheduled,
+      subStatus: nextSub,
+      scheduledDateLabel: nextDate,
+      scheduledTimeLabel: nextTime,
+      clearRescheduleProposal: true,
+      timeline: prependEvent(
+        current,
+        title: 'Usulan Jadwal Ulang Disetujui',
+        description: 'Jadwal kunjungan diperbarui ke $nextDate · $nextTime.',
+        actor: 'Customer',
+        subStatus: nextSub,
+      ),
+    );
+  }
+
+  static ServiceOrderModel? applyRejectReschedule(
+    ServiceOrderModel current, {
+    required String reason,
+  }) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        reason,
+        'reason',
+        'Alasan penolakan jadwal ulang wajib diisi.',
+      );
+    }
+    if (current.subStatus != ServiceOrderSubStatus.rescheduleProposed) {
+      return null;
+    }
+
+    return current.copyWith(
+      mainStatus: ServiceOrderMainStatus.cancelled,
+      subStatus: ServiceOrderSubStatus.cancelledBeforeOtw,
+      cancelReason: trimmed,
+      clearRescheduleProposal: true,
+      trackingActive: false,
+      trackingStatus: TrackingStatus.inactive,
+      timeline: prependEvent(
+        current,
+        title: 'Usulan Jadwal Ulang Ditolak',
+        description: 'Pesanan dibatalkan. Alasan: $trimmed',
+        actor: 'Customer',
+        subStatus: ServiceOrderSubStatus.cancelledBeforeOtw,
+      ),
+    );
   }
 
   static List<ServiceOrderTimelineEvent> prependEvent(

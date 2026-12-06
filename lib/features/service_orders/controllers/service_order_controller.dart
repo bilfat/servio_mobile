@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/core/utils/date_formatter.dart';
 import 'package:servio_mobile/data/mock/mock_service_cycle_docs.dart';
 import 'package:servio_mobile/data/mock/mock_service_orders.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_booking_factory.dart';
@@ -253,6 +254,22 @@ class ServiceOrderController extends ChangeNotifier {
     return updated;
   }
 
+  /// Rejects a customer quotation (`CUST-15`) with [reason] and updates the linked service order.
+  QuotationModel? rejectQuotation(
+    String quotationId, {
+    required String reason,
+  }) {
+    final updated = ServiceOrderDocHelpers.rejectQuotation(
+      quotations: _quotations,
+      orders: _orders,
+      indexOfOrder: _indexOfOrder,
+      quotationId: quotationId,
+      reason: reason,
+    );
+    if (updated != null) notifyListeners();
+    return updated;
+  }
+
   /// Approves technician Before-After work proof (`CUST-15`).
   ProofReviewModel? approveProof(String orderId) {
     final updated = ServiceOrderDocHelpers.approveProof(
@@ -331,6 +348,130 @@ class ServiceOrderController extends ChangeNotifier {
   /// Simulates advancing live technician tracking telemetry (`DEPARTED -> NEARBY -> ARRIVED`).
   ServiceOrderModel? advanceTrackingStage(String orderId) =>
       _mutateOrder(orderId, ServiceOrderTransitions.applyTrackingAdvance);
+
+  /// Refreshes tracking telemetry timestamp & optional coordinate/ETA drift.
+  ServiceOrderModel? refreshTrackingTelemetry(
+    String orderId, {
+    bool simulateDrift = true,
+  }) => _mutateOrder(
+    orderId,
+    (current) => ServiceOrderTransitions.applyTrackingRefresh(
+      current,
+      simulateDrift: simulateDrift,
+      updatedLabel: DateFormatter.formatTimeWib(DateTime.now()),
+    ),
+  );
+
+  /// Toggles `TRACKING_STALE` state for telemetry freshness simulation.
+  ServiceOrderModel? setTrackingStale(
+    String orderId, {
+    required bool isStale,
+  }) => _mutateOrder(
+    orderId,
+    (current) =>
+        ServiceOrderTransitions.applyTrackingStale(current, isStale: isStale),
+  );
+
+  /// Records a provider reschedule proposal (`RESCHEDULE_PROPOSED`) on [orderId].
+  ServiceOrderModel? proposeReschedule(
+    String orderId, {
+    required String proposedDateLabel,
+    required String proposedTimeLabel,
+    required String reason,
+  }) => _mutateOrder(
+    orderId,
+    (current) => ServiceOrderTransitions.applyProposeReschedule(
+      current,
+      proposedDateLabel: proposedDateLabel,
+      proposedTimeLabel: proposedTimeLabel,
+      reason: reason,
+    ),
+  );
+
+  /// Customer accepts a pending `RESCHEDULE_PROPOSED` schedule update.
+  ServiceOrderModel? acceptReschedule(String orderId) =>
+      _mutateOrder(orderId, ServiceOrderTransitions.applyAcceptReschedule);
+
+  /// Customer rejects a pending `RESCHEDULE_PROPOSED` proposal with [reason].
+  ServiceOrderModel? rejectReschedule(
+    String orderId, {
+    required String reason,
+  }) => _mutateOrder(
+    orderId,
+    (current) =>
+        ServiceOrderTransitions.applyRejectReschedule(current, reason: reason),
+  );
+
+  /// Records a legacy price adjustment decision (`approve` or `reject`) on [orderId].
+  ServiceOrderModel? resolveLegacyPriceAdjustment(
+    String orderId, {
+    required bool approve,
+    required bool isMandatoryScope,
+    String? reason,
+  }) => _mutateOrder(orderId, (current) {
+    if (approve) {
+      return ServiceOrderTransitions.applyDiagnosisApproval(current) ??
+          current.copyWith(
+            timeline: ServiceOrderTransitions.prependEvent(
+              current,
+              title: 'Penyesuaian Biaya Disetujui',
+              description: reason?.trim().isNotEmpty == true
+                  ? reason!.trim()
+                  : 'Pelanggan menyetujui penyesuaian biaya.',
+              actor: 'Customer',
+              subStatus: current.subStatus,
+            ),
+          );
+    }
+    final trimmed = reason?.trim() ?? 'Ditolak pelanggan';
+    if (isMandatoryScope) {
+      return ServiceOrderTransitions.applyDiagnosisRejection(
+            current,
+            rejectReason: trimmed,
+          ) ??
+          current.copyWith(
+            mainStatus: ServiceOrderMainStatus.cancelled,
+            subStatus: ServiceOrderSubStatus.cancelledPriceRejected,
+            cancelReason: trimmed,
+            timeline: ServiceOrderTransitions.prependEvent(
+              current,
+              title: 'Penyesuaian Biaya Wajib Ditolak',
+              description: 'Layanan dihentikan: $trimmed',
+              actor: 'Customer',
+              subStatus: ServiceOrderSubStatus.cancelledPriceRejected,
+            ),
+          );
+    }
+    return current.copyWith(
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Biaya Tambahan Opsional Ditolak',
+        description:
+            'Pengerjaan dilanjutkan dengan ruang lingkup standar ($trimmed).',
+        actor: 'Customer',
+        subStatus: current.subStatus,
+      ),
+    );
+  });
+
+  /// Records a legacy structured 6-category dispute on [orderId].
+  ServiceOrderModel? submitLegacyDispute(
+    String orderId, {
+    required String categoryCode,
+    required String description,
+  }) => _mutateOrder(orderId, (current) {
+    final trimmed = description.trim();
+    if (trimmed.isEmpty) return null;
+    return current.copyWith(
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Sengketa Dilaporkan ($categoryCode)',
+        description: 'Dana dibekukan untuk mediasi CS: $trimmed',
+        actor: 'Customer',
+        subStatus: current.subStatus,
+      ),
+    );
+  });
 
   /// Restores seeded mock state when the user logs out.
   void resetForLogout() {

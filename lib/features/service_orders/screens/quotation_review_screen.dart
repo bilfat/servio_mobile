@@ -117,7 +117,7 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
     AppMotion.lightHaptic();
     final note = await ServioBottomSheet.show<String>(
       context,
-      title: 'Tolak / Negosiasi Kuotasi',
+      title: 'Minta Revisi / Negosiasi Kuotasi',
       subtitle: 'Sampaikan penawaran atau catatan revisi kepada mitra bengkel',
       child: const NegotiationNoteSheet(),
     );
@@ -135,8 +135,35 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
     }
     FloatingToast.show(
       context,
-      message: 'Catatan negosiasi dikirim ke ${quotation.providerName}.',
+      message: 'Catatan revisi dikirim ke ${quotation.providerName}.',
       type: ToastType.info,
+    );
+  }
+
+  Future<void> _openRejectSheet(QuotationModel quotation) async {
+    AppMotion.lightHaptic();
+    final reason = await ServioBottomSheet.show<String>(
+      context,
+      title: 'Tolak Kuotasi Biaya',
+      subtitle: 'Berikan alasan penolakan kuotasi untuk catatan pesanan',
+      child: const RejectQuotationSheet(),
+    );
+    if (!mounted || reason == null) return;
+
+    final updated = _controller.rejectQuotation(quotation.id, reason: reason);
+    if (!mounted) return;
+    if (updated == null) {
+      FloatingToast.show(
+        context,
+        message: 'Kuotasi tidak dapat ditolak pada status saat ini.',
+        type: ToastType.error,
+      );
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: 'Kuotasi telah ditolak.',
+      type: ToastType.warning,
     );
   }
 
@@ -252,6 +279,39 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
                   ),
                 ),
               ],
+              if (quotation.rejectReason != null &&
+                  quotation.rejectReason!.trim().isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: AppSpacing.cardPadding,
+                  decoration: BoxDecoration(
+                    color: colors.errorSubtle,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(
+                      color: colors.error.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Alasan Penolakan Kuotasi',
+                        style: textTheme.caption.copyWith(
+                          color: colors.error,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        quotation.rejectReason!,
+                        style: textTheme.bodySecondary.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               QuotationBreakdownCard(quotation: quotation),
               const SizedBox(height: AppSpacing.lg),
@@ -262,11 +322,17 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               ServioButton.outline(
-                label: 'Tolak / Negosiasi',
+                label: 'Minta Revisi',
                 icon: PhosphorIconsRegular.chatTeardropText,
                 onPressed: isPending
                     ? () => _openNegotiationSheet(quotation)
                     : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ServioButton.secondary(
+                label: 'Tolak Kuotasi',
+                icon: PhosphorIconsRegular.xCircle,
+                onPressed: isPending ? () => _openRejectSheet(quotation) : null,
               ),
             ],
           ),

@@ -17,6 +17,8 @@ import '../widgets/current_order_status_panel.dart';
 import '../widgets/diagnosis_review_sheet.dart';
 import '../widgets/follow_up_booking_sheet.dart';
 import '../widgets/order_action_sheets.dart';
+import '../widgets/reschedule_proposal_sheet.dart';
+import '../widgets/service_legacy_sheets.dart';
 import '../widgets/service_order_info_cards.dart';
 import '../widgets/service_stage_banner.dart';
 import '../widgets/service_timeline_card.dart';
@@ -223,6 +225,12 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
           widget.onOpenActivityHistoryModal,
           () => showOrderActivityHistorySheet(context, order: order),
         );
+      case OrderStatusActionType.respondReschedule:
+        showRescheduleProposalSheet(
+          context,
+          controller: _controller,
+          order: order,
+        );
     }
   }
 
@@ -295,10 +303,44 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
             ),
             children: [
               if (_isLegacyPrefix) ...[
-                LegacyOrderCompatibilityBanner(rawOrderId: widget.orderId),
+                LegacyOrderCompatibilityBanner(
+                  rawOrderId: widget.orderId,
+                  onOpenPriceAdjustment: () => showLegacyPriceAdjustmentSheet(
+                    context,
+                    controller: _controller,
+                    order: order,
+                  ),
+                  onOpenSparepartRecommendation: () =>
+                      showPartnerSparepartRecommendationSheet(
+                        context,
+                        controller: _controller,
+                        order: order,
+                      ),
+                  onOpenInvoice: () =>
+                      showOfficialInvoiceSheet(context, order: order),
+                  onOpenDispute: () => showStructuredDisputeSheet(
+                    context,
+                    controller: _controller,
+                    order: order,
+                  ),
+                  onRebook: () =>
+                      triggerLegacyCustomerRebook(context, order: order),
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
               ServiceStageBanner(order: order),
+              if (order.subStatus ==
+                  ServiceOrderSubStatus.rescheduleProposed) ...[
+                const SizedBox(height: AppSpacing.md),
+                RescheduleProposalCard(
+                  order: order,
+                  onRespond: () => _handleAction(
+                    context,
+                    order,
+                    OrderStatusActionType.respondReschedule,
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               CurrentOrderStatusPanel(
                 order: order,

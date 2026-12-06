@@ -12,6 +12,7 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../models/product_order_models.dart';
+import 'shipment_courier_sections.dart';
 
 /// Shipping recipient address card for `ProductOrderDetailScreen`.
 class ProductOrderAddressCard extends StatelessWidget {
@@ -280,6 +281,12 @@ class ProductOrderShippingCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.sm),
+          ShipmentCourierSections(order: order, compact: true),
+          if (order.failedAttempts.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            DeliveryAttemptsCard(attempts: order.failedAttempts),
+          ],
           const SizedBox(height: AppSpacing.sm),
           ServioButton.outline(
             label: 'Lacak Pengiriman',

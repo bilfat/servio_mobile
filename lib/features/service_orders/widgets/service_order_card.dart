@@ -122,6 +122,16 @@ class ServiceOrderCard extends StatelessWidget {
                               color: colors.textSecondary,
                             ),
                           ),
+                          if (order.partnerReviewReply != null &&
+                              order.partnerReviewReply!.trim().isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            const StatusBadge(
+                              label: 'Ada Balasan Penyedia',
+                              tone: StatusBadgeTone.info,
+                              icon: PhosphorIconsFill.chatCircleText,
+                              compact: true,
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.xs),
                           Row(
                             children: [

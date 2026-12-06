@@ -20,6 +20,10 @@ class SimulatedRouteMapCard extends StatelessWidget {
     required this.originLabel,
     required this.destinationLabel,
     this.workerName,
+    this.latitude = -6.2615,
+    this.longitude = 106.8106,
+    this.lastUpdatedLabel = 'Baru saja',
+    this.isTelemetryStale = false,
   });
 
   final TrackingStatus trackingStatus;
@@ -28,6 +32,10 @@ class SimulatedRouteMapCard extends StatelessWidget {
   final String originLabel;
   final String destinationLabel;
   final String? workerName;
+  final double latitude;
+  final double longitude;
+  final String lastUpdatedLabel;
+  final bool isTelemetryStale;
 
   StatusBadgeTone _resolveTone() {
     return switch (trackingStatus) {
@@ -134,16 +142,72 @@ class SimulatedRouteMapCard extends StatelessWidget {
                       if (workerName != null && workerName!.trim().isNotEmpty)
                         Align(
                           alignment: Alignment.bottomLeft,
-                          child: _MapPinChip(
-                            icon: PhosphorIconsFill.navigationArrow,
-                            label: workerName!,
-                            color: colors.secondary,
+                          child: Wrap(
+                            spacing: AppSpacing.xs,
+                            runSpacing: AppSpacing.xs,
+                            children: [
+                              _MapPinChip(
+                                icon: PhosphorIconsFill.navigationArrow,
+                                label: workerName!,
+                                color: colors.secondary,
+                              ),
+                              _MapPinChip(
+                                icon: PhosphorIconsFill.crosshair,
+                                label:
+                                    'Lat: ${latitude.toStringAsFixed(4)}, Lng: ${longitude.toStringAsFixed(4)}',
+                                color: colors.primaryBright,
+                              ),
+                            ],
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: isTelemetryStale ? colors.warningSubtle : colors.surfaceSoft,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(
+                color: isTelemetryStale
+                    ? colors.warning.withValues(alpha: 0.4)
+                    : colors.border,
+              ),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  'Lat: ${latitude.toStringAsFixed(4)}, Lng: ${longitude.toStringAsFixed(4)}',
+                  style: AppTypography.tabularStyle(
+                    textTheme.caption.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Diperbarui: $lastUpdatedLabel',
+                  style: AppTypography.tabularStyle(
+                    textTheme.microLabel.copyWith(
+                      color: isTelemetryStale
+                          ? colors.warning
+                          : colors.success,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),

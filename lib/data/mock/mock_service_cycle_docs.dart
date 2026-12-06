@@ -209,6 +209,12 @@ class MockServiceCycleDocs {
         shippingCost: 20000,
         totalAmount: 405000,
         orderedAtLabel: 'Kemarin, 16:00 WIB',
+        podPhotoLabels: [
+          'pod_paket_depan.jpg',
+          'pod_segel_resmi.jpg',
+          'pod_serah_terima.jpg',
+          'pod_lokasi_rumah.jpg',
+        ],
       ),
       ProductOrderSummaryModel(
         id: 'prd-ord-205',
@@ -232,6 +238,15 @@ class MockServiceCycleDocs {
         orderedAtLabel: '4 hari lalu',
         customerRating: 5,
         customerReview: 'Barang segel ori LG, langsung dipasang teknisi dan kulkas normal.',
+        partnerReviewReply:
+            'Terima kasih banyak! Senang modul PCB original LG langsung cocok dan kulkas kembali normal.',
+        partnerReviewReplyAtLabel: '2 hari lalu',
+        podPhotoLabels: [
+          'pod_paket_depan.jpg',
+          'pod_segel_resmi.jpg',
+          'pod_serah_terima.jpg',
+          'pod_lokasi_rumah.jpg',
+        ],
       ),
       ProductOrderSummaryModel(
         id: 'prd-ord-206',
@@ -274,6 +289,12 @@ class MockServiceCycleDocs {
         shippingCost: 15000,
         totalAmount: 360000,
         orderedAtLabel: '3 hari lalu',
+        podPhotoLabels: [
+          'pod_paket_depan.jpg',
+          'pod_segel_resmi.jpg',
+          'pod_serah_terima.jpg',
+          'pod_lokasi_rumah.jpg',
+        ],
       ),
     ];
   }

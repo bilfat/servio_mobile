@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -9,6 +11,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_order_summary_model.dart';
 
@@ -129,6 +132,48 @@ class ProductOrderCard extends StatelessWidget {
                               color: colors.textMuted,
                             ),
                           ),
+                          if (_hasInlineBadges) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                if (order.status ==
+                                    ProductOrderStatus.belumBayar)
+                                  StatusBadge(
+                                    label: _resolvePaymentSlaLabel(),
+                                    tone: StatusBadgeTone.warning,
+                                    icon: PhosphorIconsFill.clockCountdown,
+                                    compact: true,
+                                  ),
+                                if (order.status ==
+                                        ProductOrderStatus.diproses &&
+                                    order.cancellationRequestPending)
+                                  const StatusBadge(
+                                    label: 'SLA: 12 Jam Operasional',
+                                    tone: StatusBadgeTone.warning,
+                                    icon: PhosphorIconsFill.clockCountdown,
+                                    compact: true,
+                                  ),
+                                if (order.partnerReviewReply != null &&
+                                    order.partnerReviewReply!
+                                        .trim()
+                                        .isNotEmpty)
+                                  const StatusBadge(
+                                    label: 'Ada Balasan Toko',
+                                    tone: StatusBadgeTone.info,
+                                    icon: PhosphorIconsFill.chatCircleText,
+                                    compact: true,
+                                  ),
+                              ],
+                            ),
+                          ],
+                          if (order.podPhotoLabels.isNotEmpty) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _InlinePodPreviewStrip(
+                              labels: order.podPhotoLabels,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -163,61 +208,35 @@ class ProductOrderCard extends StatelessWidget {
                           ),
                         ],
                       ),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Material(
-                          type: MaterialType.transparency,
-                          borderRadius: AppRadius.inputAll,
-                          child: Ink(
-                            decoration: BoxDecoration(
-                              color: cta.isPrimary
-                                  ? colors.primary
-                                  : colors.surfaceSoft,
-                              borderRadius: AppRadius.inputAll,
-                              border: cta.isPrimary
-                                  ? null
-                                  : Border.all(color: colors.border),
-                            ),
-                            child: InkWell(
-                              onTap:
-                                  onQuickAction ??
-                                  () => _showOrderSummarySheet(context),
-                              borderRadius: AppRadius.inputAll,
-                              child: Center(
-                                widthFactor: 1.0,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.md,
-                                    vertical: AppSpacing.sm,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        quickActionIcon ?? cta.icon,
-                                        size: 16,
-                                        color: cta.isPrimary
-                                            ? ServioColorTokens.onPrimary
-                                            : colors.primaryBright,
-                                      ),
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Text(
-                                        quickActionLabel ?? cta.label,
-                                        maxLines: 1,
-                                        style: textTheme.caption.copyWith(
-                                          color: cta.isPrimary
-                                              ? ServioColorTokens.onPrimary
-                                              : colors.primaryBright,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          _CardCompactButton(
+                            label: 'Chat Toko',
+                            icon: PhosphorIconsRegular.chatDots,
+                            isPrimary: false,
+                            onTap: () {
+                              AppMotion.lightHaptic();
+                              Navigator.of(context).pushNamed(
+                                RouteNames.chat,
+                                arguments: {
+                                  'orderId': order.id,
+                                  'target': order.merchantName,
+                                  'partnerId': order.merchantId,
+                                },
+                              );
+                            },
                           ),
-                        ),
+                          _CardCompactButton(
+                            label: quickActionLabel ?? cta.label,
+                            icon: quickActionIcon ?? cta.icon,
+                            isPrimary: cta.isPrimary,
+                            onTap:
+                                onQuickAction ??
+                                () => _showOrderSummarySheet(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -228,6 +247,23 @@ class ProductOrderCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  bool get _hasInlineBadges =>
+      order.status == ProductOrderStatus.belumBayar ||
+      (order.status == ProductOrderStatus.diproses &&
+          order.cancellationRequestPending) ||
+      (order.partnerReviewReply != null &&
+          order.partnerReviewReply!.trim().isNotEmpty);
+
+  String _resolvePaymentSlaLabel() {
+    final deadline = order.paymentDeadline;
+    if (deadline == null) return 'Batas Bayar 6 Jam';
+    final diff = deadline.difference(DateTime.now());
+    if (diff.isNegative) return 'Batas 6 Jam Berakhir';
+    final hours = diff.inHours;
+    final mins = diff.inMinutes % 60;
+    return 'Sisa ${hours}j ${mins}m (6 Jam)';
   }
 
   StatusBadgeTone _resolveTone() => switch (order.status) {
@@ -329,6 +365,128 @@ class ProductOrderCard extends StatelessWidget {
                 onPressed: () => Navigator.of(sheetContext).pop(),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InlinePodPreviewStrip extends StatelessWidget {
+  const _InlinePodPreviewStrip({required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final preview = labels.take(3).toList(growable: false);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        color: colors.successSubtle,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: colors.success.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < preview.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            SizedBox(
+              width: 24,
+              child: ServioPhotoPreviewArt(
+                label: preview[i],
+                kind: ServioPhotoArtKind.pod,
+                height: 18,
+              ),
+            ),
+          ],
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              '${labels.length} Foto POD',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.tabularStyle(
+                textTheme.microLabel.copyWith(color: colors.success),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardCompactButton extends StatelessWidget {
+  const _CardCompactButton({
+    required this.label,
+    required this.icon,
+    required this.isPrimary,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isPrimary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: AppRadius.inputAll,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: isPrimary ? colors.primary : colors.surfaceSoft,
+            borderRadius: AppRadius.inputAll,
+            border: isPrimary ? null : Border.all(color: colors.border),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.inputAll,
+            child: Center(
+              widthFactor: 1.0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: isPrimary
+                          ? ServioColorTokens.onPrimary
+                          : colors.primaryBright,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: textTheme.caption.copyWith(
+                        color: isPrimary
+                            ? ServioColorTokens.onPrimary
+                            : colors.primaryBright,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

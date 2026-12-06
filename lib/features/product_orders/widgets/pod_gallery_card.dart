@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_order_models.dart';
 
@@ -270,12 +271,10 @@ class _PodPhotoTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Center(
-                    child: Icon(
-                      PhosphorIconsFill.image,
-                      size: 30,
-                      color: colors.primaryBright,
-                    ),
+                  ServioPhotoPreviewArt(
+                    label: photo.label,
+                    kind: ServioPhotoArtKind.pod,
+                    height: 68,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -438,12 +437,17 @@ class _PodLightboxDialogState extends State<_PodLightboxDialog> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(
-                                PhosphorIconsFill.imageSquare,
-                                size: 64,
-                                color: colors.primaryBright,
+                              Expanded(
+                                child: ServioPhotoPreviewArt(
+                                  label: item.label,
+                                  kind: ServioPhotoArtKind.pod,
+                                  badgeText:
+                                      'POD ${index + 1}/${widget.photos.length}',
+                                  height: 165,
+                                  showFooterLabel: true,
+                                ),
                               ),
-                              const SizedBox(height: AppSpacing.md),
+                              const SizedBox(height: AppSpacing.sm),
                               Text(
                                 item.label,
                                 textAlign: TextAlign.center,

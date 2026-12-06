@@ -8,9 +8,11 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
+import 'work_proof_card.dart';
 
 /// Card displaying technician diagnosis findings, work items, spareparts, and cost summary (`CUST-13`).
 class DiagnosisSummaryCard extends StatelessWidget {
@@ -112,17 +114,42 @@ class DiagnosisSummaryCard extends StatelessWidget {
           ],
           if (diagnosis.damagePhotoLabels.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Foto Kerusakan Diagnosa',
+              style: textTheme.caption.copyWith(
+                color: colors.textMuted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
             SizedBox(
               width: double.infinity,
               child: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
                 children: [
                   for (final label in diagnosis.damagePhotoLabels)
-                    StatusBadge(
-                      label: label,
-                      icon: PhosphorIconsRegular.camera,
-                      compact: true,
+                    SizedBox(
+                      width: 132,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        borderRadius: AppRadius.inputAll,
+                        child: InkWell(
+                          onTap: () => showProofPhotoPreviewSheet(
+                            context,
+                            stageTag: 'DIAGNOSA',
+                            fileName: label,
+                          ),
+                          borderRadius: AppRadius.inputAll,
+                          child: ServioPhotoPreviewArt(
+                            label: label,
+                            kind: ServioPhotoArtKind.damage,
+                            badgeText: 'DIAGNOSA',
+                            height: 82,
+                            showFooterLabel: true,
+                          ),
+                        ),
+                      ),
                     ),
                 ],
               ),

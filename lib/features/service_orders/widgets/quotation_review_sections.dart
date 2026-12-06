@@ -224,3 +224,75 @@ class _NegotiationNoteSheetState extends State<NegotiationNoteSheet> {
     );
   }
 }
+
+/// Bottom sheet form validating quotation rejection reason (`>= 5` chars).
+class RejectQuotationSheet extends StatefulWidget {
+  const RejectQuotationSheet({super.key});
+
+  @override
+  State<RejectQuotationSheet> createState() => _RejectQuotationSheetState();
+}
+
+class _RejectQuotationSheetState extends State<RejectQuotationSheet> {
+  final TextEditingController _reasonController = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _reasonController.text.trim();
+    if (trimmed.length < 5) {
+      setState(() => _errorText = 'Alasan penolakan minimal 5 karakter.');
+      return;
+    }
+    Navigator.of(context).pop(trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: AppSpacing.cardPadding,
+          decoration: BoxDecoration(
+            color: colors.errorSubtle,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: colors.error.withValues(alpha: 0.3)),
+          ),
+          child: Text(
+            'Menolak kuotasi akan menghentikan proses perbaikan dan menutup penawaran harga ini.',
+            style: textTheme.caption.copyWith(color: colors.textPrimary),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          controller: _reasonController,
+          label: 'Alasan Penolakan Kuotasi',
+          hint: 'Contoh: Biaya melebihi anggaran atau ingin mencari opsi lain.',
+          maxLines: 3,
+          errorText: _errorText,
+          onChanged: (_) {
+            if (_errorText != null) {
+              setState(() => _errorText = null);
+            }
+          },
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        ServioButton.secondary(
+          label: 'Konfirmasi Tolak Kuotasi',
+          icon: PhosphorIconsRegular.xCircle,
+          onPressed: _submit,
+        ),
+      ],
+    );
+  }
+}

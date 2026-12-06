@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/utils/date_formatter.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
@@ -270,9 +271,11 @@ class _RequestCancellationModalState extends State<RequestCancellationModal> {
 
   @override
   Widget build(BuildContext context) {
+    final slaDeadline = DateFormatter.addOperatingHours(DateTime.now(), 12);
+    final formattedDeadline = DateFormatter.formatDateTimeWib(slaDeadline);
     return _ReasonCancelFormBody(
       bannerMessage:
-          'Pesanan sedang disiapkan toko. Toko memiliki SLA respon maksimal 12 jam operasional untuk menyetujui atau menolak pengajuan batal sebelum paket dikemas (PACKED).',
+          'Pesanan sedang disiapkan toko. Toko memiliki SLA respon maksimal 12 jam operasional (Sen–Sab 09:00–17:00). Estimasi batas respon: $formattedDeadline.',
       bannerIcon: PhosphorIconsFill.clockCountdown,
       presets: _presets,
       selectedReason: _selectedReason,

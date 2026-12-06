@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -76,7 +77,27 @@ class _ProductOrderDetailScreenState extends State<ProductOrderDetailScreen> {
         return FocusedPageScaffold(
           title: 'Detail Pesanan Barang',
           subtitle: '${order.orderNumber} · ${order.merchantName}',
+          actions: [
+            IconButton(
+              onPressed: () => Navigator.of(context).pushNamed(
+                RouteNames.chat,
+                arguments: {
+                  'orderId': order.id,
+                  'target': order.merchantName,
+                  'partnerId': order.merchantId,
+                },
+              ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Chat Toko',
+              icon: Icon(
+                PhosphorIconsRegular.chatDots,
+                size: 20,
+                color: colors.primaryBright,
+              ),
+            ),
+          ],
           body: ListView(
+            cacheExtent: 600,
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.lg,

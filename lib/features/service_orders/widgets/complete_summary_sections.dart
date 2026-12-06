@@ -19,7 +19,11 @@ enum SummarySectionFilter {
   partF('Bagian F', 'F. Sparepart'),
   partG('Bagian G', 'G. Bukti & Pengujian'),
   partH('Bagian H', 'H. Rincian Biaya'),
-  partI('Bagian I', 'I. Timeline Audit');
+  partI('Bagian I', 'I. Timeline Audit'),
+  cancellationRefund(
+    'Pembatalan & Refund',
+    'I. Pembatalan & Refund 100% S-Pay',
+  );
 
   const SummarySectionFilter(this.tabLabel, this.sectionTitle);
 
@@ -218,7 +222,46 @@ class CompleteSummarySectionCard extends StatelessWidget {
                   isLast: i == order.timeline.length - 1,
                 ),
             ],
+      SummarySectionFilter.cancellationRefund => _buildCancellationRows(),
     };
+  }
+
+  List<Widget> _buildCancellationRows() {
+    final isRejectedByProvider = order.providerDecisionStatus == 'REJECTED';
+    final actorLabel = isRejectedByProvider
+        ? 'Mitra Penyedia Jasa (${order.providerName})'
+        : order.subStatus == ServiceOrderSubStatus.cancelledDiagnosisUnpaid ||
+              order.subStatus == ServiceOrderSubStatus.cancelledRemoteTimeout
+        ? 'Sistem SERVIO'
+        : 'Pelanggan / Mitra Bengkel';
+    final refundableAmount = order.isExecutionPaid
+        ? order.grandTotal
+        : (order.isSurveyPaid ? order.surveyFee : 0);
+
+    return [
+      _SummaryLine(
+        label: 'Alasan Pembatalan / Penolakan',
+        value:
+            order.cancelReason ??
+            'Pesanan dibatalkan pada tahap ${order.subStatus.labelId}.',
+      ),
+      _SummaryLine(
+        label: 'Status Pengembalian Dana',
+        value: refundableAmount > 0
+            ? 'Refund 100% Berhasil ke S-Pay Pelanggan'
+            : 'Tidak ada dana tertahan (Belum dibayar)',
+      ),
+      _SummaryLine(
+        label: 'Nominal Refund S-Pay',
+        value: CurrencyFormatter.formatIdr(refundableAmount),
+        tabular: true,
+      ),
+      _SummaryLine(
+        label: 'Pihak yang Membatalkan / Menolak',
+        value: actorLabel,
+        isLast: true,
+      ),
+    ];
   }
 }
 

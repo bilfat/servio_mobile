@@ -302,7 +302,7 @@ void main() {
         expect(updated.canonicalStatus, CanonicalOrderStatus.cancelled);
         expect(updated.refundStatus, 'SUCCEEDED');
         expect(spay.availableBalance, initialBalance + order.totalAmount);
-        await tester.drag(find.byType(ListView).first, const Offset(0, 800));
+        await tester.drag(find.byType(ListView).first, const Offset(0, 1400));
         await tester.pumpAndSettle();
         expect(find.textContaining('SUCCEEDED'), findsWidgets);
       },
@@ -337,7 +337,7 @@ void main() {
 
         final updated = controller.findOrderById('prd-ord-202')!;
         expect(updated.cancellationRequestPending, isTrue);
-        await tester.drag(find.byType(ListView).first, const Offset(0, 800));
+        await tester.drag(find.byType(ListView).first, const Offset(0, 1400));
         await tester.pumpAndSettle();
         expect(find.textContaining('12 jam operasional'), findsWidgets);
       },

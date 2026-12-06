@@ -20,6 +20,7 @@ enum OrderStatusActionType {
   viewSpayRefund,
   openSummary,
   openHistory,
+  respondReschedule,
 }
 
 /// Button descriptor for primary/secondary hero actions.
@@ -130,6 +131,11 @@ class OrderStatusHeroConfig {
     label: 'Riwayat Aktivitas',
     icon: PhosphorIconsRegular.clockCounterClockwise,
   );
+  static const _reschedule = OrderStatusActionConfig(
+    type: OrderStatusActionType.respondReschedule,
+    label: 'Tanggapi Jadwal Ulang',
+    icon: PhosphorIconsRegular.calendarDots,
+  );
 
   /// Resolves a semantic [OrderStatusHeroConfig] exhaustively for [order.subStatus].
   factory OrderStatusHeroConfig.fromOrder(ServiceOrderModel order) {
@@ -152,7 +158,7 @@ class OrderStatusHeroConfig {
       ServiceOrderSubStatus.unassigned => (StatusBadgeTone.primary, PhosphorIconsFill.userPlus, 'Menunggu Mitra', false, null, _summary, _cancel),
       ServiceOrderSubStatus.assignedPending => (StatusBadgeTone.primary, PhosphorIconsFill.clock, 'Konfirmasi Teknisi', false, null, _history, _cancel),
       ServiceOrderSubStatus.workerAccepted => (StatusBadgeTone.primary, PhosphorIconsFill.calendarCheck, '${order.scheduledDateLabel} · ${order.scheduledTimeLabel}', false, null, _history, _cancel),
-      ServiceOrderSubStatus.rescheduleProposed => (StatusBadgeTone.warning, PhosphorIconsFill.calendarDots, 'Jadwal Ulang', false, null, _summary, _cancel),
+      ServiceOrderSubStatus.rescheduleProposed => (StatusBadgeTone.warning, PhosphorIconsFill.calendarDots, 'Jadwal Ulang', false, null, _reschedule, _cancel),
       ServiceOrderSubStatus.workerOtw => (StatusBadgeTone.info, PhosphorIconsFill.navigationArrow, 'ETA ${order.trackingEtaMinutes} mnt · ${order.trackingDistanceKm.toStringAsFixed(1)} km', false, null, _track, _history),
       ServiceOrderSubStatus.workerArrived => (StatusBadgeTone.info, PhosphorIconsFill.mapPin, 'Teknisi di Lokasi', false, null, _track, _history),
       ServiceOrderSubStatus.diagnosing => (StatusBadgeTone.info, PhosphorIconsFill.magnifyingGlass, 'Pemeriksaan Unit', false, null, _history, _summary),

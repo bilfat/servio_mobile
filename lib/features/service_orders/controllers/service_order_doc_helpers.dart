@@ -79,6 +79,59 @@ class ServiceOrderDocHelpers {
     return updated;
   }
 
+  static QuotationModel? rejectQuotation({
+    required List<QuotationModel> quotations,
+    required List<ServiceOrderModel> orders,
+    required int Function(String id) indexOfOrder,
+    required String quotationId,
+    required String reason,
+  }) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError.value(
+        reason,
+        'reason',
+        'Alasan penolakan kuotasi wajib diisi.',
+      );
+    }
+    final index = quotations.indexWhere((q) => q.id == quotationId.trim());
+    if (index < 0) return null;
+    final current = quotations[index];
+    if (current.status == QuotationStatus.accepted ||
+        current.status == QuotationStatus.rejected ||
+        current.status == QuotationStatus.expired) {
+      return null;
+    }
+    final updated = current.copyWith(
+      status: QuotationStatus.rejected,
+      rejectReason: trimmed,
+    );
+    quotations[index] = updated;
+
+    final orderIndex = indexOfOrder(updated.orderId);
+    if (orderIndex >= 0) {
+      final transitioned = ServiceOrderTransitions.applyDiagnosisRejection(
+        orders[orderIndex],
+        rejectReason: trimmed,
+      );
+      if (transitioned != null) {
+        orders[orderIndex] = transitioned;
+      } else {
+        final order = orders[orderIndex];
+        orders[orderIndex] = order.copyWith(
+          timeline: ServiceOrderTransitions.prependEvent(
+            order,
+            title: 'Kuotasi Biaya Ditolak Pelanggan',
+            description: 'Alasan: $trimmed',
+            actor: 'Customer',
+            subStatus: order.subStatus,
+          ),
+        );
+      }
+    }
+    return updated;
+  }
+
   static ProofReviewModel? approveProof({
     required List<ProofReviewModel> proofReviews,
     required List<ServiceOrderModel> orders,

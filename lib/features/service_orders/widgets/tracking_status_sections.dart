@@ -6,8 +6,81 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
+
+/// Warning banner rendered when GPS telemetry is stale (`TRACKING_STALE`).
+class StaleTelemetryBanner extends StatelessWidget {
+  const StaleTelemetryBanner({
+    super.key,
+    required this.lastUpdatedLabel,
+    this.onRefresh,
+  });
+
+  final String lastUpdatedLabel;
+  final VoidCallback? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.warningSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                PhosphorIconsFill.wifiSlash,
+                size: 20,
+                color: colors.warning,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sinyal GPS Terhenti (TRACKING_STALE)',
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Lokasi teknisi belum diperbarui sejak $lastUpdatedLabel. Tekan Refresh untuk sinkronisasi ulang.',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (onRefresh != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.outline(
+              label: 'Refresh Lokasi Sekarang',
+              icon: PhosphorIconsRegular.arrowsClockwise,
+              onPressed: onRefresh,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 /// Warning banner displayed when live tracking telemetry is inactive or ended.
 class InactiveTelemetryBanner extends StatelessWidget {

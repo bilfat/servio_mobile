@@ -194,6 +194,13 @@ class ServiceOrderModel {
     this.trackingStatus = TrackingStatus.inactive,
     this.trackingEtaMinutes = 0,
     this.trackingDistanceKm = 0.0,
+    this.trackingLastUpdatedLabel = 'Baru saja',
+    this.trackingLat = -6.2615,
+    this.trackingLng = 106.8106,
+    this.isTelemetryStale = false,
+    this.proposedDateLabel,
+    this.proposedTimeLabel,
+    this.rescheduleReason,
     this.diagnosis,
     this.proof,
     this.timeline = const <ServiceOrderTimelineEvent>[],
@@ -248,6 +255,13 @@ class ServiceOrderModel {
   final TrackingStatus trackingStatus;
   final int trackingEtaMinutes;
   final double trackingDistanceKm;
+  final String trackingLastUpdatedLabel;
+  final double trackingLat;
+  final double trackingLng;
+  final bool isTelemetryStale;
+  final String? proposedDateLabel;
+  final String? proposedTimeLabel;
+  final String? rescheduleReason;
   final ServiceOrderDiagnosis? diagnosis;
   final ServiceOrderProof? proof;
   final List<ServiceOrderTimelineEvent> timeline;
@@ -298,6 +312,8 @@ class ServiceOrderModel {
   ServiceOrderModel copyWith({
     ServiceOrderMainStatus? mainStatus,
     ServiceOrderSubStatus? subStatus,
+    String? scheduledDateLabel,
+    String? scheduledTimeLabel,
     String? workerName,
     String? workerPhone,
     double? workerRating,
@@ -310,6 +326,14 @@ class ServiceOrderModel {
     TrackingStatus? trackingStatus,
     int? trackingEtaMinutes,
     double? trackingDistanceKm,
+    String? trackingLastUpdatedLabel,
+    double? trackingLat,
+    double? trackingLng,
+    bool? isTelemetryStale,
+    String? proposedDateLabel,
+    String? proposedTimeLabel,
+    String? rescheduleReason,
+    bool clearRescheduleProposal = false,
     ServiceOrderDiagnosis? diagnosis,
     ServiceOrderProof? proof,
     List<ServiceOrderTimelineEvent>? timeline,
@@ -348,8 +372,8 @@ class ServiceOrderModel {
       cityCode: cityCode,
       cityLabel: cityLabel,
       scheduleMode: scheduleMode,
-      scheduledDateLabel: scheduledDateLabel,
-      scheduledTimeLabel: scheduledTimeLabel,
+      scheduledDateLabel: scheduledDateLabel ?? this.scheduledDateLabel,
+      scheduledTimeLabel: scheduledTimeLabel ?? this.scheduledTimeLabel,
       surveyFee: surveyFee,
       platformFee: platformFee,
       discountAmount: discountAmount,
@@ -363,6 +387,20 @@ class ServiceOrderModel {
       trackingStatus: trackingStatus ?? this.trackingStatus,
       trackingEtaMinutes: trackingEtaMinutes ?? this.trackingEtaMinutes,
       trackingDistanceKm: trackingDistanceKm ?? this.trackingDistanceKm,
+      trackingLastUpdatedLabel:
+          trackingLastUpdatedLabel ?? this.trackingLastUpdatedLabel,
+      trackingLat: trackingLat ?? this.trackingLat,
+      trackingLng: trackingLng ?? this.trackingLng,
+      isTelemetryStale: isTelemetryStale ?? this.isTelemetryStale,
+      proposedDateLabel: clearRescheduleProposal
+          ? null
+          : (proposedDateLabel ?? this.proposedDateLabel),
+      proposedTimeLabel: clearRescheduleProposal
+          ? null
+          : (proposedTimeLabel ?? this.proposedTimeLabel),
+      rescheduleReason: clearRescheduleProposal
+          ? null
+          : (rescheduleReason ?? this.rescheduleReason),
       diagnosis: diagnosis ?? this.diagnosis,
       proof: proof ?? this.proof,
       timeline: timeline ?? this.timeline,

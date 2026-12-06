@@ -85,6 +85,21 @@ class ProductReturnRecord {
   final String status;
 }
 
+/// Failed delivery attempt record displayed in shipment history (`CUST-20`).
+class DeliveryAttemptModel {
+  const DeliveryAttemptModel({
+    required this.attemptNumber,
+    required this.dateLabel,
+    required this.reason,
+    this.note,
+  });
+
+  final int attemptNumber;
+  final String dateLabel;
+  final String reason;
+  final String? note;
+}
+
 /// Complete `05A` product order entity powering `CUST-19` and `CUST-20`.
 class ProductOrderModel {
   const ProductOrderModel({
@@ -104,7 +119,9 @@ class ProductOrderModel {
     this.courierDriverName,
     this.courierDriverPhone,
     required this.trackingCode,
+    this.trackingUrl,
     required this.shipmentId,
+    this.failedAttempts = const <DeliveryAttemptModel>[],
     required this.distanceKm,
     required this.recipientName,
     required this.recipientPhone,
@@ -156,7 +173,9 @@ class ProductOrderModel {
   final String? courierDriverName;
   final String? courierDriverPhone;
   final String trackingCode;
+  final String? trackingUrl;
   final String shipmentId;
+  final List<DeliveryAttemptModel> failedAttempts;
   final double distanceKm;
   final String recipientName;
   final String recipientPhone;
@@ -193,6 +212,11 @@ class ProductOrderModel {
 
   bool get isReviewed => customerRating != null;
 
+  String? get driverPhone => courierDriverPhone;
+
+  bool get hasValidTrackingUrl =>
+      trackingUrl != null && trackingUrl!.trim().startsWith('http');
+
   int get totalQuantity =>
       items.fold<int>(0, (sum, item) => sum + item.quantity);
 
@@ -217,6 +241,13 @@ class ProductOrderModel {
           : fallbackLabel,
       customerRating: customerRating,
       customerReview: customerReview,
+      partnerReviewReply: partnerReviewReply,
+      partnerReviewReplyAtLabel: partnerReviewReplyAtLabel,
+      paymentDeadline: paymentDeadline,
+      cancellationRequestPending: cancellationRequestPending,
+      podPhotoLabels:
+          pod?.photos.map((p) => p.label).toList(growable: false) ??
+          const <String>[],
     );
   }
 
@@ -228,8 +259,10 @@ class ProductOrderModel {
     bool clearPaymentDeadline = false,
     DateTime? deliveredAt,
     String? trackingCode,
+    String? trackingUrl,
     String? courierDriverName,
     String? courierDriverPhone,
+    List<DeliveryAttemptModel>? failedAttempts,
     String? merchantNote,
     int? customerPaymentFee,
     int? totalAmount,
@@ -273,7 +306,9 @@ class ProductOrderModel {
       courierDriverName: courierDriverName ?? this.courierDriverName,
       courierDriverPhone: courierDriverPhone ?? this.courierDriverPhone,
       trackingCode: trackingCode ?? this.trackingCode,
+      trackingUrl: trackingUrl ?? this.trackingUrl,
       shipmentId: shipmentId,
+      failedAttempts: failedAttempts ?? this.failedAttempts,
       distanceKm: distanceKm,
       recipientName: recipientName,
       recipientPhone: recipientPhone,

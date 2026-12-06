@@ -6,6 +6,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/date_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -45,6 +46,11 @@ class ProductOrderActionsSection extends StatelessWidget {
     final isCancelClosed =
         status == CanonicalOrderStatus.packed ||
         status == CanonicalOrderStatus.delivering;
+    final slaDeadline = DateFormatter.addOperatingHours(order.createdAt, 12);
+    final slaDeadlineLabel = DateFormatter.formatDateTimeWib(slaDeadline);
+    final resolvedAfterSales =
+        afterSalesController ?? controller.afterSalesController;
+    final linkedDispute = resolvedAfterSales?.findDisputeByOrderId(order.id);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -58,6 +64,17 @@ class ProductOrderActionsSection extends StatelessWidget {
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.md),
+          if (status == CanonicalOrderStatus.processing &&
+              order.cancellationRequestPending) ...[
+            _AfterSalesNoteBox(
+              icon: PhosphorIconsFill.clockCountdown,
+              tone: StatusBadgeTone.warning,
+              title: 'Pengajuan Pembatalan Ditinjau Toko',
+              subtitle:
+                  'Batas respon toko (12 jam operasional Sen–Sab 09:00–17:00): $slaDeadlineLabel',
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           if (isCancelClosed) ...[
             _AfterSalesNoteBox(
               icon: PhosphorIconsFill.lockKey,
@@ -85,15 +102,29 @@ class ProductOrderActionsSection extends StatelessWidget {
                   'Retur Diajukan (${order.returnRecord!.chosenSolution}) · ${order.returnRecord!.id}',
               subtitle:
                   '${order.returnRecord!.returnQuantity} barang · ${order.returnRecord!.reason}',
+              actionLabel: 'Lihat Detail Retur',
+              onActionTap: () => Navigator.of(
+                context,
+              ).pushNamed(RouteNames.returnDetail(order.returnRecord!.id)),
             ),
             const SizedBox(height: AppSpacing.md),
           ],
-          if (order.warrantyClaimId != null) ...[
+          if (linkedDispute != null ||
+              order.warrantyClaimId != null ||
+              order.returnRecord != null) ...[
             _AfterSalesNoteBox(
-              icon: PhosphorIconsFill.shieldCheck,
+              icon: PhosphorIconsFill.scales,
               tone: StatusBadgeTone.info,
-              title: 'Klaim Garansi Aktif (${order.warrantyClaimId})',
-              subtitle: 'Pantau perkembangan klaim Anda di Pusat Garansi.',
+              title: linkedDispute != null
+                  ? 'Mediasi / Komplain Aktif (${linkedDispute.id})'
+                  : 'Klaim Garansi Aktif (${order.warrantyClaimId})',
+              subtitle: linkedDispute != null
+                  ? 'Status: ${linkedDispute.status.labelId}. Pantau penyelesaian sengketa bersama CS SERVIO.'
+                  : 'Pantau perkembangan klaim & mediasi Anda di halaman komplain.',
+              actionLabel: 'Buka Kasus Mediasi',
+              onActionTap: () => Navigator.of(context).pushNamed(
+                RouteNames.complaintDetail(linkedDispute?.id ?? 'disp-901'),
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
           ],
@@ -320,6 +351,22 @@ class ProductOrderActionsSection extends StatelessWidget {
       );
     }
 
+    addSpacer();
+    actions.add(
+      ServioButton.outline(
+        label: 'Chat Toko',
+        icon: PhosphorIconsRegular.chatDots,
+        onPressed: () => Navigator.of(context).pushNamed(
+          RouteNames.chat,
+          arguments: {
+            'orderId': order.id,
+            'target': order.merchantName,
+            'partnerId': order.merchantId,
+          },
+        ),
+      ),
+    );
+
     return actions;
   }
 }
@@ -330,12 +377,16 @@ class _AfterSalesNoteBox extends StatelessWidget {
     required this.tone,
     required this.title,
     required this.subtitle,
+    this.actionLabel,
+    this.onActionTap,
   });
 
   final IconData icon;
   final StatusBadgeTone tone;
   final String title;
   final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
 
   @override
   Widget build(BuildContext context) {
@@ -350,30 +401,45 @@ class _AfterSalesNoteBox extends StatelessWidget {
         borderRadius: AppRadius.inputAll,
         border: Border.all(color: palette.foreground.withValues(alpha: 0.28)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(icon, size: 18, color: palette.foreground),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.bodySecondary.copyWith(
-                    color: palette.foreground,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 18, color: palette.foreground),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.bodySecondary.copyWith(
+                        color: palette.foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: textTheme.caption.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: textTheme.caption.copyWith(color: colors.textPrimary),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+          if (actionLabel != null && onActionTap != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.outline(
+              label: actionLabel!,
+              icon: PhosphorIconsRegular.arrowRight,
+              onPressed: onActionTap,
+            ),
+          ],
         ],
       ),
     );

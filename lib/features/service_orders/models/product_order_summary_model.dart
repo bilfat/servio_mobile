@@ -64,6 +64,11 @@ class ProductOrderSummaryModel {
     required this.orderedAtLabel,
     this.customerRating,
     this.customerReview,
+    this.partnerReviewReply,
+    this.partnerReviewReplyAtLabel,
+    this.paymentDeadline,
+    this.cancellationRequestPending = false,
+    this.podPhotoLabels = const <String>[],
   });
 
   final String id;
@@ -79,6 +84,11 @@ class ProductOrderSummaryModel {
   final String orderedAtLabel;
   final int? customerRating;
   final String? customerReview;
+  final String? partnerReviewReply;
+  final String? partnerReviewReplyAtLabel;
+  final DateTime? paymentDeadline;
+  final bool cancellationRequestPending;
+  final List<String> podPhotoLabels;
 
   bool get isReviewed => customerRating != null;
 
@@ -89,6 +99,11 @@ class ProductOrderSummaryModel {
     ProductOrderStatus? status,
     int? customerRating,
     String? customerReview,
+    String? partnerReviewReply,
+    String? partnerReviewReplyAtLabel,
+    DateTime? paymentDeadline,
+    bool? cancellationRequestPending,
+    List<String>? podPhotoLabels,
   }) {
     return ProductOrderSummaryModel(
       id: id,
@@ -104,6 +119,13 @@ class ProductOrderSummaryModel {
       orderedAtLabel: orderedAtLabel,
       customerRating: customerRating ?? this.customerRating,
       customerReview: customerReview ?? this.customerReview,
+      partnerReviewReply: partnerReviewReply ?? this.partnerReviewReply,
+      partnerReviewReplyAtLabel:
+          partnerReviewReplyAtLabel ?? this.partnerReviewReplyAtLabel,
+      paymentDeadline: paymentDeadline ?? this.paymentDeadline,
+      cancellationRequestPending:
+          cancellationRequestPending ?? this.cancellationRequestPending,
+      podPhotoLabels: podPhotoLabels ?? this.podPhotoLabels,
     );
   }
 }

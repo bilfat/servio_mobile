@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_text_field.dart';
 import '../../product_orders/controllers/product_order_controller.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/product_order_summary_model.dart';
@@ -42,10 +48,14 @@ class OrdersHubTab extends StatefulWidget {
 
 class _OrdersHubTabState extends State<OrdersHubTab> {
   ServiceOrderController? _ownedController;
+  final TextEditingController _searchController = TextEditingController();
   late OrderHubDomain _domain;
   late ServiceOrderHubTab _activeServiceTab;
   late ProductOrderStatus _activeProductTab;
   OrderReviewSubFilter _reviewSubFilter = OrderReviewSubFilter.all;
+  String _searchQuery = '';
+  bool _isRefreshing = false;
+  Timer? _refreshTimer;
 
   ServiceOrderController get _controller =>
       widget.serviceOrderController ??
@@ -61,8 +71,32 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
+    _searchController.dispose();
     _ownedController?.dispose();
     super.dispose();
+  }
+
+  void _triggerRefresh() {
+    if (_isRefreshing) return;
+    AppMotion.lightHaptic();
+    setState(() => _isRefreshing = true);
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() => _isRefreshing = false);
+      FloatingToast.show(
+        context,
+        message: 'Data pesanan berhasil dimuat ulang.',
+        type: ToastType.success,
+      );
+    });
+  }
+
+  void _clearSearch() {
+    AppMotion.selectionHaptic();
+    _searchController.clear();
+    setState(() => _searchQuery = '');
   }
 
   @override
@@ -127,14 +161,60 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
                   AppSpacing.md,
                   AppSpacing.lg,
                   AppSpacing.sm,
                 ),
-                child: _OrdersHubHeader(showShortcuts: true),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _OrdersHubHeader(showShortcuts: true),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: ServioTextField(
+                            key: const Key('orders_hub_search_field'),
+                            controller: _searchController,
+                            hint:
+                                'Cari #order, layanan/produk, toko, atau resi...',
+                            prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                            textInputAction: TextInputAction.search,
+                            onChanged: (val) =>
+                                setState(() => _searchQuery = val),
+                            suffix: _searchQuery.trim().isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: _clearSearch,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    tooltip: 'Bersihkan pencarian',
+                                    icon: Icon(
+                                      PhosphorIconsRegular.x,
+                                      size: 18,
+                                      color:
+                                          context.servioColors.textSecondary,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        _HeaderShortcutPill(
+                          key: const Key('orders_hub_refresh_button'),
+                          label: _isRefreshing ? 'Memuat...' : 'Muat Data',
+                          icon: PhosphorIconsRegular.arrowsClockwise,
+                          onTap: _triggerRefresh,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               OrderStatusTabs(
                 domain: _domain,
@@ -168,11 +248,13 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
               const SizedBox(height: AppSpacing.xs),
               Divider(height: 1, color: context.servioColors.border),
               Expanded(
-                child: _buildOrderList(
-                  context,
-                  filteredService: filteredService,
-                  filteredProduct: filteredProduct,
-                ),
+                child: _isRefreshing
+                    ? const _OrdersShimmerList()
+                    : _buildOrderList(
+                        context,
+                        filteredService: filteredService,
+                        filteredProduct: filteredProduct,
+                      ),
               ),
             ],
           );
@@ -188,6 +270,7 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
   }) {
     final bottomPad = AppSpacing.bottomNavClearance(context);
     final isService = _domain == OrderHubDomain.service;
+    final hasSearch = _searchQuery.trim().isNotEmpty;
     final isEmpty = isService
         ? filteredService.isEmpty
         : filteredProduct.isEmpty;
@@ -202,19 +285,31 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
         ),
         children: [
           EmptyStateView(
-            icon: isService
+            icon: hasSearch
+                ? PhosphorIconsRegular.magnifyingGlass
+                : isService
                 ? PhosphorIconsRegular.wrench
                 : PhosphorIconsRegular.package,
-            title: isService
+            title: hasSearch
+                ? 'Hasil Pencarian Kosong'
+                : isService
                 ? 'Belum Ada Pesanan Jasa'
                 : 'Belum Ada Pesanan Barang',
-            message: isService
+            message: hasSearch
+                ? 'Tidak ada pesanan yang cocok dengan "${_searchQuery.trim()}".'
+                : isService
                 ? 'Tidak ada pesanan jasa pada tab "${_activeServiceTab.labelId}".'
                 : 'Tidak ada pesanan barang pada tab "${_activeProductTab.labelId}".',
-            actionLabel: isService ? 'Booking Baru' : 'Belanja Sparepart',
-            onAction: () => Navigator.of(context).pushNamed(
-              isService ? RouteNames.bookingsNew : RouteNames.products,
-            ),
+            actionLabel: hasSearch
+                ? 'Reset Pencarian'
+                : isService
+                ? 'Booking Baru'
+                : 'Belanja Sparepart',
+            onAction: hasSearch
+                ? _clearSearch
+                : () => Navigator.of(context).pushNamed(
+                    isService ? RouteNames.bookingsNew : RouteNames.products,
+                  ),
           ),
         ],
       );
@@ -223,6 +318,7 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     if (isService) {
       final isReviewTab = _activeServiceTab == ServiceOrderHubTab.penilaian;
       return ListView.separated(
+        cacheExtent: 600,
         padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.md,
@@ -252,6 +348,7 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     final isProductReviewTab =
         _activeProductTab == ProductOrderStatus.penilaian;
     return ListView.separated(
+      cacheExtent: 600,
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.md,
@@ -355,13 +452,21 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
   }
 
   List<ServiceOrderModel> _filterServiceOrders(List<ServiceOrderModel> orders) {
+    final q = _searchQuery.trim().toLowerCase();
     return orders
         .where((order) {
           if (!_activeServiceTab.matches(order)) return false;
-          if (_activeServiceTab == ServiceOrderHubTab.penilaian) {
-            return _reviewSubFilter.matchesReviewed(order.isReviewed);
+          if (_activeServiceTab == ServiceOrderHubTab.penilaian &&
+              !_reviewSubFilter.matchesReviewed(order.isReviewed)) {
+            return false;
           }
-          return true;
+          if (q.isEmpty) return true;
+          return order.orderNumber.toLowerCase().contains(q) ||
+              order.id.toLowerCase().contains(q) ||
+              order.serviceTitle.toLowerCase().contains(q) ||
+              order.providerName.toLowerCase().contains(q) ||
+              (order.workerName?.toLowerCase().contains(q) ?? false) ||
+              order.brand.toLowerCase().contains(q);
         })
         .toList(growable: false);
   }
@@ -369,13 +474,25 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
   List<ProductOrderSummaryModel> _filterProductOrders(
     List<ProductOrderSummaryModel> orders,
   ) {
+    final q = _searchQuery.trim().toLowerCase();
     return orders
         .where((order) {
           if (!matchesProductOrderTab(order, _activeProductTab)) return false;
-          if (_activeProductTab == ProductOrderStatus.penilaian) {
-            return _reviewSubFilter.matchesReviewed(order.isReviewed);
+          if (_activeProductTab == ProductOrderStatus.penilaian &&
+              !_reviewSubFilter.matchesReviewed(order.isReviewed)) {
+            return false;
           }
-          return true;
+          if (q.isEmpty) return true;
+          return order.orderNumber.toLowerCase().contains(q) ||
+              order.id.toLowerCase().contains(q) ||
+              order.merchantName.toLowerCase().contains(q) ||
+              order.trackingCode.toLowerCase().contains(q) ||
+              order.courierName.toLowerCase().contains(q) ||
+              order.items.any(
+                (it) =>
+                    it.title.toLowerCase().contains(q) ||
+                    it.variantName.toLowerCase().contains(q),
+              );
         })
         .toList(growable: false);
   }
@@ -430,6 +547,7 @@ class _OrdersHubHeader extends StatelessWidget {
 
 class _HeaderShortcutPill extends StatelessWidget {
   const _HeaderShortcutPill({
+    super.key,
     required this.label,
     required this.icon,
     required this.onTap,
@@ -485,6 +603,61 @@ class _HeaderShortcutPill extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrdersShimmerList extends StatelessWidget {
+  const _OrdersShimmerList();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    return ListView.separated(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.bottomNavClearance(context),
+      ),
+      itemCount: 3,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (_, _) => GlassContainer(
+        tier: GlassTier.solid,
+        borderRadius: AppRadius.cardAll,
+        padding: AppSpacing.cardPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 14,
+              width: 140,
+              decoration: BoxDecoration(
+                color: colors.surfaceSoft,
+                borderRadius: AppRadius.xsAll,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              height: 18,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: colors.surfaceSoft,
+                borderRadius: AppRadius.xsAll,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              height: 14,
+              width: 210,
+              decoration: BoxDecoration(
+                color: colors.surfaceSoft,
+                borderRadius: AppRadius.xsAll,
+              ),
+            ),
+          ],
         ),
       ),
     );

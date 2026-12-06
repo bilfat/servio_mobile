@@ -9,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
@@ -169,43 +170,26 @@ Future<void> showProofPhotoPreviewSheet(
     subtitle: '$stageTag · $fileName',
     child: Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          width: double.infinity,
-          height: 200,
-          decoration: BoxDecoration(
-            color: colors.surfaceSoft,
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                PhosphorIconsFill.image,
-                size: 48,
-                color: colors.primaryBright,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              StatusBadge(
-                label: stageTag,
-                tone: stageTag == 'AFTER'
-                    ? StatusBadgeTone.success
-                    : StatusBadgeTone.warning,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Padding(
-                padding: AppSpacing.screenHorizontal,
-                child: Text(
-                  fileName,
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodySecondary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+        ServioPhotoPreviewArt(
+          label: fileName,
+          kind: stageTag == 'AFTER'
+              ? ServioPhotoArtKind.after
+              : stageTag == 'DIAGNOSA'
+              ? ServioPhotoArtKind.damage
+              : ServioPhotoArtKind.before,
+          badgeText: stageTag,
+          height: 196,
+          showFooterLabel: true,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          fileName,
+          textAlign: TextAlign.center,
+          style: textTheme.bodySecondary.copyWith(
+            color: colors.textPrimary,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],
@@ -254,18 +238,14 @@ class _ProofThumbnailChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: palette.background,
-                      borderRadius: AppRadius.xsAll,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      PhosphorIconsFill.image,
-                      size: 16,
-                      color: palette.foreground,
+                  SizedBox(
+                    width: 52,
+                    child: ServioPhotoPreviewArt(
+                      label: fileName,
+                      kind: stageTag == 'AFTER'
+                          ? ServioPhotoArtKind.after
+                          : ServioPhotoArtKind.before,
+                      height: 40,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),

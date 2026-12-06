@@ -93,6 +93,7 @@ class QuotationModel {
     required this.validUntil,
     required this.items,
     this.negoNote,
+    this.rejectReason,
   });
 
   final String id;
@@ -109,6 +110,7 @@ class QuotationModel {
   final DateTime validUntil;
   final List<QuotationLineItem> items;
   final String? negoNote;
+  final String? rejectReason;
 
   int get grossAmount => laborCost + materialCost;
 
@@ -123,6 +125,7 @@ class QuotationModel {
     QuotationStatus? status,
     List<QuotationLineItem>? items,
     String? negoNote,
+    String? rejectReason,
   }) {
     return QuotationModel(
       id: id,
@@ -139,6 +142,7 @@ class QuotationModel {
       validUntil: validUntil,
       items: items ?? this.items,
       negoNote: negoNote ?? this.negoNote,
+      rejectReason: rejectReason ?? this.rejectReason,
     );
   }
 }

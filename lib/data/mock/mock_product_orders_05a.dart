@@ -116,6 +116,7 @@ class MockProductOrders05a {
         courierDriverName: 'Rizky Pratama',
         courierDriverPhone: '0813-8822-4411',
         trackingCode: 'GS-JKT-99124',
+        trackingUrl: 'https://gosend.gojek.com/track/GS-JKT-99124',
         shipmentId: 'shp-203',
         distanceKm: 3.4,
         recipientName: MockProductOrders05aExtra.defaultRecipientName,
@@ -178,6 +179,15 @@ class MockProductOrders05a {
         courierDriverPhone: '0815-7744-2200',
         trackingCode: 'SRV-DEL-5521',
         shipmentId: 'shp-204',
+        failedAttempts: const [
+          DeliveryAttemptModel(
+            attemptNumber: 1,
+            dateLabel: 'Kemarin, 19:10 WIB',
+            reason: 'Penerima tidak berada di lokasi',
+            note:
+                'Kurir menghubungi penerima dan menjadwalkan pengantaran ulang keesokan pagi.',
+          ),
+        ],
         distanceKm: 9.8,
         recipientName: MockProductOrders05aExtra.defaultRecipientName,
         recipientPhone: MockProductOrders05aExtra.defaultRecipientPhone,

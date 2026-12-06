@@ -38,6 +38,10 @@ class MockServiceOrders {
         trackingStatus: TrackingStatus.departed,
         trackingEtaMinutes: 12,
         trackingDistanceKm: 3.4,
+        trackingLastUpdatedLabel: '13:18 WIB',
+        trackingLat: -6.2615,
+        trackingLng: 106.8106,
+        isTelemetryStale: false,
         providerDecisionStatus: 'ACCEPTED',
         warrantyDays: 30,
         timeline: const [

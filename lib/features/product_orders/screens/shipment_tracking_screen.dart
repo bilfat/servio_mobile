@@ -17,6 +17,7 @@ import '../controllers/product_order_controller.dart';
 import '../models/product_order_enums.dart';
 import '../models/product_order_models.dart';
 import '../widgets/pod_gallery_card.dart';
+import '../widgets/shipment_courier_sections.dart';
 import '../widgets/shipment_manifest_timeline.dart';
 
 /// Focused Shipment Tracking screen (`CUST-20`, `/tracking/shipment/:shipmentId`).
@@ -215,9 +216,15 @@ class _ShipmentTrackingScreenState extends State<ShipmentTrackingScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    ShipmentCourierSections(order: order),
                   ],
                 ),
               ),
+              if (order.failedAttempts.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                DeliveryAttemptsCard(attempts: order.failedAttempts),
+              ],
               if (order.pod != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 PodGalleryCard(

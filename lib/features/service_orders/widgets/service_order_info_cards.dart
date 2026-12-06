@@ -307,14 +307,33 @@ class _InfoTile extends StatelessWidget {
 
 /// Banner notifying that a legacy `SRV-`/`SC-` route parameter resolved to a `05B` order.
 class LegacyOrderCompatibilityBanner extends StatelessWidget {
-  const LegacyOrderCompatibilityBanner({super.key, required this.rawOrderId});
+  const LegacyOrderCompatibilityBanner({
+    super.key,
+    required this.rawOrderId,
+    this.onOpenPriceAdjustment,
+    this.onOpenSparepartRecommendation,
+    this.onOpenInvoice,
+    this.onOpenDispute,
+    this.onRebook,
+  });
 
   final String rawOrderId;
+  final VoidCallback? onOpenPriceAdjustment;
+  final VoidCallback? onOpenSparepartRecommendation;
+  final VoidCallback? onOpenInvoice;
+  final VoidCallback? onOpenDispute;
+  final VoidCallback? onRebook;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final hasActions =
+        onOpenPriceAdjustment != null ||
+        onOpenSparepartRecommendation != null ||
+        onOpenInvoice != null ||
+        onOpenDispute != null ||
+        onRebook != null;
 
     return Container(
       width: double.infinity,
@@ -324,26 +343,119 @@ class LegacyOrderCompatibilityBanner extends StatelessWidget {
         borderRadius: AppRadius.inputAll,
         border: Border.all(color: colors.info.withValues(alpha: 0.3)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(PhosphorIconsFill.info, size: 18, color: colors.info),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              'Kompatibilitas ID Legacy ($rawOrderId) dipetakan ke order 05B.',
-              style: textTheme.caption.copyWith(
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w600,
+          Row(
+            children: [
+              Icon(PhosphorIconsFill.info, size: 18, color: colors.info),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Kompatibilitas ID Legacy ($rawOrderId) dipetakan ke order 05B.',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              const StatusBadge(
+                label: 'Legacy',
+                tone: StatusBadgeTone.info,
+                compact: true,
+              ),
+            ],
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (onOpenPriceAdjustment != null)
+                  _LegacyActionChip(
+                    label: 'Penyesuaian Biaya',
+                    icon: PhosphorIconsRegular.sliders,
+                    onTap: onOpenPriceAdjustment!,
+                  ),
+                if (onOpenSparepartRecommendation != null)
+                  _LegacyActionChip(
+                    label: 'Rekomendasi Sparepart',
+                    icon: PhosphorIconsRegular.package,
+                    onTap: onOpenSparepartRecommendation!,
+                  ),
+                if (onOpenInvoice != null)
+                  _LegacyActionChip(
+                    label: 'Invoice Resmi',
+                    icon: PhosphorIconsRegular.receipt,
+                    onTap: onOpenInvoice!,
+                  ),
+                if (onOpenDispute != null)
+                  _LegacyActionChip(
+                    label: 'Laporkan Sengketa',
+                    icon: PhosphorIconsRegular.warningOctagon,
+                    onTap: onOpenDispute!,
+                  ),
+                if (onRebook != null)
+                  _LegacyActionChip(
+                    label: 'Pesan Lagi',
+                    icon: PhosphorIconsRegular.arrowClockwise,
+                    onTap: onRebook!,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LegacyActionChip extends StatelessWidget {
+  const _LegacyActionChip({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.pillAll,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surfaceCard,
+          borderRadius: AppRadius.pillAll,
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: colors.primaryBright),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.microLabel.copyWith(color: colors.textPrimary),
               ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          const StatusBadge(
-            label: 'Legacy',
-            tone: StatusBadgeTone.info,
-            compact: true,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
