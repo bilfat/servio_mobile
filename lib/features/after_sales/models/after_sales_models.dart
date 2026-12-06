@@ -1,4 +1,6 @@
+export 'after_sales_case_models.dart';
 export 'after_sales_enums.dart';
+import 'after_sales_case_models.dart';
 import 'after_sales_enums.dart';
 
 /// Active or historical warranty certificate attached to a completed service/product order (`CUST-24`).
@@ -19,6 +21,13 @@ class WarrantyCardModel {
     this.diagnosisSummary,
     this.isActive = true,
     this.hasClaimHistory = false,
+    this.orderedAtLabel = '',
+    this.completedAtLabel = '',
+    this.unitPriceIdr = 0,
+    this.coverageItems = const <String>[],
+    this.exclusionItems = const <String>[],
+    this.needsActivation = false,
+    this.itemImageLabel,
   });
 
   final String id;
@@ -36,8 +45,21 @@ class WarrantyCardModel {
   final String? diagnosisSummary;
   final bool isActive;
   final bool hasClaimHistory;
+  final String orderedAtLabel;
+  final String completedAtLabel;
+  final int unitPriceIdr;
+  final List<String> coverageItems;
+  final List<String> exclusionItems;
+  final bool needsActivation;
+  final String? itemImageLabel;
 
-  WarrantyCardModel copyWith({bool? isActive, bool? hasClaimHistory}) {
+  WarrantyCardModel copyWith({
+    bool? isActive,
+    bool? hasClaimHistory,
+    bool? needsActivation,
+    String? validUntilLabel,
+    int? remainingDays,
+  }) {
     return WarrantyCardModel(
       id: id,
       orderId: orderId,
@@ -46,14 +68,21 @@ class WarrantyCardModel {
       partnerId: partnerId,
       partnerName: partnerName,
       category: category,
-      validUntilLabel: validUntilLabel,
-      remainingDays: remainingDays,
+      validUntilLabel: validUntilLabel ?? this.validUntilLabel,
+      remainingDays: remainingDays ?? this.remainingDays,
       quantity: quantity,
       termsSummary: termsSummary,
       technicianName: technicianName,
       diagnosisSummary: diagnosisSummary,
       isActive: isActive ?? this.isActive,
       hasClaimHistory: hasClaimHistory ?? this.hasClaimHistory,
+      orderedAtLabel: orderedAtLabel,
+      completedAtLabel: completedAtLabel,
+      unitPriceIdr: unitPriceIdr,
+      coverageItems: coverageItems,
+      exclusionItems: exclusionItems,
+      needsActivation: needsActivation ?? this.needsActivation,
+      itemImageLabel: itemImageLabel,
     );
   }
 }
@@ -130,7 +159,18 @@ class WarrantyClaimCaseModel {
     this.returnCourierName,
     this.returnTrackingNumber,
     this.returnClaimedFee = 0,
+    this.returnShippingReceiptRef,
+    this.returnFeeProofRef,
+    this.returnCustomerNotes,
     this.replacementTrackingCode,
+    this.linkedOrderRoute,
+    this.rejectionReason,
+    this.supportReportReason,
+    this.paidWorkQuote,
+    this.reworkJobInfo,
+    this.physicalReturnInfo,
+    this.replacementShipment,
+    this.refundBreakdown,
   });
 
   final String id;
@@ -156,7 +196,18 @@ class WarrantyClaimCaseModel {
   final String? returnCourierName;
   final String? returnTrackingNumber;
   final int returnClaimedFee;
+  final String? returnShippingReceiptRef;
+  final String? returnFeeProofRef;
+  final String? returnCustomerNotes;
   final String? replacementTrackingCode;
+  final String? linkedOrderRoute;
+  final String? rejectionReason;
+  final String? supportReportReason;
+  final PaidWorkQuoteModel? paidWorkQuote;
+  final ReworkJobTrackerModel? reworkJobInfo;
+  final PhysicalReturnInfoModel? physicalReturnInfo;
+  final ReplacementShipmentModel? replacementShipment;
+  final RefundBreakdownModel? refundBreakdown;
 
   WarrantyClaimCaseModel copyWith({
     AfterSalesMainStatus? status,
@@ -167,6 +218,15 @@ class WarrantyClaimCaseModel {
     String? returnCourierName,
     String? returnTrackingNumber,
     int? returnClaimedFee,
+    String? returnShippingReceiptRef,
+    String? returnFeeProofRef,
+    String? returnCustomerNotes,
+    String? supportReportReason,
+    PaidWorkQuoteModel? paidWorkQuote,
+    ReworkJobTrackerModel? reworkJobInfo,
+    PhysicalReturnInfoModel? physicalReturnInfo,
+    ReplacementShipmentModel? replacementShipment,
+    RefundBreakdownModel? refundBreakdown,
   }) {
     return WarrantyClaimCaseModel(
       id: id,
@@ -192,7 +252,19 @@ class WarrantyClaimCaseModel {
       returnCourierName: returnCourierName ?? this.returnCourierName,
       returnTrackingNumber: returnTrackingNumber ?? this.returnTrackingNumber,
       returnClaimedFee: returnClaimedFee ?? this.returnClaimedFee,
+      returnShippingReceiptRef:
+          returnShippingReceiptRef ?? this.returnShippingReceiptRef,
+      returnFeeProofRef: returnFeeProofRef ?? this.returnFeeProofRef,
+      returnCustomerNotes: returnCustomerNotes ?? this.returnCustomerNotes,
       replacementTrackingCode: replacementTrackingCode,
+      linkedOrderRoute: linkedOrderRoute,
+      rejectionReason: rejectionReason,
+      supportReportReason: supportReportReason ?? this.supportReportReason,
+      paidWorkQuote: paidWorkQuote ?? this.paidWorkQuote,
+      reworkJobInfo: reworkJobInfo ?? this.reworkJobInfo,
+      physicalReturnInfo: physicalReturnInfo ?? this.physicalReturnInfo,
+      replacementShipment: replacementShipment ?? this.replacementShipment,
+      refundBreakdown: refundBreakdown ?? this.refundBreakdown,
     );
   }
 }
@@ -229,6 +301,20 @@ class ReturnShipmentModel {
     this.courierName,
     this.trackingNumber,
     this.financeStatusLabel = 'Menunggu Inspeksi QC',
+    this.reason,
+    this.description,
+    this.claimedFee = 0,
+    this.shippingReceiptRef,
+    this.feeProofRef,
+    this.customerNotes,
+    this.rejectionReason,
+    this.inventoryDisposition,
+    this.conditionFound,
+    this.resolutionType,
+    this.refundDestination,
+    this.warehouseReceipt,
+    this.qcInspection,
+    this.shippingExpenses,
   });
 
   final String id;
@@ -243,12 +329,31 @@ class ReturnShipmentModel {
   final String? courierName;
   final String? trackingNumber;
   final String financeStatusLabel;
+  final String? reason;
+  final String? description;
+  final int claimedFee;
+  final String? shippingReceiptRef;
+  final String? feeProofRef;
+  final String? customerNotes;
+  final String? rejectionReason;
+  final String? inventoryDisposition;
+  final String? conditionFound;
+  final String? resolutionType;
+  final String? refundDestination;
+  final WarehouseReceiptModel? warehouseReceipt;
+  final QcInspectionModel? qcInspection;
+  final ShippingExpensesModel? shippingExpenses;
 
   ReturnShipmentModel copyWith({
     ReturnShipmentStatus? status,
     String? courierName,
     String? trackingNumber,
     String? financeStatusLabel,
+    int? claimedFee,
+    String? shippingReceiptRef,
+    String? feeProofRef,
+    String? customerNotes,
+    ShippingExpensesModel? shippingExpenses,
   }) {
     return ReturnShipmentModel(
       id: id,
@@ -263,6 +368,20 @@ class ReturnShipmentModel {
       courierName: courierName ?? this.courierName,
       trackingNumber: trackingNumber ?? this.trackingNumber,
       financeStatusLabel: financeStatusLabel ?? this.financeStatusLabel,
+      reason: reason,
+      description: description,
+      claimedFee: claimedFee ?? this.claimedFee,
+      shippingReceiptRef: shippingReceiptRef ?? this.shippingReceiptRef,
+      feeProofRef: feeProofRef ?? this.feeProofRef,
+      customerNotes: customerNotes ?? this.customerNotes,
+      rejectionReason: rejectionReason,
+      inventoryDisposition: inventoryDisposition,
+      conditionFound: conditionFound,
+      resolutionType: resolutionType,
+      refundDestination: refundDestination,
+      warehouseReceipt: warehouseReceipt,
+      qcInspection: qcInspection,
+      shippingExpenses: shippingExpenses ?? this.shippingExpenses,
     );
   }
 }

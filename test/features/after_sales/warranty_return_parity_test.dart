@@ -1,0 +1,622 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
+import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
+import 'package:servio_mobile/features/after_sales/screens/return_detail_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
+import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
+import 'package:servio_mobile/features/after_sales/widgets/claim_progress_timeline.dart';
+import 'package:servio_mobile/features/after_sales/widgets/return_shipping_form_sheet.dart';
+import 'package:servio_mobile/features/after_sales/widgets/warranty_certificate_sheet.dart';
+import 'package:servio_mobile/features/after_sales/widgets/warranty_claim_sheet.dart';
+import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
+import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Widget _wrap({
+  required Widget child,
+  ThemeMode themeMode = ThemeMode.light,
+  double textScale = 1.0,
+  List<String>? pushedRoutes,
+}) {
+  return MaterialApp(
+    key: UniqueKey(),
+    theme: AppTheme.light(),
+    darkTheme: AppTheme.dark(),
+    themeMode: themeMode,
+    builder: (context, inner) {
+      final media = MediaQuery.of(context);
+      return MediaQuery(
+        data: media.copyWith(textScaler: TextScaler.linear(textScale)),
+        child: inner ?? const SizedBox.shrink(),
+      );
+    },
+    onGenerateRoute: (settings) {
+      if (settings.name != null) pushedRoutes?.add(settings.name!);
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Dest')),
+          body: Text('Route: ${settings.name}'),
+        ),
+      );
+    },
+    home: child,
+  );
+}
+
+void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  tearDown(FloatingToast.dismiss);
+
+  group('Phase 7 Task 2: Models & Controller Actions', () {
+    test(
+      'activateProductWarranty, approvePaidWorkQuote, confirmReplacementReceived, escalateOrReportRejectedClaim & optional tracking 6-field return shipping',
+      () {
+        final spay = SPayWalletController();
+        final controller = AfterSalesController(spayWalletController: spay);
+        addTearDown(() {
+          controller.dispose();
+          spay.dispose();
+        });
+
+        expect(controller.pendingActivationWarranties.length, 1);
+        final activated = controller.activateProductWarranty('wrm-04');
+        expect(activated?.needsActivation, isFalse);
+        expect(activated?.isActive, isTrue);
+        expect(controller.pendingActivationWarranties, isEmpty);
+        expect(controller.activeWarranties.any((w) => w.id == 'wrm-04'), isTrue);
+
+        final approvedQuote = controller.approvePaidWorkQuote('case-wrm-01');
+        expect(approvedQuote?.paidWorkQuote?.customerApproved, isTrue);
+
+        final confirmedRep = controller.confirmReplacementReceived('case-wrm-03');
+        expect(confirmedRep?.status, AfterSalesMainStatus.completed);
+        expect(confirmedRep?.replacementShipment?.shippingStatus, 'DELIVERED');
+
+        final reportedRejected = controller.escalateOrReportRejectedClaim(
+          'case-wrm-05',
+          reason: 'Segel unit utuh saat teknisi datang.',
+        );
+        expect(reportedRejected?.escalatedToSupport, isTrue);
+        expect(
+          reportedRejected?.supportReportReason,
+          'Segel unit utuh saat teknisi datang.',
+        );
+
+        // Empty tracking number supported for Kurir Toko / direct drop-off
+        final shipped = controller.submitReturnShipping(
+          'case-wrm-02',
+          courierName: 'Kurir Toko',
+          trackingNumber: '',
+          claimedFee: 15000,
+          shippingReceiptRef: 'foto_resi_kurir_toko.jpg',
+          feeProofRef: 'nota_ongkir.jpg',
+          customerNotes: 'Diserahkan langsung ke penerima gudang.',
+        );
+        expect(shipped?.status, AfterSalesMainStatus.inResolution);
+        expect(
+          shipped?.returnTrackingNumber,
+          'Pengantaran Langsung / Kurir Toko',
+        );
+        expect(shipped?.returnShippingReceiptRef, 'foto_resi_kurir_toko.jpg');
+        expect(shipped?.returnFeeProofRef, 'nota_ongkir.jpg');
+        expect(
+          shipped?.returnCustomerNotes,
+          'Diserahkan langsung ke penerima gudang.',
+        );
+        final syncedReturn = controller.findReturnById('ret-201');
+        expect(syncedReturn?.status, ReturnShipmentStatus.returnShipped);
+        expect(syncedReturn?.shippingReceiptRef, 'foto_resi_kurir_toko.jpg');
+      },
+    );
+  });
+
+  group('Phase 7 Task 2: WarrantiesHubScreen, Certificate & ClaimSheet', () {
+    testWidgets(
+      'supports PERLU_DIAKTIFKAN activation, WarrantyCertificateSheet, header claim CTA, inline Tab 2 actions & Tab 3 mixed history',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          _wrap(
+            pushedRoutes: pushedRoutes,
+            child: WarrantiesHubScreen(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // PERLU_DIAKTIFKAN card + activation
+        expect(find.text('PERLU_DIAKTIFKAN'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Aktifkan Garansi Produk'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Aktifkan Garansi Produk'));
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        expect(controller.pendingActivationWarranties, isEmpty);
+
+        // Open WarrantyCertificateSheet
+        await tester.scrollUntilVisible(
+          find.text('Lihat Sertifikat').first,
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Lihat Sertifikat').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(WarrantyCertificateSheet), findsOneWidget);
+        expect(find.text('Bebas Biaya (Rp 0)'), findsOneWidget);
+        expect(find.text('Cakupan Garansi'), findsOneWidget);
+        expect(find.text('Pengecualian'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Buka Pesanan Asal'),
+          150,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.ensureVisible(find.text('Buka Pesanan Asal'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Buka Pesanan Asal'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes.last, RouteNames.orderDetail('ord-109'));
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        // Header "Ajukan Klaim / Retur Baru" opens WarrantyClaimSheet filtered by category
+        await tester.scrollUntilVisible(
+          find.text('Ajukan Klaim / Retur Baru'),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Ajukan Klaim / Retur Baru'));
+        await tester.tap(find.text('Ajukan Klaim / Retur Baru'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WarrantyClaimSheet), findsOneWidget);
+        // Service warranty (wrm-01): shows Rework & Refund, NOT Replacement
+        expect(find.text('Perbaikan Ulang (Rework)'), findsOneWidget);
+        expect(find.text('Refund ke S-Pay'), findsOneWidget);
+        expect(find.text('Tukar Unit Baru'), findsNothing);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
+
+        // Tab 2: Sedang Diajukan inline actions (Terima Solusi, Konfirmasi Unit Diterima)
+        await tester.scrollUntilVisible(
+          find.text('Sedang Diajukan'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Sedang Diajukan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Terima Solusi'), findsOneWidget);
+        expect(find.text('Tolak'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Konfirmasi Unit Diterima'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Konfirmasi Unit Diterima')),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Konfirmasi Unit Diterima'));
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        expect(
+          controller.resolveWarrantyOrCase('case-wrm-03').claimCase?.status,
+          AfterSalesMainStatus.completed,
+        );
+
+        // Tab 3: Riwayat Garansi shows BOTH resolved cases & expired warranties
+        await tester.scrollUntilVisible(
+          find.text('Riwayat Garansi'),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Riwayat Garansi').first);
+        await tester.tap(find.text('Riwayat Garansi').first);
+        await tester.pumpAndSettle();
+        expect(find.text('#CLM-2026-04 · #PRD-2026-202'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Cuci AC Split Rutin & Drainase'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Cuci AC Split Rutin & Drainase'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WarrantyClaimSheet filters Product solutions to Replacement & Refund only',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+        final productWarranty = controller.activeWarranties.firstWhere(
+          (w) => w.category == AfterSalesCategory.product,
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: WarrantyClaimSheet(
+                  controller: controller,
+                  warranty: productWarranty,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tukar Unit Baru'), findsOneWidget);
+        expect(find.text('Refund ke S-Pay'), findsOneWidget);
+        expect(find.text('Perbaikan Ulang (Rework)'), findsNothing);
+        expect(find.text('Order & Masa Aktif'), findsOneWidget);
+        expect(find.text('Cakupan Garansi'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Phase 7 Task 2: 6-Field ReturnShipping & ReturnDetailScreen', () {
+    testWidgets(
+      'ReturnShippingFormSheet submits 6 fields with optional trackingNumber',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+        final c = controller.resolveWarrantyOrCase('case-wrm-02').claimCase!;
+
+        await tester.pumpWidget(
+          _wrap(
+            child: Builder(
+              builder: (ctx) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => ReturnShippingFormSheet.show(
+                      ctx,
+                      controller: controller,
+                      claimCase: c,
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('return_shipping_courier_field')),
+          'Kurir Toko',
+        );
+        await tester.enterText(
+          find.byKey(const Key('return_shipping_fee_field')),
+          '15000',
+        );
+        await tester.enterText(
+          find.byKey(const Key('return_shipping_receipt_ref_field')),
+          'foto_serah_terima.jpg',
+        );
+        await tester.enterText(
+          find.byKey(const Key('return_shipping_fee_proof_field')),
+          'bukti_ongkir.jpg',
+        );
+        await tester.enterText(
+          find.byKey(const Key('return_shipping_notes_field')),
+          'Diantar langsung pagi hari',
+        );
+        await tester.ensureVisible(find.text('Simpan Resi Retur'));
+        await tester.tap(find.text('Simpan Resi Retur'));
+        await tester.pumpAndSettle();
+
+        final updated = controller.resolveWarrantyOrCase('case-wrm-02').claimCase!;
+        expect(updated.returnCourierName, 'Kurir Toko');
+        expect(
+          updated.returnTrackingNumber,
+          'Pengantaran Langsung / Kurir Toko',
+        );
+        expect(updated.returnShippingReceiptRef, 'foto_serah_terima.jpg');
+        expect(updated.returnFeeProofRef, 'bukti_ongkir.jpg');
+        expect(updated.returnCustomerNotes, 'Diantar langsung pagi hari');
+      },
+    );
+
+    testWidgets(
+      'ReturnDetailScreen renders WarehouseReceipt, QC Inspection, 3-Component Shipping, Finance S-Pay & Rejected banner',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          _wrap(
+            pushedRoutes: pushedRoutes,
+            child: ReturnDetailScreen(
+              returnId: 'ret-202',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('RMA-2026-0202'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Penerimaan Gudang QC'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Penerimaan Gudang QC'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Hasil Inspeksi QC Merchant'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Hasil Inspeksi QC Merchant'), findsOneWidget);
+        expect(find.text('MATCHED'), findsOneWidget);
+        expect(find.text('RESTOCK'), findsWidgets);
+        await tester.scrollUntilVisible(
+          find.text('Rincian Biaya Pengiriman (3 Komponen)'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.text('Rincian Biaya Pengiriman (3 Komponen)'),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text('Buka Saldo S-Pay'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Buka Saldo S-Pay'));
+        await tester.tap(find.text('Buka Saldo S-Pay'));
+        await tester.pumpAndSettle();
+        expect(pushedRoutes.last, RouteNames.spay);
+
+        await tester.pumpWidget(
+          _wrap(
+            child: ReturnDetailScreen(
+              returnId: 'ret-203',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pengajuan Retur Ditolak QC'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('MISMATCH'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('MISMATCH'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Phase 7 Task 2: WarrantyDetailScreen & Adaptive Timeline', () {
+    testWidgets(
+      'renders PaidWorkQuote approval, ReworkJobTracker, Evidence Lightbox, Reason-Input Report Modal & no-claim SLA cards',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+
+        // 1. No-claim warranty detail shows 3 SLA explainer cards
+        await tester.pumpWidget(
+          _wrap(
+            child: WarrantyDetailScreen(
+              warrantyId: 'wrm-01',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('72 Jam SLA Respons'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('72 Jam SLA Respons'), findsOneWidget);
+        expect(find.text('Biaya Customer Rp 0'), findsOneWidget);
+        expect(find.text('Proteksi Escrow S-Pay'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Buka Pesanan Asal'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Buka Pesanan Asal'), findsOneWidget);
+
+        // 2. case-wrm-01: PaidWorkQuote + ReworkJobTracker + Evidence Lightbox + Timeline Popover
+        await tester.pumpWidget(
+          _wrap(
+            child: WarrantyDetailScreen(
+              warrantyId: 'case-wrm-01',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap timeline step opens popover sheet
+        final stepFinder = find.textContaining('Teknisi Terima');
+        await tester.scrollUntilVisible(
+          stepFinder,
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(stepFinder),
+          alignment: 0.5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(stepFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Tutup Detail Tahap'), findsOneWidget);
+        await tester.tap(find.text('Tutup Detail Tahap'));
+        await tester.pumpAndSettle();
+
+        // Tap evidence photo chip opens lightbox
+        await tester.scrollUntilVisible(
+          find.text('foto_pompa_1.jpg'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('foto_pompa_1.jpg'));
+        await tester.tap(find.text('foto_pompa_1.jpg'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pratinjau Bukti (1/2)'), findsOneWidget);
+        await tester.tap(find.text('Tutup Pratinjau'));
+        await tester.pumpAndSettle();
+
+        // Approve PaidWorkQuote
+        await tester.scrollUntilVisible(
+          find.text('Setujui Pekerjaan Berbayar'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(find.text('Setujui Pekerjaan Berbayar'));
+        await tester.tap(find.text('Setujui Pekerjaan Berbayar'));
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        expect(
+          controller
+              .resolveWarrantyOrCase('case-wrm-01')
+              .claimCase
+              ?.paidWorkQuote
+              ?.customerApproved,
+          isTrue,
+        );
+
+        // 3. case-wrm-05 (Rejected) -> Reason-Input Report Modal
+        await tester.pumpWidget(
+          _wrap(
+            child: WarrantyDetailScreen(
+              warrantyId: 'case-wrm-05',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pengajuan Klaim Ditolak Mitra'), findsOneWidget);
+        await tester.tap(find.text('Laporkan Masalah'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('report_issue_reason_field')),
+          'Unit outdoor terpasang sesuai SOP tanpa benturan.',
+        );
+        await tester.tap(find.text('Kirim Laporan'));
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        expect(
+          controller
+              .resolveWarrantyOrCase('case-wrm-05')
+              .claimCase
+              ?.escalatedToSupport,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'ClaimProgressTimeline builds adaptive 3/5/6 steps per branch',
+      (tester) async {
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+
+        final rework = controller.resolveWarrantyOrCase('case-wrm-01').claimCase!;
+        final refund = controller.resolveWarrantyOrCase('case-wrm-04').claimCase!;
+        final replaceWithReturn =
+            controller.resolveWarrantyOrCase('case-wrm-03').claimCase!;
+        final rejected = controller.resolveWarrantyOrCase('case-wrm-05').claimCase!;
+
+        // 6-step rework
+        await tester.pumpWidget(
+          _wrap(child: Scaffold(body: ClaimProgressTimeline(claimCase: rework))),
+        );
+        expect(find.textContaining('Teknisi OTW'), findsOneWidget);
+
+        // 5-step refund
+        await tester.pumpWidget(
+          _wrap(child: Scaffold(body: ClaimProgressTimeline(claimCase: refund))),
+        );
+        expect(find.textContaining('Dana di S-Pay'), findsOneWidget);
+
+        // 6-step replacement w/ return
+        await tester.pumpWidget(
+          _wrap(
+            child: Scaffold(
+              body: ClaimProgressTimeline(claimCase: replaceWithReturn),
+            ),
+          ),
+        );
+        expect(find.textContaining('Toko QC'), findsOneWidget);
+
+        // 3-step rejected
+        await tester.pumpWidget(
+          _wrap(
+            child: Scaffold(body: ClaimProgressTimeline(claimCase: rejected)),
+          ),
+        );
+        expect(find.textContaining('3. Ditolak'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '360px + 1.3x TextScaler Dark Mode overflow safety across all upgraded screens & sheets',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 780));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final controller = AfterSalesController();
+        addTearDown(controller.dispose);
+
+        for (final screen in [
+          WarrantiesHubScreen(controller: controller, initialTab: 0),
+          WarrantiesHubScreen(controller: controller, initialTab: 1),
+          WarrantiesHubScreen(controller: controller, initialTab: 2),
+          WarrantyDetailScreen(warrantyId: 'wrm-01', controller: controller),
+          WarrantyDetailScreen(
+            warrantyId: 'case-wrm-01',
+            controller: controller,
+          ),
+          WarrantyDetailScreen(
+            warrantyId: 'case-wrm-03',
+            controller: controller,
+          ),
+          WarrantyDetailScreen(
+            warrantyId: 'case-wrm-04',
+            controller: controller,
+          ),
+          WarrantyDetailScreen(
+            warrantyId: 'case-wrm-05',
+            controller: controller,
+          ),
+          ReturnDetailScreen(returnId: 'ret-201', controller: controller),
+          ReturnDetailScreen(returnId: 'ret-202', controller: controller),
+          ReturnDetailScreen(returnId: 'ret-203', controller: controller),
+        ]) {
+          await tester.pumpWidget(
+            _wrap(
+              themeMode: ThemeMode.dark,
+              textScale: 1.3,
+              child: screen,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  });
+}

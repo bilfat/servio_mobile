@@ -10,15 +10,15 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
-import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
 import '../widgets/return_shipping_form_sheet.dart';
+import '../widgets/warranty_certificate_sheet.dart';
 import '../widgets/warranty_claim_sheet.dart';
 import '../widgets/warranty_decision_sheets.dart';
+import '../widgets/warranty_hub_cards.dart';
 import 'warranty_detail_screen.dart';
 
 /// Hub Garansi & After-Sales (`CUST-24`, `/warranties`).
@@ -80,6 +80,23 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
     );
   }
 
+  void _openNewClaimFromHeader() {
+    final active = _controller.activeWarranties;
+    if (active.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: 'Tidak ada garansi aktif yang siap diklaim saat ini.',
+        type: ToastType.info,
+      );
+      return;
+    }
+    WarrantyClaimSheet.show(
+      context,
+      controller: _controller,
+      warranty: active.first,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FocusedPageScaffold(
@@ -88,6 +105,13 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
       body: ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
+          final pendingList = _controller.pendingActivationWarranties
+              .where(
+                (w) =>
+                    (_categoryFilter == null || w.category == _categoryFilter) &&
+                    _matchesQuery(w.title, w.partnerName, w.orderNumber),
+              )
+              .toList(growable: false);
           final activeList = _controller.activeWarranties
               .where(
                 (w) =>
@@ -102,22 +126,23 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
                     _matchesQuery(c.itemTitle, c.partnerName, c.caseNumber),
               )
               .toList(growable: false);
-          final history = _controller.historyWarranties
-              .where((w) {
-                if (_categoryFilter != null && w.category != _categoryFilter) {
-                  return false;
-                }
-                if (_historyFilter == WarrantyHistoryFilter.claimed &&
-                    !w.hasClaimHistory) {
-                  return false;
-                }
-                if (_historyFilter == WarrantyHistoryFilter.expired &&
-                    w.isActive) {
-                  return false;
-                }
-                return _matchesQuery(w.title, w.partnerName, w.orderNumber);
-              })
+          final resolvedCases = _controller.resolvedCases
+              .where(
+                (c) =>
+                    (_categoryFilter == null || c.category == _categoryFilter) &&
+                    _matchesQuery(c.itemTitle, c.partnerName, c.caseNumber),
+              )
               .toList(growable: false);
+          final expiredList = _controller.expiredWarranties
+              .where(
+                (w) =>
+                    (_categoryFilter == null || w.category == _categoryFilter) &&
+                    _matchesQuery(w.title, w.partnerName, w.orderNumber),
+              )
+              .toList(growable: false);
+          final totalHistoryCount =
+              _controller.resolvedCases.length +
+              _controller.expiredWarranties.length;
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -127,19 +152,32 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
               AppSpacing.xxl,
             ),
             children: [
-              _KpiSection(
+              WarrantyKpiSection(
                 activeCount: _controller.activeWarranties.length,
                 submissionsCount: _controller.activeSubmissions.length,
                 needsActionCount: _controller.needsActionCount,
-                historyCount: _controller.historyWarranties.length,
+                historyCount: totalHistoryCount,
                 onTapKpi: (tabIdx) => setState(() => _activeTab = tabIdx),
               ),
               const SizedBox(height: AppSpacing.md),
-              ServioButton.outline(
-                label: 'Cek Kelayakan Retur',
-                icon: PhosphorIconsRegular.clipboardText,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(RouteNames.returnsNew),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  ServioButton.primary(
+                    label: 'Ajukan Klaim / Retur Baru',
+                    icon: PhosphorIconsBold.shieldPlus,
+                    isExpanded: false,
+                    onPressed: _openNewClaimFromHeader,
+                  ),
+                  ServioButton.outline(
+                    label: 'Cek Kelayakan Retur',
+                    icon: PhosphorIconsRegular.clipboardText,
+                    isExpanded: false,
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(RouteNames.returnsNew),
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.md),
               ServioTextField(
@@ -150,7 +188,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               _PillSelectorRow(
-                labels: const ['Garansi Aktif', 'Sedang Diajukan', 'Riwayat Garansi'],
+                labels: const [
+                  'Garansi Aktif',
+                  'Sedang Diajukan',
+                  'Riwayat Garansi',
+                ],
                 selectedIndex: _activeTab,
                 onSelected: (idx) => setState(() => _activeTab = idx),
               ),
@@ -165,7 +207,9 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
                   labels: [
                     for (final f in WarrantyHistoryFilter.values) f.labelId,
                   ],
-                  selectedIndex: WarrantyHistoryFilter.values.indexOf(_historyFilter),
+                  selectedIndex: WarrantyHistoryFilter.values.indexOf(
+                    _historyFilter,
+                  ),
                   onSelected: (idx) => setState(
                     () => _historyFilter = WarrantyHistoryFilter.values[idx],
                   ),
@@ -173,11 +217,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
               ],
               const SizedBox(height: AppSpacing.md),
               if (_activeTab == 0)
-                ..._buildActiveTab(activeList)
+                ..._buildActiveTab(pendingList, activeList)
               else if (_activeTab == 1)
                 ..._buildSubmissionsTab(submissions)
               else
-                ..._buildHistoryTab(history),
+                ..._buildHistoryTab(resolvedCases, expiredList),
             ],
           );
         },
@@ -185,8 +229,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
     );
   }
 
-  List<Widget> _buildActiveTab(List<WarrantyCardModel> items) {
-    if (items.isEmpty) {
+  List<Widget> _buildActiveTab(
+    List<WarrantyCardModel> pendingItems,
+    List<WarrantyCardModel> activeItems,
+  ) {
+    if (pendingItems.isEmpty && activeItems.isEmpty) {
       return const [
         EmptyStateView(
           title: 'Tidak Ada Garansi Aktif',
@@ -196,8 +243,25 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
       ];
     }
     return [
-      for (final w in items) ...[
-        _ActiveWarrantyCard(
+      for (final w in pendingItems) ...[
+        PendingActivationWarrantyCard(
+          warranty: w,
+          onActivate: () {
+            final activated = _controller.activateProductWarranty(w.id);
+            if (activated == null) return;
+            FloatingToast.show(
+              context,
+              message: 'Garansi ${activated.title} berhasil diaktifkan.',
+              type: ToastType.success,
+            );
+          },
+          onCertificate: () =>
+              WarrantyCertificateSheet.show(context, warranty: w),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      for (final w in activeItems) ...[
+        ActiveWarrantyCard(
           warranty: w,
           onChat: () {
             if (widget.onOpenChatPartner != null) {
@@ -206,8 +270,15 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
               Navigator.of(context).pushNamed(RouteNames.chat);
             }
           },
-          onCertificate: () =>
-              WarrantyDecisionSheets.showCertificate(context, warranty: w),
+          onCertificate: () => WarrantyCertificateSheet.show(
+            context,
+            warranty: w,
+            onClaim: () => WarrantyClaimSheet.show(
+              context,
+              controller: _controller,
+              warranty: w,
+            ),
+          ),
           onClaim: () => WarrantyClaimSheet.show(
             context,
             controller: _controller,
@@ -224,147 +295,119 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
       return const [
         EmptyStateView(
           title: 'Belum Ada Pengajuan Berjalan',
-          message: 'Klaim garansi atau retur yang sedang diproses akan muncul di sini.',
+          message:
+              'Klaim garansi atau retur yang sedang diproses akan muncul di sini.',
           icon: PhosphorIconsRegular.clockCountdown,
         ),
       ];
     }
     return [
       for (final c in items) ...[
-        () {
-          final linkedReturn = _controller.findReturnForCase(c);
-          return _SubmissionCaseCard(
-            claimCase: c,
-            onOpenDetail: () => _openDetail(c.id),
-            onOpenReturnDetail: linkedReturn != null
-                ? () => Navigator.of(
-                    context,
-                  ).pushNamed(RouteNames.returnDetail(linkedReturn.id))
-                : null,
-            onEscalate: () {
-              _controller.escalateOverdueClaim(c.id);
-              FloatingToast.show(
-                context,
-                message:
-                    'Klaim ${c.caseNumber} dieskalasikan ke Dukungan Servio.',
-                type: ToastType.warning,
-              );
-            },
-            onDecideProposal: () => WarrantyDecisionSheets.showSolutionDecision(
-              context,
-              controller: _controller,
-              claimCase: c,
-            ),
-            onFillShipping: () => ReturnShippingFormSheet.show(
-              context,
-              controller: _controller,
-              claimCase: c,
-            ),
-          );
-        }(),
+        _buildCaseCard(c),
         const SizedBox(height: AppSpacing.md),
       ],
     ];
   }
 
-  List<Widget> _buildHistoryTab(List<WarrantyCardModel> items) {
-    if (items.isEmpty) {
+  List<Widget> _buildHistoryTab(
+    List<WarrantyClaimCaseModel> resolvedCases,
+    List<WarrantyCardModel> expiredItems,
+  ) {
+    final showClaimed =
+        _historyFilter == WarrantyHistoryFilter.all ||
+        _historyFilter == WarrantyHistoryFilter.claimed;
+    final showExpired =
+        _historyFilter == WarrantyHistoryFilter.all ||
+        _historyFilter == WarrantyHistoryFilter.expired;
+    final visibleCases = showClaimed
+        ? resolvedCases
+        : const <WarrantyClaimCaseModel>[];
+    final visibleExpired = showExpired
+        ? expiredItems
+        : const <WarrantyCardModel>[];
+
+    if (visibleCases.isEmpty && visibleExpired.isEmpty) {
       return const [
         EmptyStateView(
           title: 'Riwayat Garansi Kosong',
-          message: 'Garansi yang telah selesai diklaim atau berakhir tampil di sini.',
+          message:
+              'Garansi yang telah selesai diklaim atau berakhir tampil di sini.',
           icon: PhosphorIconsRegular.archive,
         ),
       ];
     }
     return [
-      for (final w in items) ...[
-        _ActiveWarrantyCard(
+      for (final c in visibleCases) ...[
+        _buildCaseCard(c),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      for (final w in visibleExpired) ...[
+        ActiveWarrantyCard(
           warranty: w,
           isHistory: true,
           onChat: () => Navigator.of(context).pushNamed(RouteNames.chat),
           onCertificate: () =>
-              WarrantyDecisionSheets.showCertificate(context, warranty: w),
+              WarrantyCertificateSheet.show(context, warranty: w),
           onOpenCase: w.hasClaimHistory ? () => _openDetail(w.id) : null,
         ),
         const SizedBox(height: AppSpacing.md),
       ],
     ];
   }
-}
 
-class _KpiSection extends StatelessWidget {
-  const _KpiSection({
-    required this.activeCount,
-    required this.submissionsCount,
-    required this.needsActionCount,
-    required this.historyCount,
-    required this.onTapKpi,
-  });
-
-  final int activeCount;
-  final int submissionsCount;
-  final int needsActionCount;
-  final int historyCount;
-  final ValueChanged<int> onTapKpi;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: [
-        _KpiChip(label: 'Garansi Aktif', count: activeCount, onTap: () => onTapKpi(0)),
-        _KpiChip(label: 'Pengajuan Berjalan', count: submissionsCount, onTap: () => onTapKpi(1)),
-        _KpiChip(label: 'Butuh Respon Anda', count: needsActionCount, onTap: () => onTapKpi(1)),
-        _KpiChip(label: 'Riwayat Garansi', count: historyCount, onTap: () => onTapKpi(2)),
-      ],
-    );
-  }
-}
-
-class _KpiChip extends StatelessWidget {
-  const _KpiChip({required this.label, required this.count, required this.onTap});
-
-  final String label;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.inputAll,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: colors.surfaceCard,
-          borderRadius: AppRadius.inputAll,
-          border: Border.all(color: colors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '$count',
-              style: AppTypography.tabularStyle(
-                textTheme.h3.copyWith(color: colors.primaryBright),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              label,
-              style: textTheme.microLabel.copyWith(color: colors.textSecondary),
-            ),
-          ],
-        ),
+  Widget _buildCaseCard(WarrantyClaimCaseModel c) {
+    final linkedReturn = _controller.findReturnForCase(c);
+    return SubmissionCaseCard(
+      claimCase: c,
+      onOpenDetail: () => _openDetail(c.id),
+      onOpenReturnDetail: linkedReturn != null
+          ? () => Navigator.of(
+              context,
+            ).pushNamed(RouteNames.returnDetail(linkedReturn.id))
+          : null,
+      onEscalate: () {
+        if (c.status == AfterSalesMainStatus.rejected) {
+          WarrantyDecisionSheets.showReportIssue(
+            context,
+            controller: _controller,
+            claimCase: c,
+          );
+          return;
+        }
+        _controller.escalateOverdueClaim(c.id);
+        FloatingToast.show(
+          context,
+          message: 'Klaim ${c.caseNumber} dieskalasikan ke Dukungan Servio.',
+          type: ToastType.warning,
+        );
+      },
+      onAcceptProposal: () {
+        _controller.decideSolutionProposal(c.id, accept: true);
+        FloatingToast.show(
+          context,
+          message: 'Tawaran solusi alternatif ${c.caseNumber} disetujui.',
+          type: ToastType.success,
+        );
+      },
+      onRejectProposal: () => WarrantyDecisionSheets.showSolutionDecision(
+        context,
+        controller: _controller,
+        claimCase: c,
       ),
+      onFillShipping: () => ReturnShippingFormSheet.show(
+        context,
+        controller: _controller,
+        claimCase: c,
+      ),
+      onConfirmReplacement: () {
+        final done = _controller.confirmReplacementReceived(c.id);
+        if (done == null) return;
+        FloatingToast.show(
+          context,
+          message: 'Unit pengganti ${done.caseNumber} dikonfirmasi diterima.',
+          type: ToastType.success,
+        );
+      },
     );
   }
 }
@@ -450,220 +493,6 @@ class _CategoryFilterRow extends StatelessWidget {
             onSelected: (_) => onSelected(cat),
           ),
       ],
-    );
-  }
-}
-
-class _ActiveWarrantyCard extends StatelessWidget {
-  const _ActiveWarrantyCard({
-    required this.warranty,
-    required this.onChat,
-    required this.onCertificate,
-    this.onClaim,
-    this.onOpenCase,
-    this.isHistory = false,
-  });
-
-  final WarrantyCardModel warranty;
-  final VoidCallback onChat;
-  final VoidCallback onCertificate;
-  final VoidCallback? onClaim;
-  final VoidCallback? onOpenCase;
-  final bool isHistory;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                Text(
-                  '${warranty.orderNumber} · ${warranty.category.labelId}',
-                  style: textTheme.microLabel.copyWith(color: colors.textMuted),
-                ),
-                StatusBadge(
-                  label: isHistory
-                      ? (warranty.hasClaimHistory ? 'Sudah Diklaim' : 'Kedaluwarsa')
-                      : warranty.validUntilLabel,
-                  tone: isHistory ? StatusBadgeTone.neutral : StatusBadgeTone.success,
-                  compact: true,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            warranty.title,
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '${warranty.partnerName}${warranty.quantity > 1 ? ' · Qty ${warranty.quantity}' : ''}',
-            style: textTheme.caption.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              ServioButton.outline(
-                label: 'Chat Mitra',
-                icon: PhosphorIconsRegular.chatCircle,
-                isExpanded: false,
-                onPressed: onChat,
-              ),
-              ServioButton.outline(
-                label: 'Lihat Sertifikat',
-                icon: PhosphorIconsRegular.certificate,
-                isExpanded: false,
-                onPressed: onCertificate,
-              ),
-            ],
-          ),
-          if (onClaim != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            ServioButton.primary(
-              label: 'Ajukan Klaim Garansi',
-              icon: PhosphorIconsBold.shieldPlus,
-              onPressed: onClaim,
-            ),
-          ],
-          if (onOpenCase != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            ServioButton.secondary(
-              label: 'Lihat Detail Klaim',
-              onPressed: onOpenCase,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _SubmissionCaseCard extends StatelessWidget {
-  const _SubmissionCaseCard({
-    required this.claimCase,
-    required this.onOpenDetail,
-    required this.onEscalate,
-    required this.onDecideProposal,
-    required this.onFillShipping,
-    this.onOpenReturnDetail,
-  });
-
-  final WarrantyClaimCaseModel claimCase;
-  final VoidCallback onOpenDetail;
-  final VoidCallback onEscalate;
-  final VoidCallback onDecideProposal;
-  final VoidCallback onFillShipping;
-  final VoidCallback? onOpenReturnDetail;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final doneCount = claimCase.timelineSteps.where((s) => s.isCompleted).length;
-    final totalCount = claimCase.timelineSteps.isEmpty ? 4 : claimCase.timelineSteps.length;
-
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              children: [
-                Text(
-                  claimCase.caseNumber,
-                  style: textTheme.caption.copyWith(
-                    color: colors.primaryBright,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                StatusBadge(
-                  label: claimCase.status.labelId,
-                  tone: claimCase.isSlaOverdue
-                      ? StatusBadgeTone.error
-                      : StatusBadgeTone.info,
-                  compact: true,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            claimCase.itemTitle,
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '${claimCase.chosenSolution.labelId} · ${claimCase.slaCountdownLabel}',
-            style: textTheme.caption.copyWith(
-              color: claimCase.isSlaOverdue ? colors.error : colors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          LinearProgressIndicator(value: doneCount / totalCount),
-          const SizedBox(height: AppSpacing.md),
-          if (claimCase.isSlaOverdue && !claimCase.escalatedToSupport) ...[
-            ServioButton.secondary(
-              label: 'Laporkan ke Dukungan',
-              icon: PhosphorIconsBold.warningCircle,
-              onPressed: onEscalate,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (claimCase.status == AfterSalesMainStatus.awaitingCustomerConsent &&
-              claimCase.proposal != null) ...[
-            ServioButton.primary(
-              label: 'Tanggapi Tawaran Solusi',
-              onPressed: onDecideProposal,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (claimCase.status == AfterSalesMainStatus.awaitingReturn) ...[
-            ServioButton.primary(
-              label: 'Isi Data & Resi Retur Fisik',
-              onPressed: onFillShipping,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          if (onOpenReturnDetail != null) ...[
-            ServioButton.outline(
-              label: 'Detail Pengembalian',
-              icon: PhosphorIconsRegular.package,
-              onPressed: onOpenReturnDetail,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
-          ServioButton.outline(
-            label: 'Lihat Detail & Timeline',
-            onPressed: onOpenDetail,
-          ),
-        ],
-      ),
     );
   }
 }

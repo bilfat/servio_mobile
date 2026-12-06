@@ -110,11 +110,21 @@ void main() {
         expect(controller.activeWarranties.length, 1);
 
         // Switch to Sedang Diajukan & Riwayat Garansi tabs
+        await tester.scrollUntilVisible(
+          find.text('Sedang Diajukan'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.ensureVisible(find.text('Sedang Diajukan'));
         await tester.tap(find.text('Sedang Diajukan'));
         await tester.pumpAndSettle();
         expect(find.textContaining('#CLM-2026-'), findsWidgets);
 
+        await tester.scrollUntilVisible(
+          find.text('Riwayat Garansi').first,
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.ensureVisible(find.text('Riwayat Garansi').first);
         await tester.tap(find.text('Riwayat Garansi').first);
         await tester.pumpAndSettle();
@@ -148,9 +158,16 @@ void main() {
         expect(find.text('#CLM-2026-02'), findsOneWidget);
         expect(find.textContaining('Lewat SLA 72 Jam'), findsOneWidget);
 
-        // Tap SLA 72h escalation button
+        // Tap SLA 72h escalation button -> Reason-Input Report Modal
         await tester.ensureVisible(find.text('Laporkan ke Dukungan'));
         await tester.tap(find.text('Laporkan ke Dukungan'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('report_issue_reason_field')),
+          'Mitra melewati batas SLA respons 72 jam.',
+        );
+        await tester.ensureVisible(find.text('Kirim Laporan'));
+        await tester.tap(find.text('Kirim Laporan'));
         await tester.pumpAndSettle();
         expect(
           controller.resolveWarrantyOrCase('case-wrm-02').claimCase?.escalatedToSupport,
@@ -159,11 +176,13 @@ void main() {
         FloatingToast.dismiss();
 
         // Tap timeline step node to display popover detail
-        final stepPill = find.textContaining('Disetujui Retur Fisik').first;
+        final stepPill = find.textContaining('Disetujui').first;
         await tester.ensureVisible(stepPill);
         await tester.tap(stepPill);
         await tester.pumpAndSettle();
         expect(find.textContaining('ElectroPart Nusantara'), findsWidgets);
+        await tester.tap(find.text('Tutup Detail Tahap'));
+        await tester.pumpAndSettle();
 
         // Submit physical return shipping resi
         await tester.scrollUntilVisible(

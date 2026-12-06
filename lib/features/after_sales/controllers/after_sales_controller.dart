@@ -37,19 +37,36 @@ class AfterSalesController extends ChangeNotifier {
   int _nextSeq = 500;
 
   List<WarrantyCardModel> get allWarranties => UnmodifiableListView(_warranties);
+  List<WarrantyCardModel> get pendingActivationWarranties =>
+      UnmodifiableListView(
+        _warranties.where((w) => w.needsActivation && !w.hasClaimHistory).toList(),
+      );
   List<WarrantyCardModel> get activeWarranties => UnmodifiableListView(
-    _warranties.where((w) => w.isActive && !w.hasClaimHistory).toList(),
+    _warranties
+        .where((w) => w.isActive && !w.hasClaimHistory && !w.needsActivation)
+        .toList(),
+  );
+  List<WarrantyCardModel> get expiredWarranties => UnmodifiableListView(
+    _warranties
+        .where((w) => !w.needsActivation && !w.isActive && !w.hasClaimHistory)
+        .toList(),
   );
   List<WarrantyCardModel> get historyWarranties => UnmodifiableListView(
-    _warranties.where((w) => !w.isActive || w.hasClaimHistory).toList(),
+    _warranties
+        .where((w) => !w.needsActivation && (!w.isActive || w.hasClaimHistory))
+        .toList(),
   );
 
   List<WarrantyClaimCaseModel> get cases => UnmodifiableListView(_cases);
   List<WarrantyClaimCaseModel> get activeSubmissions => UnmodifiableListView(
     _cases.where((c) => !c.status.isTerminal).toList(),
   );
-  int get needsActionCount =>
-      activeSubmissions.where((c) => c.status.needsCustomerAction || c.isSlaOverdue).length;
+  List<WarrantyClaimCaseModel> get resolvedCases => UnmodifiableListView(
+    _cases.where((c) => c.status.isTerminal).toList(),
+  );
+  int get needsActionCount => activeSubmissions
+      .where((c) => c.status.needsCustomerAction || c.isSlaOverdue)
+      .length;
 
   List<ReturnShipmentModel> get returns => UnmodifiableListView(_returns);
   List<DisputeCaseModel> get disputes => UnmodifiableListView(_disputes);
@@ -61,24 +78,74 @@ class AfterSalesController extends ChangeNotifier {
     final normalized = id.trim();
     WarrantyClaimCaseModel? matchedCase;
     for (final c in _cases) {
-      if (c.id == normalized ||
-          c.caseNumber == normalized ||
-          c.warrantyId == normalized ||
-          c.orderId == normalized) {
+      if (c.id == normalized || c.caseNumber == normalized) {
         matchedCase = c;
         break;
+      }
+    }
+    if (matchedCase == null) {
+      for (final c in _cases) {
+        if ((c.warrantyId == normalized || c.orderId == normalized) &&
+            !c.status.isTerminal) {
+          matchedCase = c;
+          break;
+        }
+      }
+    }
+    if (matchedCase == null) {
+      for (final c in _cases) {
+        if (c.warrantyId == normalized || c.orderId == normalized) {
+          matchedCase = c;
+          break;
+        }
       }
     }
     WarrantyCardModel? matchedWarranty;
     for (final w in _warranties) {
       if (w.id == normalized ||
           w.id == matchedCase?.warrantyId ||
-          w.orderId == normalized) {
+          w.orderId == normalized ||
+          w.orderId == matchedCase?.orderId) {
         matchedWarranty = w;
         break;
       }
     }
     return (claimCase: matchedCase, warranty: matchedWarranty);
+  }
+
+  /// Returns all claim cases associated with [warranty] or [claimCase]'s order.
+  List<WarrantyClaimCaseModel> casesForWarrantyOrOrder({
+    WarrantyCardModel? warranty,
+    WarrantyClaimCaseModel? claimCase,
+  }) {
+    final wId = warranty?.id ?? claimCase?.warrantyId;
+    final oId = warranty?.orderId ?? claimCase?.orderId;
+    return UnmodifiableListView(
+      _cases.where((c) {
+        if (wId != null && c.warrantyId == wId) return true;
+        if (oId != null && c.orderId == oId) return true;
+        if (claimCase != null && c.id == claimCase.id) return true;
+        return false;
+      }).toList(),
+    );
+  }
+
+  /// Activates a product warranty (`PERLU_DIAKTIFKAN` -> `GARANSI_AKTIF`).
+  WarrantyCardModel? activateProductWarranty(String warrantyId) {
+    final idx = _warranties.indexWhere((w) => w.id == warrantyId);
+    if (idx < 0) return null;
+    final current = _warranties[idx];
+    if (!current.needsActivation) return current;
+    final days = current.remainingDays > 0 ? current.remainingDays : 90;
+    final updated = current.copyWith(
+      needsActivation: false,
+      isActive: true,
+      remainingDays: days,
+      validUntilLabel: 'Berlaku $days Hari Kalender',
+    );
+    _warranties[idx] = updated;
+    notifyListeners();
+    return updated;
   }
 
   /// Submits a warranty claim enforcing One-Claim-Per-Transaction, >= 10 char note, and <= 4 photos.
@@ -197,22 +264,30 @@ class AfterSalesController extends ChangeNotifier {
     return updated;
   }
 
-  /// Escalates a claim whose partner response exceeded the 72h SLA (`CUST-24`).
-  WarrantyClaimCaseModel? escalateOverdueClaim(String caseId) {
+  /// Escalates a claim whose partner response exceeded 72h SLA or was rejected (`CUST-24`).
+  WarrantyClaimCaseModel? escalateOrReportRejectedClaim(
+    String caseId, {
+    required String reason,
+  }) {
+    final trimmed = reason.trim();
+    if (trimmed.isEmpty) return null;
     final idx = _cases.indexWhere((c) => c.id == caseId);
     if (idx < 0) return null;
     final current = _cases[idx];
-    if (!current.isSlaOverdue || current.escalatedToSupport) return null;
+    final canReport =
+        current.isSlaOverdue || current.status == AfterSalesMainStatus.rejected;
+    if (!canReport || current.escalatedToSupport) return null;
 
     final updated = current.copyWith(
       escalatedToSupport: true,
+      supportReportReason: trimmed,
       timelineSteps: [
         ...current.timelineSteps,
-        const ClaimTimelineStep(
+        ClaimTimelineStep(
           title: 'Eskalasi ke Dukungan Servio',
           actorLabel: 'CS Prioritas',
           timestampLabel: 'Baru saja',
-          note: 'Laporan SLA > 72 jam diterima untuk mediasi langsung.',
+          note: trimmed,
           isCompleted: true,
         ),
       ],
@@ -222,37 +297,145 @@ class AfterSalesController extends ChangeNotifier {
     return updated;
   }
 
-  /// Submits physical return courier & tracking number on a warranty/return case.
+  /// Escalates a claim whose partner response exceeded the 72h SLA (`CUST-24`).
+  WarrantyClaimCaseModel? escalateOverdueClaim(String caseId) {
+    return escalateOrReportRejectedClaim(
+      caseId,
+      reason: 'Laporan SLA > 72 jam diterima untuk mediasi langsung.',
+    );
+  }
+
+  /// Customer approves an additional non-warranty paid work quote on a rework job.
+  WarrantyClaimCaseModel? approvePaidWorkQuote(String caseId) {
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    final quote = current.paidWorkQuote;
+    if (quote == null || quote.customerApproved) return null;
+
+    final updated = current.copyWith(
+      paidWorkQuote: quote.copyWith(customerApproved: true),
+      timelineSteps: [
+        ...current.timelineSteps,
+        ClaimTimelineStep(
+          title: 'Biaya Tambahan Disetujui',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: 'Pelanggan menyetujui estimasi Rp ${quote.amountIdr}.',
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Confirms receipt of replacement unit and marks the case completed.
+  WarrantyClaimCaseModel? confirmReplacementReceived(String caseId) {
+    final idx = _cases.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
+    final current = _cases[idx];
+    if (current.status.isTerminal) return null;
+
+    final updated = current.copyWith(
+      status: AfterSalesMainStatus.completed,
+      replacementShipment: current.replacementShipment?.copyWith(
+        shippingStatus: 'DELIVERED',
+      ),
+      timelineSteps: [
+        ...current.timelineSteps,
+        const ClaimTimelineStep(
+          title: 'Unit Pengganti Diterima',
+          actorLabel: 'Pelanggan',
+          timestampLabel: 'Baru saja',
+          note: 'Pelanggan mengonfirmasi unit pengganti baru diterima baik.',
+          isCompleted: true,
+        ),
+      ],
+    );
+    _cases[idx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
+  /// Submits 6-field physical return shipping metadata on a warranty/return case.
+  /// [trackingNumber] is optional to support direct drop-off / Kurir Toko.
   WarrantyClaimCaseModel? submitReturnShipping(
     String caseId, {
     required String courierName,
-    required String trackingNumber,
+    String trackingNumber = '',
     int claimedFee = 0,
+    String? shippingReceiptRef,
+    String? feeProofRef,
+    String? customerNotes,
   }) {
     final courier = courierName.trim();
+    if (courier.isEmpty) return null;
     final tracking = trackingNumber.trim();
-    if (courier.isEmpty || tracking.isEmpty) return null;
+    final normalizedTracking =
+        tracking.isEmpty ? 'Pengantaran Langsung / Kurir Toko' : tracking;
+    final safeFee = claimedFee < 0 ? 0 : claimedFee;
     final idx = _cases.indexWhere((c) => c.id == caseId);
     if (idx < 0) return null;
 
     final current = _cases[idx];
+    final updatedExpenses =
+        current.physicalReturnInfo?.shippingExpenses?.copyWith(
+          returnShippingIdr: safeFee,
+          returnShippingStatus: safeFee > 0
+              ? 'PENDING_FINANCE_CONTRACT'
+              : 'DITANGGUNG_PENJUAL',
+        );
+    final updatedReturnInfo = current.physicalReturnInfo?.copyWith(
+      shippingExpenses: updatedExpenses,
+    );
     final updated = current.copyWith(
       status: AfterSalesMainStatus.inResolution,
       returnCourierName: courier,
-      returnTrackingNumber: tracking,
-      returnClaimedFee: claimedFee < 0 ? 0 : claimedFee,
+      returnTrackingNumber: normalizedTracking,
+      returnClaimedFee: safeFee,
+      returnShippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
+      returnFeeProofRef: _nonEmptyOrNull(feeProofRef),
+      returnCustomerNotes: _nonEmptyOrNull(customerNotes),
+      physicalReturnInfo: updatedReturnInfo,
       timelineSteps: [
         ...current.timelineSteps,
         ClaimTimelineStep(
           title: 'Resi Retur Dikirim ($courier)',
           actorLabel: 'Pelanggan',
           timestampLabel: 'Baru saja',
-          note: 'Resi: $tracking · Klaim ongkir Rp $claimedFee',
+          note: 'Resi: $normalizedTracking · Klaim ongkir Rp $safeFee',
           isCompleted: true,
         ),
       ],
     );
     _cases[idx] = updated;
+
+    // Sync to linked ReturnShipmentModel if present
+    final retIdx = _returns.indexWhere(
+      (r) => r.orderId == current.orderId || current.id == 'case-${r.id}',
+    );
+    if (retIdx >= 0) {
+      final ret = _returns[retIdx];
+      _returns[retIdx] = ret.copyWith(
+        status: ReturnShipmentStatus.returnShipped,
+        courierName: courier,
+        trackingNumber: normalizedTracking,
+        claimedFee: safeFee,
+        shippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
+        feeProofRef: _nonEmptyOrNull(feeProofRef),
+        customerNotes: _nonEmptyOrNull(customerNotes),
+        financeStatusLabel: 'Dalam perjalanan ke Gudang QC',
+        shippingExpenses: ret.shippingExpenses?.copyWith(
+          returnShippingIdr: safeFee,
+          returnShippingStatus: safeFee > 0
+              ? 'PENDING_FINANCE_CONTRACT'
+              : 'DITANGGUNG_PENJUAL',
+        ),
+      );
+    }
+
     notifyListeners();
     return updated;
   }
@@ -309,27 +492,70 @@ class AfterSalesController extends ChangeNotifier {
     isWarrantyEligible: isWarrantyEligible,
   );
 
-  /// Submits return resi on `/returns/:returnId` (`CUST-25`).
+  /// Submits 6-field return shipment details on `/returns/:returnId` (`CUST-25`).
+  /// [trackingNumber] is optional to support direct drop-off / Kurir Toko.
   ReturnShipmentModel? submitReturnTracking(
     String returnId, {
     required String courierName,
-    required String trackingNumber,
+    String trackingNumber = '',
+    int claimedFee = 0,
+    String? shippingReceiptRef,
+    String? feeProofRef,
+    String? customerNotes,
   }) {
     final courier = courierName.trim();
+    if (courier.isEmpty) return null;
     final tracking = trackingNumber.trim();
-    if (courier.isEmpty || tracking.isEmpty) return null;
+    final normalizedTracking =
+        tracking.isEmpty ? 'Pengantaran Langsung / Kurir Toko' : tracking;
+    final safeFee = claimedFee < 0 ? 0 : claimedFee;
 
     final idx = _returns.indexWhere((r) => r.id == returnId);
     if (idx < 0) return null;
-    final updated = _returns[idx].copyWith(
+    final current = _returns[idx];
+    final updated = current.copyWith(
       status: ReturnShipmentStatus.returnShipped,
       courierName: courier,
-      trackingNumber: tracking,
+      trackingNumber: normalizedTracking,
+      claimedFee: safeFee,
+      shippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
+      feeProofRef: _nonEmptyOrNull(feeProofRef),
+      customerNotes: _nonEmptyOrNull(customerNotes),
       financeStatusLabel: 'Dalam perjalanan ke Gudang QC',
+      shippingExpenses: current.shippingExpenses?.copyWith(
+        returnShippingIdr: safeFee,
+        returnShippingStatus: safeFee > 0
+            ? 'PENDING_FINANCE_CONTRACT'
+            : 'DITANGGUNG_PENJUAL',
+      ),
     );
     _returns[idx] = updated;
+
+    // Sync to linked WarrantyClaimCaseModel if present
+    final caseIdx = _cases.indexWhere(
+      (c) => c.orderId == current.orderId || c.id == 'case-${current.id}',
+    );
+    if (caseIdx >= 0) {
+      final c = _cases[caseIdx];
+      _cases[caseIdx] = c.copyWith(
+        status: AfterSalesMainStatus.inResolution,
+        returnCourierName: courier,
+        returnTrackingNumber: normalizedTracking,
+        returnClaimedFee: safeFee,
+        returnShippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
+        returnFeeProofRef: _nonEmptyOrNull(feeProofRef),
+        returnCustomerNotes: _nonEmptyOrNull(customerNotes),
+      );
+    }
+
     notifyListeners();
     return updated;
+  }
+
+  String? _nonEmptyOrNull(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
   }
 
   ReturnShipmentModel? findReturnById(String id) {

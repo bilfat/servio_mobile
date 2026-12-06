@@ -11,10 +11,13 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
 
-/// Modal sheet for filing a warranty claim (`CUST-24`): qty, reason, min 10-char note, solution & max 4 photos.
+/// Modal sheet for filing a warranty claim (`CUST-24`):
+/// 2-column coverage + order/expiry summary, category-filtered solutions,
+/// qty stepper, reason, min 10-char note, and visual photo preview chips (max 4).
 class WarrantyClaimSheet extends StatefulWidget {
   const WarrantyClaimSheet({
     super.key,
@@ -55,13 +58,16 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
       ? MockAfterSales.serviceClaimReasons
       : MockAfterSales.productClaimReasons;
 
+  List<ClaimSolutionType> get _availableSolutions =>
+      widget.warranty.category == AfterSalesCategory.product
+      ? const [ClaimSolutionType.replacement, ClaimSolutionType.refund]
+      : const [ClaimSolutionType.rework, ClaimSolutionType.refund];
+
   @override
   void initState() {
     super.initState();
     _selectedReason = _reasons.first;
-    _selectedSolution = widget.warranty.category == AfterSalesCategory.service
-        ? ClaimSolutionType.rework
-        : ClaimSolutionType.replacement;
+    _selectedSolution = _availableSolutions.first;
   }
 
   @override
@@ -113,10 +119,18 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final coverageText = widget.warranty.coverageItems.isNotEmpty
+        ? widget.warranty.coverageItems.first
+        : widget.warranty.termsSummary;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _TwoColumnWarrantySummary(
+          warranty: widget.warranty,
+          coverageText: coverageText,
+        ),
+        const SizedBox(height: AppSpacing.md),
         if (widget.warranty.quantity > 1) ...[
           Row(
             children: [
@@ -191,7 +205,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            for (final sol in ClaimSolutionType.values)
+            for (final sol in _availableSolutions)
               InkWell(
                 onTap: () => setState(() => _selectedSolution = sol),
                 borderRadius: AppRadius.pillAll,
@@ -229,7 +243,8 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
           key: const Key('warranty_claim_description_field'),
           controller: _descController,
           label: 'Deskripsi Kendala (Min. 10 Karakter)',
-          hint: 'Jelaskan gejala kerusakan setelah servis atau saat barang dipakai...',
+          hint:
+              'Jelaskan gejala kerusakan setelah servis atau saat barang dipakai...',
           errorText: _descError,
           maxLines: 3,
           onChanged: (_) {
@@ -237,20 +252,27 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
           },
         ),
         const SizedBox(height: AppSpacing.md),
+        Text(
+          'Lampiran Foto Bukti',
+          style: textTheme.caption.copyWith(
+            color: colors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
           children: [
             for (var i = 0; i < _evidencePhotos.length; i++)
-              Chip(
-                label: Text(_evidencePhotos[i]),
-                onDeleted: _evidencePhotos.length > 1
-                    ? () => setState(() => _evidencePhotos.removeAt(i))
-                    : null,
+              _PhotoThumbnailChip(
+                label: _evidencePhotos[i],
+                canDelete: _evidencePhotos.length > 1,
+                onDelete: () => setState(() => _evidencePhotos.removeAt(i)),
               ),
           ],
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.sm),
         ServioButton.outline(
           label: 'Tambah Foto Bukti (${_evidencePhotos.length}/4)',
           icon: PhosphorIconsRegular.camera,
@@ -263,6 +285,175 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
           onPressed: _submit,
         ),
       ],
+    );
+  }
+}
+
+class _TwoColumnWarrantySummary extends StatelessWidget {
+  const _TwoColumnWarrantySummary({
+    required this.warranty,
+    required this.coverageText,
+  });
+
+  final WarrantyCardModel warranty;
+  final String coverageText;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.skyLight,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: colors.sky),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Order & Masa Aktif',
+                  style: textTheme.microLabel.copyWith(
+                    color: colors.primaryBright,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  warranty.orderNumber,
+                  style: textTheme.caption.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  warranty.validUntilLabel,
+                  style: textTheme.microLabel.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                if (warranty.orderedAtLabel.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Order: ${warranty.orderedAtLabel}',
+                    style: textTheme.microLabel.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.successSubtle,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: colors.success.withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const StatusBadge(
+                  label: 'Cakupan Garansi',
+                  tone: StatusBadgeTone.success,
+                  compact: true,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  coverageText,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.microLabel.copyWith(
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoThumbnailChip extends StatelessWidget {
+  const _PhotoThumbnailChip({
+    required this.label,
+    required this.canDelete,
+    required this.onDelete,
+  });
+
+  final String label;
+  final bool canDelete;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surfaceSoft,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: colors.skyLight,
+              borderRadius: AppRadius.xsAll,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              PhosphorIconsFill.imageSquare,
+              size: 16,
+              color: colors.primaryBright,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.microLabel.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          if (canDelete) ...[
+            const SizedBox(width: AppSpacing.xs),
+            InkWell(
+              onTap: onDelete,
+              borderRadius: AppRadius.pillAll,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xs),
+                child: Icon(
+                  PhosphorIconsBold.x,
+                  size: 12,
+                  color: colors.textMuted,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

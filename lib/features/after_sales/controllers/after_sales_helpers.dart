@@ -13,6 +13,12 @@ class AfterSalesHelpers {
     required ClaimSolutionType chosenSolution,
     required List<String> evidencePhotos,
   }) {
+    final amountIdr = warranty.unitPriceIdr > 0
+        ? warranty.unitPriceIdr * claimedQuantity
+        : 185000;
+    final linkedRoute = warranty.category == AfterSalesCategory.product
+        ? '/orders/products/${warranty.orderId}'
+        : '/orders/${warranty.orderId}';
     return WarrantyClaimCaseModel(
       id: 'case-wrm-$seq',
       caseNumber: '#CLM-2026-$seq',
@@ -27,8 +33,9 @@ class AfterSalesHelpers {
       selectedReason: selectedReason,
       description: description,
       claimedQuantity: claimedQuantity,
-      claimAmountIdr: 185000,
+      claimAmountIdr: amountIdr,
       slaCountdownLabel: 'SLA Respon 72j berjalan',
+      linkedOrderRoute: linkedRoute,
       evidencePhotos: evidencePhotos,
       timelineSteps: [
         ClaimTimelineStep(

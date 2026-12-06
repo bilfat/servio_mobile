@@ -91,6 +91,8 @@ void main() {
           200,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.text('Kirim Nomor Resi'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Kirim Nomor Resi'));
         await tester.pumpAndSettle();
         expect(
