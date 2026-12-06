@@ -116,6 +116,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: Row(
               children: [
                 DiscoveryFilterPill(
+                  key: const ValueKey('categories_domain_all'),
                   label: 'Semua Domain',
                   selected: _selectedDomainId == null,
                   onTap: () => setState(() => _selectedDomainId = null),
@@ -123,8 +124,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 for (final domain in domains) ...[
                   const SizedBox(width: AppSpacing.xs),
                   DiscoveryFilterPill(
+                    key: ValueKey('categories_domain_${domain.id}'),
                     label: domain.shortLabel,
                     icon: CatalogHeroVisual.resolveIcon(domain.iconKey),
+                    domainId: domain.id,
                     selected: _selectedDomainId == domain.id,
                     onTap: () => setState(() {
                       _selectedDomainId =
@@ -141,16 +144,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             runSpacing: AppSpacing.sm,
             children: [
               DiscoveryFilterPill(
-                label: 'Jasa',
+                key: const ValueKey('categories_master_jasa'),
+                label: 'Layanan Jasa',
                 icon: PhosphorIconsRegular.wrench,
+                domainId: 'repair',
                 trailingBadge:
                     '${MockCategoriesDomains.serviceCategories.length}',
                 selected: _selectedMasterCode == 'JASA',
                 onTap: () => setState(() => _selectedMasterCode = 'JASA'),
               ),
               DiscoveryFilterPill(
-                label: 'Produk',
+                key: const ValueKey('categories_master_produk'),
+                label: 'Suku Cadang & Produk',
                 icon: PhosphorIconsRegular.package,
+                domainId: 'sparepart',
                 trailingBadge:
                     '${MockCategoriesDomains.productCategories.length}',
                 selected: _selectedMasterCode == 'PRODUK',

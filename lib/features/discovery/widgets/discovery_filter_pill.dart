@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -14,6 +15,7 @@ class DiscoveryFilterPill extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.trailingBadge,
+    this.domainId,
   });
 
   final String label;
@@ -21,17 +23,33 @@ class DiscoveryFilterPill extends StatelessWidget {
   final VoidCallback onTap;
   final IconData? icon;
   final String? trailingBadge;
+  final String? domainId;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final domainPalette = domainId != null
+        ? ServioDomainPalette.resolve(colors, domainId!)
+        : null;
 
-    final bgColor = selected ? colors.sky : colors.surfaceCard;
-    final fgColor = selected ? colors.primaryBright : colors.textPrimary;
+    final bgColor = selected
+        ? (domainPalette?.background ?? colors.sky)
+        : colors.surfaceCard;
+    final fgColor = selected
+        ? (domainPalette?.foreground ?? colors.primaryBright)
+        : colors.textPrimary;
+    final iconColor = selected
+        ? fgColor
+        : (domainPalette?.foreground ?? colors.textPrimary);
     final borderColor = selected
-        ? colors.primaryBright.withValues(alpha: 0.45)
-        : colors.border;
+        ? (domainPalette?.foreground.withValues(alpha: 0.45) ??
+            colors.primaryBright.withValues(alpha: 0.45))
+        : (domainPalette?.border ?? colors.border);
+    final badgeBg = selected
+        ? (domainPalette?.foreground.withValues(alpha: 0.14) ??
+            colors.primaryBright.withValues(alpha: 0.14))
+        : colors.surfaceSoft;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -62,7 +80,7 @@ class DiscoveryFilterPill extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (icon != null) ...[
-                          Icon(icon, size: 15, color: fgColor),
+                          Icon(icon, size: 15, color: iconColor),
                           const SizedBox(width: AppSpacing.xs),
                         ],
                         Flexible(
@@ -88,9 +106,7 @@ class DiscoveryFilterPill extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: selected
-                                  ? colors.primaryBright.withValues(alpha: 0.14)
-                                  : colors.surfaceSoft,
+                              color: badgeBg,
                               borderRadius: AppRadius.pillAll,
                             ),
                             child: Text(

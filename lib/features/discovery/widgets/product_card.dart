@@ -10,13 +10,14 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
+import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_model.dart';
 import 'catalog_hero_visual.dart';
 
 /// Reusable catalog card for a sparepart or equipment listing (`CUST-01`, `CUST-06`).
-class ProductCard extends StatelessWidget {
+class ProductCard extends StatefulWidget {
   const ProductCard({
     super.key,
     required this.product,
@@ -24,6 +25,7 @@ class ProductCard extends StatelessWidget {
     required this.onTap,
     this.onAddToCart,
     this.onMerchantTap,
+    this.cartTargetKey,
   });
 
   final ProductItemModel product;
@@ -31,27 +33,35 @@ class ProductCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onAddToCart;
   final VoidCallback? onMerchantTap;
+  final GlobalKey? cartTargetKey;
+
+  @override
+  State<ProductCard> createState() => _ProductCardState();
+}
+
+class _ProductCardState extends State<ProductCard> {
+  final GlobalKey _flightSourceKey = GlobalKey();
 
   bool get _isOutOfRange {
-    if (distanceKm == null) return false;
+    if (widget.distanceKm == null) return false;
     final effectiveRadius = math.min(
-      product.maxDeliveryRadiusKm,
+      widget.product.maxDeliveryRadiusKm,
       AppConstants.maxCoverageRadiusKm,
     );
-    return distanceKm! > effectiveRadius;
+    return widget.distanceKm! > effectiveRadius;
   }
 
   StatusBadge _stockBadge() {
-    if (!product.hasStock) {
+    if (!widget.product.hasStock) {
       return const StatusBadge(
         label: 'Stok Habis',
         tone: StatusBadgeTone.error,
         compact: true,
       );
     }
-    if (product.totalStock <= 5) {
+    if (widget.product.totalStock <= 5) {
       return StatusBadge(
-        label: 'Sisa ${product.totalStock}',
+        label: 'Sisa ${widget.product.totalStock}',
         tone: StatusBadgeTone.warning,
         compact: true,
       );
@@ -64,20 +74,34 @@ class ProductCard extends StatelessWidget {
   }
 
   String _formatPriceRange() {
-    final min = product.minPrice;
-    final max = product.maxPrice;
+    final min = widget.product.minPrice;
+    final max = widget.product.maxPrice;
     if (max <= min) {
       return CurrencyFormatter.formatIdr(min);
     }
     return '${CurrencyFormatter.formatIdr(min)} - ${CurrencyFormatter.formatIdr(max)}';
   }
 
+  void _handleAddToCartPressed() {
+    widget.onAddToCart?.call();
+    if (widget.cartTargetKey != null) {
+      FlyToCartOverlay.launch(
+        context,
+        sourceKey: _flightSourceKey,
+        targetCartKey: widget.cartTargetKey,
+        label: widget.product.title,
+        domainId: widget.product.domainId,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final product = widget.product;
     final canAddToCart =
-        product.hasStock && !_isOutOfRange && onAddToCart != null;
+        product.hasStock && !_isOutOfRange && widget.onAddToCart != null;
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -86,7 +110,7 @@ class ProductCard extends StatelessWidget {
         type: MaterialType.transparency,
         borderRadius: AppRadius.cardAll,
         child: InkWell(
-          onTap: onTap,
+          onTap: widget.onTap,
           borderRadius: AppRadius.cardAll,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
@@ -94,26 +118,37 @@ class ProductCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                CatalogHeroVisual(
-                  domainId: product.domainId,
-                  iconKey: product.imageIconKey,
-                  topStartBadge: _stockBadge(),
-                  topEndBadge: distanceKm != null
-                      ? StatusBadge(
-                          label: DistanceCalculator.formatDistance(distanceKm!),
-                          tone: _isOutOfRange
-                              ? StatusBadgeTone.error
-                              : StatusBadgeTone.neutral,
-                          icon: PhosphorIconsRegular.mapPin,
-                          compact: true,
-                        )
-                      : null,
+                KeyedSubtree(
+                  key: _flightSourceKey,
+                  child: CatalogHeroVisual(
+                    domainId: product.domainId,
+                    iconKey: product.imageIconKey,
+                    topStartBadge: _stockBadge(),
+                    topEndBadge: widget.distanceKm != null
+                        ? StatusBadge(
+                            label: DistanceCalculator.formatDistance(
+                              widget.distanceKm!,
+                            ),
+                            tone: _isOutOfRange
+                                ? StatusBadgeTone.error
+                                : StatusBadgeTone.neutral,
+                            icon: PhosphorIconsRegular.mapPin,
+                            compact: true,
+                          )
+                        : null,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: [
+                    const StatusBadge(
+                      label: 'Produk & Part',
+                      tone: StatusBadgeTone.primary,
+                      icon: PhosphorIconsRegular.package,
+                      compact: true,
+                    ),
                     if (_isOutOfRange)
                       const StatusBadge(
                         label: 'Di Luar Jangkauan',
@@ -129,8 +164,7 @@ class ProductCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (_isOutOfRange || product.hasWarranty)
-                  const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   product.title,
                   maxLines: 2,
@@ -147,7 +181,7 @@ class ProductCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 _MerchantLinkRow(
                   merchantName: product.merchantName,
-                  onTap: onMerchantTap,
+                  onTap: widget.onMerchantTap,
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Row(
@@ -189,7 +223,7 @@ class ProductCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 _CompactCartButton(
                   enabled: canAddToCart,
-                  onPressed: canAddToCart ? onAddToCart : null,
+                  onPressed: canAddToCart ? _handleAddToCartPressed : null,
                 ),
               ],
             ),

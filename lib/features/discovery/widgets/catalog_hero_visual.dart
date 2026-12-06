@@ -54,53 +54,38 @@ class CatalogHeroVisual extends StatelessWidget {
 
   /// Resolves short Indonesian domain label from [domainId].
   static String domainLabel(String domainId) {
-    return MockCategoriesDomains.findDomainById(domainId)?.shortLabel ??
-        'Layanan';
+    final domain = MockCategoriesDomains.findDomainById(domainId);
+    if (domain != null) return domain.shortLabel;
+    final key = domainId.trim().toLowerCase();
+    if (key == 'sparepart' ||
+        key == 'spareparts' ||
+        key == 'products' ||
+        key == 'product' ||
+        key == 'produk' ||
+        key == 'barang') {
+      return 'Sparepart';
+    }
+    return 'Layanan';
   }
 
-  /// Resolves domain-appropriate background and accent colors from [ServioColorTokens].
+  /// Resolves domain-appropriate background and accent colors via [ServioDomainPalette].
   static ({Color start, Color end, Color accent}) resolvePalette(
     ServioColorTokens colors,
     String domainId,
   ) {
-    return switch (domainId) {
-      'cleaning' => (
-          start: colors.successSubtle,
-          end: colors.skyLight,
-          accent: colors.success,
-        ),
-      'home' => (
-          start: colors.ivory,
-          end: colors.skyLight,
-          accent: colors.warning,
-        ),
-      'environment' => (
-          start: colors.successSubtle,
-          end: colors.ivoryLight,
-          accent: colors.success,
-        ),
-      'automotive' => (
-          start: colors.infoSubtle,
-          end: colors.skyLight,
-          accent: colors.info,
-        ),
-      'maintenance' => (
-          start: colors.skyLight,
-          end: colors.ivory,
-          accent: colors.primaryBright,
-        ),
-      _ => (
-          start: colors.sky,
-          end: colors.skyLight,
-          accent: colors.primaryBright,
-        ),
-    };
+    final resolved = ServioDomainPalette.resolve(colors, domainId);
+    return (
+      start: resolved.background,
+      end: Color.lerp(resolved.background, colors.surfaceCard, 0.35)!,
+      accent: resolved.foreground,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final palette = resolvePalette(colors, domainId);
+    final domainTokens = ServioDomainPalette.resolve(colors, domainId);
     final innerRadius = AppRadius.concentricAll(AppRadius.card, outerPadding);
 
     return Container(
@@ -115,7 +100,7 @@ class CatalogHeroVisual extends StatelessWidget {
           colors: [palette.start, palette.end],
         ),
         border: Border.all(
-          color: palette.accent.withValues(alpha: 0.18),
+          color: domainTokens.border,
         ),
       ),
       child: Column(

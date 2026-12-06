@@ -16,6 +16,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
+import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/search_filter_sheet.dart';
 import '../widgets/service_detail_sections.dart';
@@ -55,6 +56,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   ];
 
   late final TextEditingController _searchController;
+  final GlobalKey _cartActionKey = GlobalKey();
   AppSessionController? _ownedSession;
   LocationController? _ownedLocation;
   CartController? _ownedCart;
@@ -193,7 +195,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
     final colors = context.servioColors;
 
     return AnimatedBuilder(
-      animation: _location,
+      animation: Listenable.merge([_location, _cart]),
       builder: (context, _) {
         final services = UnifiedSearchEngine.filterServices(
           query: _query,
@@ -227,6 +229,13 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
         return FocusedPageScaffold(
           title: 'Pencarian Terpadu',
           subtitle: '${_location.activeLocation.label} · $totalCount hasil',
+          actions: [
+            DiscoveryCartActionButton(
+              cartKey: _cartActionKey,
+              count: _cart.totalItemCount,
+              onPressed: () => Navigator.of(context).pushNamed(RouteNames.cart),
+            ),
+          ],
           body: Column(
             children: [
               Padding(
@@ -310,7 +319,9 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                           DiscoveryFilterPill(
                             key: const ValueKey('search_tab_all'),
                             label: 'Semua',
-                            trailingBadge: '$totalCount',
+                            trailingBadge: _activeTab == UnifiedSearchTab.all
+                                ? '$totalCount'
+                                : null,
                             selected: _activeTab == UnifiedSearchTab.all,
                             onTap: () => setState(
                               () => _activeTab = UnifiedSearchTab.all,
@@ -319,8 +330,12 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           DiscoveryFilterPill(
                             key: const ValueKey('search_tab_services'),
-                            label: 'Jasa',
-                            trailingBadge: '${services.length}',
+                            label: 'Jasa Teknisi',
+                            domainId: 'maintenance',
+                            trailingBadge:
+                                _activeTab == UnifiedSearchTab.services
+                                    ? '${services.length}'
+                                    : null,
                             selected: _activeTab == UnifiedSearchTab.services,
                             onTap: () => setState(
                               () => _activeTab = UnifiedSearchTab.services,
@@ -329,8 +344,12 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           DiscoveryFilterPill(
                             key: const ValueKey('search_tab_products'),
-                            label: 'Produk',
-                            trailingBadge: '${products.length}',
+                            label: 'Barang & Sparepart',
+                            domainId: 'sparepart',
+                            trailingBadge:
+                                _activeTab == UnifiedSearchTab.products
+                                    ? '${products.length}'
+                                    : null,
                             selected: _activeTab == UnifiedSearchTab.products,
                             onTap: () => setState(
                               () => _activeTab = UnifiedSearchTab.products,
@@ -340,7 +359,11 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                           DiscoveryFilterPill(
                             key: const ValueKey('search_tab_providers'),
                             label: 'Mitra',
-                            trailingBadge: '${providers.length}',
+                            domainId: 'cleaning',
+                            trailingBadge:
+                                _activeTab == UnifiedSearchTab.providers
+                                    ? '${providers.length}'
+                                    : null,
                             selected: _activeTab == UnifiedSearchTab.providers,
                             onTap: () => setState(
                               () => _activeTab = UnifiedSearchTab.providers,
@@ -354,13 +377,22 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
               ),
               Expanded(
                 child: isCurrentEmpty
-                    ? EmptyStateView(
-                        title: 'Hasil Pencarian Kosong',
-                        message:
-                            'Tidak ditemukan layanan, produk, atau mitra yang sesuai.',
-                        icon: PhosphorIconsRegular.magnifyingGlass,
-                        actionLabel: 'Reset Pencarian & Filter',
-                        onAction: _resetAll,
+                    ? LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: EmptyStateView(
+                              title: 'Hasil Pencarian Kosong',
+                              message:
+                                  'Tidak ditemukan layanan, produk, atau mitra yang sesuai.',
+                              icon: PhosphorIconsRegular.magnifyingGlass,
+                              actionLabel: 'Reset Pencarian & Filter',
+                              onAction: _resetAll,
+                            ),
+                          ),
+                        ),
                       )
                     : UnifiedSearchResultsList(
                         activeTab: _activeTab,
@@ -370,6 +402,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                         distanceResolver: _distanceTo,
                         onAddProductToCart: _addProductToCart,
                         onBookProvider: _handleBookProvider,
+                        cartTargetKey: _cartActionKey,
                       ),
               ),
             ],

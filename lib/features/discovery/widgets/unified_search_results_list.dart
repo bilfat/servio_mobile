@@ -25,6 +25,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
     required this.distanceResolver,
     required this.onAddProductToCart,
     this.onBookProvider,
+    this.cartTargetKey,
   });
 
   final UnifiedSearchTab activeTab;
@@ -34,6 +35,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
   final double Function(double latitude, double longitude) distanceResolver;
   final ValueChanged<ProductItemModel> onAddProductToCart;
   final ValueChanged<ProviderStorefrontModel>? onBookProvider;
+  final GlobalKey? cartTargetKey;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +97,7 @@ class UnifiedSearchResultsList extends StatelessWidget {
             ProductCard(
               product: product,
               distanceKm: distanceResolver(product.latitude, product.longitude),
+              cartTargetKey: cartTargetKey,
               onTap: () => Navigator.of(context).pushNamed(
                 RouteNames.productDetail(product.id),
               ),

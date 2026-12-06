@@ -24,11 +24,13 @@ class ProductRelatedSection extends StatefulWidget {
     required this.product,
     required this.locationController,
     required this.onAddRelatedProduct,
+    this.cartTargetKey,
   });
 
   final ProductItemModel product;
   final LocationController locationController;
   final ValueChanged<ProductItemModel> onAddRelatedProduct;
+  final GlobalKey? cartTargetKey;
 
   @override
   State<ProductRelatedSection> createState() => _ProductRelatedSectionState();
@@ -164,6 +166,7 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
                   products[i].latitude,
                   products[i].longitude,
                 ),
+                cartTargetKey: widget.cartTargetKey,
                 onTap: () => Navigator.of(context).pushNamed(
                   RouteNames.productDetail(products[i].id),
                 ),

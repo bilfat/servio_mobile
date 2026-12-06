@@ -82,6 +82,12 @@ class ServiceCard extends StatelessWidget {
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: [
+                    const StatusBadge(
+                      label: 'Layanan Jasa',
+                      tone: StatusBadgeTone.info,
+                      icon: PhosphorIconsRegular.wrench,
+                      compact: true,
+                    ),
                     StatusBadge(
                       label: service.surveyRequirement.badgeLabel,
                       tone: _surveyTone(),

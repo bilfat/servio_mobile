@@ -423,6 +423,7 @@ class ProductStickyActionBar extends StatelessWidget {
     required this.onAddToCart,
     required this.onBuyNow,
     this.onChatMerchant,
+    this.addToCartButtonKey,
     this.quantity = 1,
     this.maxStock = 99,
     this.onQuantityChanged,
@@ -433,6 +434,7 @@ class ProductStickyActionBar extends StatelessWidget {
   final VoidCallback? onAddToCart;
   final VoidCallback? onBuyNow;
   final VoidCallback? onChatMerchant;
+  final Key? addToCartButtonKey;
   final int quantity;
   final int maxStock;
   final ValueChanged<int>? onQuantityChanged;
@@ -543,9 +545,12 @@ class ProductStickyActionBar extends StatelessWidget {
               final orderRow = Row(
                 children: [
                   Expanded(
-                    child: ServioButton.outline(
-                      label: '+ Keranjang',
-                      onPressed: canOrder ? onAddToCart : null,
+                    child: KeyedSubtree(
+                      key: addToCartButtonKey,
+                      child: ServioButton.outline(
+                        label: '+ Keranjang',
+                        onPressed: canOrder ? onAddToCart : null,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),

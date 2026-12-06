@@ -13,8 +13,9 @@ import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/servio_count_badge.dart';
+import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../models/product_model.dart';
+import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/product_delivery_status_box.dart';
 import '../widgets/product_detail_sections.dart';
 import '../widgets/product_related_section.dart';
@@ -43,6 +44,8 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
+  final GlobalKey _cartActionKey = GlobalKey();
+  final GlobalKey _addToCartBtnKey = GlobalKey();
   AppSessionController? _ownedSession;
   LocationController? _ownedLocation;
   CartController? _ownedCart;
@@ -171,6 +174,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return;
     }
 
+    FlyToCartOverlay.launch(
+      context,
+      sourceKey: _addToCartBtnKey,
+      targetCartKey: _cartActionKey,
+      label: product.title,
+      domainId: product.domainId,
+    );
+
     FloatingToast.show(
       context,
       message:
@@ -242,26 +253,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 color: _isFavorite ? colors.secondary : colors.textPrimary,
               ),
             ),
-            IconButton(
+            DiscoveryCartActionButton(
+              cartKey: _cartActionKey,
+              count: _cart.totalItemCount,
               onPressed: () => Navigator.of(context).pushNamed(RouteNames.cart),
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              tooltip: 'Keranjang',
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Icon(
-                    PhosphorIconsRegular.shoppingCartSimple,
-                    size: 20,
-                    color: colors.textPrimary,
-                  ),
-                  if (_cart.totalItemCount > 0)
-                    Positioned(
-                      right: -6,
-                      top: -6,
-                      child: ServioCountBadge(count: _cart.totalItemCount),
-                    ),
-                ],
-              ),
             ),
             IconButton(
               onPressed: () => FloatingToast.show(
@@ -280,6 +275,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           bottomBar: ProductStickyActionBar(
             isEligible: isEligible,
             inStock: inStock,
+            addToCartButtonKey: _addToCartBtnKey,
             quantity: _selectedQuantity.clamp(
               1,
               (selectedVariant?.stock ?? 1) > 0
@@ -350,6 +346,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 product: product,
                 locationController: _location,
                 onAddRelatedProduct: _addRelatedProduct,
+                cartTargetKey: _cartActionKey,
               ),
               const SizedBox(height: AppSpacing.lg),
               ReviewsDistributionSection(

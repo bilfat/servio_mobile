@@ -109,12 +109,12 @@ void main() {
         expect(find.text('Servis & Instalasi AC'), findsOneWidget);
 
         // Toggle to Produk categories
-        await tester.tap(find.text('Produk'));
+        await tester.tap(find.text('Suku Cadang & Produk'));
         await tester.pumpAndSettle();
         expect(find.text('Suku Cadang AC & Pendingin'), findsOneWidget);
 
         // Toggle back to Jasa and open Servis & Instalasi AC
-        await tester.tap(find.text('Jasa'));
+        await tester.tap(find.text('Layanan Jasa'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Servis & Instalasi AC'));
         await tester.pumpAndSettle();
