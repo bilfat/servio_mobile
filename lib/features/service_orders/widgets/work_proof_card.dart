@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
@@ -137,6 +138,14 @@ class WorkProofCard extends StatelessWidget {
                 color: colors.success,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ],
+          if (onViewProofScreen != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            ServioButton.outline(
+              label: 'Tinjau Bukti Lengkap',
+              icon: PhosphorIconsRegular.images,
+              onPressed: onViewProofScreen,
             ),
           ],
         ],

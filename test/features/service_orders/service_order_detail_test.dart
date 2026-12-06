@@ -9,6 +9,8 @@ import 'package:servio_mobile/features/service_orders/controllers/service_order_
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/current_order_status_panel.dart';
+import 'package:servio_mobile/features/service_orders/widgets/follow_up_booking_sheet.dart';
+import 'package:servio_mobile/features/service_orders/widgets/order_action_sheets.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
@@ -155,6 +157,12 @@ void main() {
       expect(find.text('Bayar Sekarang'), findsOneWidget);
 
       await tester.tap(find.text('Bayar Sekarang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServicePaymentSheet), findsOneWidget);
+
+      final fullPayBtn = find.text('Buka Halaman Pembayaran');
+      await tester.ensureVisible(fullPayBtn);
+      await tester.tap(fullPayBtn);
       await tester.pumpAndSettle();
       expect(pushedRoutes, contains(RouteNames.servicePayment('ord-105')));
     });
@@ -328,10 +336,8 @@ void main() {
 
         await tester.tap(find.text('Pesan Ulang Bebas Survei'));
         await tester.pumpAndSettle();
-        expect(
-          pushedRoutes.any((r) => r.contains('rebookOrderId=ord-103')),
-          isTrue,
-        );
+        expect(find.byType(FollowUpBookingSheet), findsOneWidget);
+        expect(find.textContaining('Rp 0'), findsWidgets);
       },
     );
   });

@@ -10,10 +10,16 @@ import '../../../shared/widgets/servio_button.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
+import '../widgets/complete_summary_sheet.dart';
+import '../widgets/confirm_completion_sheet.dart';
 import '../widgets/current_order_status_panel.dart';
+import '../widgets/diagnosis_review_sheet.dart';
+import '../widgets/follow_up_booking_sheet.dart';
+import '../widgets/order_action_sheets.dart';
 import '../widgets/service_order_info_cards.dart';
 import '../widgets/service_stage_banner.dart';
 import '../widgets/service_timeline_card.dart';
+import '../widgets/sparepart_source_sheet.dart';
 
 /// Callback signature for Task 5 interactive order detail modals.
 typedef OrderModalCallback =
@@ -114,80 +120,101 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
     ServiceOrderModel order,
     OrderStatusActionType action,
   ) {
-    void invokeOrToast(OrderModalCallback? cb, String fallbackMsg) {
-      if (cb != null) {
-        cb(context, order);
+    void invokeOrDefault(
+      OrderModalCallback? override,
+      VoidCallback defaultModal,
+    ) {
+      if (override != null) {
+        override(context, order);
       } else {
-        _showFeedback(context, fallbackMsg);
-      }
-    }
-
-    void invokeOrRoute(OrderModalCallback? cb, String route) {
-      if (cb != null) {
-        cb(context, order);
-      } else {
-        Navigator.of(context).pushNamed(route);
+        defaultModal();
       }
     }
 
     switch (action) {
       case OrderStatusActionType.payNow:
-        invokeOrRoute(
+        invokeOrDefault(
           widget.onOpenPaymentModal,
-          RouteNames.servicePayment(order.id),
+          () => showServicePaymentSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.trackTechnician:
         Navigator.of(context).pushNamed(RouteNames.trackingService(order.id));
       case OrderStatusActionType.reviewDiagnosis:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenDiagnosisModal,
-          'Tinjauan diagnosa ${order.orderNumber} siap dibuka.',
+          () => showDiagnosisReviewSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.changeSparepartSource:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenSparepartModal,
-          'Pengaturan sumber sparepart ${order.orderNumber} siap dibuka.',
+          () => showSparepartSourceSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.confirmCompletion:
-        invokeOrRoute(
+        invokeOrDefault(
           widget.onOpenConfirmCompletionModal,
-          RouteNames.serviceCompletion(order.id),
+          () => showConfirmCompletionSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.viewProof:
         Navigator.of(context).pushNamed(RouteNames.proofReview(order.id));
       case OrderStatusActionType.rebookSurveyFree:
-        invokeOrRoute(
+        invokeOrDefault(
           widget.onOpenFollowUpModal,
-          RouteNames.bookingsNewWith(
-            serviceId: order.serviceId,
-            providerId: order.providerId,
-            cityCode: order.cityCode,
-            rebookOrderId: order.id,
+          () => showFollowUpBookingSheet(
+            context,
+            controller: _controller,
+            sourceOrder: order,
           ),
         );
       case OrderStatusActionType.claimWarranty:
-        invokeOrRoute(widget.onOpenWarrantyModal, RouteNames.warranties);
+        invokeOrDefault(
+          widget.onOpenWarrantyModal,
+          () => showWarrantyClaimQuickSheet(context, order: order),
+        );
       case OrderStatusActionType.giveReview:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenReviewModal,
-          'Form ulasan untuk ${order.orderNumber} siap dibuka.',
+          () => showOrderReviewSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.cancelOrder:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenCancelModal,
-          'Konfirmasi pembatalan untuk ${order.orderNumber}.',
+          () => showCancelOrderSheet(
+            context,
+            controller: _controller,
+            orderId: order.id,
+          ),
         );
       case OrderStatusActionType.viewSpayRefund:
         Navigator.of(context).pushNamed(RouteNames.spay);
       case OrderStatusActionType.openSummary:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenCompleteSummaryModal,
-          'Ringkasan lengkap ${order.orderNumber} (Bagian A–I).',
+          () => showCompleteSummarySheet(context, order: order),
         );
       case OrderStatusActionType.openHistory:
-        invokeOrToast(
+        invokeOrDefault(
           widget.onOpenActivityHistoryModal,
-          'Menampilkan riwayat aktivitas ${order.orderNumber}.',
+          () => showOrderActivityHistorySheet(context, order: order),
         );
     }
   }
@@ -269,12 +296,16 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
               CurrentOrderStatusPanel(
                 order: order,
                 onAction: (action) => _handleAction(context, order, action),
-                onOpenSummary: widget.onOpenCompleteSummaryModal != null
-                    ? () => widget.onOpenCompleteSummaryModal!(context, order)
-                    : null,
-                onOpenHistory: widget.onOpenActivityHistoryModal != null
-                    ? () => widget.onOpenActivityHistoryModal!(context, order)
-                    : null,
+                onOpenSummary: () => _handleAction(
+                  context,
+                  order,
+                  OrderStatusActionType.openSummary,
+                ),
+                onOpenHistory: () => _handleAction(
+                  context,
+                  order,
+                  OrderStatusActionType.openHistory,
+                ),
               ),
               if (showWorker) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -321,9 +352,11 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
               const SizedBox(height: AppSpacing.md),
               ServiceTimelineCard(
                 order: order,
-                onOpenHistory: widget.onOpenActivityHistoryModal != null
-                    ? () => widget.onOpenActivityHistoryModal!(context, order)
-                    : null,
+                onOpenHistory: () => _handleAction(
+                  context,
+                  order,
+                  OrderStatusActionType.openHistory,
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               PaymentBreakdownCard(order: order),
