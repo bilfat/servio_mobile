@@ -104,6 +104,27 @@ class AccountHubController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void snoozeMaintenanceUntil(String planId, {required String untilLabel}) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      status: MaintenanceStatus.snoozed,
+      snoozeUntilLabel: untilLabel,
+      nextDueLabel: 'Ditunda hingga $untilLabel',
+    );
+    notifyListeners();
+  }
+
+  void toggleMaintenanceChannel(String planId, {bool? whatsapp, bool? email}) {
+    final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
+    if (idx < 0) return;
+    _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
+      whatsappReminderEnabled: whatsapp,
+      emailReminderEnabled: email,
+    );
+    notifyListeners();
+  }
+
   void completeSelfMaintenance(String planId) {
     final idx = _maintenancePlans.indexWhere((m) => m.id == planId);
     if (idx < 0) return;
@@ -131,6 +152,28 @@ class AccountHubController extends ChangeNotifier {
     );
     _loyaltyWallet = _loyaltyWallet.copyWith(
       coins: _loyaltyWallet.coins + 150,
+      vouchers: [voucher, ..._loyaltyWallet.vouchers],
+    );
+    notifyListeners();
+    return true;
+  }
+
+  /// Redeems loyalty coins (default 1000 points) into a new transaction voucher.
+  bool redeemPointsToVoucher({int costCoins = 1000}) {
+    if (_loyaltyWallet.coins < costCoins) return false;
+    final idx = _loyaltyWallet.vouchers.length + 1;
+    final code = 'TUKARPOIN$idx';
+    final voucher = LoyaltyVoucherModel(
+      id: 'voc-redeem-$idx',
+      code: code,
+      title: 'Voucher Tukar $costCoins Poin',
+      discountLabel: 'Potongan Rp 15.000',
+      minSpendLabel: 'Tanpa min. transaksi',
+      validUntilLabel: 'Berlaku 30 hari',
+      domainRestriction: 'Semua Transaksi',
+    );
+    _loyaltyWallet = _loyaltyWallet.copyWith(
+      coins: _loyaltyWallet.coins - costCoins,
       vouchers: [voucher, ..._loyaltyWallet.vouchers],
     );
     notifyListeners();

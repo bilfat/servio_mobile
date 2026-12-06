@@ -119,6 +119,14 @@ class _LoyaltyWalletScreenState extends State<LoyaltyWalletScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
+                      'Nilai tukar 1 Koin = Rp 1 · Tukar 1.000 Koin -> Voucher Rp 15rb',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
                       '${wallet.expiringCoins} koin berakhir pada ${wallet.expiringDateLabel}',
                       style: textTheme.caption.copyWith(
                         color: colors.warning,
@@ -133,6 +141,45 @@ class _LoyaltyWalletScreenState extends State<LoyaltyWalletScreen> {
                       style: textTheme.microLabel.copyWith(
                         color: colors.textMuted,
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    ServioButton.outline(
+                      key: const ValueKey('loyalty_redeem_points_btn'),
+                      label: 'Tukar 1.000 Poin',
+                      icon: PhosphorIconsRegular.ticket,
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (dialogCtx) => AlertDialog(
+                            title: const Text('Tukarkan Poin Loyalty?'),
+                            content: const Text(
+                              'Tukar 1.000 Servio Koin menjadi voucher potongan Rp 15.000 untuk transaksi berikutnya?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(false),
+                                child: const Text('Batal'),
+                              ),
+                              ServioButton.primary(
+                                label: 'Tukar Sekarang',
+                                isExpanded: false,
+                                onPressed: () =>
+                                    Navigator.of(dialogCtx).pop(true),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm != true || !context.mounted) return;
+                        final ok = _controller.redeemPointsToVoucher();
+                        FloatingToast.show(
+                          context,
+                          message: ok
+                              ? '1.000 Koin ditukar menjadi voucher potongan Rp 15.000!'
+                              : 'Koin Anda belum mencukupi untuk penukaran.',
+                          type: ok ? ToastType.success : ToastType.warning,
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -200,10 +247,21 @@ class _LoyaltyWalletScreenState extends State<LoyaltyWalletScreen> {
                           spacing: AppSpacing.sm,
                           runSpacing: AppSpacing.xs,
                           children: [
-                            StatusBadge(
-                              label: voucher.code,
-                              tone: StatusBadgeTone.primary,
-                              compact: true,
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              runSpacing: AppSpacing.xs,
+                              children: [
+                                StatusBadge(
+                                  label: voucher.code,
+                                  tone: StatusBadgeTone.primary,
+                                  compact: true,
+                                ),
+                                StatusBadge(
+                                  label: voucher.domainRestriction,
+                                  tone: StatusBadgeTone.info,
+                                  compact: true,
+                                ),
+                              ],
                             ),
                             Text(
                               voucher.validUntilLabel,

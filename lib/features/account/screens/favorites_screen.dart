@@ -9,8 +9,10 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/status_badge.dart';
 import '../controllers/account_hub_controller.dart';
 
 /// Saved favorite services & products with instant rebook (`/favorites`, `CUST-27`).
@@ -48,11 +50,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
           final items = _controller.favorites;
 
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: EmptyStateView(
                 title: 'Belum Ada Favorit',
-                message: 'Tandai layanan atau produk favorit saat menjelajahi katalog.',
+                message:
+                    'Tandai layanan atau produk favorit saat menjelajahi katalog.',
                 icon: PhosphorIconsRegular.heart,
+                actionLabel: 'Jelajahi Katalog',
+                onAction: () =>
+                    Navigator.of(context).pushNamed(RouteNames.services),
               ),
             );
           }
@@ -86,7 +92,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           ),
                         ),
                         IconButton(
-                          onPressed: () => _controller.removeFavorite(item.id),
+                          onPressed: () {
+                            _controller.removeFavorite(item.id);
+                            FloatingToast.show(
+                              context,
+                              message:
+                                  '"${item.title}" dihapus dari daftar favorit.',
+                              type: ToastType.info,
+                            );
+                          },
                           tooltip: 'Hapus dari favorit',
                           constraints: const BoxConstraints(
                             minWidth: 48,
@@ -99,8 +113,28 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         ),
                       ],
                     ),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        StatusBadge(
+                          label: item.defaultMode == 'HOME_SERVICE'
+                              ? 'Home Service'
+                              : 'Ke Toko',
+                          tone: StatusBadgeTone.info,
+                          compact: true,
+                        ),
+                        if (item.technicianName != null)
+                          StatusBadge(
+                            label: item.technicianName!,
+                            tone: StatusBadgeTone.neutral,
+                            compact: true,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      '${item.partnerName} · ★ ${item.rating}',
+                      '${item.partnerName} · ★ ${item.rating}${item.lastBookedDate != null ? ' · Terakhir ${item.lastBookedDate}' : ''}',
                       style: textTheme.caption.copyWith(
                         color: colors.textSecondary,
                       ),

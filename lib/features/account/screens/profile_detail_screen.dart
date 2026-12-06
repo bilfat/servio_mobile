@@ -14,8 +14,10 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../auth/models/app_user.dart';
 import '../widgets/address_book_section.dart';
 import '../widgets/edit_profile_sheet.dart';
 
@@ -55,6 +57,98 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     );
   }
 
+  Future<void> _openAvatarPickerSheet(AppUser? user) async {
+    final currentName = user?.name ?? 'Pelanggan Servio';
+    const presets = ['Foto Studio A', 'Potret Rumah', 'Avatar Biru'];
+    await ServioBottomSheet.show<void>(
+      context,
+      title: 'Foto Profil Pelanggan',
+      subtitle: 'Pilih avatar simulasi atau hapus foto profil aktif',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final label in presets) ...[
+            ServioButton.outline(
+              label: label,
+              icon: PhosphorIconsRegular.userCircle,
+              onPressed: () async {
+                await widget.session.updateProfile(
+                  displayName: currentName,
+                  avatarLabel: label,
+                );
+                if (!mounted) return;
+                Navigator.of(context).pop();
+                FloatingToast.show(
+                  context,
+                  message: 'Foto profil "$label" diterapkan.',
+                  type: ToastType.success,
+                );
+              },
+            ),
+            const SizedBox(height: AppSpacing.xs),
+          ],
+          if (user?.avatarLabel != null)
+            ServioButton.outline(
+              key: const ValueKey('profile_remove_avatar_btn'),
+              label: 'Hapus Foto Profil',
+              icon: PhosphorIconsRegular.trash,
+              onPressed: () async {
+                await widget.session.updateProfile(
+                  displayName: currentName,
+                  clearAvatarLabel: true,
+                );
+                if (!mounted) return;
+                Navigator.of(context).pop();
+                FloatingToast.show(
+                  context,
+                  message: 'Foto profil dihapus ke inisial default.',
+                  type: ToastType.info,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openKtpPreviewDialog(AppUser? user, String? nik) {
+    final colors = context.servioColors;
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: colors.surfaceElevated,
+        title: const Text('Dokumen Resmi e-KTP'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ServioPhotoPreviewArt(
+              label: user?.ktpFileLabel ?? 'e-KTP_${user?.id ?? 'CUST'}.jpg',
+              kind: ServioPhotoArtKind.after,
+              height: 150,
+              showFooterLabel: true,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'NIK: ${nik?.trim().isNotEmpty == true ? nik : 'Belum Dilengkapi'}',
+              style: context.servioText.caption.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          ServioButton.primary(
+            label: 'Tutup',
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FocusedPageScaffold(
@@ -70,6 +164,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
           final hasNik = nik != null && nik.trim().isNotEmpty;
 
           final identityBoxes = [
+            ('ID Akun', user?.id ?? '-'),
             ('Email', user?.email ?? '-'),
             ('Telepon', user?.phone ?? '-'),
             ('NIK', hasNik ? nik : 'Belum Dilengkapi'),
@@ -95,13 +190,49 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: colors.skyLight,
-                          child: Icon(
-                            PhosphorIconsFill.userCircle,
-                            size: 36,
-                            color: colors.primaryBright,
+                        InkWell(
+                          key: const ValueKey('profile_avatar_btn'),
+                          onTap: () => _openAvatarPickerSheet(user),
+                          borderRadius: AppRadius.pillAll,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              CircleAvatar(
+                                radius: 28,
+                                backgroundColor: colors.skyLight,
+                                child: user?.avatarLabel != null
+                                    ? Text(
+                                        user!.avatarLabel!
+                                            .substring(0, 2)
+                                            .toUpperCase(),
+                                        style: textTheme.bodyPrimary.copyWith(
+                                          color: colors.primaryBright,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      )
+                                    : Icon(
+                                        PhosphorIconsFill.userCircle,
+                                        size: 36,
+                                        color: colors.primaryBright,
+                                      ),
+                              ),
+                              Positioned(
+                                right: -2,
+                                bottom: -2,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: colors.primaryBright,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    PhosphorIconsBold.camera,
+                                    size: 12,
+                                    color: colors.surfaceElevated,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
@@ -115,6 +246,13 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                   color: colors.textPrimary,
                                 ),
                               ),
+                              if (user?.avatarLabel != null)
+                                Text(
+                                  'Avatar: ${user!.avatarLabel}',
+                                  style: textTheme.microLabel.copyWith(
+                                    color: colors.textMuted,
+                                  ),
+                                ),
                               const SizedBox(height: AppSpacing.xs),
                               StatusBadge(
                                 label: hasNik
@@ -209,6 +347,30 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                           isExpanded: false,
                           onPressed: () =>
                               Navigator.of(context).pushNamed(RouteNames.security),
+                        ),
+                        ServioButton.outline(
+                          key: const ValueKey('profile_ktp_preview_btn'),
+                          label: 'Lihat e-KTP',
+                          icon: PhosphorIconsRegular.identificationBadge,
+                          isExpanded: false,
+                          onPressed: () => _openKtpPreviewDialog(user, nik),
+                        ),
+                        ServioButton.outline(
+                          key: const ValueKey('profile_logbook_btn'),
+                          label: 'Logbook',
+                          icon: PhosphorIconsRegular.notebook,
+                          isExpanded: false,
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed(RouteNames.history),
+                        ),
+                        ServioButton.outline(
+                          key: const ValueKey('profile_warranties_btn'),
+                          label: 'Garansi',
+                          icon: PhosphorIconsRegular.shieldCheck,
+                          isExpanded: false,
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).pushNamed(RouteNames.warranties),
                         ),
                       ],
                     ),

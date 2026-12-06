@@ -65,6 +65,22 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     super.dispose();
   }
 
+  Future<void> _pickBirthDate() async {
+    final parsed = DateTime.tryParse(_birthDateController.text.trim());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: parsed ?? DateTime(1996, 5, 14),
+      firstDate: DateTime(1950),
+      lastDate: DateTime(2012),
+    );
+    if (picked == null || !mounted) return;
+    final m = picked.month.toString().padLeft(2, '0');
+    final d = picked.day.toString().padLeft(2, '0');
+    setState(() {
+      _birthDateController.text = '${picked.year}-$m-$d';
+    });
+  }
+
   Future<void> _save() async {
     final res = await widget.session.updateProfile(
       displayName: _nameController.text,
@@ -139,10 +155,28 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
           },
         ),
         const SizedBox(height: AppSpacing.md),
-        ServioTextField(
-          controller: _birthDateController,
-          label: 'Tanggal Lahir (YYYY-MM-DD)',
-          prefixIcon: PhosphorIconsRegular.calendar,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: ServioTextField(
+                controller: _birthDateController,
+                label: 'Tanggal Lahir (YYYY-MM-DD)',
+                prefixIcon: PhosphorIconsRegular.calendar,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            IconButton(
+              key: const Key('edit_profile_birthdate_picker_btn'),
+              tooltip: 'Pilih dari kalender',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _pickBirthDate,
+              icon: Icon(
+                PhosphorIconsRegular.calendarCheck,
+                color: colors.primaryBright,
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.md),
         ServioTextField(

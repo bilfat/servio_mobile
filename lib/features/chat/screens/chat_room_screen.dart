@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -9,7 +10,9 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../controllers/chat_controller.dart';
+import '../models/chat_models.dart';
 import '../widgets/camera_capture_sheet.dart';
 import '../widgets/chat_context_card.dart';
 import '../widgets/chat_message_bubble.dart';
@@ -43,6 +46,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   final TextEditingController _inputController = TextEditingController();
   ChatController? _ownedController;
+  bool _safetyBannerDismissed = false;
 
   ChatController get _controller =>
       widget.controller ?? (_ownedController ??= ChatController());
@@ -111,6 +115,42 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
+  void _openPhoneCallDialog(ChatConversationModel conv) {
+    final colors = context.servioColors;
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: colors.surfaceElevated,
+        title: Text('Hubungi ${conv.partnerName}'),
+        content: Text(
+          'Nomor tersamarkan Servio Masking (+62 812-8800-4411) untuk koordinasi ${conv.partnerRole.labelId}. Tetap jaga pembayaran di dalam aplikasi.',
+          style: context.servioText.bodySecondary.copyWith(
+            color: colors.textSecondary,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Batal'),
+          ),
+          ServioButton.primary(
+            label: 'Simulasikan Panggilan',
+            icon: PhosphorIconsRegular.phoneCall,
+            isExpanded: false,
+            onPressed: () {
+              Navigator.of(dialogCtx).pop();
+              FloatingToast.show(
+                context,
+                message: 'Memulai panggilan masked ke ${conv.partnerName}...',
+                type: ToastType.info,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openLightbox(String imageLabel) {
     final colors = context.servioColors;
     showDialog<void>(
@@ -121,20 +161,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
+            ServioPhotoPreviewArt(
+              label: imageLabel,
+              kind: ServioPhotoArtKind.after,
               height: 180,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: colors.surfaceSoft,
-                borderRadius: AppRadius.cardAll,
-                border: Border.all(color: colors.border),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                PhosphorIconsFill.image,
-                size: 56,
-                color: colors.primaryBright,
-              ),
+              showFooterLabel: true,
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -184,43 +215,122 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         return FocusedPageScaffold(
           title: conv.partnerName,
           subtitle: subtitle,
+          actions: [
+            if (conv.pendingContext != null)
+              IconButton(
+                key: const ValueKey('chat_header_detail_btn'),
+                tooltip: 'Detail Konteks',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () =>
+                    _navigateTarget(conv.pendingContext!.targetRoute),
+                icon: Icon(
+                  PhosphorIconsRegular.arrowSquareOut,
+                  size: 20,
+                  color: colors.textPrimary,
+                ),
+              ),
+            IconButton(
+              key: const ValueKey('chat_header_phone_btn'),
+              tooltip: 'Hubungi Partner',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _openPhoneCallDialog(conv),
+              icon: Icon(
+                PhosphorIconsRegular.phone,
+                size: 20,
+                color: colors.textPrimary,
+              ),
+            ),
+            PopupMenuButton<String>(
+              key: const ValueKey('chat_header_options_btn'),
+              tooltip: 'Opsi Obrolan',
+              icon: Icon(
+                PhosphorIconsBold.dotsThreeVertical,
+                size: 20,
+                color: colors.textPrimary,
+              ),
+              onSelected: (value) {
+                if (value == 'clear_context') {
+                  _controller.dismissPendingContext(conv.id);
+                  FloatingToast.show(
+                    context,
+                    message: 'Konteks obrolan dibersihkan.',
+                    type: ToastType.info,
+                  );
+                } else if (value == 'report_mediation') {
+                  _navigateTarget(RouteNames.complaintDetail('disp-901'));
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'clear_context',
+                  child: Text('Bersihkan Konteks'),
+                ),
+                PopupMenuItem(
+                  value: 'report_mediation',
+                  child: Text('Laporkan / Mediasi'),
+                ),
+              ],
+            ),
+          ],
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                margin: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                  AppSpacing.lg,
-                  0,
-                ),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: colors.warningSubtle,
-                  borderRadius: AppRadius.inputAll,
-                  border: Border.all(
-                    color: colors.warning.withValues(alpha: 0.4),
+              if (!_safetyBannerDismissed)
+                Container(
+                  key: const ValueKey('chat_safety_notice_banner'),
+                  margin: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    0,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      PhosphorIconsFill.shieldWarning,
-                      size: 18,
-                      color: colors.warning,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                    AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.warningSubtle,
+                    borderRadius: AppRadius.inputAll,
+                    border: Border.all(
+                      color: colors.warning.withValues(alpha: 0.4),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Jangan bagikan PIN/Password atau transfer di luar sistem Servio.',
-                        style: textTheme.microLabel.copyWith(
-                          color: colors.textPrimary,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        PhosphorIconsFill.shieldWarning,
+                        size: 18,
+                        color: colors.warning,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Jangan bagikan PIN/Password atau transfer di luar sistem Servio.',
+                          style: textTheme.microLabel.copyWith(
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      IconButton(
+                        key: const ValueKey('chat_dismiss_safety_btn'),
+                        tooltip: 'Tutup peringatan keamanan',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () =>
+                            setState(() => _safetyBannerDismissed = true),
+                        icon: Icon(
+                          PhosphorIconsBold.x,
+                          size: 16,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               if (conv.pendingContext != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(

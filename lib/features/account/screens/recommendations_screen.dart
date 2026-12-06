@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -65,10 +66,21 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusBadge(
-                      label: rec.assetName,
-                      tone: StatusBadgeTone.info,
-                      compact: true,
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        StatusBadge(
+                          label: rec.assetName,
+                          tone: StatusBadgeTone.info,
+                          compact: true,
+                        ),
+                        StatusBadge(
+                          label: rec.category,
+                          tone: StatusBadgeTone.secondary,
+                          compact: true,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
@@ -104,21 +116,32 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                           ServioButton.primary(
                             label: 'Panggil Teknisi Sesuai Saran',
                             isExpanded: false,
-                            onPressed: () => Navigator.of(context).pushNamed(
-                              RouteNames.bookingsNewWith(
+                            onPressed: () {
+                              final base = RouteNames.bookingsNewWith(
                                 serviceId: rec.linkedServiceId,
-                              ),
-                            ),
+                              );
+                              final sep = base.contains('?') ? '&' : '?';
+                              Navigator.of(
+                                context,
+                              ).pushNamed('$base${sep}source=ai-advisor');
+                            },
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                onPressed: () =>
-                                    _controller.setRecommendationFeedback(
-                                      rec.id,
-                                      true,
-                                    ),
+                                onPressed: () {
+                                  _controller.setRecommendationFeedback(
+                                    rec.id,
+                                    true,
+                                  );
+                                  FloatingToast.show(
+                                    context,
+                                    message:
+                                        'Terima kasih! Saran serupa akan diprioritaskan.',
+                                    type: ToastType.success,
+                                  );
+                                },
                                 tooltip: 'Bermanfaat',
                                 constraints: const BoxConstraints(
                                   minWidth: 48,
@@ -134,11 +157,18 @@ class _RecommendationsScreenState extends State<RecommendationsScreen> {
                                 ),
                               ),
                               IconButton(
-                                onPressed: () =>
-                                    _controller.setRecommendationFeedback(
-                                      rec.id,
-                                      false,
-                                    ),
+                                onPressed: () {
+                                  _controller.setRecommendationFeedback(
+                                    rec.id,
+                                    false,
+                                  );
+                                  FloatingToast.show(
+                                    context,
+                                    message:
+                                        'Masukan dicatat untuk menyaring saran berikutnya.',
+                                    type: ToastType.info,
+                                  );
+                                },
                                 tooltip: 'Kurang Relevan',
                                 constraints: const BoxConstraints(
                                   minWidth: 48,

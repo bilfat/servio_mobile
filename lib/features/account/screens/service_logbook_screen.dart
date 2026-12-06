@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
+import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
@@ -45,7 +46,19 @@ class _ServiceLogbookScreenState extends State<ServiceLogbookScreen> {
     return FocusedPageScaffold(
       title: 'Buku Logbook Servis',
       subtitle: 'Catatan perawatan & suku cadang terpasang resmi',
-      body: ListView(
+      body: entries.isEmpty
+          ? Center(
+              child: EmptyStateView(
+                title: 'Belum Ada Riwayat Servis',
+                message:
+                    'Catatan perawatan perangkat dan suku cadang terpasang akan muncul setelah order selesai.',
+                icon: PhosphorIconsRegular.notebook,
+                actionLabel: 'Cari Jasa Servis',
+                onAction: () =>
+                    Navigator.of(context).pushNamed(RouteNames.services),
+              ),
+            )
+          : ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.md,
@@ -135,6 +148,7 @@ class _ServiceLogbookScreenState extends State<ServiceLogbookScreen> {
                       RouteNames.bookingsNewWith(
                         serviceId: entry.linkedServiceId,
                         providerId: entry.providerId,
+                        rebookOrderId: entry.effectiveRebookOrderId,
                       ),
                     ),
                   ),

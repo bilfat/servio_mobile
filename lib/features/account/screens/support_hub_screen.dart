@@ -122,6 +122,14 @@ class _SupportHubScreenState extends State<SupportHubScreen> {
             runSpacing: AppSpacing.sm,
             children: [
               ServioButton.primary(
+                key: const ValueKey('support_channel_chat'),
+                label: 'Live Chat Bantuan',
+                icon: PhosphorIconsBold.chatCircleDots,
+                isExpanded: false,
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(RouteNames.chat),
+              ),
+              ServioButton.secondary(
                 label: 'Kirim Tiket Bantuan',
                 icon: PhosphorIconsBold.envelopeSimple,
                 isExpanded: false,
@@ -129,18 +137,40 @@ class _SupportHubScreenState extends State<SupportHubScreen> {
                     Navigator.of(context).pushNamed(RouteNames.contact),
               ),
               ServioButton.outline(
-                label: 'Lihat Semua FAQ',
-                isExpanded: false,
-                onPressed: () =>
-                    Navigator.of(context).pushNamed(RouteNames.faq),
-              ),
-              ServioButton.outline(
+                key: const ValueKey('support_channel_mediation'),
                 label: 'Pusat Mediasi & Sengketa',
                 icon: PhosphorIconsRegular.scales,
                 isExpanded: false,
                 onPressed: () => Navigator.of(
                   context,
                 ).pushNamed(RouteNames.complaintDetail('disp-901')),
+              ),
+              ServioButton.outline(
+                key: const ValueKey('support_channel_call'),
+                label: 'Call Center 1500-789',
+                icon: PhosphorIconsRegular.phoneCall,
+                isExpanded: false,
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (dialogCtx) => AlertDialog(
+                    title: const Text('Hubungi Call Center 1500-789'),
+                    content: const Text(
+                      'Layanan telepon resmi SERVIO beroperasi Senin-Sabtu 08:00-20:00 WIB.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogCtx).pop(),
+                        child: const Text('Tutup'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              ServioButton.outline(
+                label: 'Lihat Semua FAQ',
+                isExpanded: false,
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(RouteNames.faq),
               ),
               ServioButton.outline(
                 label: 'Cara Kerja SOP',

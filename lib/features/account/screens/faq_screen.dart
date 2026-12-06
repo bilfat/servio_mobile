@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../data/mock/mock_account_features.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 
@@ -99,6 +101,21 @@ class _FaqScreenState extends State<FaqScreen> {
             prefixIcon: PhosphorIconsRegular.magnifyingGlass,
             onChanged: (_) => setState(() {}),
           ),
+          if (_searchController.text.isNotEmpty || _selectedCat != 'ALL') ...[
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey('faq_reset_filter_btn'),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _selectedCat = 'ALL');
+                },
+                icon: const Icon(PhosphorIconsRegular.arrowCounterClockwise, size: 16),
+                label: const Text('Reset Filter'),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: AppSpacing.xs,
@@ -113,36 +130,104 @@ class _FaqScreenState extends State<FaqScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          for (final faq in faqs) ...[
+          if (faqs.isEmpty)
             GlassContainer(
               tier: GlassTier.solid,
-              borderRadius: AppRadius.inputAll,
-              child: ExpansionTile(
-                title: Text(
-                  faq.question,
-                  style: textTheme.bodyPrimary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                childrenPadding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  0,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                ),
+              borderRadius: AppRadius.cardAll,
+              padding: AppSpacing.cardPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    faq.answer,
-                    style: textTheme.bodySecondary.copyWith(
-                      color: colors.textSecondary,
+                    'Tidak ada pertanyaan yang cocok.',
+                    style: textTheme.bodyPrimary.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ServioButton.outline(
+                    label: 'Reset Filter FAQ',
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() => _selectedCat = 'ALL');
+                    },
                   ),
                 ],
               ),
+            )
+          else
+            for (final faq in faqs) ...[
+              GlassContainer(
+                tier: GlassTier.solid,
+                borderRadius: AppRadius.inputAll,
+                child: ExpansionTile(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      StatusBadge(
+                        label: faq.categoryLabel,
+                        tone: StatusBadgeTone.info,
+                        compact: true,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        faq.question,
+                        style: textTheme.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                  ),
+                  children: [
+                    Text(
+                      faq.answer,
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          const SizedBox(height: AppSpacing.md),
+          GlassContainer(
+            key: const ValueKey('faq_contact_cta_banner'),
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Masih butuh bantuan lebih lanjut?',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Kirim tiket kendala atau terhubung langsung dengan tim support SERVIO.',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ServioButton.primary(
+                  label: 'Hubungi Kami',
+                  icon: PhosphorIconsBold.headset,
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed(RouteNames.contact),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+          ),
         ],
       ),
     );

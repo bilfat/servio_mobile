@@ -6,6 +6,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/chat_models.dart';
 
@@ -67,13 +68,15 @@ class ChatContextCard extends StatelessWidget {
                   children: [
                     Icon(_icon, size: 18, color: colors.primaryBright),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      payload.type.badgeLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.microLabel.copyWith(
-                        color: colors.primaryBright,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        payload.type.badgeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.microLabel.copyWith(
+                          color: colors.primaryBright,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -109,30 +112,61 @@ class ChatContextCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            payload.title,
-            style: textTheme.bodyPrimary.copyWith(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            payload.subtitle,
-            style: textTheme.caption.copyWith(color: colors.textSecondary),
-          ),
-          if (payload.priceLabel != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              payload.priceLabel!,
-              style: AppTypography.tabularStyle(
-                textTheme.caption.copyWith(
-                  color: colors.primaryBright,
-                  fontWeight: FontWeight.w700,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: ServioPhotoPreviewArt(
+                  label: payload.title,
+                  kind: switch (payload.type) {
+                    ChatContextType.warrantyBarang ||
+                    ChatContextType.warrantyJasa => ServioPhotoArtKind.damage,
+                    ChatContextType.catalogJasa ||
+                    ChatContextType.orderJasa => ServioPhotoArtKind.after,
+                    ChatContextType.catalogBarang ||
+                    ChatContextType.orderBarang => ServioPhotoArtKind.before,
+                  },
+                  height: 44,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      payload.title,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      payload.subtitle,
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    if (payload.priceLabel != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        payload.priceLabel!,
+                        style: AppTypography.tabularStyle(
+                          textTheme.caption.copyWith(
+                            color: colors.primaryBright,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           SizedBox(
             width: double.infinity,
@@ -141,18 +175,28 @@ class ChatContextCard extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 if (onViewTarget != null)
-                  SizedBox(
-                    width: isFloatingBar ? 110 : double.infinity,
-                    child: ServioButton.outline(
-                      label: 'Lihat',
-                      onPressed: onViewTarget,
-                    ),
-                  ),
+                  isFloatingBar
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 100),
+                          child: ServioButton.outline(
+                            label: 'Lihat',
+                            isExpanded: false,
+                            onPressed: onViewTarget,
+                          ),
+                        )
+                      : SizedBox(
+                          width: double.infinity,
+                          child: ServioButton.outline(
+                            label: 'Lihat',
+                            onPressed: onViewTarget,
+                          ),
+                        ),
                 if (isFloatingBar && onSendContext != null)
-                  SizedBox(
-                    width: 165,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 165),
                     child: ServioButton.primary(
                       label: 'Kirim Kartu Ini',
+                      isExpanded: false,
                       onPressed: onSendContext,
                     ),
                   ),

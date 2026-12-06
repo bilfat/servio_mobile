@@ -30,6 +30,7 @@ enum MaintenanceStatus {
 class MaintenancePlanModel {
   const MaintenancePlanModel({
     required this.id,
+    this.assetId,
     required this.assetName,
     required this.locationLabel,
     required this.linkedServiceId,
@@ -39,9 +40,13 @@ class MaintenancePlanModel {
     required this.nextDueLabel,
     required this.lastServiceLabel,
     this.notificationEnabled = true,
+    this.snoozeUntilLabel,
+    this.whatsappReminderEnabled = true,
+    this.emailReminderEnabled = false,
   });
 
   final String id;
+  final String? assetId;
   final String assetName;
   final String locationLabel;
   final String linkedServiceId;
@@ -51,6 +56,11 @@ class MaintenancePlanModel {
   final String nextDueLabel;
   final String lastServiceLabel;
   final bool notificationEnabled;
+  final String? snoozeUntilLabel;
+  final bool whatsappReminderEnabled;
+  final bool emailReminderEnabled;
+
+  String get effectiveAssetId => assetId ?? 'AST-${id.toUpperCase()}';
 
   MaintenancePlanModel copyWith({
     int? frequencyMonths,
@@ -58,9 +68,13 @@ class MaintenancePlanModel {
     String? nextDueLabel,
     String? lastServiceLabel,
     bool? notificationEnabled,
+    String? snoozeUntilLabel,
+    bool? whatsappReminderEnabled,
+    bool? emailReminderEnabled,
   }) {
     return MaintenancePlanModel(
       id: id,
+      assetId: assetId,
       assetName: assetName,
       locationLabel: locationLabel,
       linkedServiceId: linkedServiceId,
@@ -70,6 +84,10 @@ class MaintenancePlanModel {
       nextDueLabel: nextDueLabel ?? this.nextDueLabel,
       lastServiceLabel: lastServiceLabel ?? this.lastServiceLabel,
       notificationEnabled: notificationEnabled ?? this.notificationEnabled,
+      snoozeUntilLabel: snoozeUntilLabel ?? this.snoozeUntilLabel,
+      whatsappReminderEnabled:
+          whatsappReminderEnabled ?? this.whatsappReminderEnabled,
+      emailReminderEnabled: emailReminderEnabled ?? this.emailReminderEnabled,
     );
   }
 }
@@ -96,6 +114,7 @@ class LoyaltyVoucherModel {
     required this.discountLabel,
     required this.minSpendLabel,
     required this.validUntilLabel,
+    this.domainRestriction = 'Semua Transaksi',
   });
 
   final String id;
@@ -104,6 +123,7 @@ class LoyaltyVoucherModel {
   final String discountLabel;
   final String minSpendLabel;
   final String validUntilLabel;
+  final String domainRestriction;
 }
 
 class LoyaltyWalletState {
@@ -155,6 +175,7 @@ class ServiceLogbookEntry {
     required this.costIdr,
     required this.partsReplaced,
     required this.technicianNotes,
+    this.rebookOrderId,
   });
 
   final String id;
@@ -169,6 +190,9 @@ class ServiceLogbookEntry {
   final int costIdr;
   final List<String> partsReplaced;
   final String technicianNotes;
+  final String? rebookOrderId;
+
+  String get effectiveRebookOrderId => rebookOrderId ?? orderId;
 }
 
 class FavoriteItemModel {
@@ -180,6 +204,9 @@ class FavoriteItemModel {
     required this.partnerName,
     required this.priceIdr,
     required this.rating,
+    this.defaultMode = 'HOME_SERVICE',
+    this.technicianName,
+    this.lastBookedDate,
   });
 
   final String id;
@@ -189,6 +216,9 @@ class FavoriteItemModel {
   final String partnerName;
   final int priceIdr;
   final double rating;
+  final String defaultMode;
+  final String? technicianName;
+  final String? lastBookedDate;
 }
 
 class SmartRecommendationModel {
@@ -200,6 +230,7 @@ class SmartRecommendationModel {
     required this.estimatedSavingsIdr,
     required this.linkedServiceId,
     this.feedback,
+    this.category = 'Perawatan Preventif',
   });
 
   final String id;
@@ -209,6 +240,7 @@ class SmartRecommendationModel {
   final int estimatedSavingsIdr;
   final String linkedServiceId;
   final bool? feedback;
+  final String category;
 
   SmartRecommendationModel copyWith({bool? feedback}) {
     return SmartRecommendationModel(
@@ -219,6 +251,7 @@ class SmartRecommendationModel {
       estimatedSavingsIdr: estimatedSavingsIdr,
       linkedServiceId: linkedServiceId,
       feedback: feedback,
+      category: category,
     );
   }
 }

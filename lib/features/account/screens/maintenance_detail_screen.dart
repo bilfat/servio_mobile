@@ -86,13 +86,24 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusBadge(
-                      label: plan.status.labelId,
-                      tone: switch (plan.status) {
-                        MaintenanceStatus.overdue => StatusBadgeTone.error,
-                        MaintenanceStatus.snoozed => StatusBadgeTone.warning,
-                        MaintenanceStatus.healthy => StatusBadgeTone.success,
-                      },
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        StatusBadge(
+                          label: plan.status.labelId,
+                          tone: switch (plan.status) {
+                            MaintenanceStatus.overdue => StatusBadgeTone.error,
+                            MaintenanceStatus.snoozed => StatusBadgeTone.warning,
+                            MaintenanceStatus.healthy => StatusBadgeTone.success,
+                          },
+                        ),
+                        StatusBadge(
+                          label: 'ID Aset: ${plan.effectiveAssetId}',
+                          tone: StatusBadgeTone.neutral,
+                          compact: true,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Text(
@@ -114,6 +125,16 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (plan.snoozeUntilLabel != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Ditunda s/d: ${plan.snoozeUntilLabel}',
+                        style: textTheme.caption.copyWith(
+                          color: colors.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -178,6 +199,24 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                       onChanged: (_) =>
                           _controller.toggleMaintenanceNotification(plan.id),
                     ),
+                    SwitchListTile(
+                      value: plan.whatsappReminderEnabled,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Pengingat via WhatsApp'),
+                      onChanged: (val) => _controller.toggleMaintenanceChannel(
+                        plan.id,
+                        whatsapp: val,
+                      ),
+                    ),
+                    SwitchListTile(
+                      value: plan.emailReminderEnabled,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Pengingat via Email'),
+                      onChanged: (val) => _controller.toggleMaintenanceChannel(
+                        plan.id,
+                        email: val,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -197,6 +236,33 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                   FloatingToast.show(
                     context,
                     message: 'Jadwal perawatan ditunda 14 hari.',
+                    type: ToastType.info,
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ServioButton.outline(
+                key: const ValueKey('maintenance_custom_snooze_btn'),
+                label: 'Tunda s/d Tanggal',
+                icon: PhosphorIconsRegular.calendar,
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: DateTime(2026, 12, 20),
+                    firstDate: DateTime(2026, 1, 1),
+                    lastDate: DateTime(2028, 12, 31),
+                  );
+                  if (picked == null || !context.mounted) return;
+                  final m = picked.month.toString().padLeft(2, '0');
+                  final d = picked.day.toString().padLeft(2, '0');
+                  final formatted = '${picked.year}-$m-$d';
+                  _controller.snoozeMaintenanceUntil(
+                    plan.id,
+                    untilLabel: formatted,
+                  );
+                  FloatingToast.show(
+                    context,
+                    message: 'Pengingat aset ditunda sampai $formatted.',
                     type: ToastType.info,
                   );
                 },
