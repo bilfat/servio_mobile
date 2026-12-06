@@ -10,8 +10,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
-import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/product_model.dart';
@@ -377,22 +377,13 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
               ),
               Expanded(
                 child: isCurrentEmpty
-                    ? LayoutBuilder(
-                        builder: (context, constraints) => SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight,
-                            ),
-                            child: EmptyStateView(
-                              title: 'Hasil Pencarian Kosong',
-                              message:
-                                  'Tidak ditemukan layanan, produk, atau mitra yang sesuai.',
-                              icon: PhosphorIconsRegular.magnifyingGlass,
-                              actionLabel: 'Reset Pencarian & Filter',
-                              onAction: _resetAll,
-                            ),
-                          ),
-                        ),
+                    ? ScrollableEmptyState(
+                        title: 'Hasil Pencarian Kosong',
+                        message:
+                            'Tidak ditemukan layanan, produk, atau mitra yang sesuai.',
+                        icon: PhosphorIconsRegular.magnifyingGlass,
+                        actionLabel: 'Reset Pencarian & Filter',
+                        onAction: _resetAll,
                       )
                     : UnifiedSearchResultsList(
                         activeTab: _activeTab,

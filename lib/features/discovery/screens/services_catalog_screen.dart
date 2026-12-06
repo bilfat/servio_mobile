@@ -4,8 +4,6 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/location_controller.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
@@ -13,13 +11,14 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
-import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
-import '../widgets/catalog_hero_visual.dart';
+import '../widgets/catalog_summary_strip.dart';
+import '../widgets/discovery_domain_filter_strip.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/service_card.dart';
 import '../widgets/service_filter_sheet.dart';
@@ -240,13 +239,14 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.embeddedInShell) ...[
-                    _CatalogSummaryStrip(
+                    CatalogSummaryStrip(
                       domainId: 'repair',
                       icon: PhosphorIconsDuotone.wrench,
                       title: 'Layanan Teknisi Terverifikasi',
                       subtitle:
                           '${services.length} layanan · Garansi SOP & Escrow',
                       badgeLabel: 'Jasa',
+                      badgeTone: StatusBadgeTone.info,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
@@ -314,36 +314,11 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        DiscoveryFilterPill(
-                          key: const ValueKey('services_domain_all'),
-                          label: 'Semua Domain',
-                          selected: _selectedDomainId == null,
-                          onTap: () =>
-                              setState(() => _selectedDomainId = null),
-                        ),
-                        for (final domain
-                            in MockCategoriesDomains.bigDomains) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            key: ValueKey('services_domain_${domain.id}'),
-                            label: domain.shortLabel,
-                            icon: CatalogHeroVisual.resolveIcon(domain.iconKey),
-                            domainId: domain.id,
-                            selected: _selectedDomainId == domain.id,
-                            onTap: () => setState(() {
-                              _selectedDomainId =
-                                  _selectedDomainId == domain.id
-                                      ? null
-                                      : domain.id;
-                            }),
-                          ),
-                        ],
-                      ],
-                    ),
+                  DiscoveryDomainFilterStrip(
+                    keyPrefix: 'services_domain',
+                    selectedDomainId: _selectedDomainId,
+                    onDomainSelected: (domainId) =>
+                        setState(() => _selectedDomainId = domainId),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   SingleChildScrollView(
@@ -394,27 +369,18 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
             ),
             Expanded(
               child: services.isEmpty
-                  ? LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          bottom: widget.embeddedInShell
-                              ? AppSpacing.bottomNavClearance(context)
-                              : 0,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: EmptyStateView(
-                            title: 'Layanan Tidak Ditemukan',
-                            message:
-                                'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
-                            icon: PhosphorIconsRegular.magnifyingGlass,
-                            actionLabel: 'Reset Filter',
-                            onAction: _resetAll,
-                          ),
-                        ),
+                  ? ScrollableEmptyState(
+                      padding: EdgeInsets.only(
+                        bottom: widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : 0,
                       ),
+                      title: 'Layanan Tidak Ditemukan',
+                      message:
+                          'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
+                      icon: PhosphorIconsRegular.magnifyingGlass,
+                      actionLabel: 'Reset Filter',
+                      onAction: _resetAll,
                     )
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(
@@ -493,85 +459,4 @@ class _ActiveFilterBadge {
 
   final String label;
   final VoidCallback onRemove;
-}
-
-class _CatalogSummaryStrip extends StatelessWidget {
-  const _CatalogSummaryStrip({
-    required this.domainId,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.badgeLabel,
-  });
-
-  final String domainId;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String badgeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final palette = ServioDomainPalette.resolve(colors, domainId);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: palette.background,
-              borderRadius: AppRadius.inputAll,
-              border: Border.all(color: palette.border),
-            ),
-            child: Icon(icon, size: 20, color: palette.foreground),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySecondary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.tabularStyle(
-                    textTheme.microLabel.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          StatusBadge(
-            label: badgeLabel,
-            tone: StatusBadgeTone.info,
-            compact: true,
-          ),
-        ],
-      ),
-    );
-  }
 }

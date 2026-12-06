@@ -68,8 +68,8 @@ class CatalogHeroVisual extends StatelessWidget {
     return 'Layanan';
   }
 
-  /// Resolves domain-appropriate background and accent colors via [ServioDomainPalette].
-  static ({Color start, Color end, Color accent}) resolvePalette(
+  /// Resolves domain-appropriate background, accent, and border colors via [ServioDomainPalette].
+  static ({Color start, Color end, Color accent, Color border}) resolvePalette(
     ServioColorTokens colors,
     String domainId,
   ) {
@@ -78,6 +78,7 @@ class CatalogHeroVisual extends StatelessWidget {
       start: resolved.background,
       end: Color.lerp(resolved.background, colors.surfaceCard, 0.35)!,
       accent: resolved.foreground,
+      border: resolved.border,
     );
   }
 
@@ -85,7 +86,6 @@ class CatalogHeroVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final palette = resolvePalette(colors, domainId);
-    final domainTokens = ServioDomainPalette.resolve(colors, domainId);
     final innerRadius = AppRadius.concentricAll(AppRadius.card, outerPadding);
 
     return Container(
@@ -100,7 +100,7 @@ class CatalogHeroVisual extends StatelessWidget {
           colors: [palette.start, palette.end],
         ),
         border: Border.all(
-          color: domainTokens.border,
+          color: palette.border,
         ),
       ),
       child: Column(

@@ -5,8 +5,6 @@ import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
@@ -15,16 +13,17 @@ import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
-import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../models/product_filter_models.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
-import '../widgets/catalog_hero_visual.dart';
+import '../widgets/catalog_summary_strip.dart';
 import '../widgets/discovery_cart_action_button.dart';
+import '../widgets/discovery_domain_filter_strip.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_filter_sheet.dart';
@@ -281,10 +280,14 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (widget.embeddedInShell) ...[
-                    _ProductCatalogSummaryStrip(
+                    CatalogSummaryStrip(
+                      domainId: 'sparepart',
+                      icon: PhosphorIconsDuotone.package,
                       title: 'Suku Cadang & Peralatan Resmi',
                       subtitle:
                           '${products.length} produk · Radius ${_criteria.withinRadiusOnly ? '80 km' : 'Semua'}',
+                      badgeLabel: 'Belanja',
+                      badgeTone: StatusBadgeTone.primary,
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
@@ -356,36 +359,11 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        DiscoveryFilterPill(
-                          key: const ValueKey('products_domain_all'),
-                          label: 'Semua Domain',
-                          selected: _selectedDomainId == null,
-                          onTap: () =>
-                              setState(() => _selectedDomainId = null),
-                        ),
-                        for (final domain
-                            in MockCategoriesDomains.bigDomains) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            key: ValueKey('products_domain_${domain.id}'),
-                            label: domain.shortLabel,
-                            icon: CatalogHeroVisual.resolveIcon(domain.iconKey),
-                            domainId: domain.id,
-                            selected: _selectedDomainId == domain.id,
-                            onTap: () => setState(() {
-                              _selectedDomainId =
-                                  _selectedDomainId == domain.id
-                                      ? null
-                                      : domain.id;
-                            }),
-                          ),
-                        ],
-                      ],
-                    ),
+                  DiscoveryDomainFilterStrip(
+                    keyPrefix: 'products_domain',
+                    selectedDomainId: _selectedDomainId,
+                    onDomainSelected: (domainId) =>
+                        setState(() => _selectedDomainId = domainId),
                   ),
                   if (activeBadges.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.sm),
@@ -415,27 +393,18 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
             ),
             Expanded(
               child: products.isEmpty
-                  ? LayoutBuilder(
-                      builder: (context, constraints) => SingleChildScrollView(
-                        padding: EdgeInsets.only(
-                          bottom: widget.embeddedInShell
-                              ? AppSpacing.bottomNavClearance(context)
-                              : 0,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: EmptyStateView(
-                            title: 'Produk Tidak Ditemukan',
-                            message:
-                                'Tidak ada sparepart dalam radius atau filter aktif Anda.',
-                            icon: PhosphorIconsRegular.package,
-                            actionLabel: 'Reset Filter',
-                            onAction: _resetAll,
-                          ),
-                        ),
+                  ? ScrollableEmptyState(
+                      padding: EdgeInsets.only(
+                        bottom: widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : 0,
                       ),
+                      title: 'Produk Tidak Ditemukan',
+                      message:
+                          'Tidak ada sparepart dalam radius atau filter aktif Anda.',
+                      icon: PhosphorIconsRegular.package,
+                      actionLabel: 'Reset Filter',
+                      onAction: _resetAll,
                     )
                   : ListView(
                       padding: EdgeInsets.fromLTRB(
@@ -571,83 +540,4 @@ class _ProductBadge {
 
   final String label;
   final VoidCallback onRemove;
-}
-
-class _ProductCatalogSummaryStrip extends StatelessWidget {
-  const _ProductCatalogSummaryStrip({
-    required this.title,
-    required this.subtitle,
-  });
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final palette = ServioDomainPalette.resolve(colors, 'sparepart');
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: AppRadius.cardAll,
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: palette.background,
-              borderRadius: AppRadius.inputAll,
-              border: Border.all(color: palette.border),
-            ),
-            child: Icon(
-              PhosphorIconsDuotone.package,
-              size: 20,
-              color: palette.foreground,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySecondary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.tabularStyle(
-                    textTheme.microLabel.copyWith(color: colors.textSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          const StatusBadge(
-            label: 'Belanja',
-            tone: StatusBadgeTone.primary,
-            compact: true,
-          ),
-        ],
-      ),
-    );
-  }
 }

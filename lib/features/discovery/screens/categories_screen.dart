@@ -11,8 +11,8 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/category_domain_model.dart';
-import '../widgets/catalog_hero_visual.dart';
 import '../widgets/category_group_card.dart';
+import '../widgets/discovery_domain_filter_strip.dart';
 import '../widgets/discovery_filter_pill.dart';
 
 /// Focused Categories Directory screen showing all 6 Big Domains + JASA & PRODUK (`CUST-03`).
@@ -68,7 +68,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final domains = MockCategoriesDomains.bigDomains;
     final categories = _visibleCategories;
 
     return FocusedPageScaffold(
@@ -111,32 +110,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.sm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                DiscoveryFilterPill(
-                  key: const ValueKey('categories_domain_all'),
-                  label: 'Semua Domain',
-                  selected: _selectedDomainId == null,
-                  onTap: () => setState(() => _selectedDomainId = null),
-                ),
-                for (final domain in domains) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  DiscoveryFilterPill(
-                    key: ValueKey('categories_domain_${domain.id}'),
-                    label: domain.shortLabel,
-                    icon: CatalogHeroVisual.resolveIcon(domain.iconKey),
-                    domainId: domain.id,
-                    selected: _selectedDomainId == domain.id,
-                    onTap: () => setState(() {
-                      _selectedDomainId =
-                          _selectedDomainId == domain.id ? null : domain.id;
-                    }),
-                  ),
-                ],
-              ],
-            ),
+          DiscoveryDomainFilterStrip(
+            keyPrefix: 'categories_domain',
+            selectedDomainId: _selectedDomainId,
+            onDomainSelected: (domainId) =>
+                setState(() => _selectedDomainId = domainId),
           ),
           const SizedBox(height: AppSpacing.md),
           Wrap(
