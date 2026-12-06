@@ -84,11 +84,24 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   }
 
   Future<void> _logout() async {
+    _cartController.clear();
     await widget.session.logout();
     if (!mounted) return;
     Navigator.of(
       context,
     ).pushNamedAndRemoveUntil(RouteNames.login, (_) => false);
+  }
+
+  void _navigateToHomeTab() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+    setState(() {
+      _pendingAiQuery = null;
+      _currentIndex = 0;
+    });
   }
 
   Future<void> _openLocationPicker() {
@@ -133,7 +146,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
                 setState(() => _pendingAiQuery = null);
               }
             },
-            onBackToHome: () => setState(() => _currentIndex = 0),
+            onBackToHome: _navigateToHomeTab,
           ),
           2 => _CustomerTabPreview(
             title: 'Pesanan Saya',
@@ -171,7 +184,18 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
 
         return CustomerShellScaffold(
           currentIndex: _currentIndex,
-          onTabTap: (index) => setState(() => _currentIndex = index),
+          onTabTap: (index) {
+            if (index == 0 && Navigator.of(context).canPop()) {
+              _navigateToHomeTab();
+              return;
+            }
+            setState(() {
+              if (index != 1) {
+                _pendingAiQuery = null;
+              }
+              _currentIndex = index;
+            });
+          },
           navItems: CustomerShellScaffold.defaultNavItems(
             activeOrdersCount: isGuest ? 0 : 1,
             unreadNotifCount: isGuest ? 0 : 2,

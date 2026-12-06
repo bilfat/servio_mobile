@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
-import '../../../core/state/cart_controller.dart';
-import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -21,14 +19,10 @@ import '../widgets/discovery_filter_pill.dart';
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({
     super.key,
-    this.locationController,
-    this.cartController,
     this.initialMasterCode = 'JASA',
     this.initialDomainId,
   });
 
-  final LocationController? locationController;
-  final CartController? cartController;
   final String initialMasterCode;
   final String? initialDomainId;
 

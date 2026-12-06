@@ -385,7 +385,7 @@ void main() {
 
         await tester.tap(find.text('Beli Sekarang').last);
         await tester.pumpAndSettle();
-        expect(find.text('Masuk untuk Memesan Jasa'), findsOneWidget);
+        expect(find.text('Masuk untuk Melanjutkan Pembelian'), findsOneWidget);
       },
     );
   });

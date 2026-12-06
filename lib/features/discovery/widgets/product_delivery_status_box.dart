@@ -22,10 +22,12 @@ class ProductDeliveryStatusBox extends StatelessWidget {
     super.key,
     required this.product,
     required this.locationController,
+    this.isCustomer = false,
   });
 
   final ProductItemModel product;
   final LocationController locationController;
+  final bool isCustomer;
 
   /// Effective delivery radius clamped by platform [AppConstants.maxCoverageRadiusKm].
   static double effectiveRadiusKm(ProductItemModel product) =>
@@ -160,7 +162,7 @@ class ProductDeliveryStatusBox extends StatelessWidget {
                 onPressed: () => LocationPickerSheet.show(
                   context,
                   locationController: locationController,
-                  isCustomer: true,
+                  isCustomer: isCustomer,
                 ),
               ),
             ],

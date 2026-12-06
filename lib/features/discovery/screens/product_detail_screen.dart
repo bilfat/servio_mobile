@@ -114,6 +114,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (isBuyNow && (!_session.isAuthenticated || _session.isGuest)) {
       await showGuestBookingGateSheet(
         context,
+        title: 'Masuk untuk Melanjutkan Pembelian',
         subtitle: 'Produk: ${product.title}',
       );
       return;
@@ -296,6 +297,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ProductDeliveryStatusBox(
                 product: product,
                 locationController: _location,
+                isCustomer: !_session.isGuest,
               ),
               const SizedBox(height: AppSpacing.md),
               ProductWarrantyCard(product: product),

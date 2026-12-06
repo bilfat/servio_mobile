@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -23,10 +24,12 @@ import '../widgets/service_filter_sheet.dart';
 class ServicesCatalogScreen extends StatefulWidget {
   const ServicesCatalogScreen({
     super.key,
+    this.session,
     this.locationController,
     this.initialCriteria = ServiceFilterCriteria.empty,
   });
 
+  final AppSessionController? session;
   final LocationController? locationController;
   final ServiceFilterCriteria initialCriteria;
 
@@ -36,9 +39,13 @@ class ServicesCatalogScreen extends StatefulWidget {
 
 class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
+  AppSessionController? _ownedSession;
   LocationController? _ownedLocationController;
   late ServiceFilterCriteria _criteria;
   String _query = '';
+
+  AppSessionController get _session =>
+      widget.session ?? (_ownedSession ??= AppSessionController());
 
   LocationController get _location =>
       widget.locationController ??
@@ -53,6 +60,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _ownedSession?.dispose();
     _ownedLocationController?.dispose();
     super.dispose();
   }
@@ -270,7 +278,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                             onTap: () => LocationPickerSheet.show(
                               context,
                               locationController: _location,
-                              isCustomer: true,
+                              isCustomer: !_session.isGuest,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.xs),

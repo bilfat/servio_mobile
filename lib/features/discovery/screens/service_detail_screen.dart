@@ -29,12 +29,14 @@ class ServiceDetailScreen extends StatefulWidget {
   const ServiceDetailScreen({
     super.key,
     required this.serviceId,
+    this.initialCityCode,
     this.session,
     this.locationController,
     this.cartController,
   });
 
   final String serviceId;
+  final String? initialCityCode;
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
@@ -49,6 +51,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   CartController? _ownedCart;
 
   late String _selectedCityCode;
+  String? _lastLocationCityCode;
   bool _isFavorite = false;
   int? _selectedRatingFilter;
 
@@ -64,11 +67,24 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedCityCode = _location.activeLocation.cityCode;
+    _lastLocationCityCode = _location.activeLocation.cityCode;
+    _selectedCityCode = widget.initialCityCode ?? _lastLocationCityCode!;
+    _location.addListener(_syncWithActiveLocation);
+  }
+
+  void _syncWithActiveLocation() {
+    final nextCity = _location.activeLocation.cityCode;
+    if (nextCity != _lastLocationCityCode) {
+      _lastLocationCityCode = nextCity;
+      if (mounted) {
+        setState(() => _selectedCityCode = nextCity);
+      }
+    }
   }
 
   @override
   void dispose() {
+    _location.removeListener(_syncWithActiveLocation);
     _ownedSession?.dispose();
     _ownedLocation?.dispose();
     _ownedCart?.dispose();

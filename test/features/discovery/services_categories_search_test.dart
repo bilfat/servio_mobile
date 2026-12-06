@@ -97,10 +97,7 @@ void main() {
                 builder: (_) => Scaffold(body: Text('Route: ${settings.name}')),
               );
             },
-            child: CategoriesScreen(
-              locationController: locationController,
-              cartController: cartController,
-            ),
+            child: const CategoriesScreen(),
           ),
         );
         await tester.pumpAndSettle();
@@ -611,10 +608,7 @@ void main() {
         });
 
         final screens = <Widget>[
-          CategoriesScreen(
-            locationController: locationController,
-            cartController: cartController,
-          ),
+          const CategoriesScreen(),
           CategoryDetailScreen(
             categoryId: 'cat-rep-ac',
             locationController: locationController,

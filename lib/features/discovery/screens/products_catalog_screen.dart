@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
+import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -29,12 +30,14 @@ import '../widgets/selected_merchant_banner.dart';
 class ProductsCatalogScreen extends StatefulWidget {
   const ProductsCatalogScreen({
     super.key,
+    this.session,
     this.locationController,
     this.cartController,
     this.initialMerchantId,
     this.initialCriteria,
   });
 
+  final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
   final String? initialMerchantId;
@@ -46,11 +49,15 @@ class ProductsCatalogScreen extends StatefulWidget {
 
 class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
+  AppSessionController? _ownedSession;
   LocationController? _ownedLocationController;
   CartController? _ownedCartController;
   late ProductFilterCriteria _criteria;
   String? _selectedMerchantId;
   String _query = '';
+
+  AppSessionController get _session =>
+      widget.session ?? (_ownedSession ??= AppSessionController());
 
   LocationController get _location =>
       widget.locationController ??
@@ -72,6 +79,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _ownedSession?.dispose();
     _ownedLocationController?.dispose();
     _ownedCartController?.dispose();
     super.dispose();
@@ -328,7 +336,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                             onTap: () => LocationPickerSheet.show(
                               context,
                               locationController: _location,
-                              isCustomer: true,
+                              isCustomer: !_session.isGuest,
                             ),
                           ),
                         ],

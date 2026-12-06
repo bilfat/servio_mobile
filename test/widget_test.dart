@@ -153,6 +153,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProductDetailScreen), findsOneWidget);
 
+      // Verify Guest sees Guest quick-city selector rather than saved addresses.
+      await tester.scrollUntilVisible(
+        find.text('Ubah Lokasi Pengiriman'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ubah Lokasi Pengiriman'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Kota Cakupan Cepat'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Pilih Kota Cakupan Cepat'))).pop();
+      await tester.pumpAndSettle();
+
       await tester.tap(find.byTooltip('Kembali'));
       await tester.pumpAndSettle();
 
@@ -182,6 +195,34 @@ void main() {
         find.text('Pendingin Ruangan (AC Split / Inverter)'),
         findsWidgets,
       );
+
+      // 8. Push /smart-discovery from CategoriesScreen -> shares AI state & pops cleanly to Beranda
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Semua Kategori'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Semua Kategori'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CategoriesScreen), findsOneWidget);
+
+      await tester.tap(find.text('Tanya Diagnosa AI'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiDiscoveryTab), findsOneWidget);
+      expect(
+        find.text('Pendingin Ruangan (AC Split / Inverter)'),
+        findsWidgets,
+      );
+
+      await tester.tap(find.text('Beranda'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerHomeTab), findsOneWidget);
+      expect(find.byType(CategoriesScreen), findsNothing);
     },
   );
 }

@@ -130,6 +130,7 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
         if (!_session.isAuthenticated || _session.isGuest) {
           showGuestBookingGateSheet(
             context,
+            title: 'Masuk untuk Menghubungi Toko',
             subtitle: 'Masuk untuk chat langsung dengan ${merchant.name}',
           );
           return;

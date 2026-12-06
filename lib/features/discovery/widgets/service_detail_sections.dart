@@ -17,6 +17,7 @@ import '../models/storefront_model.dart';
 /// Opens the standardized Guest Login/Register booking gate sheet (`CUST-05`).
 Future<void> showGuestBookingGateSheet(
   BuildContext context, {
+  String title = 'Masuk untuk Memesan Jasa',
   required String subtitle,
 }) {
   final colors = context.servioColors;
@@ -24,7 +25,7 @@ Future<void> showGuestBookingGateSheet(
 
   return ServioBottomSheet.show<void>(
     context,
-    title: 'Masuk untuk Memesan Jasa',
+    title: title,
     subtitle: subtitle,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

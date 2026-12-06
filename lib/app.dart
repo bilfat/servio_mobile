@@ -8,6 +8,7 @@ import 'core/state/cart_controller.dart';
 import 'core/state/location_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_customer_screen.dart';
@@ -46,6 +47,7 @@ class _ServioAppState extends State<ServioApp> {
   late final AppSessionController _sessionController;
   late final LocationController _locationController;
   late final CartController _cartController;
+  late final AiDiagnosisController _aiController;
   late final AppRouter _router;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
@@ -59,6 +61,7 @@ class _ServioAppState extends State<ServioApp> {
     _sessionController = widget.sessionController ?? AppSessionController();
     _locationController = LocationController();
     _cartController = CartController();
+    _aiController = AiDiagnosisController();
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -89,6 +92,7 @@ class _ServioAppState extends State<ServioApp> {
           themeController: _themeController,
           locationController: _locationController,
           cartController: _cartController,
+          aiController: _aiController,
         ),
         workerDashboard: (_, _) => WorkerPhase1ShellScreen(
           session: _sessionController,
@@ -100,6 +104,7 @@ class _ServioAppState extends State<ServioApp> {
             themeController: _themeController,
             locationController: _locationController,
             cartController: _cartController,
+            aiController: _aiController,
             initialTabIndex: 1,
             initialAiQuery:
                 args.queryParameters['q'] ??
@@ -110,6 +115,7 @@ class _ServioAppState extends State<ServioApp> {
             themeController: _themeController,
             locationController: _locationController,
             cartController: _cartController,
+            aiController: _aiController,
             initialTabIndex: 2,
           ),
           RouteNames.notifications: (_, _) => CustomerPhase1ShellScreen(
@@ -117,6 +123,7 @@ class _ServioAppState extends State<ServioApp> {
             themeController: _themeController,
             locationController: _locationController,
             cartController: _cartController,
+            aiController: _aiController,
             initialTabIndex: 3,
           ),
           RouteNames.customerAccount: (_, _) => CustomerPhase1ShellScreen(
@@ -124,6 +131,7 @@ class _ServioAppState extends State<ServioApp> {
             themeController: _themeController,
             locationController: _locationController,
             cartController: _cartController,
+            aiController: _aiController,
             initialTabIndex: 4,
           ),
           RouteNames.workerJobs: (_, _) => WorkerPhase1ShellScreen(
@@ -142,14 +150,14 @@ class _ServioAppState extends State<ServioApp> {
             initialTabIndex: 3,
           ),
           RouteNames.categories: (_, args) => CategoriesScreen(
-            locationController: _locationController,
-            cartController: _cartController,
             initialDomainId: args.queryParameters['domain'],
           ),
           RouteNames.services: (_, _) => ServicesCatalogScreen(
+            session: _sessionController,
             locationController: _locationController,
           ),
           RouteNames.products: (_, args) => ProductsCatalogScreen(
+            session: _sessionController,
             locationController: _locationController,
             cartController: _cartController,
             initialMerchantId: args.queryParameters['merchantId'],
@@ -167,7 +175,9 @@ class _ServioAppState extends State<ServioApp> {
             pattern: '/categories/:id',
             builder: (_, args) => CategoryDetailScreen(
               categoryId: args.pathParameters['id'] ?? '',
-              initialSubcategoryId: args.queryParameters['subcategory'],
+              initialSubcategoryId:
+                  args.queryParameters['subcategory'] ??
+                  args.queryParameters['sub'],
               locationController: _locationController,
               cartController: _cartController,
             ),
@@ -176,6 +186,7 @@ class _ServioAppState extends State<ServioApp> {
             pattern: '/services/:id',
             builder: (_, args) => ServiceDetailScreen(
               serviceId: args.pathParameters['id'] ?? '',
+              initialCityCode: args.queryParameters['city'],
               session: _sessionController,
               locationController: _locationController,
               cartController: _cartController,
@@ -216,6 +227,7 @@ class _ServioAppState extends State<ServioApp> {
   void dispose() {
     _locationController.dispose();
     _cartController.dispose();
+    _aiController.dispose();
     if (_ownsThemeController) {
       _themeController.dispose();
     }

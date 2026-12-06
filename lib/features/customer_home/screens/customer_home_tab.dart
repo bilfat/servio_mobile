@@ -5,6 +5,7 @@ import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../discovery/widgets/service_detail_sections.dart';
 import '../widgets/active_order_banner.dart';
 import '../widgets/ai_promo_sandbox_card.dart';
 import '../widgets/big_category_grid.dart';
@@ -128,10 +129,16 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
                   _pushNamed(RouteNames.productDetail(product.id)),
               onProviderTap: (provider) =>
                   _pushNamed(RouteNames.providerStorefront(provider.id)),
-              onProviderBookTap: (provider) => _pushNamed(
-                RouteNames.bookingsNew,
-                arguments: provider.id,
-              ),
+              onProviderBookTap: (provider) {
+                if (!widget.session.isAuthenticated || widget.session.isGuest) {
+                  showGuestBookingGateSheet(
+                    context,
+                    subtitle: 'Teknisi: ${provider.name}',
+                  );
+                  return;
+                }
+                _pushNamed(RouteNames.bookingsNew, arguments: provider.id);
+              },
               onMerchantTap: (merchantId) =>
                   _pushNamed(RouteNames.merchantStorefront(merchantId)),
               onViewAllTap: (tab) => switch (tab) {
