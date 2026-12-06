@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../features/chat/controllers/chat_controller.dart';
 import '../../../features/chat/models/chat_models.dart';
 import '../../../features/chat/screens/chat_room_screen.dart';
@@ -189,14 +191,26 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       orderNumber: order.orderNumber,
     );
     if (payload == null || !mounted) return;
-    _controller.reportPaymentIssue(
-      order.id,
-      issueKind: payload.issueKind,
-      description: payload.description,
-    );
+    final isPaymentStage =
+        order.subStatus == ServiceOrderSubStatus.executionPending ||
+        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+        order.subStatus == ServiceOrderSubStatus.workFinished;
+    final recorded = isPaymentStage
+        ? _controller.reportPaymentIssue(
+                order.id,
+                issueKind: payload.issueKind,
+                description: payload.description,
+              ) !=
+              null
+        : _controller.reportGeneralFieldIssue(
+            order.id,
+            issueKind: payload.issueKind,
+            description: payload.description,
+          );
+    if (!recorded) return;
     FloatingToast.show(
       context,
-      message: 'Kendala ${payload.issueKind} dilaporkan ke Admin.',
+      message: 'Kendala ${payload.issueKind} dicatat & dilaporkan ke Admin.',
       type: ToastType.warning,
     );
   }
@@ -254,6 +268,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
         final isCancelledOrRejected =
             order.mainStatus == ServiceOrderMainStatus.cancelled ||
             order.assignmentStatus == 'REJECTED';
+        final activeFieldIssue = _controller.fieldIssueForJob(order.id);
 
         return FocusedPageScaffold(
           title: 'Lembar Kerja ${order.orderNumber}',
@@ -306,6 +321,28 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               ServiceStageBanner(order: order, isWorkerMode: true),
+              if (activeFieldIssue != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  key: const Key('worker_active_field_issue_banner'),
+                  padding: AppSpacing.cardPadding,
+                  decoration: BoxDecoration(
+                    color: colors.warningSubtle,
+                    borderRadius: AppRadius.inputAll,
+                    border: Border.all(
+                      color: colors.warning.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    'Kendala Lapangan Aktif (${activeFieldIssue.reportedAtLabel}): '
+                    '${activeFieldIssue.issueKind} — ${activeFieldIssue.description}',
+                    style: context.servioText.caption.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               WorkerStatusHeroPanel(
                 order: order,

@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/simulated_route_map_card.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_activity_history_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_follow_up_draft_sheet.dart';
@@ -63,14 +65,32 @@ void main() {
         );
         expect(find.textContaining('Garansi 30 Hari'), findsWidgets);
 
-        // Always-accessible header Laporkan Kendala from OTW stage
+        // Always-accessible header Laporkan Kendala from OTW stage -> persists issue without mutating subStatus
         await tester.tap(
           find.byKey(const Key('worker_header_report_issue_button')),
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('Laporkan Kendala #SRV-2026-204'), findsOneWidget);
-        Navigator.of(tester.element(find.byType(WorkerJobDetailScreen))).pop();
+        await tester.enterText(
+          find.byKey(const Key('worker_issue_description_field')),
+          'Akses jalan masuk kompleks sedang ditutup sementara.',
+        );
+        await tester.tap(find.text('Kirim Laporan Kendala'));
         await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        await tester.pumpAndSettle();
+        final updatedOtw = controller.findJobById('ord-w04')!;
+        expect(controller.fieldIssueForJob('ord-w04'), isNotNull);
+        expect(updatedOtw.subStatus, ServiceOrderSubStatus.workerOtw);
+        expect(updatedOtw.trackingActive, isTrue);
+        expect(
+          updatedOtw.timeline.any((e) => e.title.startsWith('Kendala Lapangan:')),
+          isTrue,
+        );
+        expect(
+          find.byKey(const Key('worker_active_field_issue_banner')),
+          findsOneWidget,
+        );
 
         // Customer Contact & Simulated Maps Sheet
         final contactBtn = find.text('Hubungi Pelanggan');
@@ -358,7 +378,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('1 / 4 SOP Selesai'), findsOneWidget);
 
-        // Delay modal +30 Menit
+        // Delay modal +30 Menit -> increments trackingEtaMinutes & adds timeline event
+        final beforeEta = controller.findJobById('SRV-2026-001')!.trackingEtaMinutes;
         final delayBtn = find.byKey(const Key('legacy_delay_info_button'));
         await tester.scrollUntilVisible(
           delayBtn,
@@ -377,6 +398,14 @@ void main() {
         await tester.pumpAndSettle();
         FloatingToast.dismiss();
         await tester.pumpAndSettle();
+        final afterDelayJob = controller.findJobById('SRV-2026-001')!;
+        expect(afterDelayJob.trackingEtaMinutes, greaterThan(beforeEta));
+        expect(
+          afterDelayJob.timeline.any(
+            (e) => e.title == 'Keterlambatan Dilaporkan (+30 Menit)',
+          ),
+          isTrue,
+        );
         expect(find.textContaining('Rp 180.000'), findsWidgets);
 
         // Open WorkerDiagnosisDecisionSheet
@@ -446,7 +475,7 @@ void main() {
           findsOneWidget,
         );
 
-        // Select Partner Store + Criticality + One Receipt
+        // Select Partner Store + Criticality + One Receipt -> Close & Re-open to verify persistence
         final partnerOption = find.text('Cari dari Toko Partner');
         await Scrollable.ensureVisible(
           tester.element(partnerOption),
@@ -458,6 +487,26 @@ void main() {
         expect(find.text('Wajib (Mandatory)'), findsOneWidget);
         expect(
           find.text('4. One Receipt (Order Jasa + Order Produk)'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Selesai Tinjau Keputusan'));
+        await tester.pumpAndSettle();
+
+        final savedLegacy = controller.decisionSnapshotForJob('SRV-2026-001');
+        expect(savedLegacy.presenceMode, 'ABSENT');
+        expect(savedLegacy.providerAuthStatus, 'SUBMITTED');
+        expect(savedLegacy.sparepartChoice, LegacySparepartChoice.partnerStore);
+        expect(
+          controller.findJobById('SRV-2026-001')!.timeline.any(
+            (e) => e.title.contains('Otorisasi Biaya Tambahan'),
+          ),
+          isTrue,
+        );
+
+        await tester.tap(decisionBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Otorisasi Biaya Tambahan (> Rp 100.000) Diajukan'),
           findsOneWidget,
         );
       },

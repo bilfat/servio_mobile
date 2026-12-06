@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
@@ -39,6 +40,10 @@ class WorkerPortalController extends ChangeNotifier {
   final Set<String> _readyConfirmedJobIds = <String>{};
   final Map<String, List<WorkerLegacySopStep>> _legacySopStepsByJob =
       <String, List<WorkerLegacySopStep>>{};
+  final Map<String, WorkerFieldIssueNote> _fieldIssuesByJob =
+      <String, WorkerFieldIssueNote>{};
+  final Map<String, WorkerLegacyDecisionSnapshot> _legacyDecisionsByJob =
+      <String, WorkerLegacyDecisionSnapshot>{};
   int _nextMaterialSeq = 10;
   DateTime _lastSyncedAt = DateTime.now();
   String _lastSyncLabel = 'Baru saja';
@@ -522,6 +527,99 @@ class WorkerPortalController extends ChangeNotifier {
     ];
   }
 
+  /// Reports a general field issue from any stage without altering `subStatus` or `trackingActive`.
+  bool reportGeneralFieldIssue(
+    String jobId, {
+    required String issueKind,
+    required String description,
+  }) {
+    final kind = issueKind.trim();
+    final desc = description.trim();
+    if (kind.isEmpty || desc.length < 5) return false;
+    final updated = _mutateOrder(jobId, (current) {
+      return current.copyWith(
+        timeline: ServiceOrderTransitions.prependEvent(
+          current,
+          title: 'Kendala Lapangan: $kind',
+          description: desc,
+          actor: 'WORKER',
+          subStatus: current.subStatus,
+        ),
+      );
+    });
+    if (updated == null) return false;
+    _fieldIssuesByJob[updated.id] = WorkerFieldIssueNote(
+      issueKind: kind,
+      description: desc,
+      reportedAtLabel: '${_formatWibTime(DateTime.now())} WIB',
+    );
+    notifyListeners();
+    return true;
+  }
+
+  WorkerFieldIssueNote? fieldIssueForJob(String jobId) {
+    final key = findJobById(jobId)?.id ?? jobId.trim();
+    return _fieldIssuesByJob[key];
+  }
+
+  /// Reports trip delay in minutes, incrementing `trackingEtaMinutes` and adding a timeline event.
+  ServiceOrderModel? reportTripDelay(
+    String jobId, {
+    required int delayMinutes,
+  }) {
+    if (delayMinutes <= 0) return null;
+    return _mutateOrder(jobId, (current) {
+      final baseEta = current.trackingEtaMinutes > 0
+          ? current.trackingEtaMinutes
+          : 15;
+      final nextEta = baseEta + delayMinutes;
+      return current.copyWith(
+        trackingEtaMinutes: nextEta,
+        trackingLastUpdatedLabel:
+            '${_formatWibTime(DateTime.now())} WIB (+${delayMinutes}m)',
+        timeline: ServiceOrderTransitions.prependEvent(
+          current,
+          title: 'Keterlambatan Dilaporkan (+$delayMinutes Menit)',
+          description:
+              'Estimasi waktu tiba diperbarui menjadi $nextEta menit.',
+          actor: 'WORKER',
+          subStatus: current.subStatus,
+        ),
+      );
+    });
+  }
+
+  WorkerLegacyDecisionSnapshot decisionSnapshotForJob(String jobId) {
+    final key = findJobById(jobId)?.id ?? jobId.trim();
+    return _legacyDecisionsByJob[key] ??
+        const WorkerLegacyDecisionSnapshot();
+  }
+
+  void saveLegacyDecision(
+    String jobId,
+    WorkerLegacyDecisionSnapshot snapshot, {
+    String? timelineTitle,
+    String? timelineDescription,
+  }) {
+    final key = findJobById(jobId)?.id ?? jobId.trim();
+    _legacyDecisionsByJob[key] = snapshot;
+    if (timelineTitle != null && timelineTitle.trim().isNotEmpty) {
+      final mutated = _mutateOrder(jobId, (current) {
+        return current.copyWith(
+          timeline: ServiceOrderTransitions.prependEvent(
+            current,
+            title: timelineTitle.trim(),
+            description: timelineDescription?.trim() ?? '',
+            actor: 'WORKER',
+            subStatus: current.subStatus,
+          ),
+        );
+      });
+      if (mutated != null) return;
+    }
+    notifyListeners();
+  }
+
   /// Records follow-up booking confirmation from a `WorkerFollowUpDraftModel`.
   ServiceOrderModel? confirmFollowUpDraft(
     String sourceJobId, {
@@ -563,6 +661,8 @@ class WorkerPortalController extends ChangeNotifier {
     _proofByJob.clear();
     _readyConfirmedJobIds.clear();
     _legacySopStepsByJob.clear();
+    _fieldIssuesByJob.clear();
+    _legacyDecisionsByJob.clear();
     _lastSyncedAt = DateTime.now();
     _lastSyncLabel = 'Baru saja';
     _operationalAlert = const WorkerOperationalAlertState();

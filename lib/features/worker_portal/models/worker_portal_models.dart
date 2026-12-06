@@ -437,4 +437,93 @@ class WorkerLegacySopStep {
   }
 }
 
+/// Sparepart sourcing branch choices inside `WorkerDiagnosisDecisionSheet`.
+enum LegacySparepartChoice {
+  none('Tidak Diperlukan', 'Hanya pembersihan / perbaikan setting'),
+  providerOwned('Provider Punya Sparepart', 'Material resmi dari bengkel mitra'),
+  partnerStore('Cari dari Toko Partner', 'Pengadaan via toko rekanan terdekat'),
+  customerSelfPurchase(
+    'Customer Beli Sendiri',
+    'Klien membeli mandiri di luar platform',
+  ),
+  customerOwned(
+    'Customer Sudah Punya Part',
+    'Klien menyimpan suku cadang eksisting',
+  );
+
+  const LegacySparepartChoice(this.title, this.subtitle);
+
+  final String title;
+  final String subtitle;
+}
+
+/// Additional scope work line item inside `WorkerDiagnosisDecisionSheet`.
+class WorkerLegacyAdditionalWorkLine {
+  const WorkerLegacyAdditionalWorkLine({
+    required this.id,
+    required this.title,
+    required this.price,
+  });
+
+  final String id;
+  final String title;
+  final int price;
+}
+
+/// Persisted Legacy Decision Workspace state per job (`SRV-*`/`SC-*`/`WRK-*`).
+class WorkerLegacyDecisionSnapshot {
+  const WorkerLegacyDecisionSnapshot({
+    this.presenceMode = 'PRESENT',
+    this.additionalItems = const <WorkerLegacyAdditionalWorkLine>[],
+    this.providerAuthStatus = 'NOT_REQUIRED',
+    this.sparepartChoice = LegacySparepartChoice.providerOwned,
+    this.isMandatory = true,
+    this.partnerActionDone = false,
+  });
+
+  final String presenceMode;
+  final List<WorkerLegacyAdditionalWorkLine> additionalItems;
+  final String providerAuthStatus;
+  final LegacySparepartChoice sparepartChoice;
+  final bool isMandatory;
+  final bool partnerActionDone;
+
+  int get additionalTotal =>
+      additionalItems.fold<int>(0, (sum, item) => sum + item.price);
+
+  bool get requiresProviderAuth => additionalTotal > 100000;
+
+  WorkerLegacyDecisionSnapshot copyWith({
+    String? presenceMode,
+    List<WorkerLegacyAdditionalWorkLine>? additionalItems,
+    String? providerAuthStatus,
+    LegacySparepartChoice? sparepartChoice,
+    bool? isMandatory,
+    bool? partnerActionDone,
+  }) {
+    return WorkerLegacyDecisionSnapshot(
+      presenceMode: presenceMode ?? this.presenceMode,
+      additionalItems: additionalItems ?? this.additionalItems,
+      providerAuthStatus: providerAuthStatus ?? this.providerAuthStatus,
+      sparepartChoice: sparepartChoice ?? this.sparepartChoice,
+      isMandatory: isMandatory ?? this.isMandatory,
+      partnerActionDone: partnerActionDone ?? this.partnerActionDone,
+    );
+  }
+}
+
+/// Persisted operational field issue record reported from any active stage.
+class WorkerFieldIssueNote {
+  const WorkerFieldIssueNote({
+    required this.issueKind,
+    required this.description,
+    required this.reportedAtLabel,
+  });
+
+  final String issueKind;
+  final String description;
+  final String reportedAtLabel;
+}
+
+
 

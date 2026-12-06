@@ -115,9 +115,15 @@ class _WorkerLegacyWorkspaceSectionState
       ),
     );
     if (confirmed == null || !mounted) return;
+    final updated = widget.controller.reportTripDelay(
+      widget.order.id,
+      delayMinutes: confirmed,
+    );
+    if (updated == null) return;
     FloatingToast.show(
       context,
-      message: 'Estimasi keterlambatan +$confirmed menit terkirim ke pelanggan.',
+      message:
+          'Estimasi keterlambatan +$confirmed menit tercatat (ETA ${updated.trackingEtaMinutes} mnt).',
       type: ToastType.info,
     );
   }
@@ -132,6 +138,7 @@ class _WorkerLegacyWorkspaceSectionState
     final completedSop = sopSteps.where((s) => s.isCompleted).length;
     final activeIdx = _resolveActiveStepIdx(order);
     final incentiveIdr = order.feeWorker ?? 150000;
+    final savedDecision = widget.controller.decisionSnapshotForJob(order.id);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -224,9 +231,25 @@ class _WorkerLegacyWorkspaceSectionState
               key: const Key('legacy_open_decision_workspace_button'),
               label: 'Buka Workspace Keputusan Diagnosa',
               icon: PhosphorIconsBold.wrench,
-              onPressed: () =>
-                  WorkerDiagnosisDecisionSheet.show(context, order: order),
+              onPressed: () => WorkerDiagnosisDecisionSheet.show(
+                context,
+                order: order,
+                controller: widget.controller,
+              ),
             ),
+            if (savedDecision.additionalItems.isNotEmpty ||
+                savedDecision.providerAuthStatus == 'SUBMITTED') ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Keputusan Tersimpan: ${savedDecision.presenceMode} · '
+                '${savedDecision.sparepartChoice.title} · '
+                'Auth: ${savedDecision.providerAuthStatus}',
+                style: textTheme.microLabel.copyWith(
+                  color: colors.primaryBright,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Wrap(
               alignment: WrapAlignment.spaceBetween,

@@ -12,47 +12,24 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../service_orders/models/service_order_models.dart';
-
-enum LegacySparepartChoice {
-  none('Tidak Diperlukan', 'Hanya pembersihan / perbaikan setting'),
-  providerOwned('Provider Punya Sparepart', 'Material resmi dari bengkel mitra'),
-  partnerStore('Cari dari Toko Partner', 'Pengadaan via toko rekanan terdekat'),
-  customerSelfPurchase(
-    'Customer Beli Sendiri',
-    'Klien membeli mandiri di luar platform',
-  ),
-  customerOwned(
-    'Customer Sudah Punya Part',
-    'Klien menyimpan suku cadang eksisting',
-  );
-
-  const LegacySparepartChoice(this.title, this.subtitle);
-
-  final String title;
-  final String subtitle;
-}
-
-class _AdditionalWorkLine {
-  const _AdditionalWorkLine({
-    required this.id,
-    required this.title,
-    required this.price,
-  });
-
-  final String id;
-  final String title;
-  final int price;
-}
+import '../controllers/worker_portal_controller.dart';
+import '../models/worker_portal_models.dart';
 
 /// Interactive `Workspace Keputusan Diagnosa` modal for Legacy (`SRV-*`/`SC-*`/`WRK-*`) jobs.
 class WorkerDiagnosisDecisionSheet extends StatefulWidget {
-  const WorkerDiagnosisDecisionSheet({super.key, required this.order});
+  const WorkerDiagnosisDecisionSheet({
+    super.key,
+    required this.order,
+    this.controller,
+  });
 
   final ServiceOrderModel order;
+  final WorkerPortalController? controller;
 
   static Future<void> show(
     BuildContext context, {
     required ServiceOrderModel order,
+    WorkerPortalController? controller,
   }) {
     return ServioBottomSheet.show<void>(
       context,
@@ -62,7 +39,10 @@ class WorkerDiagnosisDecisionSheet extends StatefulWidget {
         label: 'Selesai Tinjau Keputusan',
         onPressed: () => Navigator.of(context).pop(),
       ),
-      child: WorkerDiagnosisDecisionSheet(order: order),
+      child: WorkerDiagnosisDecisionSheet(
+        order: order,
+        controller: controller,
+      ),
     );
   }
 
@@ -74,14 +54,15 @@ class WorkerDiagnosisDecisionSheet extends StatefulWidget {
 class _WorkerDiagnosisDecisionSheetState
     extends State<WorkerDiagnosisDecisionSheet> {
   String _presence = 'PRESENT';
-  final List<_AdditionalWorkLine> _additionalItems = <_AdditionalWorkLine>[];
+  final List<WorkerLegacyAdditionalWorkLine> _additionalItems =
+      <WorkerLegacyAdditionalWorkLine>[];
   bool _showAddWorkForm = false;
   final TextEditingController _workTitleController = TextEditingController();
   final TextEditingController _workPriceController = TextEditingController(
     text: '125000',
   );
   String? _addWorkError;
-  String _providerAuthStatus = 'PENDING_AUTH';
+  String _providerAuthStatus = 'NOT_REQUIRED';
   LegacySparepartChoice _sparepartChoice = LegacySparepartChoice.providerOwned;
   bool _isMandatory = true;
   bool _partnerActionDone = false;
@@ -89,6 +70,41 @@ class _WorkerDiagnosisDecisionSheetState
   static const int _partnerPartPrice = 145000;
   static const int _partnerShippingFee = 20000;
   static const int _providerPartPrice = 95000;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = widget.controller?.decisionSnapshotForJob(widget.order.id);
+    if (saved != null) {
+      _presence = saved.presenceMode;
+      _additionalItems.addAll(saved.additionalItems);
+      _providerAuthStatus = saved.providerAuthStatus;
+      _sparepartChoice = saved.sparepartChoice;
+      _isMandatory = saved.isMandatory;
+      _partnerActionDone = saved.partnerActionDone;
+    }
+  }
+
+  void _persistSnapshot({
+    String? timelineTitle,
+    String? timelineDescription,
+  }) {
+    widget.controller?.saveLegacyDecision(
+      widget.order.id,
+      WorkerLegacyDecisionSnapshot(
+        presenceMode: _presence,
+        additionalItems: List<WorkerLegacyAdditionalWorkLine>.unmodifiable(
+          _additionalItems,
+        ),
+        providerAuthStatus: _providerAuthStatus,
+        sparepartChoice: _sparepartChoice,
+        isMandatory: _isMandatory,
+        partnerActionDone: _partnerActionDone,
+      ),
+      timelineTitle: timelineTitle,
+      timelineDescription: timelineDescription,
+    );
+  }
 
   @override
   void dispose() {
@@ -132,7 +148,7 @@ class _WorkerDiagnosisDecisionSheetState
     }
     setState(() {
       _additionalItems.add(
-        _AdditionalWorkLine(
+        WorkerLegacyAdditionalWorkLine(
           id: 'add-${DateTime.now().millisecondsSinceEpoch}',
           title: title,
           price: price,
@@ -146,6 +162,7 @@ class _WorkerDiagnosisDecisionSheetState
       _addWorkError = null;
       _showAddWorkForm = false;
     });
+    _persistSnapshot();
     FloatingToast.show(
       context,
       message: 'Pekerjaan tambahan "$title" ditambahkan ke draft.',
@@ -164,7 +181,10 @@ class _WorkerDiagnosisDecisionSheetState
       children: [
         _PresenceSection(
           presence: _presence,
-          onChanged: (next) => setState(() => _presence = next),
+          onChanged: (next) {
+            setState(() => _presence = next);
+            _persistSnapshot();
+          },
         ),
         const SizedBox(height: AppSpacing.md),
         _AdditionalScopeSection(
@@ -178,9 +198,12 @@ class _WorkerDiagnosisDecisionSheetState
           onToggleAddForm: () =>
               setState(() => _showAddWorkForm = !_showAddWorkForm),
           onAddWork: _addAdditionalWork,
-          onRemoveItem: (id) => setState(
-            () => _additionalItems.removeWhere((e) => e.id == id),
-          ),
+          onRemoveItem: (id) {
+            setState(
+              () => _additionalItems.removeWhere((e) => e.id == id),
+            );
+            _persistSnapshot();
+          },
         ),
         if (_requiresProviderAuth) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -219,6 +242,12 @@ class _WorkerDiagnosisDecisionSheetState
                     workerTone: WorkerButtonTone.warning,
                     onPressed: () {
                       setState(() => _providerAuthStatus = 'SUBMITTED');
+                      _persistSnapshot(
+                        timelineTitle:
+                            'Otorisasi Biaya Tambahan (> Rp 100.000) Diajukan',
+                        timelineDescription:
+                            'Tambahan biaya ${CurrencyFormatter.formatIdr(_additionalTotal)} menunggu persetujuan Provider.',
+                      );
                       FloatingToast.show(
                         context,
                         message:
@@ -242,10 +271,13 @@ class _WorkerDiagnosisDecisionSheetState
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: InkWell(
-              onTap: () => setState(() {
-                _sparepartChoice = choice;
-                _partnerActionDone = false;
-              }),
+              onTap: () {
+                setState(() {
+                  _sparepartChoice = choice;
+                  _partnerActionDone = false;
+                });
+                _persistSnapshot();
+              },
               borderRadius: AppRadius.inputAll,
               child: Container(
                 padding: const EdgeInsets.all(AppSpacing.sm),
@@ -311,7 +343,10 @@ class _WorkerDiagnosisDecisionSheetState
                   label: 'Opsional',
                   subtitle: 'Servis lanjut jika ditolak',
                   selected: !_isMandatory,
-                  onTap: () => setState(() => _isMandatory = false),
+                  onTap: () {
+                    setState(() => _isMandatory = false);
+                    _persistSnapshot();
+                  },
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -320,7 +355,10 @@ class _WorkerDiagnosisDecisionSheetState
                   label: 'Wajib (Mandatory)',
                   subtitle: 'Tertahan jika part kosong',
                   selected: _isMandatory,
-                  onTap: () => setState(() => _isMandatory = true),
+                  onTap: () {
+                    setState(() => _isMandatory = true);
+                    _persistSnapshot();
+                  },
                 ),
               ),
             ],
@@ -337,6 +375,7 @@ class _WorkerDiagnosisDecisionSheetState
                         : 'Kirim Rekomendasi ke Aplikasi Klien'),
               onPressed: () {
                 setState(() => _partnerActionDone = true);
+                _persistSnapshot();
                 FloatingToast.show(
                   context,
                   message: _presence == 'PRESENT'
@@ -426,7 +465,7 @@ class _AdditionalScopeSection extends StatelessWidget {
   });
 
   final int baseServiceFee;
-  final List<_AdditionalWorkLine> items;
+  final List<WorkerLegacyAdditionalWorkLine> items;
   final int additionalTotal;
   final bool showAddWorkForm;
   final TextEditingController workTitleController;
