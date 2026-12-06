@@ -62,9 +62,11 @@ class WorkerGpsTelemetryCard extends StatelessWidget {
                         : colors.textMuted,
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Pelacakan Lokasi GPS',
-                    style: textTheme.h3.copyWith(color: colors.textPrimary),
+                  Flexible(
+                    child: Text(
+                      'Pelacakan Lokasi GPS',
+                      style: textTheme.h3.copyWith(color: colors.textPrimary),
+                    ),
                   ),
                 ],
               ),

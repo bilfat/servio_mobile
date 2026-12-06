@@ -8,6 +8,7 @@ import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/data/mock/mock_ai_diagnosis.dart';
+import 'package:servio_mobile/data/mock/mock_auth_users.dart';
 import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dart';
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_guest_gate_card.dart';
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result_card.dart';
@@ -15,6 +16,8 @@ import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/auth/screens/partner_registration_screen.dart';
 import 'package:servio_mobile/features/auth/screens/reset_password_screen.dart';
+import 'package:servio_mobile/features/auth/screens/worker_invitation_screen.dart';
+import 'package:servio_mobile/features/auth/screens/worker_quick_activate_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
 import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
@@ -1021,22 +1024,26 @@ void main() {
 
       // 2. Arrives directly on WorkerJobDetailScreen (ord-w01) -> Accept Task
       expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.tap(find.text('Terima Tugas'));
       await tester.pumpAndSettle();
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
       expect(find.text('Mulai Perjalanan (OTW)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       // 3. Open Materials & Proof sub-pages (Bottom Bar Hidden)
       workerNav.pushNamed(RouteNames.workerJobMaterials('SRV-2026-001'));
       await tester.pumpAndSettle();
       expect(find.byType(WorkerMaterialsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
       workerNav.pop();
       await tester.pumpAndSettle();
 
       workerNav.pushNamed(RouteNames.workerJobProof('SRV-2026-001'));
       await tester.pumpAndSettle();
       expect(find.byType(WorkerProofReadingsScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
       workerNav.pop();
       await tester.pumpAndSettle();
 
@@ -1049,17 +1056,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WorkerJobsScreen), findsOneWidget);
       expect(find.textContaining('#CLM-WRK-01'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       // 5. Tab Chat Worker -> open room -> tap Order Context Card -> Job Detail
       await tester.tap(find.text('Chat'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatInboxScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.tap(find.text('Ibu Rina Kartika'));
       await tester.pumpAndSettle();
       expect(find.byType(ChatRoomScreen), findsOneWidget);
-      await tester.tap(find.text('Lihat').first);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Lihat Detail Pesanan').first);
       await tester.pumpAndSettle();
       expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
       workerNav.popUntil((route) => route.isFirst);
       await tester.pumpAndSettle();
 
@@ -1067,6 +1078,7 @@ void main() {
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       final profileScroll = find
           .descendant(
@@ -1082,10 +1094,12 @@ void main() {
       );
       await tester.ensureVisible(guideTile);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await tester.tap(guideTile);
       await tester.pumpAndSettle();
       expect(find.byType(WorkerGuideScreen), findsOneWidget);
       expect(find.text('8 Langkah SOP'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       workerNav.pop();
       await tester.pumpAndSettle();
 
@@ -1097,6 +1111,7 @@ void main() {
       );
       await tester.ensureVisible(logoutBtn);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await tester.tap(logoutBtn);
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
@@ -1193,6 +1208,137 @@ void main() {
       expect(find.byType(BookingWizardScreen), findsOneWidget);
       nav.popUntil((route) => route.isFirst);
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Phase 8 Worker Auth Parity E2E: /worker/activate & /auth/invitation STAFF routes plus non-worker shell guard',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.runAsync(() => sessionController.loginDemoRole(ServioRole.customer));
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      final nav = Navigator.of(
+        tester.element(find.byType(CustomerPhase1ShellScreen)),
+      );
+
+      // 1. /worker/activate route
+      nav.pushNamed(
+        '${RouteNames.workerActivate}?token=${MockAuthUsers.demoInvitationToken}',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerQuickActivateScreen), findsOneWidget);
+      expect(find.text('Aktivasi Akun Teknisi Bengkel'), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 2. /auth/invitation STAFF route
+      nav.pushNamed(
+        '${RouteNames.workerInvitation}?token=${MockAuthUsers.demoStaffInvitationToken}',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerInvitationScreen), findsOneWidget);
+      expect(find.textContaining('Staf Internal SERVIO'), findsWidgets);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 3. Role guard blocks customer from Worker Shell
+      nav.pushNamed(RouteNames.workerShell);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerPhase1ShellScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Phase 8 Worker Portal Full Parity E2E: Dashboard, /worker/jobs?tab=, Detail, 7-Tab Sparepart, Proof, Chat, Profile GPS & SOP Guide',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.runAsync(() => sessionController.loginDemoRole(ServioRole.worker));
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkerPhase1ShellScreen), findsOneWidget);
+      expect(find.byType(WorkerDashboardScreen), findsOneWidget);
+
+      final nav = Navigator.of(
+        tester.element(find.byType(WorkerPhase1ShellScreen)),
+      );
+
+      // 1. Query-param routing /worker/jobs?tab=scheduled
+      nav.pushNamed('${RouteNames.workerJobs}?tab=scheduled');
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerJobsScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 2. /worker/jobs/ord-w03 detail, /materials 7-tab & /proof
+      nav.pushNamed(RouteNames.workerJobDetail('ord-w03'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed('${RouteNames.workerJobDetail('ord-w03')}/materials');
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerMaterialsScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      nav.pushNamed('${RouteNames.workerJobDetail('ord-w03')}/proof');
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerProofReadingsScreen), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 3. /worker/guide 4-tab SOP Pocket Book
+      nav.pushNamed(RouteNames.workerGuide);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerGuideScreen), findsOneWidget);
+      expect(find.text('8 Langkah SOP'), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+
+      // 4. Bottom nav: Chat & Profil tabs inside Worker Shell
+      await tester.tap(find.text('Chat'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatInboxScreen), findsOneWidget);
+
+      await tester.tap(find.text('Profil'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
     },
   );
 }
