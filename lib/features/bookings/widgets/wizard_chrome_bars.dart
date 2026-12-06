@@ -135,16 +135,22 @@ class WizardBottomBar extends StatelessWidget {
     required this.currentStep,
     required this.onPrevious,
     required this.onNext,
+    this.requiresSurveyPayment = false,
   });
 
   final int currentStep;
   final VoidCallback? onPrevious;
   final VoidCallback onNext;
+  final bool requiresSurveyPayment;
 
   @override
   Widget build(BuildContext context) {
     final isFinal = currentStep == 4;
-    final nextLabel = isFinal ? 'Konfirmasi & Buat Pesanan' : 'Lanjut';
+    final nextLabel = !isFinal
+        ? 'Lanjut'
+        : requiresSurveyPayment
+        ? 'Booking & Bayar'
+        : 'Konfirmasi Booking (Gratis)';
     final width = MediaQuery.sizeOf(context).width;
     final useVerticalOnFinal = isFinal && width <= 420;
 

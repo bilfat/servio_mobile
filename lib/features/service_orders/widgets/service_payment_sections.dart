@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/countdown_timer_pill.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/qr_matrix_preview.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_order_enums.dart';
@@ -190,29 +191,100 @@ class PaymentChannelSelectorCard extends StatelessWidget {
   }
 }
 
-/// Dynamic VA copy box or simulated QRIS / GoPay instruction card.
+/// Dynamic VA / Mandiri Bill copy box or simulated QRIS / GoPay instruction card.
 class PaymentInstructionCard extends StatelessWidget {
   const PaymentInstructionCard({
     super.key,
     required this.method,
     required this.vaNumber,
     required this.onCopyVa,
+    this.onCopyValue,
   });
 
   final ServicePaymentMethod method;
   final String vaNumber;
   final VoidCallback onCopyVa;
+  final void Function(String value, String label)? onCopyValue;
+
+  static const String _mandiriBillerCode = '70012';
+
+  String _mandiriBillKey() =>
+      vaNumber.replaceAll(' ', '').padLeft(10, '0');
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final billKey = _mandiriBillKey();
 
     return GlassContainer(
       tier: GlassTier.solid,
       borderRadius: AppRadius.cardAll,
       padding: AppSpacing.cardPadding,
-      child: method.isVirtualAccount
+      child: method == ServicePaymentMethod.mandiriVa
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mandiri Bill · SERVIO_MANDIRI_BILL',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Biller Code / Kode Perusahaan',
+                  style: textTheme.caption.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  _mandiriBillerCode,
+                  style: AppTypography.tabularStyle(
+                    textTheme.h2.copyWith(color: colors.primaryBright),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ServioButton.outline(
+                  key: const ValueKey('service_copy_biller_code_btn'),
+                  label: 'Salin Biller Code',
+                  icon: PhosphorIconsRegular.copy,
+                  onPressed: () {
+                    if (onCopyValue != null) {
+                      onCopyValue!(_mandiriBillerCode, 'Kode Biller Mandiri');
+                    } else {
+                      onCopyVa();
+                    }
+                  },
+                ),
+                Divider(height: AppSpacing.lg, color: colors.border),
+                Text(
+                  'Bill Key / Nomor Pembayaran',
+                  style: textTheme.caption.copyWith(color: colors.textSecondary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  billKey,
+                  style: AppTypography.tabularStyle(
+                    textTheme.h2.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                ServioButton.outline(
+                  key: const ValueKey('service_copy_bill_key_btn'),
+                  label: 'Salin Bill Key',
+                  icon: PhosphorIconsRegular.copy,
+                  onPressed: () {
+                    if (onCopyValue != null) {
+                      onCopyValue!(billKey, 'Bill Key Mandiri');
+                    } else {
+                      onCopyVa();
+                    }
+                  },
+                ),
+              ],
+            )
+          : method.isVirtualAccount
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -237,6 +309,26 @@ class PaymentInstructionCard extends StatelessWidget {
                 ),
               ],
             )
+          : method == ServicePaymentMethod.qris
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: QrMatrixPreview(
+                    key: const ValueKey('service_qris_matrix_preview'),
+                    seed: 'SVC-$vaNumber',
+                    size: 112,
+                    caption: 'QRIS SERVIO Escrow',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Scan kode QRIS melalui GoPay, OVO, DANA, atau mobile banking, lalu tekan "Cek Status Pembayaran".',
+                  textAlign: TextAlign.center,
+                  style: textTheme.caption.copyWith(color: colors.textSecondary),
+                ),
+              ],
+            )
           : Row(
               children: [
                 Container(
@@ -249,9 +341,7 @@ class PaymentInstructionCard extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Icon(
-                    method == ServicePaymentMethod.qris
-                        ? PhosphorIconsFill.qrCode
-                        : PhosphorIconsFill.wallet,
+                    PhosphorIconsFill.wallet,
                     size: 36,
                     color: colors.primaryBright,
                   ),
@@ -262,9 +352,7 @@ class PaymentInstructionCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        method == ServicePaymentMethod.qris
-                            ? 'Kode QRIS Servio Escrow'
-                            : 'Pembayaran Instan GoPay',
+                        'Pembayaran Instan GoPay',
                         style: textTheme.bodySecondary.copyWith(
                           color: colors.textPrimary,
                           fontWeight: FontWeight.w700,

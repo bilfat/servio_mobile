@@ -647,13 +647,15 @@ class _StructuredDisputeSheetState extends State<StructuredDisputeSheet> {
         for (final cat in LegacyDisputeCategory.values)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: InkWell(
-              onTap: () {
-                AppMotion.selectionHaptic();
-                setState(() => _selectedCode = cat.code);
-              },
-              borderRadius: AppRadius.inputAll,
-              child: Container(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: InkWell(
+                onTap: () {
+                  AppMotion.selectionHaptic();
+                  setState(() => _selectedCode = cat.code);
+                },
+                borderRadius: AppRadius.inputAll,
+                child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
                   vertical: AppSpacing.sm,
@@ -697,6 +699,7 @@ class _StructuredDisputeSheetState extends State<StructuredDisputeSheet> {
               ),
             ),
           ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         ServioTextField(
           controller: _descController,

@@ -121,13 +121,13 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     return '$prefix 0812 $digits';
   }
 
-  Future<void> _copyVa(String vaNumber) async {
+  Future<void> _copyValue(String value, String label) async {
     AppMotion.lightHaptic();
-    await Clipboard.setData(ClipboardData(text: vaNumber.replaceAll(' ', '')));
+    await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
     FloatingToast.show(
       context,
-      message: 'Nomor VA disalin ke clipboard.',
+      message: '$label disalin ke clipboard.',
       type: ToastType.info,
     );
   }
@@ -235,7 +235,9 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
                     PaymentInstructionCard(
                       method: _selectedMethod,
                       vaNumber: vaNumber,
-                      onCopyVa: () => _copyVa(vaNumber),
+                      onCopyVa: () =>
+                          _copyValue(vaNumber.replaceAll(' ', ''), 'Nomor VA'),
+                      onCopyValue: _copyValue,
                     ),
                   ],
                   const SizedBox(height: AppSpacing.md),

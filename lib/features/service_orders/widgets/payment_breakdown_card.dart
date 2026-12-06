@@ -99,6 +99,10 @@ class PaymentBreakdownCard extends StatelessWidget {
               label: 'Biaya Layanan Platform',
               value: CurrencyFormatter.formatIdr(order.platformFee),
             ),
+          const _PaymentRow(
+            label: 'Biaya Admin Kanal Pembayaran',
+            value: 'Gratis (Rp 0)',
+          ),
           if (order.surveyDeduction > 0)
             _PaymentRow(
               label: 'Potongan Survei Terbayar',

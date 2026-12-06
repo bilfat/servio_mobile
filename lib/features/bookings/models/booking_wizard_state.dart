@@ -26,12 +26,12 @@ class BookingWizardState {
     this.latitude = -6.2442,
     this.longitude = 106.7988,
     this.scheduleMode = 'SEKARANG',
+    this.serviceMode = 'HOME_VISIT',
     required this.scheduledDate,
     this.customHour = '09',
     this.customMinute = '00',
     this.paymentMethod,
-    // Default true per docs/customer/04-BOOKING-DAN-ORDER-JASA.md:40 (termsAccepted: wajib true).
-    this.termsAccepted = true,
+    this.termsAccepted = false,
   });
 
   static const int maxAttachments = 5;
@@ -90,6 +90,7 @@ class BookingWizardState {
   final double latitude;
   final double longitude;
   final String scheduleMode;
+  final String serviceMode;
   final DateTime scheduledDate;
   final String customHour;
   final String customMinute;
@@ -159,6 +160,11 @@ class BookingWizardState {
   int get platformFee => 0;
 
   int get totalFee => diagnosisFee + platformFee;
+
+  String get serviceModeLabel =>
+      serviceMode == 'WORKSHOP'
+          ? 'Datang ke Bengkel Mitra'
+          : 'Kunjungan ke Rumah (Teknisi Datang)';
 
   String get scheduledDateLabel {
     if (scheduleMode == 'SEKARANG') {
@@ -338,6 +344,7 @@ class BookingWizardState {
     double? latitude,
     double? longitude,
     String? scheduleMode,
+    String? serviceMode,
     DateTime? scheduledDate,
     String? customHour,
     String? customMinute,
@@ -361,6 +368,7 @@ class BookingWizardState {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       scheduleMode: scheduleMode ?? this.scheduleMode,
+      serviceMode: serviceMode ?? this.serviceMode,
       scheduledDate: scheduledDate ?? this.scheduledDate,
       customHour: customHour ?? this.customHour,
       customMinute: customMinute ?? this.customMinute,

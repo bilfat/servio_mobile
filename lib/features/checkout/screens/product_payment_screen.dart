@@ -43,9 +43,12 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
   ProductOrderController? _ownedController;
   Timer? _countdownTimer;
   Timer? _verificationTimer;
+  Timer? _autoCheckTimer;
   int _checkoutRemainingSeconds = 0;
   int _channelRemainingSeconds = 0;
   bool _isVerifying = false;
+  bool _autoCheckEnabled = false;
+  int _autoCheckCount = 0;
 
   ProductOrderController get _controller =>
       widget.productOrderController ??
@@ -62,6 +65,7 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
   void dispose() {
     _controller.removeListener(_handleControllerUpdate);
     _stopCountdownTimer();
+    _stopAutoCheckTimer();
     _verificationTimer?.cancel();
     _verificationTimer = null;
     _ownedController?.dispose();
@@ -137,6 +141,34 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
   void _stopCountdownTimer() {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+  }
+
+  void _stopAutoCheckTimer() {
+    _autoCheckTimer?.cancel();
+    _autoCheckTimer = null;
+  }
+
+  void _toggleAutoCheck(bool enabled) {
+    setState(() => _autoCheckEnabled = enabled);
+    if (!enabled) {
+      _stopAutoCheckTimer();
+      return;
+    }
+    _stopAutoCheckTimer();
+    _autoCheckTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted) {
+        _stopAutoCheckTimer();
+        return;
+      }
+      final current = _controller.findCheckoutById(widget.paymentId);
+      if (current == null ||
+          current.paymentStatus != CheckoutPaymentStatus.pending) {
+        _stopAutoCheckTimer();
+        if (mounted) setState(() => _autoCheckEnabled = false);
+        return;
+      }
+      setState(() => _autoCheckCount++);
+    });
   }
 
   List<ProductOrderModel> _linkedOrders(CheckoutGroupModel checkout) {
@@ -321,6 +353,41 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
               gatewayFee: checkout.customerPaymentFee,
               tax: checkout.customerTax,
               grandTotal: checkout.totalAmount,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: colors.surfaceSubtle,
+                borderRadius: AppRadius.cardAll,
+                border: Border.all(color: colors.border),
+              ),
+              child: SwitchListTile.adaptive(
+                key: const ValueKey('product_payment_autocheck_toggle'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Cek Status Otomatis (Setiap 6 Detik)',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  _autoCheckEnabled
+                      ? 'Aktif · Pemeriksaan berjalan ($_autoCheckCount kali dicek)'
+                      : 'Nonaktif · Tekan Cek Status Pembayaran secara manual',
+                  style: textTheme.caption.copyWith(
+                    color: _autoCheckEnabled
+                        ? colors.primaryBright
+                        : colors.textSecondary,
+                  ),
+                ),
+                value: _autoCheckEnabled,
+                onChanged: _isVerifying ? null : _toggleAutoCheck,
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
             ServioButton.primary(

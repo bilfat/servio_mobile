@@ -170,9 +170,10 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
       message: 'Pesanan ${created.orderNumber} berhasil dibuat',
       type: ToastType.success,
     );
-    Navigator.of(context).pushReplacementNamed(
-      RouteNames.orderDetail(created.id),
-    );
+    final nextRoute = _state.diagnosisFee > 0
+        ? RouteNames.servicePayment(created.id)
+        : RouteNames.orderDetail(created.id);
+    Navigator.of(context).pushReplacementNamed(nextRoute);
   }
 
   void _handleSelectService(ServiceItemModel service) {
@@ -254,6 +255,7 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
       onBack: _handleBackStep,
       bottomBar: WizardBottomBar(
         currentStep: _currentStep,
+        requiresSurveyPayment: _state.diagnosisFee > 0,
         onPrevious: _currentStep > 1 ? _handleBackStep : null,
         onNext: _handleNextOrSubmit,
       ),
@@ -315,6 +317,10 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
                     }),
                     onNotesChanged: (val) => setState(() {
                       _state = _state.copyWith(notes: val);
+                    }),
+                    onServiceModeChanged: (mode) => setState(() {
+                      _stepError = null;
+                      _state = _state.copyWith(serviceMode: mode);
                     }),
                     locationController: _locationController,
                     onLocationSynced: _syncFromActiveLocation,

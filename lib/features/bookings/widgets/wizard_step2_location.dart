@@ -26,6 +26,7 @@ class WizardStep2Location extends StatelessWidget {
     required this.onSelectAddress,
     required this.onStreetChanged,
     required this.onNotesChanged,
+    this.onServiceModeChanged,
     this.locationController,
     this.onLocationSynced,
   });
@@ -37,6 +38,7 @@ class WizardStep2Location extends StatelessWidget {
   final ValueChanged<SavedAddress> onSelectAddress;
   final ValueChanged<String> onStreetChanged;
   final ValueChanged<String> onNotesChanged;
+  final ValueChanged<String>? onServiceModeChanged;
   final LocationController? locationController;
   final VoidCallback? onLocationSynced;
 
@@ -53,6 +55,40 @@ class WizardStep2Location extends StatelessWidget {
         _CoverageEvaluationCard(
           coverage: coverage,
           cityLabel: state.cityLabel,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Mode Layanan *',
+          style: textTheme.bodySecondary.copyWith(
+            color: colors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: _ServiceModeOptionCard(
+                cardKey: const ValueKey('wizard_service_mode_home'),
+                title: 'Kunjungan Rumah',
+                subtitle: 'Teknisi datang ke lokasi Anda',
+                icon: PhosphorIconsFill.houseLine,
+                selected: state.serviceMode != 'WORKSHOP',
+                onTap: () => onServiceModeChanged?.call('HOME_VISIT'),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: _ServiceModeOptionCard(
+                cardKey: const ValueKey('wizard_service_mode_workshop'),
+                title: 'Datang ke Bengkel',
+                subtitle: 'Bawa unit ke bengkel mitra',
+                icon: PhosphorIconsFill.storefront,
+                selected: state.serviceMode == 'WORKSHOP',
+                onTap: () => onServiceModeChanged?.call('WORKSHOP'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         if (isCompactWidth) ...[
@@ -184,10 +220,23 @@ class WizardStep2Location extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final addr in savedAddresses) ...[
-                  _AddressBookItemCard(
-                    address: addr,
-                    selected: addr.id == state.selectedAddressId,
-                    onTap: () => Navigator.of(context).pop(addr),
+                  Builder(
+                    builder: (_) {
+                      final eval = state
+                          .copyWith(
+                            cityCode: addr.resolvedCityCode,
+                            cityLabel: addr.city,
+                            latitude: addr.latitude,
+                            longitude: addr.longitude,
+                          )
+                          .evaluateCoverage();
+                      return _AddressBookItemCard(
+                        address: addr,
+                        selected: addr.id == state.selectedAddressId,
+                        coverage: eval,
+                        onTap: () => Navigator.of(context).pop(addr),
+                      );
+                    },
                   ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
@@ -300,16 +349,19 @@ class _AddressBookItemCard extends StatelessWidget {
     required this.address,
     required this.selected,
     required this.onTap,
+    this.coverage,
   });
 
   final SavedAddress address;
   final bool selected;
   final VoidCallback onTap;
+  final BookingCoverageEvaluation? coverage;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final eval = coverage;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -345,6 +397,18 @@ class _AddressBookItemCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (eval != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                StatusBadge(
+                  label: eval.isCovered
+                      ? 'Dalam Jangkauan (±${DistanceCalculator.formatDistance(eval.distanceKm)})'
+                      : 'Di Luar Jangkauan (±${DistanceCalculator.formatDistance(eval.distanceKm)})',
+                  tone: eval.isCovered
+                      ? StatusBadgeTone.success
+                      : StatusBadgeTone.error,
+                  compact: true,
+                ),
+              ],
               const SizedBox(height: AppSpacing.xs),
               Text(
                 '${address.recipientName} • ${address.phone}',
@@ -357,6 +421,88 @@ class _AddressBookItemCard extends StatelessWidget {
               Text(
                 address.fullAddress,
                 style: textTheme.bodySecondary.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceModeOptionCard extends StatelessWidget {
+  const _ServiceModeOptionCard({
+    required this.cardKey,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key cardKey;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: InkWell(
+        key: cardKey,
+        onTap: onTap,
+        borderRadius: AppRadius.cardAll,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: selected ? colors.skyLight : colors.surfaceCard,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(
+              color: selected ? colors.primaryBright : colors.border,
+              width: selected ? 1.5 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: selected ? colors.primaryBright : colors.textSecondary,
+                  ),
+                  const Spacer(),
+                  Icon(
+                    selected
+                        ? PhosphorIconsFill.radioButton
+                        : PhosphorIconsRegular.circle,
+                    size: 16,
+                    color: selected ? colors.primaryBright : colors.textMuted,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                title,
+                style: textTheme.caption.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.microLabel.copyWith(
                   color: colors.textSecondary,
                 ),
               ),

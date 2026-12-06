@@ -5,6 +5,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../models/booking_wizard_state.dart';
 
 /// Simulated UploadDropzone for Step 1 enforcing 5-file and 10 MB limits (`CUST-11`).
@@ -237,12 +238,16 @@ class _AttachmentRowTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            file.isVideo
-                ? PhosphorIconsFill.videoCamera
-                : PhosphorIconsFill.image,
-            size: 18,
-            color: colors.primaryBright,
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: ServioPhotoPreviewArt(
+              label: file.fileName,
+              kind: file.isVideo
+                  ? ServioPhotoArtKind.damage
+                  : ServioPhotoArtKind.before,
+              height: 44,
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(

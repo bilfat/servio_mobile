@@ -26,18 +26,22 @@ class AddressBookSection extends StatelessWidget {
   void _openAddEditSheet(BuildContext context, {SavedAddress? editing}) {
     ServioBottomSheet.show<void>(
       context,
-      title: editing == null ? 'Tambah Alamat Baru' : 'Ubah Alamat (${editing.label})',
-      subtitle: 'Pilih wilayah lengkap Indonesia hingga kelurahan',
+      title: editing == null
+          ? 'Tambah Alamat Baru'
+          : 'Ubah Alamat (${editing.label})',
+      subtitle: 'Pilih wilayah lengkap Indonesia hingga kelurahan & pin peta',
       child: AddressCascadingForm(
         isCustomer: true,
+        initialAddress: editing,
+        requireRecipientFields: true,
         onSubmit: (created) {
           final merged = editing == null
               ? created
-              : created.copyWith(
-                  id: editing.id,
-                  isDefault: editing.isDefault,
-                );
+              : created.copyWith(id: editing.id);
           locationController.addAddress(merged);
+          if (merged.isDefault) {
+            locationController.setDefaultAddress(merged.id);
+          }
           FloatingToast.show(
             context,
             message: editing == null

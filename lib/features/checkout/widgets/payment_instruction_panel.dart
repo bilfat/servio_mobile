@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/qr_matrix_preview.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../product_orders/models/product_order_enums.dart';
@@ -178,35 +179,12 @@ class _QrisInstructionBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Container(
-                width: 148,
-                height: 148,
-                decoration: BoxDecoration(
-                  color: colors.surfaceCard,
-                  borderRadius: AppRadius.cardAll,
-                  border: Border.all(color: colors.primaryBright, width: 1.5),
-                ),
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      PhosphorIconsFill.qrCode,
-                      size: 88,
-                      color: colors.textPrimary,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.tabularStyle(
-                        textTheme.microLabel.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
+              Center(
+                child: QrMatrixPreview(
+                  key: const ValueKey('product_qris_matrix_preview'),
+                  seed: '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
+                  size: 132,
+                  caption: '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),

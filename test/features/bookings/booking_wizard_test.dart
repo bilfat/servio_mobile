@@ -124,10 +124,13 @@ void main() {
       state = state.copyWith(street: 'Jl. Dharmawangsa Raya No. 18');
       expect(state.isStep2Valid, isTrue);
 
-      // Step 4 diagnosisFee > 0 requires paymentMethod & termsAccepted
+      // Step 4 diagnosisFee > 0 requires BOTH paymentMethod & explicit termsAccepted = true
       expect(state.diagnosisFee, 50000);
+      expect(state.termsAccepted, isFalse);
       expect(state.isStep4Valid, isFalse);
       state = state.copyWith(paymentMethod: ServicePaymentMethod.qris);
+      expect(state.isStep4Valid, isFalse);
+      state = state.copyWith(termsAccepted: true);
       expect(state.isStep4Valid, isTrue);
       state = state.copyWith(termsAccepted: false);
       expect(state.isStep4Valid, isFalse);
@@ -471,11 +474,11 @@ void main() {
         expect(find.text('QRIS (Semua E-Wallet & Bank)'), findsOneWidget);
 
         // Try submitting without selecting payment method
-        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.tap(find.text('Booking & Bayar'));
         await tester.pumpAndSettle();
         expect(find.text('Langkah 4 dari 4'), findsOneWidget);
 
-        // Uncheck terms, select QRIS, verify still blocked
+        // Select QRIS with termsAccepted still false -> submit must remain blocked
         await tester.ensureVisible(
           find.byKey(const ValueKey('wizard_pay_QRIS')),
         );
@@ -483,18 +486,11 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('wizard_pay_QRIS')));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('wizard_terms_checkbox')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('wizard_terms_checkbox')));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.tap(find.text('Booking & Bayar'));
         await tester.pumpAndSettle();
         expect(orderCtrl.orders.length, initialCount);
 
-        // Re-check terms and confirm order creation
+        // Explicitly check termsAccepted and confirm -> navigates to ServicePaymentScreen
         await tester.ensureVisible(
           find.byKey(const ValueKey('wizard_terms_checkbox')),
         );
@@ -502,7 +498,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('wizard_terms_checkbox')));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.tap(find.text('Booking & Bayar'));
         await tester.pumpAndSettle();
 
         expect(orderCtrl.orders.length, initialCount + 1);
@@ -511,7 +507,7 @@ void main() {
         expect(created.surveyFee, 50000);
         expect(created.paymentMethod, ServicePaymentMethod.qris);
         expect(created.scheduledTimeLabel, '14:00 WIB');
-        expect(pushedRoutes, contains(RouteNames.orderDetail(created.id)));
+        expect(pushedRoutes, contains(RouteNames.servicePayment(created.id)));
       },
     );
 
@@ -558,7 +554,14 @@ void main() {
         expect(find.text('Rp 0'), findsWidgets);
         expect(find.byKey(const ValueKey('wizard_pay_QRIS')), findsNothing);
 
-        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('wizard_terms_checkbox')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('wizard_terms_checkbox')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Konfirmasi Booking (Gratis)'));
         await tester.pumpAndSettle();
 
         final created = orderCtrl.orders.first;
@@ -822,7 +825,14 @@ void main() {
         expect(find.text('Langkah 4 dari 4'), findsOneWidget);
         expect(find.textContaining('19:45 WIB'), findsOneWidget);
 
-        await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('wizard_terms_checkbox')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('wizard_terms_checkbox')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Konfirmasi Booking (Gratis)'));
         await tester.pumpAndSettle();
         expect(orderCtrl.orders.first.scheduledTimeLabel, '19:45 WIB');
       },

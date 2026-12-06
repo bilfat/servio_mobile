@@ -137,34 +137,90 @@ class WizardStep4Summary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        Container(
-          padding: AppSpacing.cardPadding,
-          decoration: BoxDecoration(
-            color: colors.ivoryLight,
-            borderRadius: AppRadius.cardAll,
-            border: Border.all(color: colors.border),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                PhosphorIconsFill.shieldCheck,
-                size: 18,
-                color: colors.primaryBright,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Dana pembayaran dilindungi Escrow Servio hingga Anda mengonfirmasi pekerjaan selesai sesuai SOP.',
-                  style: textTheme.caption.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        Text(
+          'Jaminan & Kebijakan Layanan Servio',
+          style: textTheme.h3.copyWith(color: colors.textPrimary),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        const _PolicySlaGrid(),
       ],
+    );
+  }
+}
+
+class _PolicySlaGrid extends StatelessWidget {
+  const _PolicySlaGrid();
+
+  static const List<({IconData icon, String title, String subtitle})> _items = [
+    (
+      icon: PhosphorIconsFill.shieldCheck,
+      title: 'Dana Aman di Escrow',
+      subtitle: 'Dana ditahan hingga Anda mengonfirmasi pekerjaan selesai sesuai SOP.',
+    ),
+    (
+      icon: PhosphorIconsFill.certificate,
+      title: 'Garansi Pengerjaan Resmi',
+      subtitle: 'Perlindungan garansi perbaikan berlaku langsung setelah penyelesaian.',
+    ),
+    (
+      icon: PhosphorIconsFill.receipt,
+      title: 'Transparansi Kuotasi & Survei',
+      subtitle: 'Bebas tolak diagnosa jika harga tidak cocok sebelum pengerjaan dimulai.',
+    ),
+    (
+      icon: PhosphorIconsFill.userCheck,
+      title: 'Teknisi Terverifikasi',
+      subtitle: 'Identitas mitra & pekerja teraudit lengkap dengan pelacakan langsung.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Column(
+      children: _items
+          .map(
+            (item) => Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+              padding: AppSpacing.cardPadding,
+              decoration: BoxDecoration(
+                color: colors.ivoryLight,
+                borderRadius: AppRadius.cardAll,
+                border: Border.all(color: colors.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(item.icon, size: 18, color: colors.primaryBright),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: textTheme.bodySecondary.copyWith(
+                            color: colors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.subtitle,
+                          style: textTheme.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(growable: false),
     );
   }
 }

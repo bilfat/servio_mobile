@@ -76,13 +76,51 @@ class WizardStep3Schedule extends StatelessWidget {
         if (isScheduledLater) ...[
           const SizedBox(height: AppSpacing.lg),
           Text(
-            'Tanggal Kunjungan',
+            'Tanggal Kunjungan (7 Pilihan Cepat)',
             style: textTheme.bodySecondary.copyWith(
               color: colors.textPrimary,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs + 2),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: List<Widget>.generate(7, (offset) {
+              final now = DateTime.now();
+              final date = DateTime(now.year, now.month, now.day)
+                  .add(Duration(days: offset));
+              final selected =
+                  state.scheduledDate.year == date.year &&
+                  state.scheduledDate.month == date.month &&
+                  state.scheduledDate.day == date.day;
+              final pillLabel = switch (offset) {
+                0 => 'Hari Ini',
+                1 => 'Besok',
+                2 => 'Lusa',
+                _ => '${date.day} ${BookingWizardState.monthNamesId[date.month - 1].substring(0, 3)}',
+              };
+              return ChoiceChip(
+                key: ValueKey('wizard_quick_date_$offset'),
+                label: Text(pillLabel),
+                selected: selected,
+                onSelected: (_) => onDateChanged(date),
+                selectedColor: colors.sky,
+                backgroundColor: colors.surfaceSoft,
+                labelStyle: textTheme.caption.copyWith(
+                  color: selected ? colors.primaryBright : colors.textPrimary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                side: BorderSide(
+                  color: selected ? colors.primaryBright : colors.border,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.pillAll,
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: InkWell(

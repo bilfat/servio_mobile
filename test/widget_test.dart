@@ -393,7 +393,7 @@ void main() {
       await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
 
-      // Step 4: Terms (default true) & Submit -> ServiceOrderDetailScreen (#SRV-2026-110)
+      // Step 4: Terms (default false -> explicit check) & Submit -> ServiceOrderDetailScreen (#SRV-2026-110)
       expect(find.text('Ringkasan & Bayar'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('wizard_terms_checkbox')),
@@ -401,9 +401,13 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      final termsCheckbox = tester.widget<Checkbox>(find.byType(Checkbox));
-      expect(termsCheckbox.value, isTrue);
-      await tester.tap(find.text('Konfirmasi & Buat Pesanan'));
+      final termsCheckboxBefore = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(termsCheckboxBefore.value, isFalse);
+      await tester.tap(find.byKey(const ValueKey('wizard_terms_checkbox')));
+      await tester.pumpAndSettle();
+      final termsCheckboxAfter = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(termsCheckboxAfter.value, isTrue);
+      await tester.tap(find.text('Konfirmasi Booking (Gratis)'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);

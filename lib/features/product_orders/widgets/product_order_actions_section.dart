@@ -117,7 +117,9 @@ class ProductOrderActionsSection extends StatelessWidget {
               tone: StatusBadgeTone.info,
               title: linkedDispute != null
                   ? 'Mediasi / Komplain Aktif (${linkedDispute.id})'
-                  : 'Klaim Garansi Aktif (${order.warrantyClaimId})',
+                  : order.warrantyClaimId != null
+                  ? 'Klaim Garansi & Mediasi (${order.warrantyClaimId})'
+                  : 'Eskalasi Mediasi Retur (${order.returnRecord!.id})',
               subtitle: linkedDispute != null
                   ? 'Status: ${linkedDispute.status.labelId}. Pantau penyelesaian sengketa bersama CS SERVIO.'
                   : 'Pantau perkembangan klaim & mediasi Anda di halaman komplain.',

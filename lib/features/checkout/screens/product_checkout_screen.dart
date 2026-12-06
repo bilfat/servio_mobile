@@ -5,10 +5,14 @@ import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/servio_button.dart';
 import '../../location/models/saved_address.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../../product_orders/controllers/product_checkout_builder.dart';
@@ -62,6 +66,8 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
   String? _recipientPhoneOverride;
   String? _addressStreetOverride;
   String? _lastLocationSignature;
+  String? _quoteError;
+  bool _isRetryingQuote = false;
 
   CartController get _cart =>
       widget.cartController ?? (_ownedCart ??= CartController());
@@ -222,17 +228,46 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
       recipientName: resolved.recipientName,
       recipientPhone: resolved.recipientPhone,
       addressStreet: resolved.addressStreet,
+      initialAddress: _findSelectedAddress(),
     );
     if (edited != null && mounted) {
+      if (edited.saveToAddressBook && edited.updatedAddress != null) {
+        _location.addAddress(edited.updatedAddress!);
+      }
       setState(() {
         _recipientNameOverride = edited.recipientName;
         _recipientPhoneOverride = edited.recipientPhone;
         _addressStreetOverride = edited.addressStreet;
+        _quoteError = null;
       });
     }
   }
 
+  void _retryShippingQuote() {
+    setState(() {
+      _isRetryingQuote = true;
+      _quoteError = null;
+    });
+    Future<void>.delayed(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() => _isRetryingQuote = false);
+      FloatingToast.show(
+        context,
+        message: 'Kuotasi ongkir & stok toko berhasil diperbarui.',
+        type: ToastType.success,
+      );
+    });
+  }
+
   void _submitCheckout(_ResolvedAddress address) {
+    if (_quoteError != null) {
+      FloatingToast.show(
+        context,
+        message: _quoteError!,
+        type: ToastType.error,
+      );
+      return;
+    }
     final notes = <String, String>{
       for (final entry in _merchantNoteControllers.entries)
         entry.key: entry.value.text,
@@ -340,6 +375,59 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
                   isCustomer: true,
                 ),
                 onEditRecipient: () => _openRecipientEditor(address),
+                onManageAddresses: () =>
+                    Navigator.of(context).pushNamed(RouteNames.profileAddresses),
+              ),
+              if (_quoteError != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  key: const ValueKey('checkout_quote_error_banner'),
+                  padding: AppSpacing.cardPadding,
+                  decoration: BoxDecoration(
+                    color: context.servioColors.errorSubtle,
+                    borderRadius: AppRadius.cardAll,
+                    border: Border.all(color: context.servioColors.error),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _quoteError!,
+                        style: context.servioText.bodySecondary.copyWith(
+                          color: context.servioColors.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      ServioButton.outline(
+                        label: 'Coba Hitung Ulang Ongkir',
+                        icon: PhosphorIconsRegular.arrowsClockwise,
+                        isLoading: _isRetryingQuote,
+                        onPressed: _retryShippingQuote,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey('checkout_quote_diagnostic_btn'),
+                  onPressed: () {
+                    setState(() {
+                      _quoteError = _quoteError == null
+                          ? 'Simulasi kendala kuotasi ongkir: Jarak toko atau stok item berubah. Hitung ulang ongkir sebelum bayar.'
+                          : null;
+                    });
+                  },
+                  icon: const Icon(PhosphorIconsRegular.arrowsClockwise, size: 16),
+                  label: Text(
+                    _quoteError == null
+                        ? 'Cek Ulang Ongkir / Kendala Kuotasi'
+                        : 'Pulihkan Kuotasi Normal',
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               for (var i = 0; i < groups.length; i++) ...[

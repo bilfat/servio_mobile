@@ -7,20 +7,28 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/form_validators.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/saved_address.dart';
+import 'address_map_pin_preview.dart';
 
-/// Cascading `Provinsi -> Kota/Kabupaten -> Kecamatan` address form (`CUST-02`).
+/// Cascading `Provinsi -> Kota/Kabupaten -> Kecamatan` address form (`CUST-02`, `CUST-27`).
 class AddressCascadingForm extends StatefulWidget {
   const AddressCascadingForm({
     super.key,
     required this.isCustomer,
     required this.onSubmit,
+    this.initialAddress,
+    this.requireRecipientFields = false,
+    this.submitLabel = 'Simpan & Gunakan Alamat',
   });
 
   final bool isCustomer;
   final ValueChanged<SavedAddress> onSubmit;
+  final SavedAddress? initialAddress;
+  final bool requireRecipientFields;
+  final String submitLabel;
 
   @override
   State<AddressCascadingForm> createState() => _AddressCascadingFormState();
@@ -28,9 +36,12 @@ class AddressCascadingForm extends StatefulWidget {
 
 class _AddressCascadingFormState extends State<AddressCascadingForm> {
   final _formKey = GlobalKey<FormState>();
+  final _customLabelController = TextEditingController();
   final _recipientController = TextEditingController();
   final _phoneController = TextEditingController();
   final _streetController = TextEditingController();
+  final _rtRwController = TextEditingController();
+  final _postalCodeController = TextEditingController();
   final _landmarkController = TextEditingController();
 
   String _selectedLabel = 'Rumah';
@@ -38,15 +49,76 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   String? _selectedCity;
   String? _selectedDistrict;
   String? _selectedVillage;
-  String _postalCode = '';
+  bool _isDefault = false;
+  double _latitude = -6.2615;
+  double _longitude = 106.8106;
 
-  static const List<String> _labelOptions = ['Rumah', 'Kantor', 'Apartemen'];
+  static const List<String> _labelOptions = [
+    'Rumah',
+    'Kantor',
+    'Apartemen',
+    'Lainnya',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialAddress;
+    if (initial == null) return;
+
+    if (const ['Rumah', 'Kantor', 'Apartemen'].contains(initial.label)) {
+      _selectedLabel = initial.label;
+    } else if (initial.label.trim().isNotEmpty) {
+      _selectedLabel = 'Lainnya';
+      _customLabelController.text = initial.label;
+    }
+
+    _recipientController.text = initial.recipientName;
+    _phoneController.text = initial.phone;
+    _streetController.text = initial.streetAddress;
+    _rtRwController.text = initial.rtRw ?? '';
+    _postalCodeController.text = initial.postalCode;
+    _landmarkController.text = initial.landmark ?? '';
+    _isDefault = initial.isDefault;
+    _latitude = initial.latitude;
+    _longitude = initial.longitude;
+
+    if (IndonesiaRegionsMock.provinceNames.contains(initial.province)) {
+      _selectedProvince = initial.province;
+      final cities = _availableCities;
+      final matchedCity = cities.where(
+        (c) =>
+            c.name.toLowerCase() == initial.city.toLowerCase() ||
+            c.code == initial.cityCode,
+      );
+      if (matchedCity.isNotEmpty) {
+        _selectedCity = matchedCity.first.name;
+        final districts = _availableDistricts;
+        final matchedDist = districts.where(
+          (d) => d.name.toLowerCase() == initial.district.toLowerCase(),
+        );
+        if (matchedDist.isNotEmpty) {
+          _selectedDistrict = matchedDist.first.name;
+          final villages = _availableVillages;
+          final matchedVill = villages.where(
+            (v) => v.name.toLowerCase() == initial.village.toLowerCase(),
+          );
+          if (matchedVill.isNotEmpty) {
+            _selectedVillage = matchedVill.first.name;
+          }
+        }
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _customLabelController.dispose();
     _recipientController.dispose();
     _phoneController.dispose();
     _streetController.dispose();
+    _rtRwController.dispose();
+    _postalCodeController.dispose();
     _landmarkController.dispose();
     super.dispose();
   }
@@ -83,7 +155,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       _selectedCity = null;
       _selectedDistrict = null;
       _selectedVillage = null;
-      _postalCode = '';
+      _postalCodeController.clear();
     });
   }
 
@@ -92,7 +164,12 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       _selectedCity = value;
       _selectedDistrict = null;
       _selectedVillage = null;
-      _postalCode = '';
+      _postalCodeController.clear();
+      final match = _availableCities.where((c) => c.name == value);
+      if (match.isNotEmpty) {
+        _latitude = match.first.latitude;
+        _longitude = match.first.longitude;
+      }
     });
   }
 
@@ -102,10 +179,10 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       final villages = _availableVillages;
       if (villages.isNotEmpty) {
         _selectedVillage = villages.first.name;
-        _postalCode = villages.first.postalCode;
+        _postalCodeController.text = villages.first.postalCode;
       } else {
         _selectedVillage = null;
-        _postalCode = '';
+        _postalCodeController.clear();
       }
     });
   }
@@ -115,9 +192,29 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       _selectedVillage = value;
       final match = _availableVillages.where((v) => v.name == value);
       if (match.isNotEmpty) {
-        _postalCode = match.first.postalCode;
+        _postalCodeController.text = match.first.postalCode;
       }
     });
+  }
+
+  void _applyGpsAutofill() {
+    setState(() {
+      _selectedProvince = 'DKI Jakarta';
+      _selectedCity = 'Jakarta Selatan';
+      _selectedDistrict = 'Kebayoran Baru';
+      _selectedVillage = 'Senayan';
+      _postalCodeController.text = '12190';
+      if (_streetController.text.trim().isEmpty) {
+        _streetController.text = 'Jl. Asia Afrika Pintu IX (GPS Terdeteksi)';
+      }
+      _latitude = -6.2442;
+      _longitude = 106.7988;
+    });
+    FloatingToast.show(
+      context,
+      message: 'Lokasi GPS Kebayoran Baru terdeteksi & diisi otomatis.',
+      type: ToastType.info,
+    );
   }
 
   void _handleSubmit() {
@@ -129,29 +226,40 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       orElse: () => _availableCities.first,
     );
 
+    final resolvedLabel = _selectedLabel == 'Lainnya' &&
+            _customLabelController.text.trim().isNotEmpty
+        ? _customLabelController.text.trim()
+        : _selectedLabel;
     final recipient = _recipientController.text.trim().isNotEmpty
         ? _recipientController.text.trim()
         : (widget.isCustomer ? 'Pelanggan Servio' : 'Tamu Servio');
     final phone = _phoneController.text.trim().isNotEmpty
         ? _phoneController.text.trim()
         : '081200000000';
+    final postal = _postalCodeController.text.trim().isNotEmpty
+        ? _postalCodeController.text.trim()
+        : '10000';
+    final rtRw = _rtRwController.text.trim();
 
     final newAddress = SavedAddress(
-      id: 'addr-${DateTime.now().microsecondsSinceEpoch}',
-      label: _selectedLabel,
+      id: widget.initialAddress?.id ??
+          'addr-${DateTime.now().microsecondsSinceEpoch}',
+      label: resolvedLabel,
       recipientName: recipient,
       phone: phone,
       province: _selectedProvince!,
       city: cityObj.name,
       district: _selectedDistrict!,
       village: _selectedVillage ?? _selectedDistrict!,
-      postalCode: _postalCode.isNotEmpty ? _postalCode : '10000',
+      postalCode: postal,
       streetAddress: _streetController.text.trim(),
+      rtRw: rtRw.isNotEmpty ? rtRw : null,
       landmark: _landmarkController.text.trim().isNotEmpty
           ? _landmarkController.text.trim()
           : null,
-      latitude: cityObj.latitude,
-      longitude: cityObj.longitude,
+      latitude: _latitude,
+      longitude: _longitude,
+      isDefault: _isDefault,
       cityCode: cityObj.code,
     );
 
@@ -168,6 +276,13 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ServioButton.outline(
+            key: const ValueKey('address_gps_autofill_btn'),
+            label: 'Gunakan GPS Saat Ini (Isi Wilayah Otomatis)',
+            icon: PhosphorIconsRegular.crosshair,
+            onPressed: _applyGpsAutofill,
+          ),
+          const SizedBox(height: AppSpacing.md),
           Text(
             'Label Alamat',
             style: textTheme.bodySecondary.copyWith(
@@ -203,6 +318,30 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
                   );
                 })
                 .toList(growable: false),
+          ),
+          if (_selectedLabel == 'Lainnya') ...[
+            const SizedBox(height: AppSpacing.md),
+            ServioTextField(
+              key: const ValueKey('address_custom_label_field'),
+              controller: _customLabelController,
+              label: 'Nama Label Kustom *',
+              hint: 'Contoh: Rumah Orang Tua / Gudang',
+              prefixIcon: PhosphorIconsRegular.tag,
+              validator: (value) =>
+                  FormValidators.validateRequired(value, 'Label alamat'),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          AddressMapPinPreview(
+            latitude: _latitude,
+            longitude: _longitude,
+            cityLabel: _selectedCity ?? '',
+            onAdjustPin: (nextLat, nextLng) {
+              setState(() {
+                _latitude = nextLat;
+                _longitude = nextLng;
+              });
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           DropdownButtonFormField<String>(
@@ -296,8 +435,8 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: 'Kelurahan (Opsional)',
-                  helperText: _postalCode.isNotEmpty
-                      ? 'Kode Pos otomatis: $_postalCode'
+                  helperText: _postalCodeController.text.isNotEmpty
+                      ? 'Kode Pos otomatis: ${_postalCodeController.text}'
                       : null,
                 ),
                 items: _availableVillages
@@ -337,21 +476,62 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
             },
           ),
           const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: ServioTextField(
+                  key: const ValueKey('address_rtrw_field'),
+                  controller: _rtRwController,
+                  label: 'RT / RW (Opsional)',
+                  hint: '004/002',
+                  prefixIcon: PhosphorIconsRegular.signpost,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: ServioTextField(
+                  key: const ValueKey('address_postal_field'),
+                  controller: _postalCodeController,
+                  label: 'Kode Pos',
+                  hint: '12160',
+                  prefixIcon: PhosphorIconsRegular.envelopeSimple,
+                  keyboardType: TextInputType.number,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           ServioTextField(
+            key: const ValueKey('address_recipient_field'),
             controller: _recipientController,
-            label: 'Nama Penerima (Opsional)',
+            label: widget.requireRecipientFields
+                ? 'Nama Penerima *'
+                : 'Nama Penerima (Opsional)',
             hint: 'Nama lengkap penerima atau kontak lokasi',
             prefixIcon: PhosphorIconsRegular.user,
+            validator: widget.requireRecipientFields
+                ? (v) => FormValidators.validateRequired(v, 'Nama penerima')
+                : null,
           ),
           const SizedBox(height: AppSpacing.md),
           ServioTextField(
             key: const ValueKey('address_phone_field'),
             controller: _phoneController,
-            label: 'Nomor Telepon (Opsional)',
+            label: widget.requireRecipientFields
+                ? 'Nomor Telepon *'
+                : 'Nomor Telepon (Opsional)',
             hint: '0812xxxxxxxx',
             prefixIcon: PhosphorIconsRegular.phone,
             keyboardType: TextInputType.phone,
             validator: (value) {
+              if (widget.requireRecipientFields) {
+                final req = FormValidators.validateRequired(
+                  value,
+                  'Nomor telepon',
+                );
+                if (req != null) return req;
+                return FormValidators.validatePhone(value);
+              }
               if (value == null || value.trim().isEmpty) return null;
               return FormValidators.validatePhone(value);
             },
@@ -363,9 +543,36 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
             hint: 'Contoh: Depan apotek atau gerbang biru',
             prefixIcon: PhosphorIconsRegular.navigationArrow,
           ),
+          const SizedBox(height: AppSpacing.sm),
+          InkWell(
+            key: const ValueKey('address_is_default_checkbox'),
+            onTap: () => setState(() => _isDefault = !_isDefault),
+            borderRadius: AppRadius.inputAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: _isDefault,
+                    onChanged: (val) =>
+                        setState(() => _isDefault = val ?? false),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Jadikan sebagai alamat utama',
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           ServioButton.primary(
-            label: 'Simpan & Gunakan Alamat',
+            label: widget.submitLabel,
             icon: PhosphorIconsRegular.checkCircle,
             onPressed: _handleSubmit,
           ),

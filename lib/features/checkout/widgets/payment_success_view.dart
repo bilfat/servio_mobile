@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -14,7 +15,7 @@ import '../../product_orders/models/product_order_models.dart';
 import 'payment_receipt_sheet.dart';
 
 /// Paid confirmation view rendered on [ProductPaymentScreen] when checkout is `PAID` (`CUST-18`).
-class PaymentSuccessView extends StatelessWidget {
+class PaymentSuccessView extends StatefulWidget {
   const PaymentSuccessView({
     super.key,
     required this.checkout,
@@ -24,17 +25,36 @@ class PaymentSuccessView extends StatelessWidget {
   final CheckoutGroupModel checkout;
   final List<ProductOrderModel> orders;
 
+  @override
+  State<PaymentSuccessView> createState() => _PaymentSuccessViewState();
+}
+
+class _PaymentSuccessViewState extends State<PaymentSuccessView> {
+  int _resendCount = 0;
+
   void _navigateToOrders(BuildContext context) {
-    final targetRoute = orders.isNotEmpty
-        ? RouteNames.productOrderDetail(orders.first.id)
+    final targetRoute = widget.orders.isNotEmpty
+        ? RouteNames.productOrderDetail(widget.orders.first.id)
         : RouteNames.customerOrders;
     Navigator.of(context).pushNamed(targetRoute);
+  }
+
+  void _resendEmailReceipt() {
+    setState(() => _resendCount++);
+    FloatingToast.show(
+      context,
+      message:
+          'Struk email resmi ${widget.checkout.checkoutNumber} berhasil dikirim ulang.',
+      type: ToastType.success,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final checkout = widget.checkout;
+    final orders = widget.orders;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -151,6 +171,52 @@ class PaymentSuccessView extends StatelessWidget {
             context,
             checkout: checkout,
             orders: orders,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        GlassContainer(
+          key: const ValueKey('payment_email_receipt_status_card'),
+          tier: GlassTier.solid,
+          borderRadius: AppRadius.cardAll,
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  Text(
+                    'Struk Email Resmi',
+                    style: textTheme.bodyPrimary.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  StatusBadge(
+                    label: _resendCount > 0
+                        ? 'Dikirim Ulang (${_resendCount}x)'
+                        : 'Terkirim',
+                    tone: StatusBadgeTone.success,
+                    compact: true,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Salinan bukti transaksi resmi dikirim ke email terdaftar untuk keperluan klaim garansi & arsip.',
+                style: textTheme.caption.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ServioButton.outline(
+                key: const ValueKey('resend_email_receipt_btn'),
+                label: 'Kirim Ulang Struk Email',
+                icon: PhosphorIconsRegular.envelopeSimple,
+                onPressed: _resendEmailReceipt,
+              ),
+            ],
           ),
         ),
       ],
