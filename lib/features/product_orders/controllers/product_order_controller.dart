@@ -13,14 +13,17 @@ import 'package:servio_mobile/features/spay/models/spay_models.dart';
 
 /// Deterministic state manager for `05A` Multi-Merchant Checkouts & Product Orders (`CUST-17`..`CUST-20`).
 class ProductOrderController extends ChangeNotifier {
-  ProductOrderController({SPayWalletController? spayWalletController})
-    : _spayWalletController = spayWalletController,
-      _orders = List<ProductOrderModel>.of(
-        MockProductOrders05a.createInitialOrders(),
-      ),
-      _checkouts = List<CheckoutGroupModel>.of(
-        MockProductOrders05a.createInitialCheckouts(),
-      );
+  ProductOrderController({
+    SPayWalletController? spayWalletController,
+    List<ProductOrderModel>? initialOrders,
+    List<CheckoutGroupModel>? initialCheckouts,
+  }) : _spayWalletController = spayWalletController,
+       _orders = List<ProductOrderModel>.of(
+         initialOrders ?? MockProductOrders05a.createInitialOrders(),
+       ),
+       _checkouts = List<CheckoutGroupModel>.of(
+         initialCheckouts ?? MockProductOrders05a.createInitialCheckouts(),
+       );
 
   final SPayWalletController? _spayWalletController;
   List<ProductOrderModel> _orders;
@@ -75,10 +78,11 @@ class ProductOrderController extends ChangeNotifier {
         const <String, DeliveryCourierOption>{},
     Map<String, String> merchantNotes = const <String, String>{},
   }) {
+    var nextOrderSeq = _nextOrderSeq;
     final result = ProductCheckoutBuilder.buildFromCart(
       selectedItems: cartController.selectedItems,
-      checkoutSequence: _nextCheckoutSeq++,
-      nextOrderSequence: () => _nextOrderSeq++,
+      checkoutSequence: _nextCheckoutSeq,
+      nextOrderSequence: () => nextOrderSeq++,
       recipientName: recipientName,
       recipientPhone: recipientPhone,
       addressStreet: addressStreet,
@@ -90,6 +94,9 @@ class ProductOrderController extends ChangeNotifier {
       merchantNotes: merchantNotes,
     );
     if (result == null) return null;
+
+    _nextCheckoutSeq++;
+    _nextOrderSeq = nextOrderSeq;
 
     _checkouts.insert(0, result.checkout);
     for (final order in result.orders.reversed) {
@@ -112,10 +119,22 @@ class ProductOrderController extends ChangeNotifier {
       channel,
     );
     if (updated == null) return null;
+    final linked = _orders
+        .where((o) => o.checkoutGroupId == updated.id)
+        .toList(growable: false);
+    final feeBearingOrderId = ProductOrderTransitions.resolveFeeBearingOrderId(
+      updated,
+      linked,
+    );
     _checkouts[idx] = updated;
     _updateOrdersInCheckout(
       updated.id,
-      (ord) => ord.copyWith(paymentChannel: channel),
+      (ord) => ProductOrderTransitions.applyOrderPaymentChannelSwitch(
+        ord,
+        channel: channel,
+        newPaymentFee: updated.customerPaymentFee,
+        isFeeBearing: ord.id == feeBearingOrderId,
+      ),
     );
     notifyListeners();
     return updated;
@@ -138,6 +157,13 @@ class ProductOrderController extends ChangeNotifier {
     if (idx < 0) return null;
     final current = _checkouts[idx];
     if (current.paymentStatus != CheckoutPaymentStatus.pending) return null;
+
+    final linked = _orders
+        .where((o) => o.checkoutGroupId == current.id)
+        .toList(growable: false);
+    if (linked.isEmpty || linked.any((o) => !o.canonicalStatus.isUnpaid)) {
+      return null;
+    }
 
     final paidCheckout = current.copyWith(
       paymentStatus: CheckoutPaymentStatus.paid,
@@ -166,8 +192,12 @@ class ProductOrderController extends ChangeNotifier {
     final current = _checkouts[idx];
     if (current.paymentStatus != CheckoutPaymentStatus.pending) return null;
 
-    final linked = _orders.where((o) => o.checkoutGroupId == current.id);
-    if (linked.any((o) => !o.canonicalStatus.isUnpaid)) return null;
+    final linked = _orders
+        .where((o) => o.checkoutGroupId == current.id)
+        .toList(growable: false);
+    if (linked.isEmpty || linked.any((o) => !o.canonicalStatus.isUnpaid)) {
+      return null;
+    }
 
     final cancelled = current.copyWith(
       paymentStatus: CheckoutPaymentStatus.cancelled,
@@ -236,7 +266,7 @@ class ProductOrderController extends ChangeNotifier {
     required String description,
     List<String> photoLabels = const <String>[],
   }) {
-    final returnId = 'ret-${_nextDocSeq++}';
+    final returnId = 'ret-$_nextDocSeq';
     final updated = _mutateOrder(
       orderId,
       (current) => ProductOrderTransitions.applySubmitProductReturn(
@@ -252,6 +282,7 @@ class ProductOrderController extends ChangeNotifier {
       notify: false,
     );
     if (updated == null) return null;
+    _nextDocSeq++;
 
     if (chosenSolution == 'REFUND' && (updated.refundAmount ?? 0) > 0) {
       _spayWalletController?.creditRefund(
@@ -273,45 +304,32 @@ class ProductOrderController extends ChangeNotifier {
     String orderId, {
     required String reason,
   }) {
-    final trimmed = reason.trim();
-    if (trimmed.isEmpty) return null;
-    return _mutateOrder(orderId, (current) {
-      final eligible =
-          current.canonicalStatus == CanonicalOrderStatus.delivered ||
-          current.canonicalStatus == CanonicalOrderStatus.completed;
-      if (!eligible || current.warrantyClaimId != null) return null;
-      final claimId = 'wrm-${_nextDocSeq++}';
-      return current.copyWith(
-        warrantyClaimId: claimId,
-        checkpoints: ProductOrderTransitions.appendCheckpoint(
-          current.checkpoints,
-          ShipmentCheckpoint(
-            title: 'Klaim Garansi Diajukan ($claimId)',
-            location: 'SERVIO After-Sales',
-            timestampLabel: 'Baru saja',
-          ),
-        ),
-      );
-    });
+    final claimId = 'wrm-$_nextDocSeq';
+    final updated = _mutateOrder(
+      orderId,
+      (current) => ProductOrderTransitions.applyWarrantyClaim(
+        current,
+        claimId: claimId,
+        reason: reason,
+      ),
+    );
+    if (updated != null) _nextDocSeq++;
+    return updated;
   }
 
-  /// Submits a 1..5 star customer rating & comment on a `COMPLETED` product order.
+  /// Submits a 1..5 star customer rating & optional comment on a `COMPLETED` product order.
   ProductOrderModel? submitOrderReview(
     String orderId, {
     required int rating,
-    required String comment,
-  }) {
-    if (rating < 1 || rating > 5) return null;
-    return _mutateOrder(orderId, (current) {
-      if (current.canonicalStatus != CanonicalOrderStatus.completed) {
-        return null;
-      }
-      return current.copyWith(
-        customerRating: rating,
-        customerReview: comment.trim(),
-      );
-    });
-  }
+    String? comment,
+  }) => _mutateOrder(
+    orderId,
+    (current) => ProductOrderTransitions.applyOrderReview(
+      current,
+      rating: rating,
+      comment: comment,
+    ),
+  );
 
   /// Advances a non-terminal shipment (`CONFIRMED -> PROCESSING -> PACKED -> DELIVERING -> DELIVERED`).
   ProductOrderModel? advanceShipmentCheckpoint(String shipmentId) {

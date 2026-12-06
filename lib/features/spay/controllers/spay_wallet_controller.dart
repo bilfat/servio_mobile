@@ -9,7 +9,7 @@ import 'package:servio_mobile/features/spay/models/spay_models.dart';
 /// Enforces `REFUND_ONLY` ledger semantics: zero top-up and zero checkout payment
 /// deduction. Only refund credits and 2-stage verified bank withdrawals are allowed.
 class SPayWalletController extends ChangeNotifier {
-  SPayWalletController()
+  SPayWalletController({List<BankDestinationModel>? initialBanks})
     : _availableBalance = MockSpayWallet.initialAvailableBalance,
       _withdrawalLocked = MockSpayWallet.initialWithdrawalLocked,
       _refunds = List<SPayRefundItem>.of(MockSpayWallet.createInitialRefunds()),
@@ -17,7 +17,7 @@ class SPayWalletController extends ChangeNotifier {
         MockSpayWallet.createInitialMovements(),
       ),
       _banks = List<BankDestinationModel>.of(
-        MockSpayWallet.createInitialBanks(),
+        initialBanks ?? MockSpayWallet.createInitialBanks(),
       ),
       _withdrawals = List<WithdrawalRequestModel>.of(
         MockSpayWallet.createInitialWithdrawals(),
@@ -170,8 +170,16 @@ class SPayWalletController extends ChangeNotifier {
     if (amount < minWithdrawalAmount || amount > _availableBalance) {
       return null;
     }
-    final resolvedBankId =
-        bankId ?? (verifiedBanks.isNotEmpty ? verifiedBanks.first.id : '');
+    final verified = verifiedBanks;
+    if (verified.isEmpty) return null;
+    final String resolvedBankId;
+    if (bankId != null) {
+      final trimmed = bankId.trim();
+      if (!verified.any((b) => b.id == trimmed)) return null;
+      resolvedBankId = trimmed;
+    } else {
+      resolvedBankId = verified.first.id;
+    }
     return WithdrawalQuoteModel(
       bankDestinationId: resolvedBankId,
       grossAmount: amount,

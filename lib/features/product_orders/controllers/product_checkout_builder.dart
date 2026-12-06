@@ -29,11 +29,6 @@ class ProductCheckoutBuilder {
   const ProductCheckoutBuilder._();
 
   static const int customerServiceFee = 3000;
-  static const int qrisPaymentFee = 0;
-  static const int vaPaymentFee = 2500;
-
-  static int paymentFeeForChannel(ProductPaymentChannel channel) =>
-      channel == ProductPaymentChannel.qris ? qrisPaymentFee : vaPaymentFee;
 
   static int taxForServiceFee(int serviceFee) => (serviceFee * 0.11).round();
 
@@ -99,7 +94,7 @@ class ProductCheckoutBuilder {
     final checkoutId = 'chk-$checkoutSequence';
     final checkoutDeadline = now.add(const Duration(hours: 6));
     final channelDeadline = now.add(const Duration(minutes: 15));
-    final paymentFee = paymentFeeForChannel(paymentChannel);
+    final paymentFee = paymentChannel.gatewayFee;
     final tax = taxForServiceFee(customerServiceFee);
 
     final createdOrders = <ProductOrderModel>[];

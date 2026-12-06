@@ -1,7 +1,7 @@
 import 'package:servio_mobile/data/mock/mock_product_orders_05a_extra.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_checkout_builder.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
+import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 
 /// Pure `05A` checkout and product order state-transition helpers (`CUST-18`..`CUST-20`).
 class ProductOrderTransitions {
@@ -12,7 +12,7 @@ class ProductOrderTransitions {
     ProductPaymentChannel channel,
   ) {
     if (current.paymentStatus != CheckoutPaymentStatus.pending) return null;
-    final newPaymentFee = ProductCheckoutBuilder.paymentFeeForChannel(channel);
+    final newPaymentFee = channel.gatewayFee;
     final newTotal =
         current.itemsSubtotal +
         current.shippingFee +
@@ -24,6 +24,24 @@ class ProductOrderTransitions {
       channelDeadline: DateTime.now().add(const Duration(minutes: 15)),
       customerPaymentFee: newPaymentFee,
       totalAmount: newTotal,
+    );
+  }
+
+  static ProductOrderModel applyOrderPaymentChannelSwitch(
+    ProductOrderModel order, {
+    required ProductPaymentChannel channel,
+    required int newPaymentFee,
+    required bool isFeeBearing,
+  }) {
+    if (!isFeeBearing) {
+      return order.copyWith(paymentChannel: channel);
+    }
+    final adjustedTotal =
+        order.totalAmount - order.customerPaymentFee + newPaymentFee;
+    return order.copyWith(
+      paymentChannel: channel,
+      customerPaymentFee: newPaymentFee,
+      totalAmount: adjustedTotal,
     );
   }
 
@@ -160,11 +178,24 @@ class ProductOrderTransitions {
         current.canonicalStatus == CanonicalOrderStatus.completed;
     final trimmedReason = reason.trim();
     final trimmedDescription = description.trim();
+    final ownedIds = current.items.map((item) => item.productId).toSet();
+    final allOwned =
+        itemProductIds.isNotEmpty && itemProductIds.every(ownedIds.contains);
+    final selectedIds = itemProductIds.toSet();
+    final matchedItems = allOwned
+        ? current.items
+              .where((item) => selectedIds.contains(item.productId))
+              .toList(growable: false)
+        : const <ProductOrderLineSummary>[];
+    final matchedTotalQty = matchedItems.fold<int>(
+      0,
+      (sum, item) => sum + item.quantity,
+    );
     if (!isEligibleStatus ||
         current.returnRecord != null ||
-        itemProductIds.isEmpty ||
+        !allOwned ||
         returnQuantity < 1 ||
-        returnQuantity > current.totalQuantity ||
+        returnQuantity > matchedTotalQty ||
         (chosenSolution != 'REFUND' && chosenSolution != 'REPLACEMENT') ||
         trimmedReason.isEmpty ||
         trimmedDescription.length < 10 ||
@@ -175,7 +206,7 @@ class ProductOrderTransitions {
     final record = ProductReturnRecord(
       id: returnId,
       orderId: current.id,
-      itemProductIds: List<String>.unmodifiable(itemProductIds),
+      itemProductIds: List<String>.unmodifiable(selectedIds),
       returnQuantity: returnQuantity,
       chosenSolution: chosenSolution,
       reason: trimmedReason,
@@ -186,7 +217,7 @@ class ProductOrderTransitions {
 
     final estimatedRefund = _estimateReturnRefund(
       current,
-      itemProductIds,
+      matchedItems,
       returnQuantity,
     );
 
@@ -201,18 +232,18 @@ class ProductOrderTransitions {
 
   static int _estimateReturnRefund(
     ProductOrderModel order,
-    List<String> itemProductIds,
+    List<ProductOrderLineSummary> matchedItems,
     int returnQuantity,
   ) {
-    final matched = order.items.where(
-      (i) => itemProductIds.contains(i.productId),
-    );
-    final unitPrice = matched.isNotEmpty
-        ? matched.first.unitPrice
-        : (order.items.isNotEmpty ? order.items.first.unitPrice : 0);
-    final computed = unitPrice * returnQuantity;
-    if (computed <= 0) return order.itemsSubtotal;
-    return computed.clamp(1, order.totalAmount);
+    var remaining = returnQuantity;
+    var refund = 0;
+    for (final item in matchedItems) {
+      if (remaining <= 0) break;
+      final qtyForLine = remaining < item.quantity ? remaining : item.quantity;
+      refund += qtyForLine * item.unitPrice;
+      remaining -= qtyForLine;
+    }
+    return refund.clamp(0, order.itemsSubtotal);
   }
 
   static ProductOrderModel? applyAdvanceShipment(ProductOrderModel current) {
@@ -288,6 +319,67 @@ class ProductOrderTransitions {
       ),
       _ => null,
     };
+  }
+
+  static String? resolveFeeBearingOrderId(
+    CheckoutGroupModel checkout,
+    List<ProductOrderModel> linked,
+  ) {
+    for (final order in linked) {
+      if (order.customerServiceFee > 0 || order.customerPaymentFee > 0) {
+        return order.id;
+      }
+    }
+    for (final id in checkout.orderIds) {
+      if (linked.any((o) => o.id == id)) return id;
+    }
+    return linked.isEmpty ? null : linked.first.id;
+  }
+
+  static ProductOrderModel? applyWarrantyClaim(
+    ProductOrderModel current, {
+    required String claimId,
+    required String reason,
+  }) {
+    final trimmed = reason.trim();
+    final eligible =
+        current.canonicalStatus == CanonicalOrderStatus.delivered ||
+        current.canonicalStatus == CanonicalOrderStatus.completed;
+    if (trimmed.isEmpty || !eligible || current.warrantyClaimId != null) {
+      return null;
+    }
+    return current.copyWith(
+      warrantyClaimId: claimId,
+      checkpoints: appendCheckpoint(
+        current.checkpoints,
+        ShipmentCheckpoint(
+          title: 'Klaim Garansi Diajukan ($claimId)',
+          location: 'SERVIO After-Sales',
+          timestampLabel: 'Baru saja',
+        ),
+      ),
+    );
+  }
+
+  static ProductOrderModel? applyOrderReview(
+    ProductOrderModel current, {
+    required int rating,
+    String? comment,
+  }) {
+    if (rating < 1 ||
+        rating > 5 ||
+        current.canonicalStatus != CanonicalOrderStatus.completed ||
+        current.isReviewed) {
+      return null;
+    }
+    final trimmedComment = comment?.trim();
+    return current.copyWith(
+      customerRating: rating,
+      customerReview:
+          (trimmedComment == null || trimmedComment.isEmpty)
+              ? null
+              : trimmedComment,
+    );
   }
 
   /// Appends a completed [checkpoint] after stripping trailing pending placeholders.

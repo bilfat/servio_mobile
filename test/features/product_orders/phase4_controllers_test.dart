@@ -3,6 +3,7 @@ import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/data/mock/mock_spay_wallet.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
+import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/models/spay_models.dart';
@@ -149,6 +150,24 @@ void main() {
       expect(wallet.withdrawalLocked, MockSpayWallet.initialWithdrawalLocked);
       expect(wallet.withdrawals.length, 2);
     });
+
+    test('quoteWithdrawal returns null when verifiedBanks is empty or bankId is unverified', () {
+      expect(wallet.quoteWithdrawal(50000, bankId: 'bnk-mandiri-2'), isNull);
+      expect(wallet.quoteWithdrawal(50000, bankId: 'bnk-unknown'), isNull);
+      expect(
+        wallet.quoteWithdrawal(50000, bankId: 'bnk-bca-1')?.bankDestinationId,
+        'bnk-bca-1',
+      );
+
+      final emptyWallet = SPayWalletController(initialBanks: const []);
+      addTearDown(emptyWallet.dispose);
+      expect(emptyWallet.verifiedBanks, isEmpty);
+      expect(emptyWallet.quoteWithdrawal(50000), isNull);
+      expect(
+        emptyWallet.quoteWithdrawal(50000, bankId: 'bnk-bca-1'),
+        isNull,
+      );
+    });
   });
 
   group('ProductOrderController (05A Lifecycle & S-Pay Sync)', () {
@@ -249,7 +268,10 @@ void main() {
       expect(checkout.orderIds.length, 2);
       expect(checkout.itemsSubtotal, 2 * 135000 + 78000);
       expect(checkout.customerServiceFee, 3000);
-      expect(checkout.customerPaymentFee, 2500);
+      expect(
+        checkout.customerPaymentFee,
+        ProductPaymentChannel.vaBca.gatewayFee,
+      );
       expect(checkout.customerTax, 330);
       expect(
         checkout.totalAmount,
@@ -295,7 +317,10 @@ void main() {
         addressStreet: 'Jl. Kemang Timur No. 18',
         paymentChannel: ProductPaymentChannel.qris,
       )!;
-      expect(checkout.customerPaymentFee, 0);
+      expect(
+        checkout.customerPaymentFee,
+        ProductPaymentChannel.qris.gatewayFee,
+      );
 
       final regen = orders.regenerateQr(checkout.id);
       expect(regen, isNotNull);
@@ -307,8 +332,16 @@ void main() {
       );
       expect(switched, isNotNull);
       expect(switched!.paymentChannel, ProductPaymentChannel.vaMandiri);
-      expect(switched.customerPaymentFee, 2500);
-      expect(switched.totalAmount, checkout.totalAmount + 2500);
+      expect(
+        switched.customerPaymentFee,
+        ProductPaymentChannel.vaMandiri.gatewayFee,
+      );
+      expect(
+        switched.totalAmount,
+        checkout.totalAmount +
+            ProductPaymentChannel.vaMandiri.gatewayFee -
+            ProductPaymentChannel.qris.gatewayFee,
+      );
 
       final paid = orders.verifyCheckoutPayment(checkout.id);
       expect(paid, isNotNull);
@@ -500,10 +533,285 @@ void main() {
             .status,
         ProductOrderStatus.selesai,
       );
+      // Duplicate review blocked
+      expect(
+        orders.submitOrderReview(
+          'prd-ord-207',
+          rating: 4,
+          comment: 'Ulasan kedua seharusnya ditolak.',
+        ),
+        isNull,
+      );
+      expect(orders.findOrderById('prd-ord-207')!.customerRating, 5);
 
       orders.resetForLogout();
       expect(orders.orders.length, 7);
       expect(orders.checkouts.length, 9);
+    });
+
+    test('switchPaymentChannel(qris <-> vaBca) keeps checkout/order total invariant and cancelConfirmedOrder refunds updated total', () {
+      seedMultiMerchantCart();
+      final multi = orders.createCheckoutFromCart(
+        cartController: cart,
+        recipientName: 'Budi Santoso',
+        recipientPhone: '081234567890',
+        addressStreet: 'Jl. Kemang Timur No. 18',
+        paymentChannel: ProductPaymentChannel.qris,
+      )!;
+
+      int sumLinkedTotals(String checkoutId) => orders.orders
+          .where((o) => o.checkoutGroupId == checkoutId)
+          .fold<int>(0, (sum, o) => sum + o.totalAmount);
+
+      expect(sumLinkedTotals(multi.id), multi.totalAmount);
+
+      final switchedToVa = orders.switchPaymentChannel(
+        multi.id,
+        ProductPaymentChannel.vaBca,
+      )!;
+      expect(sumLinkedTotals(multi.id), switchedToVa.totalAmount);
+      expect(
+        orders.findOrderById(switchedToVa.orderIds.first)!.customerPaymentFee,
+        ProductPaymentChannel.vaBca.gatewayFee,
+      );
+
+      final switchedBackToQris = orders.switchPaymentChannel(
+        multi.id,
+        ProductPaymentChannel.qris,
+      )!;
+      expect(sumLinkedTotals(multi.id), switchedBackToQris.totalAmount);
+      expect(
+        orders.findOrderById(switchedBackToQris.orderIds.first)!.customerPaymentFee,
+        ProductPaymentChannel.qris.gatewayFee,
+      );
+
+      // Single-merchant checkout: qris -> vaBca -> verify -> cancelConfirmedOrder refunds updated total
+      cart.addItem(
+        productId: 'prd-freon-r32',
+        variantId: 'var-r32-800g',
+        title: 'Freon R32',
+        variantName: '800g',
+        merchantId: 'mrc-sentra-hvac',
+        merchantName: 'Sentra Sparepart HVAC',
+        unitPrice: 135000,
+        stock: 10,
+        quantity: 1,
+      );
+      final single = orders.createCheckoutFromCart(
+        cartController: cart,
+        recipientName: 'Budi Santoso',
+        recipientPhone: '081234567890',
+        addressStreet: 'Jl. Kemang Timur No. 18',
+        paymentChannel: ProductPaymentChannel.qris,
+      )!;
+      final singleVa = orders.switchPaymentChannel(
+        single.id,
+        ProductPaymentChannel.vaBca,
+      )!;
+      expect(
+        orders.findOrderById(singleVa.orderIds.single)!.totalAmount,
+        singleVa.totalAmount,
+      );
+
+      orders.verifyCheckoutPayment(singleVa.id);
+      final beforeBalance = wallet.availableBalance;
+      final cancelled = orders.cancelConfirmedOrder(
+        singleVa.orderIds.single,
+        reason: 'Batal setelah ganti VA',
+      )!;
+      expect(cancelled.refundAmount, singleVa.totalAmount);
+      expect(wallet.availableBalance, beforeBalance + singleVa.totalAmount);
+    });
+
+    test('submitProductReturn rejects unknown itemProductIds and excess returnQuantity', () {
+      // Unknown product ID on prd-ord-204
+      expect(
+        orders.submitProductReturn(
+          'prd-ord-204',
+          itemProductIds: const ['prd-unknown'],
+          returnQuantity: 1,
+          chosenSolution: 'REFUND',
+          reason: 'Barang salah',
+          description: 'Produk tidak dikenal seharusnya ditolak sistem.',
+        ),
+        isNull,
+      );
+      expect(
+        orders.submitProductReturn(
+          'prd-ord-204',
+          itemProductIds: const ['prd-oli-mesin', 'prd-unknown'],
+          returnQuantity: 1,
+          chosenSolution: 'REFUND',
+          reason: 'Barang salah',
+          description: 'Kombinasi ID produk tidak dikenal harus ditolak.',
+        ),
+        isNull,
+      );
+      // Quantity exceeding selected item purchased quantity (1)
+      expect(
+        orders.submitProductReturn(
+          'prd-ord-204',
+          itemProductIds: const ['prd-oli-mesin'],
+          returnQuantity: 2,
+          chosenSolution: 'REFUND',
+          reason: 'Segel rusak',
+          description: 'Jumlah retur melebihi jumlah beli item terpilih.',
+        ),
+        isNull,
+      );
+
+      // Multi-item single-merchant order: Item A qty 2 @135k, Item B qty 1 @78k
+      cart.addItem(
+        productId: 'prd-freon-r32',
+        variantId: 'var-r32-800g',
+        title: 'Freon R32',
+        variantName: '800g',
+        merchantId: 'mrc-sentra-hvac',
+        merchantName: 'Sentra Sparepart HVAC',
+        unitPrice: 135000,
+        stock: 10,
+        quantity: 2,
+      );
+      cart.addItem(
+        productId: 'prd-kapasitor-ac',
+        variantId: 'var-kap-25uf',
+        title: 'Kapasitor AC 25uF',
+        variantName: '25uF',
+        merchantId: 'mrc-sentra-hvac',
+        merchantName: 'Sentra Sparepart HVAC',
+        unitPrice: 78000,
+        stock: 10,
+        quantity: 1,
+      );
+      final chk = orders.createCheckoutFromCart(
+        cartController: cart,
+        recipientName: 'Budi Santoso',
+        recipientPhone: '081234567890',
+        addressStreet: 'Jl. Kemang Timur No. 18',
+      )!;
+      orders.verifyCheckoutPayment(chk.id);
+      final ordId = chk.orderIds.single;
+      final shpId = orders.findOrderById(ordId)!.shipmentId;
+      for (var i = 0; i < 4; i++) {
+        orders.advanceShipmentCheckpoint(shpId);
+      }
+
+      // Choosing only Kapasitor (qty 1) with returnQuantity 2 must fail even though order.totalQuantity == 3
+      expect(
+        orders.submitProductReturn(
+          ordId,
+          itemProductIds: const ['prd-kapasitor-ac'],
+          returnQuantity: 2,
+          chosenSolution: 'REFUND',
+          reason: 'Unit mati',
+          description: 'Jumlah melebihi kuantitas item terpilih.',
+        ),
+        isNull,
+      );
+
+      final validReturn = orders.submitProductReturn(
+        ordId,
+        itemProductIds: const ['prd-kapasitor-ac'],
+        returnQuantity: 1,
+        chosenSolution: 'REFUND',
+        reason: 'Unit kapasitor lemah',
+        description: 'Kapasitor tidak mengangkat kompresor saat dipasang.',
+      );
+      expect(validReturn, isNotNull);
+      expect(validReturn!.refundAmount, 78000);
+    });
+
+    test('verifyCheckoutPayment returns null when linked orders are missing or already confirmed/cancelled', () {
+      final now = DateTime.now();
+      final pendingCheckout = CheckoutGroupModel(
+        id: 'chk-guard-1',
+        checkoutNumber: 'CHK-2026-991',
+        paymentStatus: CheckoutPaymentStatus.pending,
+        paymentChannel: ProductPaymentChannel.qris,
+        createdAt: now,
+        checkoutDeadline: now.add(const Duration(hours: 6)),
+        channelDeadline: now.add(const Duration(minutes: 15)),
+        orderIds: const ['ord-guard-1'],
+        itemsSubtotal: 100000,
+        shippingFee: 10000,
+        customerServiceFee: 3000,
+        customerPaymentFee: ProductPaymentChannel.qris.gatewayFee,
+        customerTax: 330,
+        totalAmount: 114830,
+        recipientName: 'Budi Santoso',
+        recipientPhone: '081234567890',
+        addressStreet: 'Jl. Kemang Timur No. 18',
+        cityLabel: 'Jakarta Selatan',
+      );
+
+      // 1. Missing linked orders
+      final missingOrdersController = ProductOrderController(
+        initialOrders: const [],
+        initialCheckouts: [pendingCheckout],
+      );
+      addTearDown(missingOrdersController.dispose);
+      expect(
+        missingOrdersController.verifyCheckoutPayment(pendingCheckout.id),
+        isNull,
+      );
+
+      ProductOrderModel buildOrder(CanonicalOrderStatus status) =>
+          ProductOrderModel(
+            id: 'ord-guard-1',
+            orderNumber: '#PRD-2026-991',
+            checkoutGroupId: pendingCheckout.id,
+            canonicalStatus: status,
+            paymentStatus: CheckoutPaymentStatus.pending,
+            paymentChannel: ProductPaymentChannel.qris,
+            createdAt: now,
+            merchantId: 'mrc-sentra-hvac',
+            merchantName: 'Sentra Sparepart HVAC',
+            courier: DeliveryCourierOption.merchantDelivery,
+            trackingCode: 'TRK-991',
+            shipmentId: 'shp-991',
+            distanceKm: 2.0,
+            recipientName: 'Budi Santoso',
+            recipientPhone: '081234567890',
+            addressStreet: 'Jl. Kemang Timur No. 18',
+            cityLabel: 'Jakarta Selatan',
+            items: const [
+              ProductOrderLineSummary(
+                productId: 'prd-a',
+                title: 'Produk A',
+                variantName: 'Std',
+                quantity: 1,
+                unitPrice: 100000,
+              ),
+            ],
+            itemsSubtotal: 100000,
+            shippingFee: 10000,
+            customerServiceFee: 3000,
+            customerPaymentFee: ProductPaymentChannel.qris.gatewayFee,
+            customerTax: 330,
+            totalAmount: 114830,
+          );
+
+      // 2. Linked order already confirmed
+      final confirmedController = ProductOrderController(
+        initialOrders: [buildOrder(CanonicalOrderStatus.confirmed)],
+        initialCheckouts: [pendingCheckout],
+      );
+      addTearDown(confirmedController.dispose);
+      expect(
+        confirmedController.verifyCheckoutPayment(pendingCheckout.id),
+        isNull,
+      );
+
+      // 3. Linked order already cancelled
+      final cancelledController = ProductOrderController(
+        initialOrders: [buildOrder(CanonicalOrderStatus.cancelled)],
+        initialCheckouts: [pendingCheckout],
+      );
+      addTearDown(cancelledController.dispose);
+      expect(
+        cancelledController.verifyCheckoutPayment(pendingCheckout.id),
+        isNull,
+      );
     });
   });
 }
