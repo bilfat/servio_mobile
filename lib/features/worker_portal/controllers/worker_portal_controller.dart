@@ -365,6 +365,7 @@ class WorkerPortalController extends ChangeNotifier {
     if (idx < 0) return null;
     final updated = _reworks[idx].copyWith(
       status: WorkerReworkStatus.done,
+      claimMainStatus: 'COMPLETED',
       completionPhoto: completionPhoto,
       completionNote: trimmed,
     );

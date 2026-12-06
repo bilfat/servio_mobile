@@ -7,8 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/worker_portal_models.dart';
+import 'warranty_claim_detail_sheet.dart';
 
 typedef ReworkCompletionPayload = ({String? photo, String note});
 
@@ -19,11 +21,20 @@ class CompleteWarrantyReworkSheet {
   static Future<ReworkCompletionPayload?> show(
     BuildContext context, {
     required String caseNumber,
+    String? serviceTitle,
+    String? customerName,
   }) {
+    final titlePart = serviceTitle?.trim().isNotEmpty == true
+        ? serviceTitle!.trim()
+        : 'Perbaikan Garansi';
+    final customerPart = customerName?.trim().isNotEmpty == true
+        ? ' · ${customerName!.trim()}'
+        : '';
+
     return ServioBottomSheet.show<ReworkCompletionPayload>(
       context,
       title: 'Laporan Selesai Garansi $caseNumber',
-      subtitle: 'Unggah bukti pengerjaan ulang (Rp 0) dan catatan verifikasi',
+      subtitle: '$caseNumber · $titlePart$customerPart',
       child: const _CompleteWarrantyReworkForm(),
     );
   }
@@ -44,6 +55,7 @@ class _CompleteWarrantyReworkFormState
         'Pekerjaan garansi telah selesai dilakukan dan diuji coba bersama pelanggan di lokasi.',
   );
   String? _selectedPhoto = WorkerFormPresets.reworkPhotoPresets.first;
+  String? _photoError;
   String? _noteError;
 
   @override
@@ -52,10 +64,32 @@ class _CompleteWarrantyReworkFormState
     super.dispose();
   }
 
+  void _selectPhoto(String preset) {
+    setState(() {
+      _selectedPhoto = preset;
+      _photoError = null;
+    });
+  }
+
+  void _clearPhoto() {
+    setState(() {
+      _selectedPhoto = null;
+      _photoError = null;
+    });
+  }
+
   void _submit() {
     final trimmed = _noteController.text.trim();
-    if (trimmed.isEmpty) {
-      setState(() => _noteError = 'Catatan penyelesaian garansi wajib diisi.');
+    final hasPhoto = _selectedPhoto != null && _selectedPhoto!.trim().isNotEmpty;
+    if (!hasPhoto || trimmed.isEmpty) {
+      setState(() {
+        _photoError = hasPhoto
+            ? null
+            : 'Foto bukti penyelesaian garansi wajib dipilih.';
+        _noteError = trimmed.isEmpty
+            ? 'Catatan penyelesaian garansi wajib diisi.'
+            : null;
+      });
       return;
     }
     Navigator.of(context).pop((photo: _selectedPhoto, note: trimmed));
@@ -70,10 +104,160 @@ class _CompleteWarrantyReworkFormState
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: colors.successSubtle,
+            borderRadius: AppRadius.cardAll,
+            border: Border.all(color: colors.success.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                PhosphorIconsFill.checkCircle,
+                size: 18,
+                color: colors.success,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Konfirmasi Penyelesaian Bebas Biaya (Rp0)',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Pilih bukti foto hasil perbaikan dan catatan teknisi. Penyelesaian garansi bebas biaya tambahan (Rp 0) bagi pelanggan.',
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
         Text(
-          'Pilih Foto Bukti Hasil Garansi *',
+          'Foto Bukti Penyelesaian Servis *',
           style: textTheme.caption.copyWith(
             color: colors.textSecondary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (_selectedPhoto != null) ...[
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: colors.surfaceSoft,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: colors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ServioPhotoPreviewArt(
+                  label: _selectedPhoto!,
+                  kind: ServioPhotoArtKind.after,
+                  badgeText: 'Pratinjau Bukti',
+                  height: 144,
+                  showFooterLabel: true,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    ServioButton.outline(
+                      label: 'Lihat Penuh',
+                      icon: PhosphorIconsRegular.eye,
+                      isExpanded: false,
+                      onPressed: () =>
+                          WarrantyClaimDetailSheet.showPhotoLightbox(
+                            context,
+                            _selectedPhoto!,
+                            kind: ServioPhotoArtKind.after,
+                            title: 'Pratinjau Bukti Penyelesaian',
+                          ),
+                    ),
+                    ServioButton.secondary(
+                      label: 'Hapus Foto',
+                      icon: PhosphorIconsRegular.trash,
+                      isExpanded: false,
+                      onPressed: _clearPhoto,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          InkWell(
+            onTap: () => _selectPhoto(WorkerFormPresets.reworkPhotoPresets.first),
+            borderRadius: AppRadius.cardAll,
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: colors.skyLight,
+                borderRadius: AppRadius.cardAll,
+                border: Border.all(
+                  color: _photoError != null
+                      ? colors.error
+                      : colors.primaryBright.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    PhosphorIconsBold.uploadSimple,
+                    size: 24,
+                    color: colors.primaryBright,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Ketuk untuk Lampirkan Simulasi Foto Bukti',
+                    textAlign: TextAlign.center,
+                    style: textTheme.caption.copyWith(
+                      color: colors.primaryBright,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Atau pilih salah satu preset foto hasil servis di bawah',
+                    textAlign: TextAlign.center,
+                    style: textTheme.microLabel.copyWith(
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (_photoError != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            _photoError!,
+            style: textTheme.microLabel.copyWith(
+              color: colors.error,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Preset Foto Cepat:',
+          style: textTheme.microLabel.copyWith(
+            color: colors.textMuted,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -84,7 +268,7 @@ class _CompleteWarrantyReworkFormState
           children: [
             for (final preset in WorkerFormPresets.reworkPhotoPresets)
               InkWell(
-                onTap: () => setState(() => _selectedPhoto = preset),
+                onTap: () => _selectPhoto(preset),
                 borderRadius: AppRadius.pillAll,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -113,12 +297,16 @@ class _CompleteWarrantyReworkFormState
                             : colors.textSecondary,
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        preset,
-                        style: textTheme.microLabel.copyWith(
-                          color: _selectedPhoto == preset
-                              ? colors.primaryBright
-                              : colors.textSecondary,
+                      Flexible(
+                        child: Text(
+                          preset,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.microLabel.copyWith(
+                            color: _selectedPhoto == preset
+                                ? colors.primaryBright
+                                : colors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
@@ -131,7 +319,7 @@ class _CompleteWarrantyReworkFormState
         ServioTextField(
           key: const Key('rework_completion_note_field'),
           controller: _noteController,
-          label: 'Catatan Penyelesaian Garansi *',
+          label: 'Catatan Pengerjaan Teknisi *',
           errorText: _noteError,
           maxLines: 3,
           onChanged: (_) {
@@ -139,11 +327,24 @@ class _CompleteWarrantyReworkFormState
           },
         ),
         const SizedBox(height: AppSpacing.md),
-        ServioButton.workerHighContrast(
-          label: 'Kirim Laporan Selesai Garansi',
-          icon: PhosphorIconsBold.checkCircle,
-          workerTone: WorkerButtonTone.success,
-          onPressed: _submit,
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          alignment: WrapAlignment.end,
+          children: [
+            ServioButton.outline(
+              label: 'Batal',
+              isExpanded: false,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            ServioButton.workerHighContrast(
+              label: 'Kirim Laporan Selesai Garansi',
+              icon: PhosphorIconsBold.checkCircle,
+              isExpanded: false,
+              workerTone: WorkerButtonTone.success,
+              onPressed: _submit,
+            ),
+          ],
         ),
       ],
     );

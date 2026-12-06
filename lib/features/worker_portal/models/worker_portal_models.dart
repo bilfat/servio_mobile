@@ -52,7 +52,14 @@ class WorkerWarrantyReworkModel {
     required this.status,
     this.completionPhoto,
     this.completionNote,
-  });
+    this.issueReason,
+    this.requestedSolution = 'REWORK',
+    String? claimMainStatus,
+    this.workerName = 'Ahmad Teknisi',
+    this.slaDeadlineAtLabel,
+  }) : claimMainStatus =
+           claimMainStatus ??
+           (status == WorkerReworkStatus.done ? 'COMPLETED' : 'IN_RESOLUTION');
 
   final String id;
   final String caseNumber;
@@ -74,12 +81,28 @@ class WorkerWarrantyReworkModel {
   final WorkerReworkStatus status;
   final String? completionPhoto;
   final String? completionNote;
+  final String? issueReason;
+  final String requestedSolution;
+  final String claimMainStatus;
+  final String workerName;
+  final String? slaDeadlineAtLabel;
 
   WorkerWarrantyReworkModel copyWith({
     WorkerReworkStatus? status,
     String? completionPhoto,
     String? completionNote,
+    String? issueReason,
+    String? requestedSolution,
+    String? claimMainStatus,
+    String? workerName,
+    String? slaDeadlineAtLabel,
   }) {
+    final nextStatus = status ?? this.status;
+    final resolvedClaimMainStatus =
+        claimMainStatus ??
+        (nextStatus == WorkerReworkStatus.done
+            ? 'COMPLETED'
+            : this.claimMainStatus);
     return WorkerWarrantyReworkModel(
       id: id,
       caseNumber: caseNumber,
@@ -98,9 +121,14 @@ class WorkerWarrantyReworkModel {
       complaintText: complaintText,
       evidencePhotos: evidencePhotos,
       providerInstructions: providerInstructions,
-      status: status ?? this.status,
+      status: nextStatus,
       completionPhoto: completionPhoto ?? this.completionPhoto,
       completionNote: completionNote ?? this.completionNote,
+      issueReason: issueReason ?? this.issueReason,
+      requestedSolution: requestedSolution ?? this.requestedSolution,
+      claimMainStatus: resolvedClaimMainStatus,
+      workerName: workerName ?? this.workerName,
+      slaDeadlineAtLabel: slaDeadlineAtLabel ?? this.slaDeadlineAtLabel,
     );
   }
 }

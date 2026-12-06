@@ -229,6 +229,8 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     final payload = await CompleteWarrantyReworkSheet.show(
       context,
       caseNumber: rework.caseNumber,
+      serviceTitle: rework.serviceTitle,
+      customerName: rework.customerName,
     );
     if (payload == null || !mounted) return;
     _controller.completeRework(
