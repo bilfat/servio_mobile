@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -126,7 +127,7 @@ class _SummaryTabChip extends StatelessWidget {
                   label,
                   style: textTheme.caption.copyWith(
                     color: selected
-                        ? colors.surfaceCard
+                        ? ServioColorTokens.onPrimary
                         : colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),

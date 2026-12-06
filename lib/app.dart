@@ -294,25 +294,33 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
+  String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
   BookingWizardScreen _buildBookingWizard(RouteArguments args) {
     final query = args.queryParameters;
     final extra = args.extra;
     final extraMap = extra is Map ? extra : null;
 
     var serviceId =
-        query['serviceId'] ?? extraMap?['serviceId']?.toString();
+        _nonEmpty(query['serviceId']) ??
+        _nonEmpty(extraMap?['serviceId']?.toString());
     var providerId =
-        query['providerId'] ?? extraMap?['providerId']?.toString();
+        _nonEmpty(query['providerId']) ??
+        _nonEmpty(extraMap?['providerId']?.toString());
     final cityCode =
-        query['cityCode'] ??
-        query['city'] ??
-        extraMap?['cityCode']?.toString() ??
-        extraMap?['city']?.toString();
+        _nonEmpty(query['cityCode']) ??
+        _nonEmpty(query['city']) ??
+        _nonEmpty(extraMap?['cityCode']?.toString()) ??
+        _nonEmpty(extraMap?['city']?.toString());
     var rebookOrderId =
-        query['rebookOrderId'] ??
-        query['rebook'] ??
-        extraMap?['rebookOrderId']?.toString() ??
-        extraMap?['rebook']?.toString();
+        _nonEmpty(query['rebookOrderId']) ??
+        _nonEmpty(query['rebook']) ??
+        _nonEmpty(extraMap?['rebookOrderId']?.toString()) ??
+        _nonEmpty(extraMap?['rebook']?.toString());
 
     if (extra is String && extra.trim().isNotEmpty) {
       final rawExtra = extra.trim();

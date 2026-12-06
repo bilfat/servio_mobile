@@ -168,6 +168,8 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
                   (order.trackingActive ||
                       order.subStatus == ServiceOrderSubStatus.workerOtw)
                   ? RouteNames.trackingService(order.id)
+                  : order.mainStatus == ServiceOrderMainStatus.pendingPayment
+                  ? RouteNames.servicePayment(order.id)
                   : RouteNames.orderDetail(order.id);
               Navigator.of(context).pushNamed(targetRoute);
             },

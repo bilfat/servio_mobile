@@ -42,6 +42,8 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     ServicePaymentMethod.qris,
     ServicePaymentMethod.bcaVa,
     ServicePaymentMethod.mandiriVa,
+    ServicePaymentMethod.briVa,
+    ServicePaymentMethod.bniVa,
     ServicePaymentMethod.gopay,
   ];
 
@@ -64,22 +66,24 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     _selectedMethod = _supportedMethods.contains(initial)
         ? initial!
         : ServicePaymentMethod.qris;
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_remainingSeconds <= 0) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        _remainingSeconds--;
+    if (order != null && _isPayable(order)) {
+      _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
         if (_remainingSeconds <= 0) {
           timer.cancel();
+          return;
         }
+        setState(() {
+          _remainingSeconds--;
+          if (_remainingSeconds <= 0) {
+            timer.cancel();
+          }
+        });
       });
-    });
+    }
   }
 
   @override
@@ -110,6 +114,8 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     final prefix = switch (_selectedMethod) {
       ServicePaymentMethod.bcaVa => '8801',
       ServicePaymentMethod.mandiriVa => '8902',
+      ServicePaymentMethod.briVa => '8881',
+      ServicePaymentMethod.bniVa => '8808',
       _ => '8800',
     };
     return '$prefix 0812 $digits';
@@ -143,6 +149,7 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
         );
         return;
       }
+      _countdownTimer?.cancel();
       FloatingToast.show(
         context,
         message:

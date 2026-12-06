@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
+import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
@@ -262,6 +263,7 @@ void main() {
 
         await tester.pumpWidget(
           buildSheetLauncher(
+            theme: AppTheme.dark(),
             onLaunch: (ctx) => showCompleteSummarySheet(ctx, order: order),
           ),
         );
@@ -269,6 +271,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(CompleteSummarySheet), findsOneWidget);
+        final activeTabText = tester.widget<Text>(find.text('Semua'));
+        expect(activeTabText.style?.color, ServioColorTokens.onPrimary);
         expect(find.text('A. Identitas Order'), findsWidgets);
         expect(find.text('I. Timeline Audit'), findsWidgets);
 

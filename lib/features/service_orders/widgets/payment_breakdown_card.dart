@@ -126,7 +126,10 @@ class PaymentBreakdownCard extends StatelessWidget {
             isBold: true,
             valueColor: colors.primaryBright,
           ),
-          if (order.subStatus == ServiceOrderSubStatus.executionPending)
+          if (order.subStatus == ServiceOrderSubStatus.executionPending ||
+              (order.subStatus == ServiceOrderSubStatus.paymentOverdue &&
+                  order.diagnosis != null &&
+                  !order.isExecutionPaid))
             _PaymentRow(
               label: 'Sisa Tagihan Pelunasan',
               value: CurrencyFormatter.formatIdr(order.remainingExecutionPayable),

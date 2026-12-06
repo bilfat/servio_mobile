@@ -85,10 +85,7 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
     return list;
   }
 
-  void _handleBookProvider(
-    ProviderStorefrontModel provider,
-    List<ServiceItemModel> services,
-  ) {
+  void _handleBookProvider(ProviderStorefrontModel provider) {
     if (!_session.isAuthenticated || _session.isGuest) {
       showGuestBookingGateSheet(
         context,
@@ -170,7 +167,7 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
             child: ServioButton.primary(
               label: 'Pesan Jasa dari Mitra Ini',
               useBrandGradient: true,
-              onPressed: () => _handleBookProvider(provider, services),
+              onPressed: () => _handleBookProvider(provider),
             ),
           ),
           body: SingleChildScrollView(

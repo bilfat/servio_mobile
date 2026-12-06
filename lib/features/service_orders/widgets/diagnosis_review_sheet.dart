@@ -88,8 +88,19 @@ class _DiagnosisReviewSheetState extends State<DiagnosisReviewSheet> {
       return;
     }
     AppMotion.mediumHaptic();
-    widget.controller.rejectDiagnosis(order.id, rejectReason: reason);
+    final updated = widget.controller.rejectDiagnosis(
+      order.id,
+      rejectReason: reason,
+    );
     if (!mounted) return;
+    if (updated == null) {
+      FloatingToast.show(
+        context,
+        message: 'Penolakan diagnosa tidak tersedia untuk status saat ini.',
+        type: ToastType.error,
+      );
+      return;
+    }
     FloatingToast.show(
       context,
       message: 'Diagnosa ditolak dan pesanan dibatalkan.',

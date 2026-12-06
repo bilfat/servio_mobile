@@ -199,7 +199,10 @@ class ServiceOrderCard extends StatelessWidget {
   }
 
   ({String label, String valueText}) _resolvePriceInfo() {
-    if (order.subStatus == ServiceOrderSubStatus.executionPending) {
+    if (order.subStatus == ServiceOrderSubStatus.executionPending ||
+        (order.subStatus == ServiceOrderSubStatus.paymentOverdue &&
+            order.diagnosis != null &&
+            !order.isExecutionPaid)) {
       return (
         label: 'Sisa Pelunasan',
         valueText: CurrencyFormatter.formatIdr(order.remainingExecutionPayable),
