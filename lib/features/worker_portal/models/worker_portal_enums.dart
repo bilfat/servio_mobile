@@ -43,8 +43,30 @@ enum WorkerJobTab {
     scheduled => 'Terjadwal',
     ongoing => 'Berlangsung',
     completed => 'Selesai',
-    history => 'Riwayat',
+    history => 'Batal & Ditolak',
   };
+
+  String get queryCode => switch (this) {
+    incoming => 'TUGAS_MASUK',
+    today => 'HARI_INI',
+    scheduled => 'TERJADWAL',
+    ongoing => 'BERLANGSUNG',
+    completed => 'SELESAI',
+    history => 'RIWAYAT',
+  };
+
+  static WorkerJobTab fromQueryParam(String? raw) {
+    final normalized = raw?.trim().toUpperCase() ?? '';
+    return switch (normalized) {
+      'TUGAS_MASUK' => incoming,
+      'HARI_INI' => today,
+      'TERJADWAL' => scheduled,
+      'BERLANGSUNG' => ongoing,
+      'SELESAI' => completed,
+      'RIWAYAT' => history,
+      _ => incoming,
+    };
+  }
 }
 
 /// Lifecycle state for Rp 0 Warranty Rework assignments (`WORK-02`).

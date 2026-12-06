@@ -1,6 +1,7 @@
 import 'package:servio_mobile/data/mock/mock_service_orders_extra.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
 
 /// Core mock repository of `05B` Servio service orders aligned with [MockServices] & [MockProvidersMerchants].
 class MockServiceOrders {
@@ -8,6 +9,8 @@ class MockServiceOrders {
 
   static List<ServiceOrderModel> createInitialOrders() {
     final now = DateTime.now();
+    final todayIso = WorkerOrderTransitions.isoDateOffset(0, now: now);
+    final tomorrowIso = WorkerOrderTransitions.isoDateOffset(1, now: now);
     return [
       ServiceOrderModel(
         id: 'ord-104',
@@ -18,6 +21,17 @@ class MockServiceOrders {
         serviceTitle: 'Cuci AC Split & Cek Tekanan Freon',
         providerId: 'prv-sejuk-jaya',
         providerName: 'Sejuk Jaya Teknik',
+        customerName: 'Ibu Nadia Kusuma',
+        customerPhone: '+62 811-9200-3344',
+        categoryName: 'Pendingin & Tata Udara',
+        subcategoryName: 'AC Split Residential',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Cuci AC Split',
+        scheduleIsoDate: todayIso,
+        assignedAtLabel: '13:00 WIB',
+        responseDeadlineLabel: '13:30 WIB',
+        assignmentStatus: 'ACCEPTED',
+        symptoms: const ['AC kurang dingin', 'Filter berdebu tebal'],
         workerName: 'Teknisi Hendra',
         workerPhone: '+62 816-9001-1122',
         workerRating: 4.9,
@@ -80,6 +94,17 @@ class MockServiceOrders {
         serviceTitle: 'Servis Kulkas 2 Pintu & Penggantian Modul PCB',
         providerId: 'prv-kilat-listrik',
         providerName: 'Kilat Listrik & Elektronik',
+        customerName: 'Pak Bagus Pratama',
+        customerPhone: '+62 813-8822-1190',
+        categoryName: 'Elektronik Rumah Tangga',
+        subcategoryName: 'Kulkas & Freezer',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Servis Kulkas PCB',
+        scheduleIsoDate: todayIso,
+        assignedAtLabel: '10:00 WIB',
+        responseDeadlineLabel: '10:30 WIB',
+        assignmentStatus: 'ACCEPTED',
+        symptoms: const ['Rak bawah tidak dingin', 'Bunga es menumpuk'],
         workerName: 'Teknisi Budi Santoso',
         workerPhone: '+62 812-7788-3344',
         workerRating: 4.8,
@@ -165,6 +190,14 @@ class MockServiceOrders {
         serviceTitle: 'Perbaikan AC Tidak Dingin, Bocor & Isi Freon R32',
         providerId: 'prv-sejuk-jaya',
         providerName: 'Sejuk Jaya Teknik',
+        customerName: 'Ibu Nadia Kusuma',
+        customerPhone: '+62 811-9200-3344',
+        categoryName: 'Pendingin & Tata Udara',
+        subcategoryName: 'Perbaikan AC Split',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Perbaikan AC',
+        scheduleIsoDate: tomorrowIso,
+        symptoms: const ['Lampu timer berkedip', 'Unit mati sendiri'],
         brand: 'Panasonic Inverter 1.5 PK',
         issueDetails: 'Lampu timer AC berkedip-kedip dan unit mati sendiri.',
         addressStreet: 'Jl. Kemang Selatan VIII No. 22',
@@ -197,6 +230,15 @@ class MockServiceOrders {
         serviceTitle: 'Perbaikan Korsleting Listrik, MCB Sering Turun & Instalasi',
         providerId: 'prv-kilat-listrik',
         providerName: 'Kilat Listrik & Elektronik',
+        customerName: 'Pak Arif Rahman',
+        customerPhone: '+62 812-6611-2209',
+        categoryName: 'Kelistrikan',
+        subcategoryName: 'Panel MCB & Jalur Daya',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Panel Listrik MCB',
+        scheduleIsoDate: todayIso,
+        assignmentStatus: 'ACCEPTED',
+        symptoms: const ['MCB jalur dapur turun', 'Terminal kabel panas'],
         workerName: 'Teknisi Budi Santoso',
         workerPhone: '+62 812-7788-3344',
         workerRating: 4.8,
@@ -255,7 +297,7 @@ class MockServiceOrders {
           ),
         ],
       ),
-      const ServiceOrderModel(
+      ServiceOrderModel(
         id: 'ord-107',
         orderNumber: '#SRV-2026-107',
         mainStatus: ServiceOrderMainStatus.scheduled,
@@ -264,6 +306,17 @@ class MockServiceOrders {
         serviceTitle: 'General Deep Cleaning Rumah & Apartemen',
         providerId: 'prv-bersih-prima',
         providerName: 'Bersih Prima Sanitasi',
+        customerName: 'Ibu Clarissa Tan',
+        customerPhone: '+62 817-5544-8822',
+        categoryName: 'Kebersihan & Sanitasi',
+        subcategoryName: 'Deep Cleaning Apartemen',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Deep Cleaning',
+        scheduleIsoDate: tomorrowIso,
+        assignedAtLabel: '09:45 WIB',
+        responseDeadlineLabel: '10:15 WIB',
+        assignmentStatus: 'ACCEPTED',
+        symptoms: const ['Pembersihan kerak kamar mandi', 'Kaca balkon berdebu'],
         workerName: 'Tim Rina Kusuma (2 Cleaner)',
         workerPhone: '+62 815-9900-4411',
         workerRating: 4.9,
@@ -279,7 +332,7 @@ class MockServiceOrders {
         isSurveyPaid: true,
         providerDecisionStatus: 'ACCEPTED',
         warrantyDays: 14,
-        timeline: [
+        timeline: const [
           ServiceOrderTimelineEvent(
             id: 'tl-107-1',
             title: 'Jadwal Dikonfirmasi Tim Cleaner',

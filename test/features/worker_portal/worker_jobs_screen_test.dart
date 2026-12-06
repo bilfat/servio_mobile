@@ -73,8 +73,8 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      // Verify search filters Hari Ini / Terjadwal / Riwayat
-      final historyTab = find.textContaining('Riwayat (');
+      // Verify search filters Hari Ini / Terjadwal / Batal & Ditolak
+      final historyTab = find.textContaining('Batal & Ditolak (');
       await tester.ensureVisible(historyTab);
       await tester.pumpAndSettle();
       await tester.tap(historyTab);

@@ -14,8 +14,10 @@ void main() {
     expect(controller.jobsForTab(WorkerJobTab.incoming).length, 1);
     expect(controller.jobsForTab(WorkerJobTab.scheduled).length, 1);
 
-    // Future scheduled job cannot start OTW prematurely.
-    expect(controller.startTrip('ord-w03'), isNull);
+    // Future scheduled job can start OTW on Hari-H parity.
+    final futureTripController = WorkerPortalController();
+    final futureOtw = futureTripController.startTrip('ord-w03');
+    expect(futureOtw?.subStatus, ServiceOrderSubStatus.workerOtw);
 
     // Reject requires non-empty reason; valid rejection moves to history.
     expect(

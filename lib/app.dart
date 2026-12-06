@@ -73,6 +73,7 @@ import 'features/splash/screens/splash_screen.dart';
 import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 import 'features/worker_portal/controllers/worker_notification_controller.dart';
 import 'features/worker_portal/controllers/worker_portal_controller.dart';
+import 'features/worker_portal/models/worker_portal_enums.dart';
 import 'features/worker_portal/screens/worker_guide_screen.dart';
 import 'features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'features/worker_portal/screens/worker_materials_screen.dart';
@@ -195,7 +196,12 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.customerOrders: (_, _) => _buildCustomerShell(tabIndex: 2),
           RouteNames.notifications: (_, _) => _buildCustomerShell(tabIndex: 3),
           RouteNames.customerAccount: (_, _) => _buildCustomerShell(tabIndex: 4),
-          RouteNames.workerJobs: (_, _) => _buildWorkerShell(tabIndex: 1),
+          RouteNames.workerJobs: (_, args) => _buildWorkerShell(
+            tabIndex: 1,
+            initialJobsTab: WorkerJobTab.fromQueryParam(
+              args.queryParameters['tab'],
+            ),
+          ),
           RouteNames.workerChat: (_, _) => _buildWorkerShell(tabIndex: 2),
           RouteNames.workerProfile: (_, _) => _buildWorkerShell(tabIndex: 3),
           RouteNames.workerGuide: (_, _) => const WorkerGuideScreen(),
@@ -578,7 +584,10 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
-  WorkerPhase1ShellScreen _buildWorkerShell({required int tabIndex}) {
+  WorkerPhase1ShellScreen _buildWorkerShell({
+    required int tabIndex,
+    WorkerJobTab initialJobsTab = WorkerJobTab.incoming,
+  }) {
     return WorkerPhase1ShellScreen(
       session: _sessionController,
       themeController: _themeController,
@@ -586,6 +595,7 @@ class _ServioAppState extends State<ServioApp> {
       notificationController: _workerNotifController,
       chatController: _workerChatController,
       initialTabIndex: tabIndex,
+      initialJobsTab: initialJobsTab,
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -14,6 +15,8 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../../shared/widgets/status_badge.dart';
+import '../controllers/worker_order_transitions.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
 import '../models/worker_portal_models.dart';
@@ -46,6 +49,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   ChatController? _ownedChatController;
   final TextEditingController _searchController = TextEditingController();
   late WorkerJobTab _selectedTab;
+  bool _isSyncing = false;
 
   WorkerPortalController get _controller =>
       widget.controller ?? (_ownedController ??= WorkerPortalController());
@@ -57,6 +61,14 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab;
+  }
+
+  @override
+  void didUpdateWidget(covariant WorkerJobsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab) {
+      _selectedTab = widget.initialTab;
+    }
   }
 
   @override
@@ -75,14 +87,35 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     Navigator.of(context).pushNamed(RouteNames.workerJobDetail(jobId));
   }
 
+  Future<void> _syncJobs() async {
+    if (_isSyncing) return;
+    setState(() => _isSyncing = true);
+    try {
+      await _controller.refreshJobs();
+      if (!mounted) return;
+      FloatingToast.show(
+        context,
+        message: 'Data penugasan dan garansi berhasil disinkronkan.',
+        type: ToastType.success,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
+      }
+    }
+  }
+
   void _openOrderChat(
     ServiceOrderModel order, {
     required bool isProvider,
   }) {
     final convId = _chat.openOrCreateConversation(
       partnerId: isProvider ? order.providerId : 'cust-${order.id}',
-      partnerName: isProvider ? order.providerName : 'Pelanggan ${order.orderNumber}',
-      partnerRole: isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
+      partnerName: isProvider
+          ? order.providerName
+          : (order.customerName ?? 'Pelanggan ${order.orderNumber}'),
+      partnerRole:
+          isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
       organizationName: isProvider ? 'Bengkel Induk' : order.cityLabel,
       context: ChatContextPayload(
         type: ChatContextType.orderJasa,
@@ -111,9 +144,11 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     );
     if (reason == null || !mounted) return;
     _controller.rejectAssignment(order.id, reason: reason);
+    setState(() => _selectedTab = WorkerJobTab.history);
     FloatingToast.show(
       context,
-      message: 'Penugasan ${order.orderNumber} ditolak dan masuk Riwayat.',
+      message:
+          'Penugasan ${order.orderNumber} ditolak dan masuk ${WorkerJobTab.history.labelId}.',
       type: ToastType.info,
     );
   }
@@ -136,6 +171,30 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     );
   }
 
+  bool _matchesOrderQuery(ServiceOrderModel order, String query) {
+    if (query.isEmpty) return true;
+    return order.id.toLowerCase().contains(query) ||
+        order.orderNumber.toLowerCase().contains(query) ||
+        order.serviceTitle.toLowerCase().contains(query) ||
+        (order.customerName?.toLowerCase().contains(query) ?? false) ||
+        order.addressStreet.toLowerCase().contains(query) ||
+        order.brand.toLowerCase().contains(query) ||
+        order.cityLabel.toLowerCase().contains(query) ||
+        order.providerName.toLowerCase().contains(query);
+  }
+
+  bool _matchesReworkQuery(WorkerWarrantyReworkModel rework, String query) {
+    if (query.isEmpty) return true;
+    return rework.sourceOrderId.toLowerCase().contains(query) ||
+        rework.complaintText.toLowerCase().contains(query) ||
+        rework.caseNumber.toLowerCase().contains(query) ||
+        rework.orderNumber.toLowerCase().contains(query) ||
+        rework.serviceTitle.toLowerCase().contains(query) ||
+        rework.customerName.toLowerCase().contains(query) ||
+        rework.cityLabel.toLowerCase().contains(query) ||
+        rework.addressStreet.toLowerCase().contains(query);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
@@ -144,29 +203,15 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final query = _searchController.text.trim().toLowerCase();
+        final rawSearch = _searchController.text.trim();
+        final query = rawSearch.toLowerCase();
         final reworks = _controller
             .reworksForTab(_selectedTab)
-            .where(
-              (r) =>
-                  query.isEmpty ||
-                  r.caseNumber.toLowerCase().contains(query) ||
-                  r.orderNumber.toLowerCase().contains(query) ||
-                  r.customerName.toLowerCase().contains(query) ||
-                  r.cityLabel.toLowerCase().contains(query) ||
-                  r.serviceTitle.toLowerCase().contains(query),
-            )
+            .where((r) => _matchesReworkQuery(r, query))
             .toList(growable: false);
         final orders = _controller
             .jobsForTab(_selectedTab)
-            .where(
-              (o) =>
-                  query.isEmpty ||
-                  o.orderNumber.toLowerCase().contains(query) ||
-                  o.serviceTitle.toLowerCase().contains(query) ||
-                  o.cityLabel.toLowerCase().contains(query) ||
-                  o.providerName.toLowerCase().contains(query),
-            )
+            .where((o) => _matchesOrderQuery(o, query))
             .toList(growable: false);
 
         return Column(
@@ -174,34 +219,66 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.md,
+                AppSpacing.xs,
                 AppSpacing.lg,
                 AppSpacing.xs,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _WorkerJobsHeaderBar(
+                    isSyncing: _isSyncing,
+                    onSyncTap: _syncJobs,
+                    onProfileTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(RouteNames.workerProfile),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
                   _WorkerMetricsStrip(controller: _controller),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   ServioTextField(
                     key: const Key('worker_jobs_search_field'),
                     controller: _searchController,
-                    hint: 'Cari #order, #klaim garansi, atau kecamatan...',
+                    hint: 'Cari ID tugas, #order, pelanggan, alamat, atau unit...',
                     prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                    suffix: rawSearch.isNotEmpty
+                        ? IconButton(
+                            key: const Key('worker_jobs_search_clear_btn'),
+                            tooltip: 'Reset Pencarian',
+                            onPressed: () =>
+                                setState(() => _searchController.clear()),
+                            icon: Icon(
+                              PhosphorIconsRegular.xCircle,
+                              size: 18,
+                              color: colors.textMuted,
+                            ),
+                          )
+                        : null,
                     onChanged: (_) => setState(() {}),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
                         for (final tab in WorkerJobTab.values) ...[
-                          _JobStatusTabPill(
-                            label: tab.labelId,
-                            count: _controller.jobsForTab(tab).length +
-                                _controller.reworksForTab(tab).length,
-                            selected: _selectedTab == tab,
-                            onTap: () => setState(() => _selectedTab = tab),
+                          Builder(
+                            builder: (context) {
+                              final tabCount =
+                                  _controller.jobsForTab(tab).length +
+                                  _controller.reworksForTab(tab).length;
+                              final isAlertTab =
+                                  (tab == WorkerJobTab.incoming ||
+                                      tab == WorkerJobTab.today) &&
+                                  tabCount > 0;
+                              return _JobStatusTabPill(
+                                label: tab.labelId,
+                                count: tabCount,
+                                selected: _selectedTab == tab,
+                                hasAlert: isAlertTab,
+                                onTap: () => setState(() => _selectedTab = tab),
+                              );
+                            },
                           ),
                           const SizedBox(width: AppSpacing.xs),
                         ],
@@ -212,90 +289,268 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                  AppSpacing.lg,
-                  AppSpacing.bottomNavClearance(context),
-                ),
-                children: [
-                  if (reworks.isEmpty && orders.isEmpty)
-                    EmptyStateView(
-                      title: 'Kosong di Tab ${ _selectedTab.labelId }',
-                      message:
-                          'Belum ada tugas atau klaim garansi rework pada kategori ini.',
-                      icon: PhosphorIconsRegular.wrench,
-                    )
-                  else ...[
-                    if (reworks.isNotEmpty) ...[
-                      Text(
-                        'Pekerjaan Garansi Rework (${reworks.length})',
-                        style: textTheme.h3.copyWith(color: colors.warning),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      for (final rework in reworks) ...[
-                        WorkerWarrantyReworkCard(
-                          rework: rework,
-                          onAdvanceStatus: () {
-                            _controller.advanceRework(rework.id);
+              child: RefreshIndicator(
+                onRefresh: _syncJobs,
+                color: colors.primaryBright,
+                child: ListView(
+                  cacheExtent: 450,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    AppSpacing.bottomNavClearance(context),
+                  ),
+                  children: [
+                    if (reworks.isEmpty && orders.isEmpty)
+                      EmptyStateView(
+                        title: rawSearch.isNotEmpty
+                            ? 'Tidak Ditemukan di ${_selectedTab.labelId}'
+                            : 'Kosong di Tab ${_selectedTab.labelId}',
+                        message: rawSearch.isNotEmpty
+                            ? 'Tidak ada penugasan atau garansi yang cocok dengan "$rawSearch".'
+                            : 'Belum ada tugas atau klaim garansi rework pada kategori ini.',
+                        icon: rawSearch.isNotEmpty
+                            ? PhosphorIconsRegular.magnifyingGlass
+                            : PhosphorIconsRegular.wrench,
+                        actionLabel:
+                            rawSearch.isNotEmpty ? 'Reset Pencarian' : null,
+                        onAction: rawSearch.isNotEmpty
+                            ? () => setState(() => _searchController.clear())
+                            : null,
+                      )
+                    else ...[
+                      if (reworks.isNotEmpty) ...[
+                        Text(
+                          'Pekerjaan Garansi Rework (${reworks.length})',
+                          style: textTheme.h3.copyWith(color: colors.warning),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        for (final rework in reworks) ...[
+                          WorkerWarrantyReworkCard(
+                            rework: rework,
+                            onAdvanceStatus: () {
+                              _controller.advanceRework(rework.id);
+                              FloatingToast.show(
+                                context,
+                                message:
+                                    'Status ${rework.caseNumber} diperbarui.',
+                                type: ToastType.success,
+                              );
+                            },
+                            onOpenCompleteModal: () =>
+                                _handleCompleteRework(rework),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                      ],
+                      for (final order in orders) ...[
+                        WorkerServiceOrderCard(
+                          order: order,
+                          onOpenDetail: () => _openJob(order.id),
+                          onAccept: () {
+                            final accepted =
+                                _controller.acceptAssignment(order.id);
+                            final targetTab = (accepted != null &&
+                                    WorkerOrderTransitions.isFutureSchedule(
+                                      accepted,
+                                    ))
+                                ? WorkerJobTab.scheduled
+                                : WorkerJobTab.today;
+                            setState(() => _selectedTab = targetTab);
                             FloatingToast.show(
                               context,
                               message:
-                                  'Status ${rework.caseNumber} diperbarui.',
+                                  'Tugas ${order.orderNumber} diterima dan masuk ke ${targetTab.labelId}.',
                               type: ToastType.success,
                             );
                           },
-                          onOpenCompleteModal: () =>
-                              _handleCompleteRework(rework),
+                          onReject: () => _handleReject(order),
+                          onStartTrip: () {
+                            _controller.startTrip(order.id);
+                            setState(
+                              () => _selectedTab = WorkerJobTab.ongoing,
+                            );
+                            FloatingToast.show(
+                              context,
+                              message:
+                                  'Status OTW dimulai untuk ${order.orderNumber}.',
+                              type: ToastType.success,
+                            );
+                          },
+                          onArrive: () {
+                            _controller.arriveAtLocation(order.id);
+                            FloatingToast.show(
+                              context,
+                              message: 'Tiba di lokasi tercatat.',
+                              type: ToastType.success,
+                            );
+                          },
+                          onChatCustomer: () =>
+                              _openOrderChat(order, isProvider: false),
+                          onChatProvider: () =>
+                              _openOrderChat(order, isProvider: true),
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
                     ],
-                    for (final order in orders) ...[
-                      WorkerServiceOrderCard(
-                        order: order,
-                        onOpenDetail: () => _openJob(order.id),
-                        onAccept: () {
-                          _controller.acceptAssignment(order.id);
-                          FloatingToast.show(
-                            context,
-                            message:
-                                'Tugas ${order.orderNumber} diterima.',
-                            type: ToastType.success,
-                          );
-                        },
-                        onReject: () => _handleReject(order),
-                        onStartTrip: () {
-                          _controller.startTrip(order.id);
-                          FloatingToast.show(
-                            context,
-                            message: 'Status OTW dimulai untuk ${order.orderNumber}.',
-                            type: ToastType.success,
-                          );
-                        },
-                        onArrive: () {
-                          _controller.arriveAtLocation(order.id);
-                          FloatingToast.show(
-                            context,
-                            message: 'Tiba di lokasi tercatat.',
-                            type: ToastType.success,
-                          );
-                        },
-                        onChatCustomer: () =>
-                            _openOrderChat(order, isProvider: false),
-                        onChatProvider: () =>
-                            _openOrderChat(order, isProvider: true),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _WorkerJobsHeaderBar extends StatelessWidget {
+  const _WorkerJobsHeaderBar({
+    required this.isSyncing,
+    required this.onSyncTap,
+    required this.onProfileTap,
+  });
+
+  final bool isSyncing;
+  final VoidCallback onSyncTap;
+  final VoidCallback onProfileTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    final titleRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          PhosphorIconsDuotone.wrench,
+          size: 18,
+          color: colors.primaryBright,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Flexible(
+          child: Text(
+            'Tugas Kerja Teknisi',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        const StatusBadge(
+          label: 'LIVE',
+          tone: StatusBadgeTone.success,
+          compact: true,
+        ),
+      ],
+    );
+
+    final actions = Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        _HeaderActionPill(
+          key: const Key('worker_jobs_sync_button'),
+          icon: PhosphorIconsRegular.arrowsClockwise,
+          label: isSyncing ? 'Menyinkron...' : 'Sinkron',
+          onTap: isSyncing ? null : onSyncTap,
+        ),
+        _HeaderActionPill(
+          key: const Key('worker_jobs_profile_button'),
+          icon: PhosphorIconsRegular.userCircle,
+          label: 'Profil Teknisi',
+          isPrimary: true,
+          onTap: onProfileTap,
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 460) {
+          return Row(
+            children: [
+              Expanded(child: titleRow),
+              const SizedBox(width: AppSpacing.sm),
+              actions,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            titleRow,
+            const SizedBox(height: AppSpacing.xs),
+            actions,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HeaderActionPill extends StatelessWidget {
+  const _HeaderActionPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool isPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadius.inputAll,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: isPrimary ? colors.primary : colors.surfaceSoft,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(
+              color: isPrimary ? colors.primary : colors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: isPrimary
+                    ? ServioColorTokens.onPrimary
+                    : colors.textPrimary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                label,
+                style: textTheme.caption.copyWith(
+                  color: isPrimary
+                      ? ServioColorTokens.onPrimary
+                      : colors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -312,7 +567,9 @@ class _WorkerMetricsStrip extends StatelessWidget {
     final incoming = controller.jobsForTab(WorkerJobTab.incoming).length +
         controller.reworksForTab(WorkerJobTab.incoming).length;
     final ready = controller.jobsForTab(WorkerJobTab.today).length +
-        controller.jobsForTab(WorkerJobTab.scheduled).length;
+        controller.jobsForTab(WorkerJobTab.scheduled).length +
+        controller.reworksForTab(WorkerJobTab.today).length +
+        controller.reworksForTab(WorkerJobTab.scheduled).length;
     final ongoing = controller.jobsForTab(WorkerJobTab.ongoing).length +
         controller.reworksForTab(WorkerJobTab.ongoing).length;
     final done = controller.jobsForTab(WorkerJobTab.completed).length +
@@ -367,18 +624,43 @@ class _JobStatusTabPill extends StatelessWidget {
     required this.label,
     required this.count,
     required this.selected,
+    required this.hasAlert,
     required this.onTap,
   });
 
   final String label;
   final int count;
   final bool selected;
+  final bool hasAlert;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    if (hasAlert) {
+      if (selected) {
+        bgColor = colors.warning;
+        borderColor = colors.warning;
+        textColor =
+            ThemeData.estimateBrightnessForColor(colors.warning) ==
+                Brightness.light
+            ? ServioColorTokens.light.textPrimary
+            : ServioColorTokens.onPrimary;
+      } else {
+        bgColor = colors.warningSubtle;
+        borderColor = colors.warning;
+        textColor = colors.warning;
+      }
+    } else {
+      bgColor = selected ? colors.skyLight : colors.surfaceCard;
+      borderColor = selected ? colors.primaryBright : colors.border;
+      textColor = selected ? colors.primaryBright : colors.textSecondary;
+    }
 
     return InkWell(
       onTap: onTap,
@@ -392,18 +674,36 @@ class _JobStatusTabPill extends StatelessWidget {
           ),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? colors.skyLight : colors.surfaceCard,
+            color: bgColor,
             borderRadius: AppRadius.pillAll,
             border: Border.all(
-              color: selected ? colors.primaryBright : colors.border,
+              color: borderColor,
+              width: hasAlert ? 1.4 : 1.0,
             ),
           ),
-          child: Text(
-            '$label ($count)',
-            style: textTheme.caption.copyWith(
-              color: selected ? colors.primaryBright : colors.textSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasAlert) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: selected ? textColor : colors.warning,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Text(
+                '$label ($count)',
+                style: textTheme.caption.copyWith(
+                  color: textColor,
+                  fontWeight:
+                      (selected || hasAlert) ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),

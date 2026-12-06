@@ -6,12 +6,74 @@ import 'package:servio_mobile/features/service_orders/models/service_order_model
 class WorkerOrderTransitions {
   const WorkerOrderTransitions._();
 
-  static bool isTodaySchedule(ServiceOrderModel order) {
+  static final RegExp _isoDatePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
+
+  /// Returns the current calendar date in `Asia/Jakarta` (`UTC+7`) at midnight.
+  static DateTime todayJakarta({DateTime? now}) {
+    final jakarta = (now ?? DateTime.now()).toUtc().add(
+      const Duration(hours: 7),
+    );
+    return DateTime(jakarta.year, jakarta.month, jakarta.day);
+  }
+
+  /// Formats a [DateTime] as `YYYY-MM-DD`.
+  static String formatIsoDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  /// Returns an `Asia/Jakarta` `YYYY-MM-DD` string shifted by [days].
+  static String isoDateOffset(int days, {DateTime? now}) {
+    return formatIsoDate(todayJakarta(now: now).add(Duration(days: days)));
+  }
+
+  /// Parses an ISO `YYYY-MM-DD` (or ISO timestamp) string into a date-only [DateTime].
+  static DateTime? parseScheduleDate(String? raw) {
+    if (raw == null) return null;
+    final match = _isoDatePattern.firstMatch(raw.trim());
+    if (match == null) return null;
+    final year = int.tryParse(match.group(1)!);
+    final month = int.tryParse(match.group(2)!);
+    final day = int.tryParse(match.group(3)!);
+    if (year == null || month == null || day == null) return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    final parsed = DateTime(year, month, day);
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
+      return null;
+    }
+    return parsed;
+  }
+
+  static bool isTodaySchedule(ServiceOrderModel order, {DateTime? now}) {
+    final parsed = parseScheduleDate(order.scheduleIsoDate);
+    if (parsed != null) {
+      return parsed == todayJakarta(now: now);
+    }
     final normalized = order.scheduledDateLabel.trim().toLowerCase();
     return normalized.contains('hari ini') || order.scheduleMode == 'SEKARANG';
   }
 
-  static bool isFutureSchedule(ServiceOrderModel order) {
+  static bool isOverdueSchedule(ServiceOrderModel order, {DateTime? now}) {
+    if (order.subStatus.isTerminal ||
+        order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        order.mainStatus == ServiceOrderMainStatus.completed) {
+      return false;
+    }
+    final parsed = parseScheduleDate(order.scheduleIsoDate);
+    if (parsed != null) {
+      return parsed.isBefore(todayJakarta(now: now));
+    }
+    final normalized = order.scheduledDateLabel.trim().toLowerCase();
+    return normalized.contains('kemarin') || normalized.contains('hari lalu');
+  }
+
+  static bool isFutureSchedule(ServiceOrderModel order, {DateTime? now}) {
+    final parsed = parseScheduleDate(order.scheduleIsoDate);
+    if (parsed != null) {
+      return parsed.isAfter(todayJakarta(now: now));
+    }
     final normalized = order.scheduledDateLabel.trim().toLowerCase();
     return normalized.contains('besok') || normalized.contains('des 2026');
   }
@@ -23,6 +85,7 @@ class WorkerOrderTransitions {
     return current.copyWith(
       mainStatus: ServiceOrderMainStatus.scheduled,
       subStatus: ServiceOrderSubStatus.workerAccepted,
+      assignmentStatus: 'ACCEPTED',
       timeline: ServiceOrderTransitions.prependEvent(
         current,
         title: 'Penugasan Diterima Teknisi',
@@ -46,24 +109,24 @@ class WorkerOrderTransitions {
       return null;
     }
     return current.copyWith(
-      mainStatus: ServiceOrderMainStatus.cancelled,
-      subStatus: ServiceOrderSubStatus.cancelledProviderRejected,
+      mainStatus: current.mainStatus,
+      subStatus: ServiceOrderSubStatus.unassigned,
+      assignmentStatus: 'REJECTED',
       cancelReason: trimmed,
       trackingActive: false,
       trackingStatus: TrackingStatus.inactive,
       timeline: ServiceOrderTransitions.prependEvent(
         current,
         title: 'Penugasan Ditolak Teknisi',
-        description: 'Alasan: $trimmed',
+        description: 'Alasan: $trimmed. Pesanan dikembalikan ke antrean Provider.',
         actor: current.workerName ?? 'Teknisi',
-        subStatus: ServiceOrderSubStatus.cancelledProviderRejected,
+        subStatus: ServiceOrderSubStatus.unassigned,
       ),
     );
   }
 
   static ServiceOrderModel? startTrip(ServiceOrderModel current) {
-    if (current.subStatus != ServiceOrderSubStatus.workerAccepted ||
-        isFutureSchedule(current)) {
+    if (current.subStatus != ServiceOrderSubStatus.workerAccepted) {
       return null;
     }
     return current.copyWith(
@@ -165,6 +228,7 @@ class WorkerOrderTransitions {
       damagePhotoLabels: damagePhotoLabels,
       workItems: List<ServiceOrderWorkItem>.unmodifiable(safeWorkItems),
       spareparts: List<ServiceOrderSparepartItem>.unmodifiable(sanitizedParts),
+      workerName: current.workerName,
     );
 
     final nextSub = inPersonApproved

@@ -1,5 +1,85 @@
 import 'service_order_enums.dart';
 
+/// Sparepart line item whose effective unit price becomes `0` when [source] is [SparepartSource.customerOwn].
+class ServiceOrderSparepartItem {
+  const ServiceOrderSparepartItem({
+    required this.id,
+    required this.name,
+    required this.sku,
+    required this.quantity,
+    required this.baseUnitPrice,
+    required this.source,
+    this.specification,
+    this.linkedProductId,
+    this.notes,
+  });
+
+  final String id;
+  final String name;
+  final String sku;
+  final int quantity;
+  final int baseUnitPrice;
+  final SparepartSource source;
+  final String? specification;
+  final String? linkedProductId;
+  final String? notes;
+
+  int get effectiveUnitPrice =>
+      source == SparepartSource.customerOwn ? 0 : baseUnitPrice;
+
+  int get lineTotal => effectiveUnitPrice * quantity;
+
+  ServiceOrderSparepartItem copyWith({
+    int? quantity,
+    int? baseUnitPrice,
+    SparepartSource? source,
+    String? specification,
+    String? linkedProductId,
+    String? notes,
+  }) {
+    return ServiceOrderSparepartItem(
+      id: id,
+      name: name,
+      sku: sku,
+      quantity: quantity ?? this.quantity,
+      baseUnitPrice: baseUnitPrice ?? this.baseUnitPrice,
+      source: source ?? this.source,
+      specification: specification ?? this.specification,
+      linkedProductId: linkedProductId ?? this.linkedProductId,
+      notes: notes ?? this.notes,
+    );
+  }
+}
+
+/// Follow-up order draft created when mandatory spareparts are unavailable (`05B`).
+class WorkerFollowUpDraftModel {
+  const WorkerFollowUpDraftModel({
+    required this.originalOrderId,
+    required this.serviceId,
+    required this.serviceTitle,
+    required this.providerId,
+    required this.providerName,
+    required this.complaintSummary,
+    required this.diagnosisSummary,
+    this.damagePhotos = const <String>[],
+    this.requiredSpareparts = const <ServiceOrderSparepartItem>[],
+    this.savedAddressLabel = '',
+    this.diagnosisPreviouslyPaid = true,
+  });
+
+  final String originalOrderId;
+  final String serviceId;
+  final String serviceTitle;
+  final String providerId;
+  final String providerName;
+  final String complaintSummary;
+  final String diagnosisSummary;
+  final List<String> damagePhotos;
+  final List<ServiceOrderSparepartItem> requiredSpareparts;
+  final String savedAddressLabel;
+  final bool diagnosisPreviouslyPaid;
+}
+
 /// Single quality-test row in [ServiceOrderProof] (`CUST-15`).
 class ProofTestedParameter {
   const ProofTestedParameter({
@@ -25,6 +105,9 @@ class ServiceOrderProof {
     required this.sopChecked,
     required this.status,
     this.revisionNotes,
+    this.usedSpareparts = const <ServiceOrderSparepartItem>[],
+    this.customerSignedName,
+    this.benchmarkTable = const <String>[],
   });
 
   final String summary;
@@ -34,6 +117,9 @@ class ServiceOrderProof {
   final List<String> sopChecked;
   final ProofReviewStatus status;
   final String? revisionNotes;
+  final List<ServiceOrderSparepartItem> usedSpareparts;
+  final String? customerSignedName;
+  final List<String> benchmarkTable;
 
   ServiceOrderProof copyWith({
     String? summary,
@@ -44,6 +130,9 @@ class ServiceOrderProof {
     ProofReviewStatus? status,
     String? revisionNotes,
     bool clearRevisionNotes = false,
+    List<ServiceOrderSparepartItem>? usedSpareparts,
+    String? customerSignedName,
+    List<String>? benchmarkTable,
   }) {
     return ServiceOrderProof(
       summary: summary ?? this.summary,
@@ -55,6 +144,9 @@ class ServiceOrderProof {
       revisionNotes: clearRevisionNotes
           ? null
           : (revisionNotes ?? this.revisionNotes),
+      usedSpareparts: usedSpareparts ?? this.usedSpareparts,
+      customerSignedName: customerSignedName ?? this.customerSignedName,
+      benchmarkTable: benchmarkTable ?? this.benchmarkTable,
     );
   }
 }

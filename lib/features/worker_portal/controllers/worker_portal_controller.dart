@@ -37,6 +37,10 @@ class WorkerPortalController extends ChangeNotifier {
   List<WorkerMaterialUsageItem> _materials;
   final Map<String, WorkerProofReadings> _proofByJob = <String, WorkerProofReadings>{};
   int _nextMaterialSeq = 10;
+  DateTime _lastSyncedAt = DateTime.now();
+  String _lastSyncLabel = 'Baru saja';
+  WorkerOperationalAlertState _operationalAlert =
+      const WorkerOperationalAlertState();
 
   WorkerGpsTelemetryState _gpsTelemetry = const WorkerGpsTelemetryState(
     isActive: true,
@@ -50,6 +54,14 @@ class WorkerPortalController extends ChangeNotifier {
   bool get isOnline => _isOnline;
   bool get isAvailable => _isAvailable;
   String? get avatarLabel => _avatarLabel;
+  DateTime get lastSyncedAt => _lastSyncedAt;
+  String get lastSyncLabel => _lastSyncLabel;
+  WorkerOperationalAlertState get operationalAlert => _operationalAlert;
+  String? get lastCheckInLabel => _operationalAlert.lastCheckInLabel;
+  bool get isCheckedIn => _operationalAlert.isCheckedIn;
+  bool get sosActive => _operationalAlert.sosActive;
+  String? get sosTriggeredAtLabel => _operationalAlert.sosTriggeredAtLabel;
+  String? get sosNotes => _operationalAlert.sosNotes;
   WorkerGpsTelemetryState get gpsTelemetry => _gpsTelemetry;
   List<ServiceOrderModel> get orders => UnmodifiableListView(_orders);
   List<WorkerWarrantyReworkModel> get reworks => UnmodifiableListView(_reworks);
@@ -125,8 +137,10 @@ class WorkerPortalController extends ChangeNotifier {
       scoped
           .where(
             (o) =>
+                o.id.toLowerCase().contains(q) ||
                 o.orderNumber.toLowerCase().contains(q) ||
                 o.serviceTitle.toLowerCase().contains(q) ||
+                (o.customerName?.toLowerCase().contains(q) ?? false) ||
                 o.cityLabel.toLowerCase().contains(q) ||
                 o.addressStreet.toLowerCase().contains(q) ||
                 o.brand.toLowerCase().contains(q),
@@ -155,6 +169,52 @@ class WorkerPortalController extends ChangeNotifier {
   void toggleAvailability() {
     _isAvailable = !_isAvailable;
     notifyListeners();
+  }
+
+  /// Refreshes local job queue state and records the latest sync timestamp.
+  Future<void> refreshJobs() async {
+    _orders = List<ServiceOrderModel>.of(_orders);
+    _reworks = List<WorkerWarrantyReworkModel>.of(_reworks);
+    _lastSyncedAt = DateTime.now();
+    _lastSyncLabel = '${_formatWibTime(_lastSyncedAt)} WIB';
+    notifyListeners();
+  }
+
+  /// Records technician operational shift check-in at current location.
+  void checkIn({String locationLabel = 'Kemang, Jakarta Selatan'}) {
+    final now = DateTime.now();
+    _operationalAlert = _operationalAlert.copyWith(
+      lastCheckInLabel: 'Check-in ${_formatWibTime(now)} WIB · $locationLabel',
+    );
+    notifyListeners();
+  }
+
+  /// Activates simulated emergency SOS alert for dispatch & coordinator review.
+  void triggerEmergencySos({
+    String note = 'Memerlukan bantuan darurat di lokasi tugas.',
+  }) {
+    final now = DateTime.now();
+    _operationalAlert = _operationalAlert.copyWith(
+      sosActive: true,
+      sosTriggeredAtLabel: '${_formatWibTime(now)} WIB',
+      sosNotes: note.trim().isEmpty
+          ? 'Memerlukan bantuan darurat di lokasi tugas.'
+          : note.trim(),
+    );
+    notifyListeners();
+  }
+
+  /// Clears active emergency SOS alert after coordinator resolution.
+  void clearEmergencySos() {
+    _operationalAlert = _operationalAlert.copyWith(clearSos: true);
+    notifyListeners();
+  }
+
+  String _formatWibTime(DateTime dt) {
+    final wib = dt.toUtc().add(const Duration(hours: 7));
+    final h = wib.hour.toString().padLeft(2, '0');
+    final m = wib.minute.toString().padLeft(2, '0');
+    return '$h:$m';
   }
 
   void toggleK3Item(String itemId) {
@@ -412,37 +472,61 @@ class WorkerPortalController extends ChangeNotifier {
       MockWorkerPortal.createInitialMaterials(),
     );
     _proofByJob.clear();
+    _lastSyncedAt = DateTime.now();
+    _lastSyncLabel = 'Baru saja';
+    _operationalAlert = const WorkerOperationalAlertState();
     notifyListeners();
   }
 
   bool _matchesTab(ServiceOrderModel order, WorkerJobTab tab) {
-    return switch (tab) {
-      WorkerJobTab.incoming =>
-        order.subStatus == ServiceOrderSubStatus.assignedPending,
-      WorkerJobTab.today =>
-        order.subStatus == ServiceOrderSubStatus.workerAccepted &&
-            WorkerOrderTransitions.isTodaySchedule(order),
-      WorkerJobTab.scheduled =>
-        order.subStatus == ServiceOrderSubStatus.workerAccepted &&
-            WorkerOrderTransitions.isFutureSchedule(order),
-      WorkerJobTab.ongoing =>
-        order.subStatus == ServiceOrderSubStatus.workerOtw ||
-            order.subStatus == ServiceOrderSubStatus.workerArrived ||
-            order.subStatus == ServiceOrderSubStatus.diagnosing ||
-            order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
-            order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
-            order.subStatus == ServiceOrderSubStatus.priceApproved ||
-            order.subStatus == ServiceOrderSubStatus.executing,
-      WorkerJobTab.completed =>
-        order.subStatus == ServiceOrderSubStatus.workFinished ||
-            order.subStatus == ServiceOrderSubStatus.executionPending ||
-            order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
-            order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit ||
-            order.subStatus == ServiceOrderSubStatus.visitClosed ||
-            order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
-            order.mainStatus == ServiceOrderMainStatus.completed,
-      WorkerJobTab.history => order.mainStatus == ServiceOrderMainStatus.cancelled,
-    };
+    return _resolveTab(order) == tab;
+  }
+
+  WorkerJobTab? _resolveTab(ServiceOrderModel order) {
+    final assignmentStatus = order.assignmentStatus?.trim().toUpperCase();
+    if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        assignmentStatus == 'REJECTED' ||
+        assignmentStatus == 'EXPIRED' ||
+        assignmentStatus == 'SUPERSEDED') {
+      return WorkerJobTab.history;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.assignedPending) {
+      return WorkerJobTab.incoming;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.workFinished ||
+        order.subStatus == ServiceOrderSubStatus.executionPending ||
+        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+        order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit ||
+        order.subStatus == ServiceOrderSubStatus.visitClosed ||
+        order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
+        order.mainStatus == ServiceOrderMainStatus.completed) {
+      return WorkerJobTab.completed;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.workerOtw ||
+        order.subStatus == ServiceOrderSubStatus.workerArrived ||
+        order.subStatus == ServiceOrderSubStatus.diagnosing ||
+        order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+        order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
+        order.subStatus == ServiceOrderSubStatus.priceApproved ||
+        order.subStatus == ServiceOrderSubStatus.executing) {
+      return WorkerJobTab.ongoing;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.workerAccepted) {
+      if (WorkerOrderTransitions.isFutureSchedule(order)) {
+        return WorkerJobTab.scheduled;
+      }
+      if (WorkerOrderTransitions.isTodaySchedule(order) ||
+          WorkerOrderTransitions.isOverdueSchedule(order)) {
+        return WorkerJobTab.today;
+      }
+      return WorkerJobTab.today;
+    }
+
+    return null;
   }
 
   ServiceOrderModel? _mutateOrder(

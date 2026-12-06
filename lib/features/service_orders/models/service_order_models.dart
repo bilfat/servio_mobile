@@ -11,6 +11,7 @@ class ServiceOrderWorkItem {
     required this.description,
     required this.price,
     this.estimatedMinutes = 30,
+    this.quantity = 1,
   });
 
   final String id;
@@ -18,12 +19,16 @@ class ServiceOrderWorkItem {
   final String description;
   final int price;
   final int estimatedMinutes;
+  final int quantity;
+
+  int get lineTotal => price * quantity;
 
   ServiceOrderWorkItem copyWith({
     String? title,
     String? description,
     int? price,
     int? estimatedMinutes,
+    int? quantity,
   }) {
     return ServiceOrderWorkItem(
       id: id,
@@ -31,53 +36,7 @@ class ServiceOrderWorkItem {
       description: description ?? this.description,
       price: price ?? this.price,
       estimatedMinutes: estimatedMinutes ?? this.estimatedMinutes,
-    );
-  }
-}
-
-/// Sparepart line item whose effective unit price becomes `0` when [source] is [SparepartSource.customerOwn].
-class ServiceOrderSparepartItem {
-  const ServiceOrderSparepartItem({
-    required this.id,
-    required this.name,
-    required this.sku,
-    required this.quantity,
-    required this.baseUnitPrice,
-    required this.source,
-    this.linkedProductId,
-    this.notes,
-  });
-
-  final String id;
-  final String name;
-  final String sku;
-  final int quantity;
-  final int baseUnitPrice;
-  final SparepartSource source;
-  final String? linkedProductId;
-  final String? notes;
-
-  int get effectiveUnitPrice =>
-      source == SparepartSource.customerOwn ? 0 : baseUnitPrice;
-
-  int get lineTotal => effectiveUnitPrice * quantity;
-
-  ServiceOrderSparepartItem copyWith({
-    int? quantity,
-    int? baseUnitPrice,
-    SparepartSource? source,
-    String? linkedProductId,
-    String? notes,
-  }) {
-    return ServiceOrderSparepartItem(
-      id: id,
-      name: name,
-      sku: sku,
       quantity: quantity ?? this.quantity,
-      baseUnitPrice: baseUnitPrice ?? this.baseUnitPrice,
-      source: source ?? this.source,
-      linkedProductId: linkedProductId ?? this.linkedProductId,
-      notes: notes ?? this.notes,
     );
   }
 }
@@ -88,10 +47,11 @@ class ServiceOrderDiagnosis {
     required this.version,
     required this.findings,
     required this.rootCause,
-    required this.recommendedActions,
+    this.recommendedActions = const <String>[],
     required this.damagePhotoLabels,
     required this.workItems,
     required this.spareparts,
+    this.workerName,
     this.rejectReason,
   });
 
@@ -102,10 +62,11 @@ class ServiceOrderDiagnosis {
   final List<String> damagePhotoLabels;
   final List<ServiceOrderWorkItem> workItems;
   final List<ServiceOrderSparepartItem> spareparts;
+  final String? workerName;
   final String? rejectReason;
 
   int get workSubtotal =>
-      workItems.fold<int>(0, (sum, item) => sum + item.price);
+      workItems.fold<int>(0, (sum, item) => sum + item.lineTotal);
 
   int get sparepartSubtotal =>
       spareparts.fold<int>(0, (sum, item) => sum + item.lineTotal);
@@ -120,6 +81,7 @@ class ServiceOrderDiagnosis {
     List<String>? damagePhotoLabels,
     List<ServiceOrderWorkItem>? workItems,
     List<ServiceOrderSparepartItem>? spareparts,
+    String? workerName,
     String? rejectReason,
     bool clearRejectReason = false,
   }) {
@@ -131,6 +93,7 @@ class ServiceOrderDiagnosis {
       damagePhotoLabels: damagePhotoLabels ?? this.damagePhotoLabels,
       workItems: workItems ?? this.workItems,
       spareparts: spareparts ?? this.spareparts,
+      workerName: workerName ?? this.workerName,
       rejectReason: clearRejectReason
           ? null
           : (rejectReason ?? this.rejectReason),
@@ -221,6 +184,23 @@ class ServiceOrderModel {
     this.warrantyDays = 30,
     this.createdAtLabel = 'Hari ini',
     this.rebookFromOrderId,
+    this.customerName,
+    this.customerPhone,
+    this.categoryName,
+    this.subcategoryName,
+    this.serviceMode,
+    this.serviceThumbnailLabel,
+    this.scheduleIsoDate,
+    this.assignedAtLabel,
+    this.responseDeadlineLabel,
+    this.assignmentStatus,
+    this.cancelledByName,
+    this.cancelledAtLabel,
+    this.refundAmountIdr,
+    this.symptoms = const <String>[],
+    this.followUpDraft,
+    this.feeWorker,
+    this.usedSpareparts = const <ServiceOrderSparepartItem>[],
   });
 
   final String id;
@@ -282,6 +262,23 @@ class ServiceOrderModel {
   final int warrantyDays;
   final String createdAtLabel;
   final String? rebookFromOrderId;
+  final String? customerName;
+  final String? customerPhone;
+  final String? categoryName;
+  final String? subcategoryName;
+  final String? serviceMode;
+  final String? serviceThumbnailLabel;
+  final String? scheduleIsoDate;
+  final String? assignedAtLabel;
+  final String? responseDeadlineLabel;
+  final String? assignmentStatus;
+  final String? cancelledByName;
+  final String? cancelledAtLabel;
+  final int? refundAmountIdr;
+  final List<String> symptoms;
+  final WorkerFollowUpDraftModel? followUpDraft;
+  final int? feeWorker;
+  final List<ServiceOrderSparepartItem> usedSpareparts;
 
   int get workTotal => diagnosis?.workSubtotal ?? 0;
   int get sparepartTotal => diagnosis?.sparepartSubtotal ?? 0;
@@ -351,6 +348,24 @@ class ServiceOrderModel {
     String? partnerReviewReplyAtLabel,
     String? warrantyClaimId,
     String? cancelReason,
+    String? customerName,
+    String? customerPhone,
+    String? categoryName,
+    String? subcategoryName,
+    String? serviceMode,
+    String? serviceThumbnailLabel,
+    String? scheduleIsoDate,
+    String? assignedAtLabel,
+    String? responseDeadlineLabel,
+    String? assignmentStatus,
+    String? cancelledByName,
+    String? cancelledAtLabel,
+    int? refundAmountIdr,
+    List<String>? symptoms,
+    WorkerFollowUpDraftModel? followUpDraft,
+    bool clearFollowUpDraft = false,
+    int? feeWorker,
+    List<ServiceOrderSparepartItem>? usedSpareparts,
   }) {
     return ServiceOrderModel(
       id: id,
@@ -426,6 +441,27 @@ class ServiceOrderModel {
       warrantyDays: warrantyDays,
       createdAtLabel: createdAtLabel,
       rebookFromOrderId: rebookFromOrderId,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      categoryName: categoryName ?? this.categoryName,
+      subcategoryName: subcategoryName ?? this.subcategoryName,
+      serviceMode: serviceMode ?? this.serviceMode,
+      serviceThumbnailLabel:
+          serviceThumbnailLabel ?? this.serviceThumbnailLabel,
+      scheduleIsoDate: scheduleIsoDate ?? this.scheduleIsoDate,
+      assignedAtLabel: assignedAtLabel ?? this.assignedAtLabel,
+      responseDeadlineLabel:
+          responseDeadlineLabel ?? this.responseDeadlineLabel,
+      assignmentStatus: assignmentStatus ?? this.assignmentStatus,
+      cancelledByName: cancelledByName ?? this.cancelledByName,
+      cancelledAtLabel: cancelledAtLabel ?? this.cancelledAtLabel,
+      refundAmountIdr: refundAmountIdr ?? this.refundAmountIdr,
+      symptoms: symptoms ?? this.symptoms,
+      followUpDraft: clearFollowUpDraft
+          ? null
+          : (followUpDraft ?? this.followUpDraft),
+      feeWorker: feeWorker ?? this.feeWorker,
+      usedSpareparts: usedSpareparts ?? this.usedSpareparts,
     );
   }
 }

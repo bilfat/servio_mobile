@@ -10,6 +10,7 @@ import '../../chat/controllers/chat_controller.dart';
 import '../../chat/screens/chat_inbox_screen.dart';
 import '../../worker_portal/controllers/worker_notification_controller.dart';
 import '../../worker_portal/controllers/worker_portal_controller.dart';
+import '../../worker_portal/models/worker_portal_enums.dart';
 import '../../worker_portal/screens/worker_dashboard_screen.dart';
 import '../../worker_portal/screens/worker_jobs_screen.dart';
 import '../../worker_portal/screens/worker_profile_hub_screen.dart';
@@ -24,6 +25,7 @@ class WorkerPhase1ShellScreen extends StatefulWidget {
     this.notificationController,
     this.chatController,
     this.initialTabIndex = 0,
+    this.initialJobsTab = WorkerJobTab.incoming,
   });
 
   final AppSessionController session;
@@ -32,6 +34,7 @@ class WorkerPhase1ShellScreen extends StatefulWidget {
   final WorkerNotificationController? notificationController;
   final ChatController? chatController;
   final int initialTabIndex;
+  final WorkerJobTab initialJobsTab;
 
   @override
   State<WorkerPhase1ShellScreen> createState() =>
@@ -106,6 +109,7 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
           1 => WorkerJobsScreen(
             controller: _workerController,
             chatController: _chatController,
+            initialTab: widget.initialJobsTab,
           ),
           2 => ChatInboxScreen(
             controller: _chatController,

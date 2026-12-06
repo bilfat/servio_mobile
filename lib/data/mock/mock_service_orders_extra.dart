@@ -1,5 +1,6 @@
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
 
 /// Extended mock `05B` service orders covering confirmation, completed, and cancelled states.
 class MockServiceOrdersExtra {
@@ -7,6 +8,10 @@ class MockServiceOrdersExtra {
 
   static List<ServiceOrderModel> createItems() {
     final now = DateTime.now();
+    final todayIso = WorkerOrderTransitions.isoDateOffset(0, now: now);
+    final twoDaysAgoIso = WorkerOrderTransitions.isoDateOffset(-2, now: now);
+    final threeDaysAgoIso = WorkerOrderTransitions.isoDateOffset(-3, now: now);
+    final fiveDaysAgoIso = WorkerOrderTransitions.isoDateOffset(-5, now: now);
     return [
       ServiceOrderModel(
         id: 'ord-109',
@@ -17,6 +22,15 @@ class MockServiceOrdersExtra {
         serviceTitle: 'Perbaikan AC Tidak Dingin, Bocor & Isi Freon R32',
         providerId: 'prv-sejuk-jaya',
         providerName: 'Sejuk Jaya Teknik',
+        customerName: 'Ibu Rina Kartika',
+        customerPhone: '+62 811-2233-4455',
+        categoryName: 'Pendingin & Tata Udara',
+        subcategoryName: 'Perbaikan AC Split',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Perbaikan AC R32',
+        scheduleIsoDate: todayIso,
+        assignmentStatus: 'ACCEPTED',
+        symptoms: const ['Angin tidak dingin', 'Indoor menetes air'],
         workerName: 'Teknisi Hendra',
         workerPhone: '+62 816-9001-1122',
         workerRating: 4.9,
@@ -138,6 +152,14 @@ class MockServiceOrdersExtra {
         serviceTitle: 'Deteksi & Perbaikan Pipa Air Bocor / Saluran Mampet',
         providerId: 'prv-karya-pipa',
         providerName: 'Karya Pipa & Bangunan',
+        customerName: 'Pak Hendro Wijaya',
+        customerPhone: '+62 812-3344-5566',
+        categoryName: 'Plumbing & Air',
+        subcategoryName: 'Perbaikan Pipa & Kran',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Perbaikan Pipa',
+        scheduleIsoDate: twoDaysAgoIso,
+        assignmentStatus: 'ACCEPTED',
         workerName: 'Teknisi Agus Salim',
         workerPhone: '+62 813-4455-8811',
         workerRating: 4.8,
@@ -217,6 +239,14 @@ class MockServiceOrdersExtra {
         serviceTitle: 'Tune Up Mesin, Ganti Oli & Cek Kelistrikan Mobil',
         providerId: 'prv-oto-mobile',
         providerName: 'OtoCare Express Garage',
+        customerName: 'Pak Reza Mahendra',
+        customerPhone: '+62 818-9900-7766',
+        categoryName: 'Otomotif',
+        subcategoryName: 'Tune Up Home Service',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Tune Up Mobil',
+        scheduleIsoDate: fiveDaysAgoIso,
+        assignmentStatus: 'ACCEPTED',
         workerName: 'Teknisi Dimas Pratama',
         workerPhone: '+62 811-5566-1234',
         workerRating: 4.9,
@@ -285,7 +315,7 @@ class MockServiceOrdersExtra {
           ),
         ],
       ),
-      const ServiceOrderModel(
+      ServiceOrderModel(
         id: 'ord-103',
         orderNumber: '#SRV-2026-103',
         mainStatus: ServiceOrderMainStatus.cancelled,
@@ -294,6 +324,41 @@ class MockServiceOrdersExtra {
         serviceTitle: 'Perbaikan AC Tidak Dingin, Bocor & Isi Freon R32',
         providerId: 'prv-sejuk-jaya',
         providerName: 'Sejuk Jaya Teknik',
+        customerName: 'Ibu Maya Putri',
+        customerPhone: '+62 815-3322-7788',
+        categoryName: 'Pendingin & Tata Udara',
+        subcategoryName: 'Perbaikan AC Inverter',
+        serviceMode: 'HOME_SERVICE',
+        serviceThumbnailLabel: 'Perbaikan AC',
+        scheduleIsoDate: threeDaysAgoIso,
+        assignmentStatus: 'ACCEPTED',
+        cancelledByName: 'Koordinator Sejuk Jaya Teknik',
+        cancelledAtLabel: '3 hari lalu, 14:15 WIB',
+        refundAmountIdr: 50000,
+        symptoms: const ['Outdoor mati total setelah 2 menit', 'Error U4'],
+        followUpDraft: const WorkerFollowUpDraftModel(
+          originalOrderId: 'ord-103',
+          serviceId: 'srv-perbaikan-ac',
+          serviceTitle: 'Perbaikan AC Tidak Dingin, Bocor & Isi Freon R32',
+          providerId: 'prv-sejuk-jaya',
+          providerName: 'Sejuk Jaya Teknik',
+          complaintSummary: 'Outdoor AC mati total setelah 2 menit dinyalakan.',
+          diagnosisSummary: 'Kapasitor start kompresor khusus seri Inverter kosong di gudang.',
+          damagePhotos: ['outdoor_unit.jpg'],
+          requiredSpareparts: [
+            ServiceOrderSparepartItem(
+              id: 'sp-fu-103',
+              name: 'Kapasitor Kompresor Inverter 35uF/450V',
+              sku: 'CAP-35UF-INV',
+              specification: '450VAC Heavy Duty',
+              quantity: 1,
+              baseUnitPrice: 145000,
+              source: SparepartSource.merchant05a,
+            ),
+          ],
+          savedAddressLabel: 'Jl. Kemang Selatan VIII No. 22, Jakarta Selatan',
+          diagnosisPreviouslyPaid: true,
+        ),
         workerName: 'Teknisi Hendra',
         workerPhone: '+62 816-9001-1122',
         workerRating: 4.9,
@@ -311,7 +376,7 @@ class MockServiceOrdersExtra {
         providerDecisionStatus: 'ACCEPTED',
         cancelReason: 'Kapasitor start kompresor khusus seri Inverter sedang kosong di gudang mitra.',
         createdAtLabel: '3 hari lalu',
-        timeline: [
+        timeline: const [
           ServiceOrderTimelineEvent(
             id: 'tl-103-1',
             title: 'Dibatalkan: Sparepart Kosong',

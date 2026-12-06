@@ -1,5 +1,8 @@
 import 'worker_portal_enums.dart';
 
+export 'package:servio_mobile/features/service_orders/models/service_cycle_doc_models.dart'
+    show WorkerFollowUpDraftModel;
+
 /// Mandatory preset options for Worker assignment rejection & field issue modals.
 class WorkerFormPresets {
   const WorkerFormPresets._();
@@ -338,6 +341,43 @@ class WorkerProofReadings {
       beforePhotos: beforePhotos ?? this.beforePhotos,
       afterPhotos: afterPhotos ?? this.afterPhotos,
       submittedAtLabel: submittedAtLabel ?? this.submittedAtLabel,
+    );
+  }
+}
+
+/// Operational shift check-in & emergency SOS state for Worker Portal.
+class WorkerOperationalAlertState {
+  const WorkerOperationalAlertState({
+    this.lastCheckInLabel,
+    this.sosActive = false,
+    this.sosTriggeredAtLabel,
+    this.sosNotes,
+  });
+
+  final String? lastCheckInLabel;
+  final bool sosActive;
+  final String? sosTriggeredAtLabel;
+  final String? sosNotes;
+
+  bool get isCheckedIn => lastCheckInLabel != null;
+
+  WorkerOperationalAlertState copyWith({
+    String? lastCheckInLabel,
+    bool clearCheckIn = false,
+    bool? sosActive,
+    String? sosTriggeredAtLabel,
+    String? sosNotes,
+    bool clearSos = false,
+  }) {
+    return WorkerOperationalAlertState(
+      lastCheckInLabel: clearCheckIn
+          ? null
+          : (lastCheckInLabel ?? this.lastCheckInLabel),
+      sosActive: clearSos ? false : (sosActive ?? this.sosActive),
+      sosTriggeredAtLabel: clearSos
+          ? null
+          : (sosTriggeredAtLabel ?? this.sosTriggeredAtLabel),
+      sosNotes: clearSos ? null : (sosNotes ?? this.sosNotes),
     );
   }
 }
