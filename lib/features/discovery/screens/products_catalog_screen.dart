@@ -15,6 +15,7 @@ import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../../shared/widgets/servio_count_badge.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../location/widgets/location_picker_sheet.dart';
@@ -35,6 +36,8 @@ class ProductsCatalogScreen extends StatefulWidget {
     this.cartController,
     this.initialMerchantId,
     this.initialCriteria,
+    this.embeddedInShell = false,
+    this.cartTargetKey,
   });
 
   final AppSessionController? session;
@@ -42,6 +45,8 @@ class ProductsCatalogScreen extends StatefulWidget {
   final CartController? cartController;
   final String? initialMerchantId;
   final ProductFilterCriteria? initialCriteria;
+  final bool embeddedInShell;
+  final GlobalKey? cartTargetKey;
 
   @override
   State<ProductsCatalogScreen> createState() => _ProductsCatalogScreenState();
@@ -49,6 +54,7 @@ class ProductsCatalogScreen extends StatefulWidget {
 
 class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final Map<String, GlobalKey> _productCardKeys = <String, GlobalKey>{};
   AppSessionController? _ownedSession;
   LocationController? _ownedLocationController;
   CartController? _ownedCartController;
@@ -114,7 +120,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     });
   }
 
-  void _addProductToCart(ProductItemModel product) {
+  void _addProductToCart(ProductItemModel product, {GlobalKey? sourceKey}) {
     if (product.variants.isEmpty) return;
     final variant = product.variants.firstWhere(
       (v) => v.inStock,
@@ -131,12 +137,24 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       unitPrice: variant.price,
       stock: variant.stock,
     );
+    if (widget.cartTargetKey != null) {
+      FlyToCartOverlay.launch(
+        context,
+        sourceKey: sourceKey,
+        targetCartKey: widget.cartTargetKey,
+        label: product.title,
+        domainId: product.domainId,
+      );
+    }
     FloatingToast.show(
       context,
       message: '${product.title} ditambahkan ke keranjang',
       type: ToastType.success,
     );
   }
+
+  GlobalKey _keyForProduct(String productId) =>
+      _productCardKeys.putIfAbsent(productId, GlobalKey.new);
 
   List<_ProductBadge> get _activeBadges {
     final items = <_ProductBadge>[];
@@ -238,6 +256,244 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
             : null;
         final activeBadges = _activeBadges;
 
+        final content = Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ServioTextField(
+                    controller: _searchController,
+                    hint: 'Cari freon, filter AC, PCB, oli...',
+                    prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                    onChanged: (value) => setState(() => _query = value),
+                    suffix: _query.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            tooltip: 'Hapus pencarian',
+                            icon: Icon(
+                              PhosphorIconsRegular.x,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        DiscoveryFilterPill(
+                          key: const ValueKey('products_filter_button'),
+                          label: 'Filter',
+                          icon: PhosphorIconsRegular.slidersHorizontal,
+                          trailingBadge: _criteria.activeFilterCount > 0
+                              ? '${_criteria.activeFilterCount}'
+                              : null,
+                          selected: _criteria.hasActiveFilters,
+                          onTap: _openFilterSheet,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          key: const ValueKey('products_radius_toggle'),
+                          label: 'Radius 80 km',
+                          icon: PhosphorIconsRegular.compass,
+                          selected: _criteria.withinRadiusOnly,
+                          onTap: () => setState(
+                            () => _criteria = _criteria.copyWith(
+                              withinRadiusOnly: !_criteria.withinRadiusOnly,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          label: _location.activeLocation.label,
+                          icon: PhosphorIconsRegular.mapPin,
+                          selected: false,
+                          onTap: () => LocationPickerSheet.show(
+                            context,
+                            locationController: _location,
+                            isCustomer: !_session.isGuest,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (activeBadges.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final badge in activeBadges) ...[
+                            DiscoveryFilterPill(
+                              label: '${badge.label} ×',
+                              selected: true,
+                              onTap: badge.onRemove,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          DiscoveryFilterPill(
+                            label: 'Reset',
+                            selected: false,
+                            onTap: _resetAll,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: products.isEmpty
+                  ? Padding(
+                      padding: EdgeInsets.only(
+                        bottom: widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : 0,
+                      ),
+                      child: EmptyStateView(
+                        title: 'Produk Tidak Ditemukan',
+                        message:
+                            'Tidak ada sparepart dalam radius atau filter aktif Anda.',
+                        icon: PhosphorIconsRegular.package,
+                        actionLabel: 'Reset Filter',
+                        onAction: _resetAll,
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : AppSpacing.xxl,
+                      ),
+                      children: [
+                        if (selectedMerchant != null) ...[
+                          SelectedMerchantBanner(
+                            merchant: selectedMerchant,
+                            distanceKm: _distanceToCoords(
+                              selectedMerchant.latitude,
+                              selectedMerchant.longitude,
+                            ),
+                            onClear: () => setState(() {
+                              _selectedMerchantId = null;
+                              _criteria = ProductFilterCriteria.empty;
+                            }),
+                            onOpenStorefront: () => Navigator.of(context)
+                                .pushNamed(
+                              RouteNames.merchantStorefront(
+                                selectedMerchant.id,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ] else if (matchedMerchants.isNotEmpty) ...[
+                          Text(
+                            _query.trim().isNotEmpty
+                                ? 'Toko yang Cocok (${matchedMerchants.length})'
+                                : 'Toko Sparepart Terdekat',
+                            style: AppTypography.tabularStyle(
+                              textTheme.h3.copyWith(color: colors.textPrimary),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (var i = 0;
+                                    i < matchedMerchants.length;
+                                    i++) ...[
+                                  if (i > 0)
+                                    const SizedBox(width: AppSpacing.sm),
+                                  MatchedMerchantStripCard(
+                                    merchant: matchedMerchants[i],
+                                    distanceKm: _distanceToCoords(
+                                      matchedMerchants[i].latitude,
+                                      matchedMerchants[i].longitude,
+                                    ),
+                                    onTap: () => Navigator.of(context)
+                                        .pushNamed(
+                                      RouteNames.merchantStorefront(
+                                        matchedMerchants[i].id,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
+                        Text(
+                          'Menampilkan ${products.length} produk',
+                          style: AppTypography.tabularStyle(
+                            textTheme.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        for (var i = 0; i < products.length; i++) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.md),
+                          Builder(
+                            builder: (_) {
+                              final cardKey = _keyForProduct(products[i].id);
+                              return ProductCard(
+                                key: cardKey,
+                                product: products[i],
+                                distanceKm: _distanceToCoords(
+                                  products[i].latitude,
+                                  products[i].longitude,
+                                ),
+                                onTap: () => Navigator.of(context).pushNamed(
+                                  RouteNames.productDetail(products[i].id),
+                                ),
+                                onAddToCart: () => _addProductToCart(
+                                  products[i],
+                                  sourceKey: cardKey,
+                                ),
+                                onMerchantTap: () => Navigator.of(context)
+                                    .pushNamed(
+                                  RouteNames.merchantStorefront(
+                                    products[i].merchantId,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        );
+
+        if (widget.embeddedInShell) {
+          return Scaffold(
+            backgroundColor: Colors.transparent,
+            body: content,
+          );
+        }
+
         return FocusedPageScaffold(
           title: 'Katalog Produk',
           subtitle:
@@ -265,218 +521,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
               ),
             ),
           ],
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ServioTextField(
-                      controller: _searchController,
-                      hint: 'Cari freon, filter AC, PCB, oli...',
-                      prefixIcon: PhosphorIconsRegular.magnifyingGlass,
-                      onChanged: (value) => setState(() => _query = value),
-                      suffix: _query.isNotEmpty
-                          ? IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _query = '');
-                              },
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              tooltip: 'Hapus pencarian',
-                              icon: Icon(
-                                PhosphorIconsRegular.x,
-                                size: 18,
-                                color: colors.textSecondary,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          DiscoveryFilterPill(
-                            key: const ValueKey('products_filter_button'),
-                            label: 'Filter',
-                            icon: PhosphorIconsRegular.slidersHorizontal,
-                            trailingBadge: _criteria.activeFilterCount > 0
-                                ? '${_criteria.activeFilterCount}'
-                                : null,
-                            selected: _criteria.hasActiveFilters,
-                            onTap: _openFilterSheet,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            key: const ValueKey('products_radius_toggle'),
-                            label: 'Radius 80 km',
-                            icon: PhosphorIconsRegular.compass,
-                            selected: _criteria.withinRadiusOnly,
-                            onTap: () => setState(
-                              () => _criteria = _criteria.copyWith(
-                                withinRadiusOnly: !_criteria.withinRadiusOnly,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            label: _location.activeLocation.label,
-                            icon: PhosphorIconsRegular.mapPin,
-                            selected: false,
-                            onTap: () => LocationPickerSheet.show(
-                              context,
-                              locationController: _location,
-                              isCustomer: !_session.isGuest,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (activeBadges.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final badge in activeBadges) ...[
-                              DiscoveryFilterPill(
-                                label: '${badge.label} ×',
-                                selected: true,
-                                onTap: badge.onRemove,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                            ],
-                            DiscoveryFilterPill(
-                              label: 'Reset',
-                              selected: false,
-                              onTap: _resetAll,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: products.isEmpty
-                    ? EmptyStateView(
-                        title: 'Produk Tidak Ditemukan',
-                        message:
-                            'Tidak ada sparepart dalam radius atau filter aktif Anda.',
-                        icon: PhosphorIconsRegular.package,
-                        actionLabel: 'Reset Filter',
-                        onAction: _resetAll,
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          AppSpacing.xxl,
-                        ),
-                        children: [
-                          if (selectedMerchant != null) ...[
-                            SelectedMerchantBanner(
-                              merchant: selectedMerchant,
-                              distanceKm: _distanceToCoords(
-                                selectedMerchant.latitude,
-                                selectedMerchant.longitude,
-                              ),
-                              onClear: () => setState(() {
-                                _selectedMerchantId = null;
-                                _criteria = ProductFilterCriteria.empty;
-                              }),
-                              onOpenStorefront: () => Navigator.of(context)
-                                  .pushNamed(
-                                RouteNames.merchantStorefront(
-                                  selectedMerchant.id,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                          ] else if (matchedMerchants.isNotEmpty) ...[
-                            Text(
-                              _query.trim().isNotEmpty
-                                  ? 'Toko yang Cocok (${matchedMerchants.length})'
-                                  : 'Toko Sparepart Terdekat',
-                              style: AppTypography.tabularStyle(
-                                textTheme.h3.copyWith(color: colors.textPrimary),
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  for (var i = 0;
-                                      i < matchedMerchants.length;
-                                      i++) ...[
-                                    if (i > 0)
-                                      const SizedBox(width: AppSpacing.sm),
-                                    MatchedMerchantStripCard(
-                                      merchant: matchedMerchants[i],
-                                      distanceKm: _distanceToCoords(
-                                        matchedMerchants[i].latitude,
-                                        matchedMerchants[i].longitude,
-                                      ),
-                                      onTap: () => Navigator.of(context)
-                                          .pushNamed(
-                                        RouteNames.merchantStorefront(
-                                          matchedMerchants[i].id,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                          ],
-                          Text(
-                            'Menampilkan ${products.length} produk',
-                            style: AppTypography.tabularStyle(
-                              textTheme.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          for (var i = 0; i < products.length; i++) ...[
-                            if (i > 0) const SizedBox(height: AppSpacing.md),
-                            ProductCard(
-                              product: products[i],
-                              distanceKm: _distanceToCoords(
-                                products[i].latitude,
-                                products[i].longitude,
-                              ),
-                              onTap: () => Navigator.of(context).pushNamed(
-                                RouteNames.productDetail(products[i].id),
-                              ),
-                              onAddToCart: () => _addProductToCart(products[i]),
-                              onMerchantTap: () => Navigator.of(context)
-                                  .pushNamed(
-                                RouteNames.merchantStorefront(
-                                  products[i].merchantId,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-              ),
-            ],
-          ),
+          body: content,
         );
       },
     );

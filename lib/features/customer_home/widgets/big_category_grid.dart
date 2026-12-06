@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -42,19 +43,19 @@ class BigCategoryGrid extends StatelessWidget {
         _CategoryTileData(
           label: domain.name,
           icon: _resolveDomainIcon(domain.iconKey),
-          isAccent: false,
+          domainKey: domain.id,
           onTap: () => onDomainTap(domain),
         ),
       _CategoryTileData(
         label: 'Sparepart Asli',
         icon: PhosphorIconsRegular.package,
-        isAccent: true,
+        domainKey: 'sparepart',
         onTap: onProductsTap,
       ),
       _CategoryTileData(
         label: 'Semua Kategori',
         icon: PhosphorIconsRegular.squaresFour,
-        isAccent: false,
+        domainKey: 'all',
         onTap: onAllCategoriesTap,
       ),
     ];
@@ -105,13 +106,13 @@ class _CategoryTileData {
   const _CategoryTileData({
     required this.label,
     required this.icon,
-    required this.isAccent,
+    required this.domainKey,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
-  final bool isAccent;
+  final String domainKey;
   final VoidCallback onTap;
 }
 
@@ -143,11 +144,10 @@ class _CategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final boxColor = item.isAccent ? colors.ivory : colors.skyLight;
-    final iconColor = item.isAccent ? colors.secondary : colors.primaryBright;
-    final borderColor = item.isAccent
-        ? colors.secondary.withValues(alpha: 0.24)
-        : colors.primaryBright.withValues(alpha: 0.20);
+    final palette = ServioDomainPalette.resolve(colors, item.domainKey);
+    final boxColor = palette.background;
+    final iconColor = palette.foreground;
+    final borderColor = palette.border;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

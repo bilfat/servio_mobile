@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_radius.dart';
@@ -37,11 +38,13 @@ class TelegramBottomBar extends StatelessWidget {
     required this.items,
     required this.currentIndex,
     required this.onTap,
+    this.spotlightIndex,
   });
 
   final List<TelegramNavItem> items;
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final int? spotlightIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +95,8 @@ class TelegramBottomBar extends StatelessWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final tabWidth = constraints.maxWidth / items.length;
+                  final isSpotlightActive =
+                      spotlightIndex != null && clampedIndex == spotlightIndex;
                   return Stack(
                     children: [
                       AnimatedPositioned(
@@ -103,7 +108,9 @@ class TelegramBottomBar extends StatelessWidget {
                         width: tabWidth,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: AppGlass.activePillHighlight(isDark),
+                            color: isSpotlightActive
+                                ? Colors.transparent
+                                : AppGlass.activePillHighlight(isDark),
                             borderRadius: AppRadius.pillAll,
                           ),
                         ),
@@ -115,6 +122,7 @@ class TelegramBottomBar extends StatelessWidget {
                               child: _TelegramTabItem(
                                 item: items[i],
                                 isActive: i == clampedIndex,
+                                isSpotlight: spotlightIndex == i,
                                 onTap: () {
                                   AppMotion.selectionHaptic();
                                   onTap(i);
@@ -140,11 +148,13 @@ class _TelegramTabItem extends StatefulWidget {
     required this.item,
     required this.isActive,
     required this.onTap,
+    this.isSpotlight = false,
   });
 
   final TelegramNavItem item;
   final bool isActive;
   final VoidCallback onTap;
+  final bool isSpotlight;
 
   @override
   State<_TelegramTabItem> createState() => _TelegramTabItemState();
@@ -166,10 +176,34 @@ class _TelegramTabItemState extends State<_TelegramTabItem> {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
-    final foreground = widget.isActive
-        ? colors.primaryBright
-        : colors.textSecondary;
+    final isDark = context.isDarkMode;
+    final foreground = widget.isSpotlight
+        ? (widget.isActive ? ServioColorTokens.onPrimary : colors.primaryBright)
+        : (widget.isActive ? colors.primaryBright : colors.textSecondary);
     final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final spotlightDecoration = widget.isSpotlight
+        ? (widget.isActive
+              ? BoxDecoration(
+                  gradient: ServioColorTokens.aiStudioGradient,
+                  borderRadius: AppRadius.pillAll,
+                  boxShadow: AppShadows.sm(isDark),
+                )
+              : BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: ServioColorTokens.aiStudioGradient.begin,
+                    end: ServioColorTokens.aiStudioGradient.end,
+                    colors: ServioColorTokens.aiStudioGradient.colors
+                        .map((c) => c.withValues(alpha: isDark ? 0.26 : 0.14))
+                        .toList(growable: false),
+                  ),
+                  borderRadius: AppRadius.pillAll,
+                  border: Border.all(
+                    color: colors.primaryBright.withValues(
+                      alpha: isDark ? 0.38 : 0.24,
+                    ),
+                  ),
+                ))
+        : null;
 
     Widget iconWidget = Icon(
       widget.isActive ? widget.item.activeIcon : widget.item.icon,
@@ -199,54 +233,60 @@ class _TelegramTabItemState extends State<_TelegramTabItem> {
       button: true,
       selected: widget.isActive,
       label: widget.item.label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: AppRadius.pillAll,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      iconWidget,
-                      if (widget.item.badgeCount > 0)
-                        Positioned(
-                          top: -4,
-                          right: -10,
-                          child: ServioCountBadge(
-                            count: widget.item.badgeCount,
+      child: AnimatedContainer(
+        duration: AppMotion.resolveDuration(context, AppMotion.fast),
+        curve: AppMotion.easeFast,
+        decoration: spotlightDecoration,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: AppRadius.pillAll,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        iconWidget,
+                        if (widget.item.badgeCount > 0)
+                          Positioned(
+                            top: -4,
+                            right: -10,
+                            child: ServioCountBadge(
+                              count: widget.item.badgeCount,
+                            ),
+                          )
+                        else if (widget.item.showDot)
+                          Positioned(
+                            top: -1,
+                            right: -3,
+                            child: ServioCountBadge(
+                              count: widget.item.badgeCount,
+                              showDot: true,
+                            ),
                           ),
-                        )
-                      else if (widget.item.showDot)
-                        Positioned(
-                          top: -1,
-                          right: -3,
-                          child: ServioCountBadge(
-                            count: widget.item.badgeCount,
-                            showDot: true,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    widget.item.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.servioText.microLabel.copyWith(
-                      color: foreground,
-                      fontWeight:
-                          widget.isActive ? FontWeight.w700 : FontWeight.w600,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.item.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.servioText.microLabel.copyWith(
+                        color: foreground,
+                        fontWeight: widget.isActive || widget.isSpotlight
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

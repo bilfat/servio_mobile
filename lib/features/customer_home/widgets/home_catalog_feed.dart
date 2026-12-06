@@ -20,6 +20,7 @@ import '../../../features/discovery/widgets/provider_card.dart';
 import '../../../features/discovery/widgets/service_card.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../../shared/widgets/shimmer_skeleton.dart';
 
 /// Feed tab segments inside [HomeCatalogFeed].
@@ -49,6 +50,7 @@ class HomeCatalogFeed extends StatefulWidget {
     required this.onViewAllTap,
     required this.onChangeLocationTap,
     this.isLoading = false,
+    this.cartTargetKey,
   });
 
   final LocationController locationController;
@@ -61,13 +63,18 @@ class HomeCatalogFeed extends StatefulWidget {
   final ValueChanged<HomeFeedTab> onViewAllTap;
   final VoidCallback onChangeLocationTap;
   final bool isLoading;
+  final GlobalKey? cartTargetKey;
 
   @override
   State<HomeCatalogFeed> createState() => _HomeCatalogFeedState();
 }
 
 class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
+  final Map<String, GlobalKey> _productCardKeys = <String, GlobalKey>{};
   HomeFeedTab _selectedTab = HomeFeedTab.services;
+
+  GlobalKey _keyForProduct(String productId) =>
+      _productCardKeys.putIfAbsent(productId, GlobalKey.new);
 
   List<({T item, double distanceKm})> _nearestEntries<T>(
     List<T> source,
@@ -94,7 +101,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
     return items.take(limit).toList(growable: false);
   }
 
-  void _handleAddToCart(ProductItemModel product) {
+  void _handleAddToCart(ProductItemModel product, {GlobalKey? sourceKey}) {
     if (product.variants.isEmpty) return;
     final variant = product.variants.firstWhere(
       (v) => v.inStock,
@@ -112,6 +119,15 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
       unitPrice: variant.price,
       stock: variant.stock,
     );
+    if (widget.cartTargetKey != null) {
+      FlyToCartOverlay.launch(
+        context,
+        sourceKey: sourceKey,
+        targetCartKey: widget.cartTargetKey,
+        label: product.title,
+        domainId: product.domainId,
+      );
+    }
     FloatingToast.show(
       context,
       message: '${product.title} ditambahkan ke keranjang',
@@ -222,13 +238,18 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
         }
         return _TwoColumnFeedGrid<({ProductItemModel item, double distanceKm})>(
           entries: products,
-          itemBuilder: (entry) => ProductCard(
-            product: entry.item,
-            distanceKm: entry.distanceKm,
-            onTap: () => widget.onProductTap(entry.item),
-            onAddToCart: () => _handleAddToCart(entry.item),
-            onMerchantTap: () => widget.onMerchantTap(entry.item.merchantId),
-          ),
+          itemBuilder: (entry) {
+            final cardKey = _keyForProduct(entry.item.id);
+            return ProductCard(
+              key: cardKey,
+              product: entry.item,
+              distanceKm: entry.distanceKm,
+              onTap: () => widget.onProductTap(entry.item),
+              onAddToCart: () =>
+                  _handleAddToCart(entry.item, sourceKey: cardKey),
+              onMerchantTap: () => widget.onMerchantTap(entry.item.merchantId),
+            );
+          },
         );
       case HomeFeedTab.providers:
         final providers = _nearestEntries<ProviderStorefrontModel>(

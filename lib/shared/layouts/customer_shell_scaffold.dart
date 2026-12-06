@@ -26,7 +26,7 @@ class CustomerShellScaffold extends StatelessWidget {
   final bool showBottomBar;
   final Widget? floatingActionButton;
 
-  /// Default 5 Customer tabs matching `navigasi-menu.md` Section 1.2.
+  /// Default 5 Customer tabs (`Beranda`, `Jasa`, `Tanya AI` center spotlight, `Belanja`, `Profil`).
   static List<TelegramNavItem> defaultNavItems({
     int activeOrdersCount = 0,
     int unreadNotifCount = 0,
@@ -39,27 +39,25 @@ class CustomerShellScaffold extends StatelessWidget {
         activeIcon: PhosphorIconsFill.house,
       ),
       const TelegramNavItem(
+        label: 'Jasa',
+        icon: PhosphorIconsRegular.wrench,
+        activeIcon: PhosphorIconsFill.wrench,
+      ),
+      const TelegramNavItem(
         label: 'Tanya AI',
         icon: PhosphorIconsRegular.sparkle,
         activeIcon: PhosphorIconsFill.sparkle,
       ),
-      TelegramNavItem(
-        label: 'Pesanan',
-        icon: PhosphorIconsRegular.receipt,
-        activeIcon: PhosphorIconsFill.receipt,
-        badgeCount: activeOrdersCount,
+      const TelegramNavItem(
+        label: 'Belanja',
+        icon: PhosphorIconsRegular.package,
+        activeIcon: PhosphorIconsFill.package,
       ),
       TelegramNavItem(
-        label: 'Notif',
-        icon: PhosphorIconsRegular.bell,
-        activeIcon: PhosphorIconsFill.bell,
-        badgeCount: unreadNotifCount,
-      ),
-      TelegramNavItem(
-        label: 'Akun',
+        label: 'Profil',
         icon: PhosphorIconsRegular.userCircle,
         activeIcon: PhosphorIconsFill.userCircle,
-        showDot: accountActionDot,
+        showDot: accountActionDot || unreadNotifCount > 0,
       ),
     ];
   }
@@ -98,6 +96,7 @@ class CustomerShellScaffold extends StatelessWidget {
               child: TelegramBottomBar(
                 items: items,
                 currentIndex: currentIndex,
+                spotlightIndex: 2,
                 onTap: onTabTap,
               ),
             ),

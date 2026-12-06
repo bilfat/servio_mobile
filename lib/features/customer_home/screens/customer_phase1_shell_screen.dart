@@ -6,6 +6,7 @@ import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../shared/layouts/customer_shell_scaffold.dart';
+import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../../shared/widgets/shopee_top_header.dart';
 import '../../account/controllers/account_hub_controller.dart';
 import '../../account/screens/customer_account_hub_tab.dart';
@@ -13,15 +14,15 @@ import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../chat/controllers/chat_controller.dart';
+import '../../discovery/screens/products_catalog_screen.dart';
+import '../../discovery/screens/services_catalog_screen.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../../notifications/controllers/customer_notification_controller.dart';
-import '../../notifications/screens/customer_notifications_screen.dart';
 import '../../product_orders/controllers/product_order_controller.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
 import '../../service_orders/models/order_hub_filters.dart';
 import '../../service_orders/models/product_order_summary_model.dart';
 import '../../service_orders/models/service_order_enums.dart';
-import '../../service_orders/screens/orders_hub_tab.dart';
 import '../../spay/controllers/spay_wallet_controller.dart';
 import 'customer_home_tab.dart';
 
@@ -66,6 +67,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
 }
 
 class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
+  final GlobalKey _cartHeaderKey = GlobalKey();
   late int _currentIndex;
   String? _pendingAiQuery;
   ThemeController? _ownedThemeController;
@@ -219,12 +221,14 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             serviceOrderController: _serviceOrderController,
             spayWalletController: _spayWalletController,
             accountHubController: _accountHubController,
-            onOpenAiTab: () => setState(() => _currentIndex = 1),
+            cartTargetKey: _cartHeaderKey,
+            onOpenAiTab: () => setState(() => _currentIndex = 2),
             onOpenAiWithQuery: (query) => setState(() {
               _pendingAiQuery = query;
-              _currentIndex = 1;
+              _currentIndex = 2;
             }),
-            onOpenOrdersTab: () => setState(() => _currentIndex = 2),
+            onOpenOrdersTab: () =>
+                Navigator.of(context).pushNamed(RouteNames.customerOrders),
             onActiveOrderTap: (order) {
               final targetRoute =
                   (order.trackingActive ||
@@ -237,7 +241,12 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             },
             onOpenLocationPicker: _openLocationPicker,
           ),
-          1 => AiDiscoveryTab(
+          1 => ServicesCatalogScreen(
+            embeddedInShell: true,
+            session: widget.session,
+            locationController: _locationController,
+          ),
+          2 => AiDiscoveryTab(
             session: widget.session,
             controller: _aiController,
             initialQuery: _pendingAiQuery,
@@ -248,20 +257,19 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             },
             onBackToHome: _navigateToHomeTab,
           ),
-          2 => OrdersHubTab(
+          3 => ProductsCatalogScreen(
+            embeddedInShell: true,
             session: widget.session,
-            serviceOrderController: _serviceOrderController,
-            productOrderController: widget.productOrderController,
-          ),
-          3 => CustomerNotificationsScreen(
-            session: widget.session,
-            controller: _notificationController,
+            locationController: _locationController,
+            cartController: _cartController,
+            cartTargetKey: _cartHeaderKey,
           ),
           _ => CustomerAccountHubTab(
             session: widget.session,
             themeController: _themeController,
             accountController: _accountHubController,
-            onOpenOrdersTab: () => setState(() => _currentIndex = 2),
+            onOpenOrdersTab: () =>
+                Navigator.of(context).pushNamed(RouteNames.customerOrders),
             onLogin: () => Navigator.of(context).pushNamed(RouteNames.login),
             onRegister: () =>
                 Navigator.of(context).pushNamed(RouteNames.register),
@@ -303,6 +311,9 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           ),
         };
 
+        final showTopHeader =
+            _currentIndex == 0 || _currentIndex == 1 || _currentIndex == 3;
+
         return CustomerShellScaffold(
           currentIndex: _currentIndex,
           onTabTap: (index) {
@@ -311,7 +322,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
               return;
             }
             setState(() {
-              if (index != 1) {
+              if (index != 2) {
                 _pendingAiQuery = null;
               }
               _currentIndex = index;
@@ -322,16 +333,18 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             unreadNotifCount: isGuest ? 0 : _notificationController.unreadCount,
             accountActionDot: isGuest,
           ),
-          topHeader: _currentIndex == 0
+          topHeader: showTopHeader
               ? ShopeeTopHeader(
                   locationLabel: activeLocation.label,
                   cartCount: _cartController.totalItemCount,
                   chatUnreadCount: isGuest
                       ? 0
                       : _chatController.totalUnreadCount,
+                  cartIconKey: _cartHeaderKey,
+                  cartBounceListenable: FlyToCartOverlay.cartBounceTick,
                   onSearchTap: () =>
                       Navigator.of(context).pushNamed(RouteNames.search),
-                  onAiCameraTap: () => setState(() => _currentIndex = 1),
+                  onAiCameraTap: () => setState(() => _currentIndex = 2),
                   onCartTap: () =>
                       Navigator.of(context).pushNamed(RouteNames.cart),
                   onChatTap: () =>

@@ -27,11 +27,13 @@ class ServicesCatalogScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.initialCriteria = ServiceFilterCriteria.empty,
+    this.embeddedInShell = false,
   });
 
   final AppSessionController? session;
   final LocationController? locationController;
   final ServiceFilterCriteria initialCriteria;
+  final bool embeddedInShell;
 
   @override
   State<ServicesCatalogScreen> createState() => _ServicesCatalogScreenState();
@@ -203,9 +205,195 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
         final services = _filteredServices;
         final activeBadges = _activeBadges;
 
+        final content = Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ServioTextField(
+                    controller: _searchController,
+                    hint: 'Cari jasa servis AC, listrik, pipa...',
+                    prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                    onChanged: (value) => setState(() => _query = value),
+                    suffix: _query.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            tooltip: 'Hapus pencarian',
+                            icon: Icon(
+                              PhosphorIconsRegular.x,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        DiscoveryFilterPill(
+                          key: const ValueKey('services_filter_button'),
+                          label: 'Filter',
+                          icon: PhosphorIconsRegular.slidersHorizontal,
+                          trailingBadge: _criteria.activeFilterCount > 0
+                              ? '${_criteria.activeFilterCount}'
+                              : null,
+                          selected: _criteria.hasActiveFilters,
+                          onTap: _openFilterSheet,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          label: _location.activeLocation.label,
+                          icon: PhosphorIconsRegular.mapPin,
+                          selected: false,
+                          onTap: () => LocationPickerSheet.show(
+                            context,
+                            locationController: _location,
+                            isCustomer: !_session.isGuest,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        DiscoveryFilterPill(
+                          label: 'Diagnosa AI',
+                          icon: PhosphorIconsFill.sparkle,
+                          selected: false,
+                          onTap: () => Navigator.of(context)
+                              .pushNamed(RouteNames.smartDiscovery),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final sortOpt in ServiceSortOption.values) ...[
+                          DiscoveryFilterPill(
+                            key: ValueKey('services_sort_${sortOpt.name}'),
+                            label: sortOpt.label,
+                            selected: _criteria.sortBy == sortOpt,
+                            onTap: () => setState(
+                              () => _criteria = _criteria.copyWith(
+                                sortBy: sortOpt,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (activeBadges.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final badge in activeBadges) ...[
+                            DiscoveryFilterPill(
+                              label: '${badge.label} ×',
+                              selected: true,
+                              onTap: badge.onRemove,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                          ],
+                          DiscoveryFilterPill(
+                            label: 'Reset',
+                            selected: false,
+                            onTap: _resetAll,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: services.isEmpty
+                  ? Padding(
+                      padding: EdgeInsets.only(
+                        bottom: widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : 0,
+                      ),
+                      child: EmptyStateView(
+                        title: 'Layanan Tidak Ditemukan',
+                        message:
+                            'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
+                        icon: PhosphorIconsRegular.magnifyingGlass,
+                        actionLabel: 'Reset Filter',
+                        onAction: _resetAll,
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                        AppSpacing.lg,
+                        widget.embeddedInShell
+                            ? AppSpacing.bottomNavClearance(context)
+                            : AppSpacing.xxl,
+                      ),
+                      itemCount: services.length + 1,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpacing.md),
+                      itemBuilder: (context, index) {
+                        if (index == 0) {
+                          return Text(
+                            'Menampilkan ${services.length} layanan terdekat',
+                            style: AppTypography.tabularStyle(
+                              textTheme.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          );
+                        }
+                        final service = services[index - 1];
+                        return ServiceCard(
+                          service: service,
+                          distanceKm: _distanceTo(service),
+                          onTap: () => Navigator.of(context).pushNamed(
+                            RouteNames.serviceDetail(service.id),
+                          ),
+                          onProviderTap: () =>
+                              Navigator.of(context).pushNamed(
+                            RouteNames.providerStorefront(service.providerId),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+
+        if (widget.embeddedInShell) {
+          return Scaffold(
+            backgroundColor: Colors.transparent,
+            body: content,
+          );
+        }
+
         return FocusedPageScaffold(
           title: 'Katalog Jasa',
-          subtitle: '${_location.activeLocation.label} · ${services.length} layanan',
+          subtitle:
+              '${_location.activeLocation.label} · ${services.length} layanan',
           actions: [
             IconButton(
               onPressed: () =>
@@ -219,174 +407,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
               ),
             ),
           ],
-          body: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ServioTextField(
-                      controller: _searchController,
-                      hint: 'Cari jasa servis AC, listrik, pipa...',
-                      prefixIcon: PhosphorIconsRegular.magnifyingGlass,
-                      onChanged: (value) => setState(() => _query = value),
-                      suffix: _query.isNotEmpty
-                          ? IconButton(
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _query = '');
-                              },
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              tooltip: 'Hapus pencarian',
-                              icon: Icon(
-                                PhosphorIconsRegular.x,
-                                size: 18,
-                                color: colors.textSecondary,
-                              ),
-                            )
-                          : null,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          DiscoveryFilterPill(
-                            key: const ValueKey('services_filter_button'),
-                            label: 'Filter',
-                            icon: PhosphorIconsRegular.slidersHorizontal,
-                            trailingBadge: _criteria.activeFilterCount > 0
-                                ? '${_criteria.activeFilterCount}'
-                                : null,
-                            selected: _criteria.hasActiveFilters,
-                            onTap: _openFilterSheet,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            label: _location.activeLocation.label,
-                            icon: PhosphorIconsRegular.mapPin,
-                            selected: false,
-                            onTap: () => LocationPickerSheet.show(
-                              context,
-                              locationController: _location,
-                              isCustomer: !_session.isGuest,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          DiscoveryFilterPill(
-                            label: 'Diagnosa AI',
-                            icon: PhosphorIconsFill.sparkle,
-                            selected: false,
-                            onTap: () => Navigator.of(context)
-                                .pushNamed(RouteNames.smartDiscovery),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final sortOpt in ServiceSortOption.values) ...[
-                            DiscoveryFilterPill(
-                              key: ValueKey('services_sort_${sortOpt.name}'),
-                              label: sortOpt.label,
-                              selected: _criteria.sortBy == sortOpt,
-                              onTap: () => setState(
-                                () => _criteria = _criteria.copyWith(
-                                  sortBy: sortOpt,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (activeBadges.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final badge in activeBadges) ...[
-                              DiscoveryFilterPill(
-                                label: '${badge.label} ×',
-                                selected: true,
-                                onTap: badge.onRemove,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                            ],
-                            DiscoveryFilterPill(
-                              label: 'Reset',
-                              selected: false,
-                              onTap: _resetAll,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Expanded(
-                child: services.isEmpty
-                    ? EmptyStateView(
-                        title: 'Layanan Tidak Ditemukan',
-                        message:
-                            'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
-                        icon: PhosphorIconsRegular.magnifyingGlass,
-                        actionLabel: 'Reset Filter',
-                        onAction: _resetAll,
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          AppSpacing.xxl,
-                        ),
-                        itemCount: services.length + 1,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.md),
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Text(
-                              'Menampilkan ${services.length} layanan terdekat',
-                              style: AppTypography.tabularStyle(
-                                textTheme.caption.copyWith(
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            );
-                          }
-                          final service = services[index - 1];
-                          return ServiceCard(
-                            service: service,
-                            distanceKm: _distanceTo(service),
-                            onTap: () => Navigator.of(context).pushNamed(
-                              RouteNames.serviceDetail(service.id),
-                            ),
-                            onProviderTap: () =>
-                                Navigator.of(context).pushNamed(
-                              RouteNames.providerStorefront(service.providerId),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
+          body: content,
         );
       },
     );

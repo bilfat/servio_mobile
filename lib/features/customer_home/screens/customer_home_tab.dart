@@ -20,7 +20,6 @@ import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/models/service_order_models.dart';
 import '../../spay/controllers/spay_wallet_controller.dart';
 import '../widgets/active_order_banner.dart';
-import '../widgets/ai_promo_sandbox_card.dart';
 import '../widgets/big_category_grid.dart';
 import '../widgets/guest_home_hero_card.dart';
 import '../widgets/home_catalog_feed.dart';
@@ -42,6 +41,7 @@ class CustomerHomeTab extends StatefulWidget {
     this.accountHubController,
     this.onActiveOrderTap,
     this.isFeedLoading = false,
+    this.cartTargetKey,
   });
 
   final AppSessionController session;
@@ -56,6 +56,7 @@ class CustomerHomeTab extends StatefulWidget {
   final AccountHubController? accountHubController;
   final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
+  final GlobalKey? cartTargetKey;
 
   @override
   State<CustomerHomeTab> createState() => _CustomerHomeTabState();
@@ -225,28 +226,13 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
             onAllCategoriesTap: () => _pushNamed(RouteNames.categories),
           ),
           const SizedBox(height: AppSpacing.lg),
-          AiPromoSandboxCard(
-            onOpenFullAi: (query) {
-              if (widget.onOpenAiWithQuery != null) {
-                widget.onOpenAiWithQuery!(query);
-              } else {
-                widget.onOpenAiTab();
-              }
-            },
-            onViewMatchingServices: (diag) {
-              final target = diag.recommendedServiceIds.isNotEmpty
-                  ? RouteNames.serviceDetail(diag.recommendedServiceIds.first)
-                  : RouteNames.services;
-              _pushNamed(target);
-            },
-          ),
-          const SizedBox(height: AppSpacing.lg),
           Container(
             key: _catalogSectionKey,
             child: HomeCatalogFeed(
               locationController: widget.locationController,
               cartController: widget.cartController,
               isLoading: widget.isFeedLoading || _isRefreshing,
+              cartTargetKey: widget.cartTargetKey,
               onServiceTap: (service) =>
                   _pushNamed(RouteNames.serviceDetail(service.id)),
               onProductTap: (product) =>

@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
@@ -20,6 +22,8 @@ class ShopeeTopHeader extends StatelessWidget {
     required this.onChatTap,
     required this.onLocationTap,
     this.searchPlaceholder = 'Cari servis AC, sparepart...',
+    this.cartIconKey,
+    this.cartBounceListenable,
   });
 
   final String locationLabel;
@@ -31,6 +35,8 @@ class ShopeeTopHeader extends StatelessWidget {
   final VoidCallback onChatTap;
   final VoidCallback onLocationTap;
   final String searchPlaceholder;
+  final GlobalKey? cartIconKey;
+  final ValueListenable<int>? cartBounceListenable;
 
   @override
   Widget build(BuildContext context) {
@@ -65,10 +71,10 @@ class ShopeeTopHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    _HeaderBadgeIconButton(
-                      icon: PhosphorIconsRegular.shoppingCartSimple,
+                    _BouncingCartIconButton(
+                      iconKey: cartIconKey,
+                      bounceListenable: cartBounceListenable,
                       count: cartCount,
-                      tooltip: 'Keranjang',
                       onTap: onCartTap,
                     ),
                     _HeaderBadgeIconButton(
@@ -188,6 +194,91 @@ class _SearchPill extends StatelessWidget {
             icon: Icon(PhosphorIconsRegular.camera, size: 20, color: colors.primaryBright),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BouncingCartIconButton extends StatefulWidget {
+  const _BouncingCartIconButton({
+    required this.iconKey,
+    required this.bounceListenable,
+    required this.count,
+    required this.onTap,
+  });
+
+  final GlobalKey? iconKey;
+  final ValueListenable<int>? bounceListenable;
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  State<_BouncingCartIconButton> createState() =>
+      _BouncingCartIconButtonState();
+}
+
+class _BouncingCartIconButtonState extends State<_BouncingCartIconButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.24)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 45,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.24, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOutCubic)),
+        weight: 55,
+      ),
+    ]).animate(_controller);
+    widget.bounceListenable?.addListener(_handleBounce);
+  }
+
+  @override
+  void didUpdateWidget(covariant _BouncingCartIconButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bounceListenable != widget.bounceListenable) {
+      oldWidget.bounceListenable?.removeListener(_handleBounce);
+      widget.bounceListenable?.addListener(_handleBounce);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.bounceListenable?.removeListener(_handleBounce);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleBounce() {
+    if (!mounted || AppMotion.shouldReduceMotion(context)) {
+      return;
+    }
+    _controller.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: KeyedSubtree(
+        key: widget.iconKey,
+        child: _HeaderBadgeIconButton(
+          icon: PhosphorIconsRegular.shoppingCartSimple,
+          count: widget.count,
+          tooltip: 'Keranjang',
+          onTap: widget.onTap,
+        ),
       ),
     );
   }

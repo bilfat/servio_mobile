@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../features/auth/models/app_user.dart';
-import '../../../shared/widgets/glass_container.dart';
-import '../../../shared/widgets/status_badge.dart';
 
-/// Authenticated Customer S-Pay Refund wallet & Loyalty strip (`CUST-01`).
+/// Authenticated Customer S-Pay Refund wallet & Loyalty hero card (`CUST-01`).
 class HomeWalletLoyaltyStrip extends StatefulWidget {
   const HomeWalletLoyaltyStrip({
     super.key,
@@ -34,6 +34,12 @@ class HomeWalletLoyaltyStrip extends StatefulWidget {
 }
 
 class _HomeWalletLoyaltyStripState extends State<HomeWalletLoyaltyStrip> {
+  static const List<String> _escrowSteps = <String>[
+    '1. Titip Dana',
+    '2. SOP Kerja',
+    '3. Rilis/Refund',
+  ];
+
   bool _isBalanceHidden = false;
 
   String _formatPoints(int points) {
@@ -43,130 +49,289 @@ class _HomeWalletLoyaltyStripState extends State<HomeWalletLoyaltyStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.servioColors;
+    final isDark = context.isDarkMode;
     final textTheme = context.servioText;
     final tierLabel = widget.user?.loyaltyTier ?? 'Gold';
     final balanceText = _isBalanceHidden
         ? 'Rp ••••••'
         : CurrencyFormatter.formatIdr(widget.spayBalance);
 
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
+    return Container(
+      decoration: BoxDecoration(
+        gradient: ServioColorTokens.spayGradient,
+        borderRadius: AppRadius.heroAll,
+        boxShadow: AppShadows.md(isDark),
+      ),
       padding: AppSpacing.cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: widget.onSpayTap,
-                  borderRadius: AppRadius.inputAll,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      children: [
-                        Image.asset(
-                          'assets/images/logo_spay.png',
-                          width: 32,
-                          height: 32,
-                          fit: BoxFit.contain,
-                          semanticLabel: 'Logo S-Pay',
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: ServioColorTokens.onPrimary.withValues(
+                          alpha: 0.18,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'S-Pay Refund',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.caption.copyWith(
-                                  color: colors.textSecondary,
+                        borderRadius: AppRadius.inputAll,
+                        border: Border.all(
+                          color: ServioColorTokens.onPrimary.withValues(
+                            alpha: 0.26,
+                          ),
+                        ),
+                      ),
+                      child: Image.asset(
+                        'assets/images/logo_spay.png',
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Logo S-Pay',
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        'S-Pay Refund',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.h3.copyWith(
+                          color: ServioColorTokens.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ServioColorTokens.onPrimary.withValues(alpha: 0.16),
+                    borderRadius: AppRadius.pillAll,
+                    border: Border.all(
+                      color: ServioColorTokens.onPrimary.withValues(
+                        alpha: 0.26,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        PhosphorIconsFill.shieldCheck,
+                        size: 13,
+                        color: ServioColorTokens.onPrimary,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          'Escrow Terproteksi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.microLabel.copyWith(
+                            color: ServioColorTokens.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: ServioColorTokens.onPrimary.withValues(alpha: 0.14),
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(
+                color: ServioColorTokens.onPrimary.withValues(alpha: 0.24),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: widget.onSpayTap,
+                          borderRadius: AppRadius.inputAll,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  balanceText,
+                                  maxLines: 1,
+                                  style: AppTypography.tabularStyle(
+                                    textTheme.h1.copyWith(
+                                      color: ServioColorTokens.onPrimary,
+                                    ),
+                                  ),
                                 ),
                               ),
-                              Text(
-                                balanceText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.tabularStyle(
-                                  textTheme.h3.copyWith(
-                                    color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('spay_eye_toggle'),
+                      onPressed: () {
+                        setState(() => _isBalanceHidden = !_isBalanceHidden);
+                      },
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      tooltip: _isBalanceHidden
+                          ? 'Tampilkan saldo S-Pay'
+                          : 'Sembunyikan saldo S-Pay',
+                      icon: Icon(
+                        _isBalanceHidden
+                            ? PhosphorIconsRegular.eyeSlash
+                            : PhosphorIconsRegular.eye,
+                        size: 20,
+                        color: ServioColorTokens.onPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: _escrowSteps
+                      .map(
+                        (step) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ServioColorTokens.onPrimary.withValues(
+                              alpha: 0.14,
+                            ),
+                            borderRadius: AppRadius.pillAll,
+                            border: Border.all(
+                              color: ServioColorTokens.onPrimary.withValues(
+                                alpha: 0.22,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            step,
+                            style: textTheme.microLabel.copyWith(
+                              color: ServioColorTokens.onPrimary,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(growable: false),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onLoyaltyTap,
+                    borderRadius: AppRadius.pillAll,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: 1.0,
+                        heightFactor: 1.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md,
+                            vertical: AppSpacing.xs + 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ServioColorTokens.onPrimary.withValues(
+                              alpha: 0.18,
+                            ),
+                            borderRadius: AppRadius.pillAll,
+                            border: Border.all(
+                              color: ServioColorTokens.onPrimary.withValues(
+                                alpha: 0.28,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                PhosphorIconsFill.crown,
+                                size: 14,
+                                color: ServioColorTokens.onPrimary,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Flexible(
+                                child: Text(
+                                  '${_formatPoints(widget.loyaltyPoints)} · $tierLabel',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.caption.copyWith(
+                                    color: ServioColorTokens.onPrimary,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              IconButton(
-                key: const ValueKey('spay_eye_toggle'),
-                onPressed: () {
-                  setState(() => _isBalanceHidden = !_isBalanceHidden);
-                },
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                tooltip: _isBalanceHidden
-                    ? 'Tampilkan saldo S-Pay'
-                    : 'Sembunyikan saldo S-Pay',
-                icon: Icon(
-                  _isBalanceHidden
-                      ? PhosphorIconsRegular.eyeSlash
-                      : PhosphorIconsRegular.eye,
-                  size: 20,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          Divider(height: AppSpacing.md, color: colors.border),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              InkWell(
-                onTap: widget.onLoyaltyTap,
-                borderRadius: AppRadius.pillAll,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 1.0,
-                    heightFactor: 1.0,
-                    child: StatusBadge(
-                      label: '${_formatPoints(widget.loyaltyPoints)} · $tierLabel',
-                      icon: PhosphorIconsFill.crown,
-                      tone: StatusBadgeTone.warning,
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    _SpayActionChip(
+                      label: 'Mutasi S-Pay',
+                      icon: PhosphorIconsRegular.wallet,
+                      onTap: widget.onSpayTap,
                     ),
-                  ),
+                    if (widget.onWarrantiesTap != null)
+                      _SpayActionChip(
+                        label: 'Garansi',
+                        icon: PhosphorIconsRegular.shieldCheck,
+                        onTap: widget.onWarrantiesTap!,
+                      ),
+                  ],
                 ),
-              ),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  _ShortcutChip(
-                    label: 'Mutasi S-Pay',
-                    icon: PhosphorIconsRegular.wallet,
-                    onTap: widget.onSpayTap,
-                  ),
-                  if (widget.onWarrantiesTap != null)
-                    _ShortcutChip(
-                      label: 'Garansi',
-                      icon: PhosphorIconsRegular.shieldCheck,
-                      onTap: widget.onWarrantiesTap!,
-                    ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -174,8 +339,8 @@ class _HomeWalletLoyaltyStripState extends State<HomeWalletLoyaltyStrip> {
   }
 }
 
-class _ShortcutChip extends StatelessWidget {
-  const _ShortcutChip({
+class _SpayActionChip extends StatelessWidget {
+  const _SpayActionChip({
     required this.label,
     required this.icon,
     required this.onTap,
@@ -187,32 +352,38 @@ class _ShortcutChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.servioColors;
     final textTheme = context.servioText;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: AppRadius.pillAll,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 15, color: colors.primaryBright),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                label,
-                style: textTheme.caption.copyWith(
-                  color: colors.primaryBright,
-                  fontWeight: FontWeight.w600,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 15, color: ServioColorTokens.onPrimary),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.caption.copyWith(
+                      color: ServioColorTokens.onPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
