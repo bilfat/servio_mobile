@@ -6,8 +6,10 @@ import 'package:servio_mobile/features/service_orders/controllers/service_order_
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_sparepart_station_store.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_sparepart_models.dart';
 
 /// Central Worker Portal state manager (`WORK-01`–`WORK-05`).
 class WorkerPortalController extends ChangeNotifier {
@@ -44,6 +46,8 @@ class WorkerPortalController extends ChangeNotifier {
       <String, WorkerFieldIssueNote>{};
   final Map<String, WorkerLegacyDecisionSnapshot> _legacyDecisionsByJob =
       <String, WorkerLegacyDecisionSnapshot>{};
+  final WorkerSparepartStationStore _sparepartStore =
+      WorkerSparepartStationStore();
   int _nextMaterialSeq = 10;
   DateTime _lastSyncedAt = DateTime.now();
   String _lastSyncLabel = 'Baru saja';
@@ -396,18 +400,118 @@ class WorkerPortalController extends ChangeNotifier {
     String barcodeNew = '',
     String serialOld = '',
   }) {
+    final seq = _nextMaterialSeq++;
+    final resolvedBarcode = barcodeNew.trim().isEmpty
+        ? 'BC-MANUAL-$seq'
+        : barcodeNew.trim();
     final item = WorkerMaterialUsageItem(
-      id: 'mat-${_nextMaterialSeq++}',
+      id: 'mat-$seq',
       jobId: jobId,
       name: name.trim(),
       quantity: quantity < 1 ? 1 : quantity,
       status: status,
-      barcodeNew: barcodeNew.trim(),
+      barcodeNew: resolvedBarcode,
       serialOld: serialOld.trim(),
     );
     _materials.insert(0, item);
     notifyListeners();
     return item;
+  }
+
+  List<WorkerPartnerProduct> get partnerCatalog =>
+      UnmodifiableListView(_sparepartStore.partnerCatalog);
+
+  WorkerSparepartStationState stationForJob(String jobId) =>
+      _sparepartStore.stationForJob(jobId);
+
+  void addProviderMaterial(
+    String jobId, {
+    required String partName,
+    required int quantity,
+    required int unitPrice,
+    required String reason,
+  }) {
+    _sparepartStore.addProviderMaterial(
+      jobId,
+      partName: partName,
+      quantity: quantity,
+      unitPrice: unitPrice,
+      reason: reason,
+    );
+    notifyListeners();
+  }
+
+  void submitPartRecommendation(
+    String jobId, {
+    required WorkerPartnerProduct product,
+    required String reason,
+  }) {
+    _sparepartStore.submitPartRecommendation(
+      jobId,
+      product: product,
+      reason: reason,
+    );
+    notifyListeners();
+  }
+
+  void simulateRecommendationDecision(
+    String jobId,
+    String recId, {
+    required bool approved,
+  }) {
+    _sparepartStore.simulateRecommendationDecision(
+      jobId,
+      recId,
+      approved: approved,
+    );
+    notifyListeners();
+  }
+
+  String confirmCustomerHandoff(String jobId, String recId) {
+    final orderId = _sparepartStore.confirmCustomerHandoff(jobId, recId);
+    notifyListeners();
+    return orderId;
+  }
+
+  void markShipmentInstalled(String jobId) {
+    _sparepartStore.markShipmentInstalled(jobId);
+    notifyListeners();
+  }
+
+  WorkerMaterialUsageItem addInstalledUsageRecord({
+    required String jobId,
+    required String name,
+    required int quantity,
+    required SparepartSource source,
+    String barcodeNew = '',
+    String serialOld = '',
+    String notes = '',
+  }) {
+    return addMaterialItem(
+      jobId: jobId,
+      name: '$name [${source.shortLabel}]',
+      quantity: quantity,
+      status: WorkerMaterialStatus.used,
+      barcodeNew: barcodeNew,
+      serialOld: serialOld,
+    );
+  }
+
+  void submitSparepartFallback(
+    String jobId, {
+    required String typeCode,
+    required String title,
+    required String notes,
+    String alternativeProductTitle = '',
+  }) {
+    _sparepartStore.submitSparepartFallback(
+      jobId,
+      typeCode: typeCode,
+      title: title,
+      notes: notes,
+      alternativeProductTitle: alternativeProductTitle,
+    );
+    notifyListeners();
   }
 
   void toggleMaterialStatus(String materialId) {
@@ -440,6 +544,7 @@ class WorkerPortalController extends ChangeNotifier {
     required bool isSigned,
     required List<String> beforePhotos,
     required List<String> afterPhotos,
+    String? customerSignedName,
   }) {
     if (technicianNotes.trim().length < 10 || !confirmedAllChecks || !isSigned) {
       throw ArgumentError(
@@ -460,9 +565,96 @@ class WorkerPortalController extends ChangeNotifier {
       submittedAtLabel: 'Baru saja',
     );
     _proofByJob[jobId] = saved;
+
+    // Sync Proof data onto ServiceOrderModel.proof when present in _orders.
+    final normalized = jobId.trim();
+    final orderIdx = _orders.indexWhere(
+      (o) =>
+          o.id == normalized ||
+          o.orderNumber == normalized ||
+          o.orderNumber.replaceFirst('#', '') == normalized,
+    );
+    if (orderIdx >= 0) {
+      final order = _orders[orderIdx];
+      final existingProof = order.proof;
+      final signerName = (customerSignedName?.trim().isNotEmpty ?? false)
+          ? customerSignedName!.trim()
+          : (order.customerName ?? 'Pelanggan Servio');
+      final syncedProof = ServiceOrderProof(
+        summary: saved.technicianNotes,
+        testedParameters: [
+          ProofTestedParameter(
+            parameter: 'Tegangan Listrik (Volt)',
+            value: '${saved.voltage} V',
+            standard: '220V ± 10%',
+          ),
+          ProofTestedParameter(
+            parameter: 'Arus Operasional (Ampere)',
+            value: '${saved.currentAmpere} A',
+            standard: '3.5 - 4.2 A',
+          ),
+          ProofTestedParameter(
+            parameter: 'Tekanan Sirkulasi Freon',
+            value: '${saved.freonPsi} PSI',
+            standard: '135 - 150 PSI',
+          ),
+          ProofTestedParameter(
+            parameter: 'Suhu Hembusan Evaporator',
+            value: '${saved.outputTemp} °C',
+            standard: '< 18°C',
+          ),
+        ],
+        beforeLabels: saved.beforePhotos,
+        afterLabels: saved.afterPhotos,
+        sopChecked: const [
+          'Pemeriksaan parameter kelistrikan & pendinginan terukur',
+          'Foto Before–After & tanda tangan pelanggan terverifikasi',
+        ],
+        status: existingProof?.status ?? ProofReviewStatus.verified,
+        usedSpareparts: existingProof?.usedSpareparts.isNotEmpty == true
+            ? existingProof!.usedSpareparts
+            : (order.diagnosis?.spareparts ?? order.usedSpareparts),
+        customerSignedName: signerName,
+        benchmarkTable: const [
+          'Tegangan Listrik: 220V ± 10%',
+          'Arus Operasional: 3.5 - 4.2 A',
+          'Tekanan Freon R32/R410A: 135 - 150 PSI',
+          'Suhu Hembusan Evaporator: < 18°C',
+        ],
+      );
+      _orders[orderIdx] = order.copyWith(proof: syncedProof);
+    }
+
     notifyListeners();
     return saved;
   }
+
+  WorkerProofReadings saveProofWithOrderSync({
+    required String jobId,
+    required String voltage,
+    required String currentAmpere,
+    required String freonPsi,
+    required String outputTemp,
+    required String technicianNotes,
+    required bool confirmedAllChecks,
+    required bool isSigned,
+    required List<String> beforePhotos,
+    required List<String> afterPhotos,
+    String? customerSignedName,
+  }) =>
+      submitProofReadings(
+        jobId: jobId,
+        voltage: voltage,
+        currentAmpere: currentAmpere,
+        freonPsi: freonPsi,
+        outputTemp: outputTemp,
+        technicianNotes: technicianNotes,
+        confirmedAllChecks: confirmedAllChecks,
+        isSigned: isSigned,
+        beforePhotos: beforePhotos,
+        afterPhotos: afterPhotos,
+        customerSignedName: customerSignedName,
+      );
 
   bool isJobReadyConfirmed(String jobId) =>
       _readyConfirmedJobIds.contains(jobId.trim());
@@ -663,6 +855,7 @@ class WorkerPortalController extends ChangeNotifier {
     _legacySopStepsByJob.clear();
     _fieldIssuesByJob.clear();
     _legacyDecisionsByJob.clear();
+    _sparepartStore.clear();
     _lastSyncedAt = DateTime.now();
     _lastSyncLabel = 'Baru saja';
     _operationalAlert = const WorkerOperationalAlertState();

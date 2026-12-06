@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../features/service_orders/models/service_order_models.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../service_orders/models/service_order_models.dart';
 
-/// Verbal In-Person Customer Consent Recording Modal (`WORK-03`).
+/// In-person customer consent sheet shown at `WAITING_CUSTOMER_CONSENT` stage.
 class WorkerInPersonConsentSheet {
   const WorkerInPersonConsentSheet._();
 
@@ -21,7 +23,7 @@ class WorkerInPersonConsentSheet {
     return ServioBottomSheet.show<String>(
       context,
       title: 'Catat Persetujuan di Lokasi',
-      subtitle: '${order.orderNumber} · v${order.diagnosis?.version ?? 1}',
+      subtitle: '${order.orderNumber} • ${order.serviceTitle}',
       child: _InPersonConsentBody(order: order),
     );
   }
@@ -38,8 +40,7 @@ class _InPersonConsentBody extends StatefulWidget {
 
 class _InPersonConsentBodyState extends State<_InPersonConsentBody> {
   final TextEditingController _notesController = TextEditingController();
-  bool _workerDeclared = false;
-  String? _error;
+  bool _confirmedByCustomer = false;
 
   @override
   void dispose() {
@@ -47,11 +48,12 @@ class _InPersonConsentBodyState extends State<_InPersonConsentBody> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_workerDeclared) {
-      setState(
-        () => _error =
-            'Centang pernyataan persetujuan lisan pelanggan sebelum melanjutkan.',
+  void _confirm() {
+    if (!_confirmedByCustomer) {
+      FloatingToast.show(
+        context,
+        message: 'Centang konfirmasi persetujuan pelanggan terlebih dahulu.',
+        type: ToastType.error,
       );
       return;
     }
@@ -62,67 +64,89 @@ class _InPersonConsentBodyState extends State<_InPersonConsentBody> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final total = widget.order.diagnosis?.totalAmount ?? 0;
+    final customerName = widget.order.customerName ?? 'Pelanggan Servio';
+    final customerPhone = widget.order.customerPhone ?? '-';
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: AppSpacing.cardPadding,
+          padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
             color: colors.warningSubtle,
-            borderRadius: AppRadius.cardAll,
+            borderRadius: AppRadius.inputAll,
             border: Border.all(color: colors.warning),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Pencatatan Persetujuan Tatap Muka',
-                style: textTheme.h3.copyWith(color: colors.warning),
+                'Tunjukkan layar rincian estimasi berikut kepada pelanggan:',
+                style: textTheme.bodySecondary.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Order ${widget.order.orderNumber} · Total Nilai: ${CurrencyFormatter.formatIdr(widget.order.executionGrossTotal)}',
-                style: AppTypography.tabularStyle(
-                  textTheme.caption.copyWith(color: colors.textPrimary),
-                ),
+                'Pelanggan: $customerName ($customerPhone)',
+                style: textTheme.caption.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Total Estimasi: ${CurrencyFormatter.formatIdr(total)}',
+                style: textTheme.h3.copyWith(color: colors.primaryBright),
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: _workerDeclared,
-          onChanged: (v) => setState(() {
-            _workerDeclared = v ?? false;
-            _error = null;
-          }),
-          title: Text(
-            'Saya menyatakan pelanggan di lokasi telah menyetujui rincian pekerjaan dan estimasi biaya.',
-            style: textTheme.bodySecondary.copyWith(color: colors.textPrimary),
+        const SizedBox(height: AppSpacing.sm),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: colors.surfaceSoft,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: colors.border),
+          ),
+          child: Text(
+            'Pernyataan Persetujuan: "$customerName ($customerPhone) menyetujui tindakan perbaikan dan rincian biaya pengerjaan sebesar ${CurrencyFormatter.formatIdr(total)} untuk dilanjutkan di lokasi."',
+            style: textTheme.caption.copyWith(color: colors.textMuted),
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        CheckboxListTile(
+          value: _confirmedByCustomer,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(
+            'Pelanggan ($customerName) telah menyetujui biaya dan memberi izin pengerjaan sekarang',
+            style: textTheme.bodySecondary,
+          ),
+          onChanged: (v) => setState(() => _confirmedByCustomer = v ?? false),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Catatan Persetujuan (Opsional)',
+          style: textTheme.bodySecondary.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         ServioTextField(
           key: const Key('worker_consent_notes_field'),
           controller: _notesController,
-          label: 'Catatan Tambahan (Opsional)',
-          hint: 'Contoh: Pelanggan hadir langsung dan setuju pengerjaan hari ini.',
+          hint: 'Contoh: Pelanggan menyetujui penggantian komponen di lokasi...',
           maxLines: 2,
         ),
-        if (_error != null) ...[
-          const SizedBox(height: AppSpacing.xs),
-          Text(_error!, style: textTheme.caption.copyWith(color: colors.error)),
-        ],
         const SizedBox(height: AppSpacing.md),
         ServioButton.workerHighContrast(
           label: 'Catat & Mulai Pengerjaan',
-          workerTone: WorkerButtonTone.success,
-          onPressed: _submit,
+          icon: PhosphorIconsRegular.checkCircle,
+          onPressed: _confirm,
         ),
       ],
     );
   }
 }
-

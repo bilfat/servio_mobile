@@ -70,8 +70,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(agreeCheckbox);
       await tester.pumpAndSettle();
-      await tester.tap(agreeCheckbox);
-      await tester.pumpAndSettle();
+      final cbWidget = tester.widget<CheckboxListTile>(agreeCheckbox);
+      if (cbWidget.value != true) {
+        await tester.tap(agreeCheckbox);
+        await tester.pumpAndSettle();
+      }
 
       final submitDiag = find.text('Simpan & Mulai Pengerjaan');
       await tester.drag(modalScrollable, const Offset(0, -250));

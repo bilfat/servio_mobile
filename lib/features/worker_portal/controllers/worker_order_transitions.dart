@@ -321,6 +321,10 @@ class WorkerOrderTransitions {
         ? ServiceOrderSubStatus.waitingWorkerCloseVisit
         : ServiceOrderSubStatus.executionPending;
 
+    final usedSpareparts = List<ServiceOrderSparepartItem>.unmodifiable(
+      current.diagnosis?.spareparts ?? current.usedSpareparts,
+    );
+
     final proof = ServiceOrderProof(
       summary: workSummary.trim(),
       testedParameters: [
@@ -340,12 +344,14 @@ class WorkerOrderTransitions {
       afterLabels: List<String>.unmodifiable(afterPhotos),
       sopChecked: const ['Dokumentasi Before–After lengkap', 'Uji hasil kerja tercatat'],
       status: ProofReviewStatus.pendingReview,
+      usedSpareparts: usedSpareparts,
     );
 
     return current.copyWith(
       mainStatus: nextMain,
       subStatus: nextSub,
       proof: proof,
+      usedSpareparts: usedSpareparts,
       timeline: ServiceOrderTransitions.prependEvent(
         current,
         title: 'Pengerjaan Fisik & Bukti Selesai Diunggah',

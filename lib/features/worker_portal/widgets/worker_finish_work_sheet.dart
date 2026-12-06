@@ -4,20 +4,32 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../features/service_orders/models/service_order_models.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../service_orders/models/service_order_models.dart';
+import 'worker_photo_gallery_field.dart';
 
-typedef WorkerFinishWorkPayload = ({
-  List<String> beforePhotos,
-  List<String> afterPhotos,
-  String workSummary,
-  String testResults,
-  String notes,
-});
+/// Completion proof payload validated with mandatory Before & After photos.
+class WorkerFinishWorkPayload {
+  const WorkerFinishWorkPayload({
+    required this.beforePhotos,
+    required this.afterPhotos,
+    required this.workSummary,
+    required this.testResults,
+    this.notes = '',
+  });
 
-/// Work Completion & Mandatory Before/After Photo Sheet (`WORK-03`).
+  final List<String> beforePhotos;
+  final List<String> afterPhotos;
+  final String workSummary;
+  final String testResults;
+  final String notes;
+}
+
+/// Modal collecting Before/After photos, work summary, and technical test results.
 class WorkerFinishWorkSheet {
   const WorkerFinishWorkSheet._();
 
@@ -28,7 +40,7 @@ class WorkerFinishWorkSheet {
     return ServioBottomSheet.show<WorkerFinishWorkPayload>(
       context,
       title: 'Selesaikan Pengerjaan Fisik',
-      subtitle: 'Wajib unggah min. 1 foto Before & 1 foto After',
+      subtitle: '${order.orderNumber} • ${order.serviceTitle}',
       child: _FinishWorkFormBody(order: order),
     );
   }
@@ -44,13 +56,13 @@ class _FinishWorkFormBody extends StatefulWidget {
 }
 
 class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
-  static const List<String> _beforePresets = [
+  static const _beforePresets = <String>[
     'before_kondisi_awal.jpg',
-    'before_tekanan_rendah.jpg',
+    'before_area_kotor.jpg',
   ];
-  static const List<String> _afterPresets = [
+  static const _afterPresets = <String>[
     'after_unit_normal.jpg',
-    'after_area_bersih.jpg',
+    'after_uji_dingin_ok.jpg',
   ];
 
   final TextEditingController _summaryController = TextEditingController();
@@ -58,13 +70,15 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
   final TextEditingController _notesController = TextEditingController();
   late final List<String> _selectedBefore;
   final List<String> _selectedAfter = <String>[];
-  String? _error;
 
   @override
   void initState() {
     super.initState();
-    final seeded = widget.order.diagnosis?.damagePhotoLabels ?? const <String>[];
-    _selectedBefore = List<String>.of(seeded);
+    final seeded =
+        widget.order.diagnosis?.damagePhotoLabels ?? const <String>[];
+    _selectedBefore = <String>[
+      if (seeded.isNotEmpty) seeded.first else _beforePresets.first,
+    ];
   }
 
   @override
@@ -75,135 +89,115 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
     super.dispose();
   }
 
+  void _togglePhoto(List<String> target, String photo) {
+    setState(() {
+      if (target.contains(photo)) {
+        target.remove(photo);
+      } else {
+        target.add(photo);
+      }
+    });
+  }
+
   void _submit() {
-    if (_selectedBefore.isEmpty) {
-      setState(() => _error = 'Pilih minimal 1 foto BEFORE pengerjaan.');
-      return;
-    }
-    if (_selectedAfter.isEmpty) {
-      setState(() => _error = 'Pilih minimal 1 foto AFTER sesudah pengerjaan.');
+    if (_selectedBefore.isEmpty || _selectedAfter.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: 'Wajib pilih minimal 1 Foto Before dan 1 Foto After.',
+        type: ToastType.error,
+      );
       return;
     }
     if (_summaryController.text.trim().isEmpty ||
         _testResultsController.text.trim().isEmpty) {
-      setState(
-        () => _error = 'Ringkasan pekerjaan dan hasil uji wajib diisi.',
+      FloatingToast.show(
+        context,
+        message: 'Ringkasan pengerjaan dan hasil uji fungsi wajib diisi.',
+        type: ToastType.error,
       );
       return;
     }
-    Navigator.of(context).pop((
-      beforePhotos: List<String>.unmodifiable(_selectedBefore),
-      afterPhotos: List<String>.unmodifiable(_selectedAfter),
-      workSummary: _summaryController.text.trim(),
-      testResults: _testResultsController.text.trim(),
-      notes: _notesController.text.trim(),
-    ));
+
+    Navigator.of(context).pop(
+      WorkerFinishWorkPayload(
+        beforePhotos: List<String>.unmodifiable(_selectedBefore),
+        afterPhotos: List<String>.unmodifiable(_selectedAfter),
+        workSummary: _summaryController.text.trim(),
+        testResults: _testResultsController.text.trim(),
+        notes: _notesController.text.trim(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final labelStyle = textTheme.bodySecondary.copyWith(
+      fontWeight: FontWeight.w700,
+      color: colors.textPrimary,
+    );
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Foto Sebelum Pengerjaan (BEFORE) *',
-          style: textTheme.caption.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            for (final photo in {..._beforePresets, ..._selectedBefore})
-              FilterChip(
-                label: Text(photo),
-                selected: _selectedBefore.contains(photo),
-                onSelected: (selected) => setState(() {
-                  _error = null;
-                  if (selected) {
-                    if (!_selectedBefore.contains(photo)) {
-                      _selectedBefore.add(photo);
-                    }
-                  } else {
-                    _selectedBefore.remove(photo);
-                  }
-                }),
-              ),
-          ],
+        WorkerPhotoGalleryField(
+          title: 'Foto Kondisi Awal (Before) *',
+          photos: _selectedBefore,
+          kind: ServioPhotoArtKind.before,
+          presetOptions: _beforePresets,
+          addPrefix: 'before_kondisi_',
+          addButtonKey: const Key('finish_add_before_photo_button'),
+          addButtonLabel: 'Tambah Before',
+          onAddPhoto: (name) => setState(() => _selectedBefore.add(name)),
+          onRemoveAt: (idx) => setState(() => _selectedBefore.removeAt(idx)),
+          onTogglePreset: (preset) => _togglePhoto(_selectedBefore, preset),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Foto Sesudah Pengerjaan (AFTER) *',
-          style: textTheme.caption.copyWith(
-            color: colors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
+        WorkerPhotoGalleryField(
+          title: 'Foto Hasil Akhir (After) *',
+          photos: _selectedAfter,
+          kind: ServioPhotoArtKind.after,
+          presetOptions: _afterPresets,
+          addPrefix: 'after_hasil_',
+          addButtonKey: const Key('finish_add_after_photo_button'),
+          addButtonLabel: 'Tambah After',
+          onAddPhoto: (name) => setState(() => _selectedAfter.add(name)),
+          onRemoveAt: (idx) => setState(() => _selectedAfter.removeAt(idx)),
+          onTogglePreset: (preset) => _togglePhoto(_selectedAfter, preset),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Ringkasan Pengerjaan *', style: labelStyle),
         const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            for (final photo in _afterPresets)
-              FilterChip(
-                label: Text(photo),
-                selected: _selectedAfter.contains(photo),
-                onSelected: (selected) => setState(() {
-                  _error = null;
-                  if (selected) {
-                    _selectedAfter.add(photo);
-                  } else {
-                    _selectedAfter.remove(photo);
-                  }
-                }),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
         ServioTextField(
           key: const Key('worker_finish_summary_field'),
           controller: _summaryController,
-          label: 'Ringkasan Pengerjaan (Work Summary) *',
-          hint: 'Jelaskan langkah perbaikan dan komponen yang diganti',
+          hint: 'Contoh: Penggantian kapasitor selesai & unit dibersihkan...',
           maxLines: 2,
-          onChanged: (_) => setState(() => _error = null),
         ),
         const SizedBox(height: AppSpacing.sm),
+        Text('Hasil Uji Teknis *', style: labelStyle),
+        const SizedBox(height: AppSpacing.xs),
         ServioTextField(
           key: const Key('worker_finish_test_results_field'),
           controller: _testResultsController,
-          label: 'Hasil Uji & Pengukuran (Test Results) *',
-          hint: 'Contoh: Suhu keluar 13.4°C, tekanan 145 PSI, 0 bocor',
-          maxLines: 2,
-          onChanged: (_) => setState(() => _error = null),
+          hint: 'Contoh: Suhu keluar 16.0 C, arus stabil 3.8 A...',
         ),
         const SizedBox(height: AppSpacing.sm),
+        Text('Catatan Tambahan (Opsional)', style: labelStyle),
+        const SizedBox(height: AppSpacing.xs),
         ServioTextField(
           key: const Key('worker_finish_notes_field'),
           controller: _notesController,
-          label: 'Catatan Tambahan (Opsional)',
-          hint: 'Saran pemeliharaan rutin untuk pelanggan',
+          hint: 'Info tambahan untuk pelanggan...',
         ),
-        if (_error != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(_error!, style: textTheme.caption.copyWith(color: colors.error)),
-        ],
         const SizedBox(height: AppSpacing.md),
         ServioButton.workerHighContrast(
           label: 'Kirim Bukti Selesai Pengerjaan',
-          icon: PhosphorIconsBold.checkCircle,
-          workerTone: WorkerButtonTone.success,
+          icon: PhosphorIconsRegular.checkCircle,
           onPressed: _submit,
         ),
       ],
     );
   }
 }
-

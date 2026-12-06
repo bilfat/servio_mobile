@@ -5,65 +5,60 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../shared/layouts/focused_page_scaffold.dart';
-import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
+import '../widgets/worker_sparepart_station_tabs.dart';
 
-/// Material Usage & 7-Tab Sparepart Station Sub-Page (`WORK-03`, `/worker/jobs/:jobId/materials`).
+/// Material usage & 7-tab Sparepart Station screen (`/worker/jobs/:id/materials`).
 class WorkerMaterialsScreen extends StatefulWidget {
   const WorkerMaterialsScreen({
     super.key,
     required this.jobId,
-    this.controller,
+    required this.controller,
   });
 
   final String jobId;
-  final WorkerPortalController? controller;
+  final WorkerPortalController controller;
 
   @override
   State<WorkerMaterialsScreen> createState() => _WorkerMaterialsScreenState();
 }
 
 class _WorkerMaterialsScreenState extends State<WorkerMaterialsScreen> {
-  WorkerPortalController? _ownedController;
-  WorkerSparepartStationTab _activeStationTab = WorkerSparepartStationTab.overview;
+  WorkerSparepartStationTab _activeTab = WorkerSparepartStationTab.overview;
 
-  WorkerPortalController get _controller =>
-      widget.controller ?? (_ownedController ??= WorkerPortalController());
-
-  @override
-  void dispose() {
-    _ownedController?.dispose();
-    super.dispose();
-  }
-
-  Future<void> _openAddMaterialSheet() async {
-    final added = await ServioBottomSheet.show<
-      ({String name, int qty, String barcodeNew, String serialOld})
+  Future<void> _openAddModal() async {
+    final result = await ServioBottomSheet.show<
+      ({
+        String name,
+        int qty,
+        WorkerMaterialStatus status,
+        String barcodeNew,
+        String serialOld,
+      })
     >(
       context,
-      title: 'Tambah Catatan Material',
-      subtitle: 'Catat suku cadang terpasang atau barang retur bengkel',
+      title: 'Tambah Material / Sparepart',
+      subtitle: 'Catat barcode part baru dan serial komponen lama (retur)',
       child: const _AddMaterialForm(),
     );
-    if (added == null || !mounted) return;
-    _controller.addMaterialItem(
+    if (result == null || !mounted) return;
+    widget.controller.addMaterialItem(
       jobId: widget.jobId,
-      name: added.name,
-      quantity: added.qty,
-      barcodeNew: added.barcodeNew,
-      serialOld: added.serialOld,
+      name: result.name,
+      quantity: result.qty,
+      status: result.status,
+      barcodeNew: result.barcodeNew,
+      serialOld: result.serialOld,
     );
     FloatingToast.show(
       context,
-      message: 'Material ${added.name} ditambahkan ke daftar.',
+      message: 'Material "${result.name}" ditambahkan ke log.',
       type: ToastType.success,
     );
   }
@@ -73,194 +68,138 @@ class _WorkerMaterialsScreenState extends State<WorkerMaterialsScreen> {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
-    return FocusedPageScaffold(
-      title: 'Stasiun Material & Sparepart',
-      subtitle: 'Order ${widget.jobId}',
-      actions: [
-        IconButton(
-          key: const Key('materials_add_button'),
-          onPressed: _openAddMaterialSheet,
-          tooltip: 'Tambah Material',
-          icon: Icon(
-            PhosphorIconsFill.plusCircle,
-            color: colors.primaryBright,
+    return Scaffold(
+      backgroundColor: colors.background,
+      appBar: AppBar(
+        title: const Text('Stasiun Material & Sparepart'),
+        actions: [
+          IconButton(
+            key: const Key('materials_add_button'),
+            tooltip: 'Tambah Material',
+            onPressed: _openAddModal,
+            icon: const Icon(PhosphorIconsRegular.plusCircle),
           ),
-        ),
-      ],
+        ],
+      ),
       body: ListenableBuilder(
-        listenable: _controller,
+        listenable: widget.controller,
         builder: (context, _) {
-          final items = _controller.materialsForJob(widget.jobId);
+          final job = widget.controller.findJobById(widget.jobId);
+          final items = widget.controller.materialsForJob(widget.jobId);
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.xxl,
-            ),
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final tab in WorkerSparepartStationTab.values) ...[
-                      ChoiceChip(
-                        label: Text(tab.labelId),
-                        selected: _activeStationTab == tab,
-                        onSelected: (_) => setState(() => _activeStationTab = tab),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              GlassContainer(
-                tier: GlassTier.solid,
-                borderRadius: AppRadius.cardAll,
-                padding: AppSpacing.cardPadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _activeStationTab.labelId,
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      _stationDescription(_activeStationTab),
-                      style: textTheme.bodySecondary.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+              WorkerSparepartStationTabs(
+                jobId: widget.jobId,
+                controller: widget.controller,
+                activeTab: _activeTab,
+                order: job,
+                onTabChanged: (tab) => setState(() => _activeTab = tab),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      'Daftar Material Lapangan (${items.length})',
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
+                      'Daftar Material & Barcode (${items.length})',
+                      style: textTheme.h3,
                     ),
                   ),
                   ServioButton.outline(
-                    label: '+ Tambah Material',
+                    label: 'Tambah',
                     isExpanded: false,
-                    onPressed: _openAddMaterialSheet,
+                    icon: PhosphorIconsRegular.plus,
+                    onPressed: _openAddModal,
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              if (items.isEmpty)
-                const EmptyStateView(
-                  title: 'Belum Ada Material Tercatat',
-                  message: 'Tambahkan material atau part terpasang di unit.',
-                  icon: PhosphorIconsRegular.package,
-                )
-              else
-                for (final item in items) ...[
-                  GlassContainer(
-                    tier: GlassTier.solid,
+              for (final item in items)
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceCard,
                     borderRadius: AppRadius.cardAll,
-                    padding: AppSpacing.cardPadding,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${item.name} (${item.quantity}x)',
-                                style: textTheme.h3.copyWith(
-                                  color: colors.textPrimary,
-                                ),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item.name} (${item.quantity}x)',
+                              style: textTheme.bodySecondary.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
                               ),
                             ),
-                            StatusBadge(
-                              label: item.status.labelId,
-                              tone: item.status == WorkerMaterialStatus.used
-                                  ? StatusBadgeTone.success
-                                  : StatusBadgeTone.warning,
-                              compact: true,
-                            ),
-                          ],
-                        ),
-                        if (item.barcodeNew.isNotEmpty ||
-                            item.serialOld.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            'Barcode Baru: ${item.barcodeNew.isEmpty ? '-' : item.barcodeNew} · Serial Lama: ${item.serialOld.isEmpty ? '-' : item.serialOld}',
-                            style: textTheme.microLabel.copyWith(
-                              color: colors.textMuted,
-                            ),
+                          ),
+                          StatusBadge(
+                            label: item.status.labelId,
+                            tone: item.status == WorkerMaterialStatus.used
+                                ? StatusBadgeTone.success
+                                : StatusBadgeTone.warning,
+                            compact: true,
                           ),
                         ],
-                        const SizedBox(height: AppSpacing.sm),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: [
-                            ServioButton.outline(
-                              label: 'Ubah Status (USED / RETUR)',
-                              isExpanded: false,
-                              onPressed: () =>
-                                  _controller.toggleMaterialStatus(item.id),
-                            ),
-                            ServioButton.outline(
-                              label: 'Hapus',
-                              icon: PhosphorIconsRegular.trash,
-                              isExpanded: false,
-                              onPressed: () =>
-                                  _controller.removeMaterialItem(item.id),
-                            ),
-                          ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'Barcode Baru: ${item.barcodeNew.isEmpty ? '-' : item.barcodeNew} • Serial Lama: ${item.serialOld.isEmpty ? '-' : item.serialOld}',
+                        style: textTheme.caption.copyWith(
+                          color: colors.textMuted,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ServioButton.outline(
+                              label: item.status == WorkerMaterialStatus.used
+                                  ? 'Tandai Retur'
+                                  : 'Tandai Terpasang',
+                              onPressed: () =>
+                                  widget.controller.toggleMaterialStatus(item.id),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          ServioButton.outline(
+                            label: 'Hapus',
+                            isExpanded: false,
+                            onPressed: () =>
+                                widget.controller.removeMaterialItem(item.id),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              const SizedBox(height: AppSpacing.md),
+                ),
+              const SizedBox(height: AppSpacing.sm),
               ServioButton.workerHighContrast(
-                label: 'Simpan Laporan Material',
-                icon: PhosphorIconsBold.floppyDisk,
-                workerTone: WorkerButtonTone.success,
+                label: 'Simpan Laporan Material Bengkel',
+                icon: PhosphorIconsRegular.floppyDisk,
                 onPressed: () {
                   FloatingToast.show(
                     context,
                     message:
-                        'Laporan pemakaian ${items.length} item material tersimpan.',
+                        'Laporan material & barcode sparepart tersimpan (${items.length} item).',
                     type: ToastType.success,
                   );
+                  Navigator.of(context).maybePop();
                 },
               ),
             ],
+            ),
           );
         },
       ),
     );
-  }
-
-  String _stationDescription(WorkerSparepartStationTab tab) {
-    return switch (tab) {
-      WorkerSparepartStationTab.overview =>
-        'Ringkasan kebutuhan sparepart, barcode segel baru, dan pengembalian sisa stok bengkel.',
-      WorkerSparepartStationTab.providerPrepared =>
-        'Stok bawaan teknisi dari gudang PT Servio Mandiri Teknik yang siap digunakan.',
-      WorkerSparepartStationTab.partnerSearch =>
-        'Pencarian cepat sparepart resmi dari toko mitra 05A terdekat lokasi kerja.',
-      WorkerSparepartStationTab.recommendation =>
-        'Rekomendasi part pengganti untuk konfirmasi langsung atau via HP pelanggan.',
-      WorkerSparepartStationTab.shipment =>
-        'Pantau status pengiriman kurir instan toko mitra menuju alamat pelanggan.',
-      WorkerSparepartStationTab.usageRecord =>
-        'Verifikasi akhir item berstatus USED (terpasang) vs RETURNED_TO_SHOP.',
-      WorkerSparepartStationTab.fallback =>
-        '6 opsi alternatif apabila part spesifik kosong (jadwal ulang Rp 0, alternatif setara, atau milik pelanggan).',
-    };
   }
 }
 
@@ -276,6 +215,7 @@ class _AddMaterialFormState extends State<_AddMaterialForm> {
   final TextEditingController _qtyController = TextEditingController(text: '1');
   final TextEditingController _barcodeController = TextEditingController();
   final TextEditingController _serialOldController = TextEditingController();
+  WorkerMaterialStatus _status = WorkerMaterialStatus.used;
   String? _error;
 
   @override
@@ -290,15 +230,14 @@ class _AddMaterialFormState extends State<_AddMaterialForm> {
   void _submit() {
     final name = _nameController.text.trim();
     final qty = int.tryParse(_qtyController.text.trim()) ?? 0;
-    if (name.length < 2 || qty < 1) {
-      setState(
-        () => _error = 'Nama material minimal 2 karakter dan jumlah >= 1.',
-      );
+    if (name.length < 3 || qty < 1) {
+      setState(() => _error = 'Nama material minimal 3 huruf & qty >= 1.');
       return;
     }
     Navigator.of(context).pop((
       name: name,
       qty: qty,
+      status: _status,
       barcodeNew: _barcodeController.text.trim(),
       serialOld: _serialOldController.text.trim(),
     ));
@@ -310,16 +249,33 @@ class _AddMaterialFormState extends State<_AddMaterialForm> {
     final textTheme = context.servioText;
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          'Status Awal Pemakaian',
+          style: textTheme.bodySecondary.copyWith(
+            fontWeight: FontWeight.w700,
+            color: colors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            for (final status in WorkerMaterialStatus.values)
+              ChoiceChip(
+                label: Text(status.labelId),
+                selected: _status == status,
+                onSelected: (_) => setState(() => _status = status),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
         ServioTextField(
           key: const Key('material_name_field'),
           controller: _nameController,
           label: 'Nama Material / Sparepart *',
-          hint: 'Contoh: Kapasitor 25uF / Filter Drier',
-          errorText: _error,
-          onChanged: (_) => setState(() => _error = null),
+          hint: 'Contoh: Kapasitor 35+1.5uF',
         ),
         const SizedBox(height: AppSpacing.sm),
         ServioTextField(
@@ -332,15 +288,14 @@ class _AddMaterialFormState extends State<_AddMaterialForm> {
         ServioTextField(
           key: const Key('material_barcode_field'),
           controller: _barcodeController,
-          label: 'Barcode Part Baru (Opsional)',
-          hint: 'Contoh: FLT-88210',
+          label: 'Barcode Baru (Opsional — otomatis jika kosong)',
+          hint: 'BC-MANUAL-...',
         ),
         const SizedBox(height: AppSpacing.sm),
         ServioTextField(
           key: const Key('material_serial_old_field'),
           controller: _serialOldController,
-          label: 'Serial Part Lama (Opsional)',
-          hint: 'Contoh: OLD-2019-XX',
+          label: 'Serial Komponen Lama (Opsional)',
         ),
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.xs),
@@ -355,4 +310,3 @@ class _AddMaterialFormState extends State<_AddMaterialForm> {
     );
   }
 }
-
