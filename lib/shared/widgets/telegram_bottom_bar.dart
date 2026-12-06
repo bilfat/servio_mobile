@@ -4,7 +4,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_glass.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_radius.dart';
@@ -12,6 +11,7 @@ import '../../core/theme/app_shadows.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
+import 'servio_count_badge.dart';
 
 /// Descriptor for a single tab inside [TelegramBottomBar].
 class TelegramNavItem {
@@ -219,18 +219,17 @@ class _TelegramTabItemState extends State<_TelegramTabItem> {
                         Positioned(
                           top: -4,
                           right: -10,
-                          child: _NavBadgePill(count: widget.item.badgeCount),
+                          child: ServioCountBadge(
+                            count: widget.item.badgeCount,
+                          ),
                         )
                       else if (widget.item.showDot)
-                        const Positioned(
+                        Positioned(
                           top: -1,
                           right: -3,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: ServioColorTokens.badgeAlert,
-                              shape: BoxShape.circle,
-                            ),
-                            child: SizedBox(width: 8, height: 8),
+                          child: ServioCountBadge(
+                            count: widget.item.badgeCount,
+                            showDot: true,
                           ),
                         ),
                     ],
@@ -251,34 +250,6 @@ class _TelegramTabItemState extends State<_TelegramTabItem> {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavBadgePill extends StatelessWidget {
-  const _NavBadgePill({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-      decoration: BoxDecoration(
-        color: ServioColorTokens.badgeAlert,
-        borderRadius: AppRadius.pillAll,
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        count > 99 ? '99+' : '$count',
-        maxLines: 1,
-        style: context.servioText.microLabel.copyWith(
-          color: ServioColorTokens.onPrimary,
-          fontWeight: FontWeight.w700,
-          height: 1.0,
         ),
       ),
     );

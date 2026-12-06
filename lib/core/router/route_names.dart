@@ -44,6 +44,44 @@ class RouteNames {
   static const String faq = '/faq';
   static const String contact = '/contact';
 
+  /// Dynamic detail route path for a service category directory.
+  static String categoryDetail(String id) => '$categories/$id';
+
+  /// Dynamic detail route path for a service item.
+  static String serviceDetail(String id) => '$services/$id';
+
+  /// Dynamic detail route path for a sparepart/product item.
+  static String productDetail(String id) => '$products/$id';
+
+  /// Dynamic storefront route path for a service provider.
+  static String providerStorefront(String id) => '/providers/$id';
+
+  /// Dynamic storefront route path for a product merchant.
+  static String merchantStorefront(String id) => '/merchants/$id';
+
+  /// Builds a unified search route with optional query and domain category params.
+  static String searchWith({String? query, String? category}) {
+    final params = <String, String>{};
+    if (query != null && query.trim().isNotEmpty) {
+      params['q'] = query.trim();
+    }
+    if (category != null && category.trim().isNotEmpty) {
+      params['category'] = category.trim();
+    }
+    if (params.isEmpty) {
+      return search;
+    }
+    return Uri(path: search, queryParameters: params).toString();
+  }
+
+  /// Builds a products catalog route filtered by [merchantId].
+  static String productsByMerchant(String merchantId) {
+    return Uri(
+      path: products,
+      queryParameters: {'merchantId': merchantId},
+    ).toString();
+  }
+
   // Worker Shell & Sub-pages
   /// Dedicated route constant for entering the Worker Shell from Auth flows.
   static const String workerShell = '/worker';

@@ -13,17 +13,59 @@ class RouteArguments {
   const RouteArguments({
     required this.routeName,
     this.queryParameters = const <String, String>{},
+    this.pathParameters = const <String, String>{},
     this.extra,
   });
 
   final String routeName;
   final Map<String, String> queryParameters;
+  final Map<String, String> pathParameters;
   final Object? extra;
 }
 
 /// Callback signature for constructing a screen widget for a matched route.
 typedef ServioRouteBuilder =
     Widget Function(BuildContext context, RouteArguments args);
+
+/// Pattern-based route matcher entry supporting `:param` path segments.
+class ServioPatternRoute {
+  const ServioPatternRoute({
+    required this.pattern,
+    required this.builder,
+  });
+
+  final String pattern;
+  final ServioRouteBuilder builder;
+
+  /// Attempts to match [path] against [pattern], returning extracted params or `null`.
+  Map<String, String>? match(String path) {
+    final patternSegments = _normalizeSegments(pattern);
+    final pathSegments = _normalizeSegments(path);
+    if (patternSegments.length != pathSegments.length) {
+      return null;
+    }
+
+    final params = <String, String>{};
+    for (var i = 0; i < patternSegments.length; i++) {
+      final pSeg = patternSegments[i];
+      final actualSeg = pathSegments[i];
+      if (pSeg.startsWith(':') && pSeg.length > 1) {
+        if (actualSeg.isEmpty) return null;
+        params[pSeg.substring(1)] = Uri.decodeComponent(actualSeg);
+      } else if (pSeg != actualSeg) {
+        return null;
+      }
+    }
+    return Map<String, String>.unmodifiable(params);
+  }
+
+  static List<String> _normalizeSegments(String rawPath) {
+    return rawPath
+        .split('/')
+        .where((segment) => segment.isNotEmpty)
+        .toList(growable: false);
+  }
+}
 
 /// Pluggable route builder registry allowing Tasks 5 & 6 to wire real screens cleanly.
 class ServioRouteBuilders {
@@ -37,6 +79,7 @@ class ServioRouteBuilders {
     this.customerHome,
     this.workerDashboard,
     this.extraBuilders = const <String, ServioRouteBuilder>{},
+    this.patternBuilders = const <ServioPatternRoute>[],
   });
 
   final ServioRouteBuilder? splash;
@@ -48,10 +91,12 @@ class ServioRouteBuilders {
   final ServioRouteBuilder? customerHome;
   final ServioRouteBuilder? workerDashboard;
   final Map<String, ServioRouteBuilder> extraBuilders;
+  final List<ServioPatternRoute> patternBuilders;
 
-  /// Resolves a registered builder for [path], or returns `null` if not yet wired.
-  ServioRouteBuilder? resolve(String path) {
-    return switch (path) {
+  /// Resolves a registered builder and extracted path parameters for [path].
+  ({ServioRouteBuilder builder, Map<String, String> pathParameters})?
+  resolveMatch(String path) {
+    final direct = switch (path) {
       RouteNames.splash => splash,
       RouteNames.onboarding => onboarding,
       RouteNames.login => login,
@@ -63,7 +108,23 @@ class ServioRouteBuilders {
       RouteNames.workerDashboard || RouteNames.workerShell => workerDashboard,
       _ => extraBuilders[path],
     };
+
+    if (direct != null) {
+      return (builder: direct, pathParameters: const <String, String>{});
+    }
+
+    for (final entry in patternBuilders) {
+      final matchedParams = entry.match(path);
+      if (matchedParams != null) {
+        return (builder: entry.builder, pathParameters: matchedParams);
+      }
+    }
+
+    return null;
   }
+
+  /// Resolves a registered builder for [path], or returns `null` if not yet wired.
+  ServioRouteBuilder? resolve(String path) => resolveMatch(path)?.builder;
 }
 
 /// Central Navigator route generator enforcing [RouteGuards] and bottom-bar rules.
@@ -89,17 +150,24 @@ class AppRouter {
     );
 
     final effectivePath = redirectPath ?? requestedPath;
+    final trimmedRaw = rawName.trim();
     final queryParameters = redirectPath == null
         ? (parsedUri?.queryParameters ?? const <String, String>{})
+        : redirectPath == RouteNames.login
+        ? <String, String>{
+            'returnUrl': trimmedRaw.isNotEmpty ? trimmedRaw : requestedPath,
+          }
         : <String, String>{'returnUrl': requestedPath};
 
+    final matched = builders.resolveMatch(effectivePath);
     final args = RouteArguments(
       routeName: effectivePath,
       queryParameters: queryParameters,
+      pathParameters: matched?.pathParameters ?? const <String, String>{},
       extra: settings.arguments,
     );
 
-    final builder = builders.resolve(effectivePath);
+    final builder = matched?.builder;
     return MaterialPageRoute<dynamic>(
       settings: RouteSettings(
         name: effectivePath,

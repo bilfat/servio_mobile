@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
+import 'servio_count_badge.dart';
 
 /// High-contrast Worker top header with identity, 1-tap readiness toggle, and notification bell.
 class WorkerTopHeader extends StatelessWidget {
@@ -206,24 +206,7 @@ class _WorkerNotifButton extends StatelessWidget {
             Positioned(
               top: -6,
               right: -8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                decoration: BoxDecoration(
-                  color: ServioColorTokens.badgeAlert,
-                  borderRadius: AppRadius.pillAll,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  count > 99 ? '99+' : '$count',
-                  maxLines: 1,
-                  style: context.servioText.microLabel.copyWith(
-                    color: ServioColorTokens.onPrimary,
-                    fontWeight: FontWeight.w700,
-                    height: 1.0,
-                  ),
-                ),
-              ),
+              child: ServioCountBadge(count: count),
             ),
         ],
       ),

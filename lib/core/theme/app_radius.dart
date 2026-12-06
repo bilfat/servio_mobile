@@ -34,4 +34,12 @@ class AppRadius {
   static BorderRadius concentricAll(double outer, double padding) {
     return BorderRadius.circular(concentric(outer, padding));
   }
+
+  /// Resolves an optional scalar [radius] or falls back to [fallback] (`inputAll`).
+  static BorderRadius resolve(double? radius, {BorderRadius? fallback}) {
+    if (radius != null) {
+      return BorderRadius.circular(radius);
+    }
+    return fallback ?? inputAll;
+  }
 }

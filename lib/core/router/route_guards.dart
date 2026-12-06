@@ -32,6 +32,14 @@ class RouteGuards {
     RouteNames.cart,
   };
 
+  static const List<String> _guestAllowedDynamicPrefixes = [
+    '/categories/',
+    '/services/',
+    '/products/',
+    '/providers/',
+    '/merchants/',
+  ];
+
   static const Set<String> _customerProtectedRoutes = {
     RouteNames.customerOrders,
     RouteNames.notifications,
@@ -133,7 +141,7 @@ class RouteGuards {
     }
 
     if (role == ServioRole.guest) {
-      if (_guestAllowedCustomerRoutes.contains(path)) {
+      if (_isGuestAllowedCustomerPath(path)) {
         return null;
       }
       if (isCustomerProtectedRoute(path)) {
@@ -142,6 +150,18 @@ class RouteGuards {
     }
 
     return null;
+  }
+
+  static bool _isGuestAllowedCustomerPath(String path) {
+    if (_guestAllowedCustomerRoutes.contains(path)) {
+      return true;
+    }
+    for (final prefix in _guestAllowedDynamicPrefixes) {
+      if (path.startsWith(prefix) && path.length > prefix.length) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Convenience check returning `true` when [role] can access [targetRoute] without redirect.
