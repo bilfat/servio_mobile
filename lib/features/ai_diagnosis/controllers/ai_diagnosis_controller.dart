@@ -28,6 +28,7 @@ class AiDiagnosisController extends ChangeNotifier {
   Timer? _thinkingTimer;
   Completer<void>? _pendingCompleter;
   int _idCounter = 0;
+  int _consultationEpoch = 0;
 
   List<AiChatMessage> get messages => UnmodifiableListView(_messages);
   List<AiAttachmentItem> get pendingAttachments =>
@@ -151,12 +152,13 @@ class AiDiagnosisController extends ChangeNotifier {
     _safeNotify();
 
     final completer = Completer<void>();
+    final turnEpoch = _consultationEpoch;
     _pendingCompleter = completer;
     _thinkingTimer?.cancel();
     _thinkingTimer = Timer(thinkingDelay, () {
       _thinkingTimer = null;
       _pendingCompleter = null;
-      if (!_disposed) {
+      if (!_disposed && turnEpoch == _consultationEpoch) {
         _isThinking = false;
         _appendDiagnosisReply(
           effectiveText,
@@ -192,6 +194,7 @@ class AiDiagnosisController extends ChangeNotifier {
 
   /// Resets the conversation back to a fresh consultation (`Konsultasi Baru`).
   void startNewConsultation() {
+    _consultationEpoch += 1;
     _thinkingTimer?.cancel();
     _thinkingTimer = null;
     if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {

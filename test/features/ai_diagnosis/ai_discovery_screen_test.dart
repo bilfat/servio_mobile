@@ -171,6 +171,21 @@ void main() {
           contains(const FontFeature.tabularFigures()),
         );
 
+        // Verify remove button has >= 48dp touch target and removes cleanly
+        await tester.tap(find.byKey(const ValueKey('ai_add_photo_button')));
+        await tester.pumpAndSettle();
+        final firstAttId = controller.pendingAttachments.first.id;
+        final removeFinder = find.byKey(ValueKey('remove_attachment_$firstAttId'));
+        expect(removeFinder, findsOneWidget);
+        final removeSize = tester.getSize(removeFinder);
+        expect(removeSize.width, greaterThanOrEqualTo(48));
+        expect(removeSize.height, greaterThanOrEqualTo(48));
+        await tester.ensureVisible(removeFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(removeFinder);
+        await tester.pumpAndSettle();
+        expect(controller.pendingAttachments.length, 0);
+
         // Add 8 attachments across Foto, Video, and Audio
         for (var i = 0; i < 4; i++) {
           await tester.tap(find.byKey(const ValueKey('ai_add_photo_button')));
@@ -510,14 +525,42 @@ void main() {
         );
         expect(composerTextField.controller.text, 'AC kamar tidak dingin');
 
-        // Also verify thinkingDelay controller cancels timer safely on dispose mid-turn
+        // Send prefilled query, switch to Beranda (Tab 0) and back to Tanya AI (Tab 1)
+        await tester.tap(find.byKey(const ValueKey('ai_send_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AiStructuredResultCard), findsOneWidget);
+        expect(composerTextField.controller.text, isEmpty);
+
+        await tester.tap(find.text('Beranda'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tanya AI').last);
+        await tester.pumpAndSettle();
+
+        // Conversation state persists and initialQuery is NOT re-injected
+        expect(find.byType(AiStructuredResultCard), findsOneWidget);
+        final revisitedComposer = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('ai_composer_text_field')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(revisitedComposer.controller.text, isEmpty);
+
+        // Also verify thinkingDelay controller cancels safely on reset & dispose mid-turn
         final timedController = AiDiagnosisController(
           thinkingDelay: const Duration(milliseconds: 500),
         );
-        final future = timedController.sendMessage('AC bocor');
+        final resetFuture = timedController.sendMessage('AC bocor');
+        expect(timedController.isThinking, isTrue);
+        timedController.startNewConsultation();
+        await resetFuture;
+        expect(timedController.isThinking, isFalse);
+        expect(timedController.messages.length, 1);
+
+        final disposeFuture = timedController.sendMessage('AC bocor');
         expect(timedController.isThinking, isTrue);
         timedController.dispose();
-        await future;
+        await disposeFuture;
       },
     );
   });

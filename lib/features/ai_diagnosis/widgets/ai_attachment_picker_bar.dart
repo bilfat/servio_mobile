@@ -293,12 +293,7 @@ class _StagedAttachmentChip extends StatelessWidget {
     final textTheme = context.servioText;
 
     return Container(
-      padding: const EdgeInsets.only(
-        left: AppSpacing.sm,
-        right: AppSpacing.xs,
-        top: AppSpacing.xs,
-        bottom: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.only(left: AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.skyLight,
         borderRadius: AppRadius.pillAll,
@@ -309,23 +304,32 @@ class _StagedAttachmentChip extends StatelessWidget {
         children: [
           Icon(_iconForType(item.type), size: 14, color: colors.primaryBright),
           const SizedBox(width: AppSpacing.xs),
-          Text(
-            item.sourceLabel != null
-                ? '${item.name} · ${item.sourceLabel}'
-                : item.name,
-            style: textTheme.microLabel.copyWith(color: colors.textPrimary),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 190),
+            child: Text(
+              item.sourceLabel != null
+                  ? '${item.name} · ${item.sourceLabel}'
+                  : item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.microLabel.copyWith(color: colors.textPrimary),
+            ),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          InkWell(
-            key: ValueKey('remove_attachment_${item.id}'),
-            onTap: onRemove,
-            borderRadius: AppRadius.pillAll,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              child: Icon(
-                PhosphorIconsBold.x,
-                size: 13,
-                color: colors.textSecondary,
+          Tooltip(
+            message: 'Hapus lampiran',
+            child: InkWell(
+              key: ValueKey('remove_attachment_${item.id}'),
+              onTap: onRemove,
+              borderRadius: AppRadius.pillAll,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  child: Icon(
+                    PhosphorIconsBold.x,
+                    size: 14,
+                    color: colors.textSecondary,
+                  ),
+                ),
               ),
             ),
           ),

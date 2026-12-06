@@ -24,12 +24,14 @@ class AiDiscoveryTab extends StatefulWidget {
     this.controller,
     this.onBackToHome,
     this.initialQuery,
+    this.onInitialQueryConsumed,
   });
 
   final AppSessionController session;
   final AiDiagnosisController? controller;
   final VoidCallback? onBackToHome;
   final String? initialQuery;
+  final VoidCallback? onInitialQueryConsumed;
 
   @override
   State<AiDiscoveryTab> createState() => _AiDiscoveryTabState();
@@ -48,6 +50,9 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
   void initState() {
     super.initState();
     _consumeInitialQuery();
+    if (_controller.messages.length > 1) {
+      _scrollToBottom();
+    }
   }
 
   @override
@@ -65,6 +70,13 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
     }
     _lastConsumedInitialQuery = query;
     _textController.text = query;
+    if (widget.onInitialQueryConsumed != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onInitialQueryConsumed?.call();
+        }
+      });
+    }
   }
 
   @override
@@ -146,10 +158,7 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
           );
         }
 
-        final bottomComposerInset =
-            AppSpacing.floatingBarHeight +
-            MediaQuery.paddingOf(context).bottom +
-            AppSpacing.md;
+        final bottomComposerInset = AppSpacing.bottomNavClearance(context);
 
         return SafeArea(
           bottom: false,

@@ -14,6 +14,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/shopee_top_header.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../widgets/customer_phase1_account_tab.dart';
@@ -27,6 +28,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.themeController,
     this.locationController,
     this.cartController,
+    this.aiController,
     this.initialTabIndex = 0,
     this.initialAiQuery,
   });
@@ -35,6 +37,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final ThemeController? themeController;
   final LocationController? locationController;
   final CartController? cartController;
+  final AiDiagnosisController? aiController;
   final int initialTabIndex;
   final String? initialAiQuery;
 
@@ -49,6 +52,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
   ThemeController? _ownedThemeController;
   LocationController? _ownedLocationController;
   CartController? _ownedCartController;
+  AiDiagnosisController? _ownedAiController;
 
   ThemeController get _themeController =>
       widget.themeController ?? (_ownedThemeController ??= ThemeController());
@@ -59,6 +63,9 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
 
   CartController get _cartController =>
       widget.cartController ?? (_ownedCartController ??= CartController());
+
+  AiDiagnosisController get _aiController =>
+      widget.aiController ?? (_ownedAiController ??= AiDiagnosisController());
 
   @override
   void initState() {
@@ -72,6 +79,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
     _ownedThemeController?.dispose();
     _ownedLocationController?.dispose();
     _ownedCartController?.dispose();
+    _ownedAiController?.dispose();
     super.dispose();
   }
 
@@ -118,7 +126,13 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           ),
           1 => AiDiscoveryTab(
             session: widget.session,
+            controller: _aiController,
             initialQuery: _pendingAiQuery,
+            onInitialQueryConsumed: () {
+              if (mounted && _pendingAiQuery != null) {
+                setState(() => _pendingAiQuery = null);
+              }
+            },
             onBackToHome: () => setState(() => _currentIndex = 0),
           ),
           2 => _CustomerTabPreview(
