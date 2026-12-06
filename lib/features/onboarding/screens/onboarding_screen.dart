@@ -79,7 +79,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final slides = OnboardingSlideModel.slides;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: colors.pageCanvas(isDark),
       body: SafeArea(
         child: Column(
           children: [

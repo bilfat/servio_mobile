@@ -3,6 +3,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
@@ -43,11 +44,13 @@ class OnboardingBottomActions extends StatelessWidget {
         AppSpacing.lg,
         AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.md,
+        AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: colors.background,
+        color: colors.surfaceCard,
+        borderRadius: AppRadius.sheetTop,
         border: Border(top: BorderSide(color: colors.border)),
+        boxShadow: AppShadows.sm(isDark),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -152,11 +155,25 @@ class OnboardingBottomActions extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          ServioButton.primary(label: 'Masuk', onPressed: onLogin),
-          const SizedBox(height: AppSpacing.sm),
-          ServioButton.outline(
-            label: 'Daftar Pelanggan',
-            onPressed: onRegister,
+          Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: ServioButton.primary(
+                  label: 'Masuk',
+                  useBrandGradient: true,
+                  onPressed: onLogin,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 6,
+                child: ServioButton.outline(
+                  label: 'Daftar Pelanggan',
+                  onPressed: onRegister,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Wrap(

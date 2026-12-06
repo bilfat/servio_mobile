@@ -12,7 +12,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import 'onboarding_isometric_painters.dart';
 
-/// Swipe-reactive 3D/isometric hero stage for each Onboarding slide.
+/// Swipe-reactive editorial illustration stage for each Onboarding slide.
 class Onboarding3dStage extends StatefulWidget {
   const Onboarding3dStage({
     super.key,
@@ -47,34 +47,43 @@ class _Onboarding3dStageState extends State<Onboarding3dStage> {
     final isDark = context.isDarkMode;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
     final swipeDelta = (widget.pageOffset - widget.slideIndex).clamp(-1.0, 1.0);
-    final scaleFactor = 1.0 - (swipeDelta.abs() * 0.05);
-    final parallaxX = swipeDelta * -14.0;
+    final scaleFactor = 1.0 - (swipeDelta.abs() * 0.04);
+    final parallaxX = swipeDelta * -12.0;
     final heroDuration = AppMotion.resolveDuration(context, AppMotion.hero);
     final innerRadius = AppRadius.concentricAll(
       AppRadius.onboardingStage,
-      AppSpacing.md,
+      AppSpacing.sm,
     );
 
-    final backgroundColors = widget.slideIndex.isEven
-        ? [colors.skyLight, colors.sky]
-        : [colors.ivory, colors.skyLight];
-
-    Widget scene = CustomPaint(
-      painter: OnboardingIsometricScenePainter(
-        slideIndex: widget.slideIndex,
-        swipeDelta: swipeDelta,
-        colors: colors,
-        isDark: isDark,
+    Widget artwork = ClipRRect(
+      borderRadius: innerRadius,
+      child: Image.asset(
+        'assets/images/onboarding_${widget.slideIndex + 1}.jpg',
+        key: ValueKey('onboarding_image_${widget.slideIndex + 1}'),
+        fit: BoxFit.contain,
+        semanticLabel: widget.stageTag,
+        errorBuilder: (_, _, _) => CustomPaint(
+          painter: OnboardingIsometricScenePainter(
+            slideIndex: widget.slideIndex,
+            swipeDelta: swipeDelta,
+            colors: colors,
+            isDark: isDark,
+          ),
+          child: const SizedBox.expand(),
+        ),
       ),
-      child: const SizedBox.expand(),
     );
 
     if (!reduceMotion) {
-      scene = scene
-          .animate(key: ValueKey('iso_${widget.slideIndex}_$_pulseGeneration'))
+      artwork = artwork
+          .animate(
+            key: ValueKey(
+              'onboarding_art_${widget.slideIndex}_$_pulseGeneration',
+            ),
+          )
           .fadeIn(duration: heroDuration, curve: AppMotion.easeFast)
           .scale(
-            begin: const Offset(0.94, 0.94),
+            begin: const Offset(0.95, 0.95),
             end: const Offset(1.0, 1.0),
             duration: heroDuration,
             curve: AppMotion.easeHero,
@@ -92,14 +101,8 @@ class _Onboarding3dStageState extends State<Onboarding3dStage> {
           decoration: BoxDecoration(
             borderRadius: AppRadius.onboardingStageAll,
             border: Border.all(color: colors.border),
-            boxShadow: AppShadows.md(isDark),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [colors.surfaceElevated, colors.sky]
-                  : backgroundColors,
-            ),
+            boxShadow: AppShadows.sm(isDark),
+            color: colors.surfaceCard,
           ),
           child: ClipRRect(
             borderRadius: AppRadius.onboardingStageAll,
@@ -109,28 +112,33 @@ class _Onboarding3dStageState extends State<Onboarding3dStage> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: RadialGradient(
-                        center: Alignment(swipeDelta * 0.25, -0.25),
-                        radius: 0.9,
+                        center: Alignment(swipeDelta * 0.2, -0.2),
+                        radius: 0.95,
                         colors: [
                           colors.primaryBright.withValues(
-                            alpha: isDark ? 0.16 : 0.12,
+                            alpha: isDark ? 0.10 : 0.04,
                           ),
-                          colors.background.withValues(alpha: 0.0),
+                          colors.surfaceCard.withValues(alpha: 0.0),
                         ],
                       ),
                     ),
                   ),
                 ),
                 Positioned.fill(
-                  child: Transform.translate(
-                    offset: Offset(parallaxX, 0),
-                    child: Transform.scale(scale: scaleFactor, child: scene),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: Transform.translate(
+                      offset: Offset(parallaxX, 0),
+                      child: Transform.scale(scale: scaleFactor, child: artwork),
+                    ),
                   ),
                 ),
                 if (widget.slideIndex == 3)
-                  Center(
+                  Positioned(
+                    bottom: AppSpacing.sm,
+                    right: AppSpacing.sm,
                     child: Transform.translate(
-                      offset: Offset(parallaxX * 0.5, -AppSpacing.sm),
+                      offset: Offset(parallaxX * 0.4, 0),
                       child: _EscrowSpayShieldOverlay(
                         innerRadius: innerRadius,
                         reduceMotion: reduceMotion,
@@ -139,8 +147,8 @@ class _Onboarding3dStageState extends State<Onboarding3dStage> {
                     ),
                   ),
                 Positioned(
-                  top: AppSpacing.md,
-                  left: AppSpacing.md,
+                  top: AppSpacing.sm,
+                  left: AppSpacing.sm,
                   child: GlassContainer(
                     tier: GlassTier.solid,
                     borderRadius: innerRadius,

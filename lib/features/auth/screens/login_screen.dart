@@ -5,16 +5,17 @@ import '../../../core/router/route_guards.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/theme/app_radius.dart';
+import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/form_validators.dart';
-import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/app_user.dart';
+import '../widgets/auth_curved_gradient_header.dart';
 import '../widgets/demo_role_quick_access.dart';
 import '../widgets/login_form_section.dart';
 
@@ -192,159 +193,171 @@ class _LoginScreenState extends State<LoginScreen> {
     final colors = context.servioColors;
     final isDark = context.isDarkMode;
 
-    return FocusedPageScaffold(
-      title: 'Masuk Akun',
-      showBackButton: Navigator.of(context).canPop(),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.session.isAuthenticated && !widget.session.isGuest) ...[
-                Container(
-                  key: const ValueKey('login_active_session_banner'),
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  padding: AppSpacing.cardPadding,
-                  decoration: BoxDecoration(
-                    color: colors.skyLight,
-                    borderRadius: AppRadius.cardAll,
-                    border: Border.all(
-                      color: colors.primaryBright.withValues(alpha: 0.3),
-                    ),
+    return Scaffold(
+      backgroundColor: colors.pageCanvas(isDark),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AuthCurvedGradientHeader(
+              title: 'Selamat Datang',
+              subtitle:
+                  'Masuk sebagai Pelanggan atau Teknisi lapangan dalam satu pintu.',
+            ),
+            SafeArea(
+              top: false,
+              child: Transform.translate(
+                offset: const Offset(0, -AppSpacing.lg),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Sesi Aktif: ${widget.session.currentUser?.name ?? 'Pengguna'}',
-                        style: context.servioText.bodyPrimary.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w700,
+                      Container(
+                        padding: AppSpacing.heroPadding,
+                        decoration: BoxDecoration(
+                          color: colors.surfaceCard,
+                          borderRadius: AppRadius.heroAll,
+                          border: Border.all(color: colors.border),
+                          boxShadow: AppShadows.md(isDark),
                         ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (widget.session.isAuthenticated &&
+                                !widget.session.isGuest) ...[
+                              Container(
+                                key: const ValueKey(
+                                  'login_active_session_banner',
+                                ),
+                                margin: const EdgeInsets.only(
+                                  bottom: AppSpacing.lg,
+                                ),
+                                padding: AppSpacing.cardPadding,
+                                decoration: BoxDecoration(
+                                  color: colors.skyLight,
+                                  borderRadius: AppRadius.cardAll,
+                                  border: Border.all(
+                                    color: colors.primaryBright.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'Sesi Aktif: ${widget.session.currentUser?.name ?? 'Pengguna'}',
+                                      style: context.servioText.bodyPrimary
+                                          .copyWith(
+                                            color: colors.textPrimary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.xs),
+                                    Text(
+                                      'Anda masih masuk (${widget.session.currentUser?.email ?? ''}). Lanjutkan tanpa login ulang.',
+                                      style: context.servioText.caption
+                                          .copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    ServioButton.primary(
+                                      label: 'Lanjutkan ke Aplikasi',
+                                      onPressed: () => _navigateAfterAuth(
+                                        widget.session.currentRole,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            LoginFormSection(
+                              formKey: _formKey,
+                              emailController: _emailController,
+                              passwordController: _passwordController,
+                              isLoading: _isLoading,
+                              errorMessage: _errorMessage,
+                              onSubmit: _handleLogin,
+                              onForgotPassword: _openInlineForgotPasswordSheet,
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            ServioButton.outline(
+                              key: const ValueKey('login_google_sso_btn'),
+                              label: 'Masuk dengan Google (Simulasi)',
+                              icon: PhosphorIconsRegular.googleLogo,
+                              onPressed: _isLoading ? null : _handleGoogleLogin,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      DemoRoleQuickAccess(
+                        isLoading: _isLoading,
+                        onSelectRole: _handleDemoRole,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      _AuthLinkRow(
+                        prefix: 'Belum punya akun? ',
+                        actionLabel: 'Daftar sebagai Pelanggan',
+                        color: isDark ? colors.primaryBright : colors.primary,
+                        onTap: () => Navigator.of(
+                          context,
+                        ).pushNamed(RouteNames.register),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        'Anda masih masuk (${widget.session.currentUser?.email ?? ''}). Lanjutkan tanpa login ulang.',
-                        style: context.servioText.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                      _AuthLinkRow(
+                        prefix: 'Teknisi baru dengan undangan bengkel? ',
+                        actionLabel: 'Aktivasi di sini',
+                        color: isDark ? colors.primaryBright : colors.primary,
+                        onTap: () => Navigator.of(
+                          context,
+                        ).pushNamed(RouteNames.workerInvitation),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      ServioButton.primary(
-                        label: 'Lanjutkan ke Aplikasi',
-                        onPressed: () =>
-                            _navigateAfterAuth(widget.session.currentRole),
+                      _AuthLinkRow(
+                        prefix: 'Ingin bergabung sebagai bengkel / toko? ',
+                        actionLabel: 'Daftar Mitra SERVIO',
+                        color: isDark ? colors.primaryBright : colors.primary,
+                        onTap: () => Navigator.of(
+                          context,
+                        ).pushNamed(RouteNames.registration),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: InkWell(
+                            onTap: _isLoading ? null : _enterGuestMode,
+                            borderRadius: AppRadius.pillAll,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.md,
+                                vertical: AppSpacing.md,
+                              ),
+                              child: Text(
+                                'Jelajahi sebagai Tamu',
+                                style: context.servioText.caption.copyWith(
+                                  color: colors.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/images/logo_servio.png',
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Logo Servio',
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Selamat Datang Kembali',
-                          style: context.servioText.h1.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Masuk sebagai Pelanggan atau Teknisi lapangan dalam satu pintu.',
-                          style: context.servioText.bodySecondary.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ),
-              const SizedBox(height: AppSpacing.xl),
-              LoginFormSection(
-                formKey: _formKey,
-                emailController: _emailController,
-                passwordController: _passwordController,
-                isLoading: _isLoading,
-                errorMessage: _errorMessage,
-                onSubmit: _handleLogin,
-                onForgotPassword: _openInlineForgotPasswordSheet,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ServioButton.outline(
-                key: const ValueKey('login_google_sso_btn'),
-                label: 'Masuk dengan Google (Simulasi)',
-                icon: PhosphorIconsRegular.googleLogo,
-                onPressed: _isLoading ? null : _handleGoogleLogin,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              DemoRoleQuickAccess(
-                isLoading: _isLoading,
-                onSelectRole: _handleDemoRole,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              _AuthLinkRow(
-                prefix: 'Belum punya akun? ',
-                actionLabel: 'Daftar sebagai Pelanggan',
-                color: isDark ? colors.primaryBright : colors.primary,
-                onTap: () =>
-                    Navigator.of(context).pushNamed(RouteNames.register),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              _AuthLinkRow(
-                prefix: 'Teknisi baru dengan undangan bengkel? ',
-                actionLabel: 'Aktivasi di sini',
-                color: isDark ? colors.primaryBright : colors.primary,
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(RouteNames.workerInvitation),
-              ),
-              _AuthLinkRow(
-                prefix: 'Ingin bergabung sebagai bengkel / toko? ',
-                actionLabel: 'Daftar Mitra SERVIO',
-                color: isDark ? colors.primaryBright : colors.primary,
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(RouteNames.registration),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: InkWell(
-                    onTap: _isLoading ? null : _enterGuestMode,
-                    borderRadius: AppRadius.pillAll,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.md,
-                      ),
-                      child: Text(
-                        'Jelajahi sebagai Tamu',
-                        style: context.servioText.caption.copyWith(
-                          color: colors.textSecondary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
