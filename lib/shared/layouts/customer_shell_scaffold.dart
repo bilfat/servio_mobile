@@ -66,6 +66,7 @@ class CustomerShellScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.servioColors;
     final items = navItems ?? defaultNavItems();
     final resolvedFab = floatingActionButton == null
         ? null
@@ -79,7 +80,7 @@ class CustomerShellScaffold extends StatelessWidget {
               : floatingActionButton);
 
     return Scaffold(
-      backgroundColor: context.servioColors.background,
+      backgroundColor: colors.pageCanvas(context.isDarkMode),
       floatingActionButton: resolvedFab,
       body: Stack(
         children: [

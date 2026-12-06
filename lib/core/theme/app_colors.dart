@@ -95,6 +95,31 @@ class ServioColorTokens extends ThemeExtension<ServioColorTokens> {
     colors: [Color(0xFFF43F5E), Color(0xFF0F4C81)],
   );
 
+  /// Web-faithful S-Pay escrow hero gradient (`#F43F5E -> #6D28D9 -> #0F4C81`).
+  static const LinearGradient spayGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFF43F5E), Color(0xFF6D28D9), Color(0xFF0F4C81)],
+  );
+
+  /// Auth screen curved header gradient (`#0F4C81 -> #1A64A3 -> #F43F5E`).
+  static const LinearGradient authHeaderGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0F4C81), Color(0xFF1A64A3), Color(0xFFF43F5E)],
+  );
+
+  /// AI Studio accent gradient (`#0F4C81 -> #6D28D9`).
+  static const LinearGradient aiStudioGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0F4C81), Color(0xFF6D28D9)],
+  );
+
+  /// Resolves the root page canvas so Light Mode sits on `surfaceSubtle` (`#F8FAFC`)
+  /// while cards elevate on `#FFFFFF`, and Dark Mode sits on Deep Navy `#090E1A`.
+  Color pageCanvas(bool isDark) => isDark ? background : surfaceSubtle;
+
   /// Light Mode palette (`design.md` Section 3.1).
   static const ServioColorTokens light = ServioColorTokens(
     primary: Color(0xFF0F4C81),
@@ -270,5 +295,116 @@ class ServioColorTokens extends ThemeExtension<ServioColorTokens> {
       glassFill: Color.lerp(glassFill, other.glassFill, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
     );
+  }
+}
+
+/// Semantic multi-hue domain palette derived exclusively from [ServioColorTokens].
+///
+/// Ensures high foreground contrast in both Light and Dark themes without
+/// introducing hardcoded hex literals outside `lib/core/theme/`.
+class ServioDomainPalette {
+  const ServioDomainPalette._();
+
+  /// Resolves background, foreground, and border tokens for [domainOrKey].
+  static ({Color background, Color foreground, Color border}) resolve(
+    ServioColorTokens colors,
+    String domainOrKey,
+  ) {
+    final isDark = colors.background.computeLuminance() < 0.5;
+    final key = domainOrKey.trim().toLowerCase();
+
+    switch (key) {
+      case 'repair':
+      case 'perbaikan':
+      case 'ac':
+      case 'elektronik':
+        return (
+          background: colors.sky,
+          foreground: colors.primaryBright,
+          border: colors.primaryBright.withValues(alpha: isDark ? 0.34 : 0.24),
+        );
+      case 'home':
+      case 'rumah':
+      case 'renovasi':
+      case 'listrik':
+      case 'plumbing':
+        return (
+          background: colors.ivory,
+          foreground: isDark
+              ? colors.warning
+              : Color.lerp(colors.warning, colors.textPrimary, 0.44)!,
+          border: colors.warning.withValues(alpha: isDark ? 0.34 : 0.32),
+        );
+      case 'cleaning':
+      case 'kebersihan':
+      case 'bersih':
+        return (
+          background: colors.successSubtle,
+          foreground: isDark
+              ? colors.success
+              : Color.lerp(colors.success, colors.textPrimary, 0.42)!,
+          border: colors.success.withValues(alpha: isDark ? 0.34 : 0.30),
+        );
+      case 'maintenance':
+      case 'perawatan':
+      case 'rutin':
+      case 'service':
+        return (
+          background: colors.infoSubtle,
+          foreground: isDark
+              ? colors.info
+              : Color.lerp(colors.info, colors.textPrimary, 0.22)!,
+          border: colors.info.withValues(alpha: isDark ? 0.34 : 0.28),
+        );
+      case 'environment':
+      case 'lingkungan':
+      case 'taman':
+      case 'pest':
+        return (
+          background: isDark
+              ? Color.lerp(colors.surfaceSoft, colors.success, 0.14)!
+              : Color.lerp(colors.successSubtle, colors.sky, 0.5)!,
+          foreground: isDark
+              ? Color.lerp(colors.success, colors.primaryBright, 0.28)!
+              : Color.lerp(
+                  Color.lerp(colors.success, colors.primary, 0.35)!,
+                  colors.textPrimary,
+                  0.35,
+                )!,
+          border: Color.lerp(colors.border, colors.success, 0.45)!,
+        );
+      case 'automotive':
+      case 'otomotif':
+      case 'kendaraan':
+      case 'motor':
+      case 'mobil':
+        return (
+          background: colors.errorSubtle,
+          foreground: isDark
+              ? colors.secondary
+              : Color.lerp(colors.secondaryDark, colors.textPrimary, 0.14)!,
+          border: colors.secondary.withValues(alpha: isDark ? 0.34 : 0.26),
+        );
+      case 'sparepart':
+      case 'spareparts':
+      case 'products':
+      case 'product':
+      case 'produk':
+      case 'barang':
+      case 'belanja':
+        return (
+          background: colors.skyLight,
+          foreground: isDark ? colors.primaryBright : colors.primaryLight,
+          border: colors.primaryLight.withValues(alpha: isDark ? 0.36 : 0.24),
+        );
+      case 'all':
+      case 'semua':
+      default:
+        return (
+          background: colors.surfaceSoft,
+          foreground: colors.textPrimary,
+          border: colors.border,
+        );
+    }
   }
 }

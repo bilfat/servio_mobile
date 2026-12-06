@@ -258,7 +258,8 @@ void main() {
       );
       expect(RouteNames.bookingsNewWith(), RouteNames.bookingsNew);
 
-      expect(RouteNames.showsBottomBar(RouteNames.customerOrders), isTrue);
+      expect(RouteNames.showsBottomBar(RouteNames.customerOrders), isFalse);
+      expect(RouteNames.showsBottomBar(RouteNames.notifications), isFalse);
       expect(RouteNames.showsBottomBar(RouteNames.bookings), isFalse);
       expect(
         RouteNames.showsBottomBar(RouteNames.bookingDetail('ord-1')),
@@ -417,6 +418,7 @@ void main() {
         RouteNames.favorites,
         RouteNames.recommendations,
         RouteNames.customerProfile,
+        RouteNames.customerSettings,
         RouteNames.security,
       ]) {
         expect(

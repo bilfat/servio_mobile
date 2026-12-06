@@ -35,7 +35,7 @@ class FocusedPageScaffold extends StatelessWidget {
     final colors = context.servioColors;
 
     return Scaffold(
-      backgroundColor: backgroundColor ?? colors.background,
+      backgroundColor: backgroundColor ?? colors.pageCanvas(context.isDarkMode),
       floatingActionButton: floatingActionButton,
       appBar: AppBar(
         automaticallyImplyLeading: false,

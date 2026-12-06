@@ -62,6 +62,7 @@ class RouteGuards {
     RouteNames.favorites,
     RouteNames.recommendations,
     RouteNames.customerProfile,
+    RouteNames.customerSettings,
     RouteNames.profileAddresses,
     RouteNames.security,
   };

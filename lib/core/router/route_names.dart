@@ -47,6 +47,7 @@ class RouteNames {
   static const String favorites = '/favorites';
   static const String recommendations = '/recommendations';
   static const String customerProfile = '/profile';
+  static const String customerSettings = '/settings';
   static const String profileAddresses = '/profile/addresses';
   static const String security = '/security';
   static const String support = '/support';
@@ -205,8 +206,6 @@ class RouteNames {
     customerHome,
     customerShell,
     smartDiscovery,
-    customerOrders,
-    notifications,
     customerAccount,
   };
 
