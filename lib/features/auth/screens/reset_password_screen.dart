@@ -43,15 +43,19 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   void initState() {
     super.initState();
+    final defaultToken = widget.session.isLiveAuth ? '' : 'RST-2026-8841';
+    final defaultEmail = widget.session.isLiveAuth
+        ? (widget.session.pendingResetEmail ?? '')
+        : (widget.session.pendingResetEmail ?? 'customer@servio.id');
     _tokenController = TextEditingController(
       text: widget.token?.trim().isNotEmpty == true
           ? widget.token!.trim()
-          : 'RST-2026-8841',
+          : defaultToken,
     );
     _emailController = TextEditingController(
       text: widget.email?.trim().isNotEmpty == true
           ? widget.email!.trim()
-          : (widget.session.pendingResetEmail ?? 'customer@servio.id'),
+          : defaultEmail,
     );
   }
 

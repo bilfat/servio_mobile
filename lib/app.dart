@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'core/constants/app_constants.dart';
+import 'core/network/api_client.dart';
+import 'core/network/token_storage.dart';
 import 'core/router/app_router.dart';
 import 'core/router/route_names.dart';
 import 'core/state/app_session_controller.dart';
@@ -8,6 +10,7 @@ import 'core/state/cart_controller.dart';
 import 'core/state/location_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/services/auth_api_service.dart';
 import 'data/mock/mock_providers_merchants.dart';
 import 'data/mock/mock_services.dart';
 import 'features/account/controllers/account_hub_controller.dart';
@@ -125,7 +128,7 @@ class _ServioAppState extends State<ServioApp> {
     _ownsThemeController = widget.themeController == null;
     _ownsSessionController = widget.sessionController == null;
     _themeController = widget.themeController ?? ThemeController();
-    _sessionController = widget.sessionController ?? AppSessionController();
+    _sessionController = widget.sessionController ?? _createDefaultSession();
     _locationController = LocationController();
     _cartController = CartController();
     _aiController = AiDiagnosisController();
@@ -532,6 +535,23 @@ class _ServioAppState extends State<ServioApp> {
         ],
       ),
     );
+  }
+
+  AppSessionController _createDefaultSession() {
+    final tokenStorage = TokenStorage();
+    late final AppSessionController controller;
+    controller = AppSessionController(
+      authService: AuthApiService(
+        client: ApiClient(
+          tokenStorage: tokenStorage,
+          onUnauthorized: () => controller.handleUnauthorized(),
+        ),
+        tokenStorage: tokenStorage,
+      ),
+      tokenStorage: tokenStorage,
+      enableLocalDemoFallback: true,
+    );
+    return controller;
   }
 
   String? _nonEmpty(String? value) {

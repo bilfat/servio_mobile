@@ -67,6 +67,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (result.requiresVerification) {
+      await widget.session.setPendingVerificationEmail(
+        _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
       FloatingToast.show(
         context,
         message: result.message ?? 'Akun membutuhkan verifikasi OTP.',

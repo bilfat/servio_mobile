@@ -127,9 +127,12 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
         message: result.message ?? 'Selamat datang di Servio!',
         type: ToastType.success,
       );
+      final targetRoute = widget.session.isAuthenticated
+          ? RouteNames.customerShell
+          : RouteNames.login;
       Navigator.of(
         context,
-      ).pushNamedAndRemoveUntil(RouteNames.customerShell, (_) => false);
+      ).pushNamedAndRemoveUntil(targetRoute, (_) => false);
       return;
     }
 
@@ -137,12 +140,13 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
   }
 
   Future<void> _resendOtp() async {
-    await widget.session.resendRegistrationOtp();
+    final res = await widget.session.resendRegistrationOtp();
     if (!mounted) return;
     FloatingToast.show(
       context,
-      message: 'Kode OTP simulasi telah dikirim ulang.',
-      type: ToastType.info,
+      message:
+          res.message ?? 'Kode OTP telah dikirim ke email Anda via Servio Mail.',
+      type: res.isSuccess ? ToastType.info : ToastType.error,
     );
   }
 
@@ -225,6 +229,7 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
                             targetDestination: destinationText,
                             isLoading: _isLoading,
                             errorMessage: _errorMessage,
+                            showSimulationHint: !widget.session.isLiveAuth,
                             onVerifyOtp: _verifyOtp,
                             onResendOtp: _resendOtp,
                             onChangeAccount: () => setState(() {

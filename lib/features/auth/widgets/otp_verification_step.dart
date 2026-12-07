@@ -29,6 +29,7 @@ class OtpVerificationStep extends StatefulWidget {
     this.changeAccountLabel = 'Ubah Data Akun',
     this.isLoading = false,
     this.errorMessage,
+    this.showSimulationHint = true,
   });
 
   final String targetDestination;
@@ -39,6 +40,7 @@ class OtpVerificationStep extends StatefulWidget {
   final String changeAccountLabel;
   final bool isLoading;
   final String? errorMessage;
+  final bool showSimulationHint;
 
   @override
   State<OtpVerificationStep> createState() => _OtpVerificationStepState();
@@ -117,7 +119,9 @@ class _OtpVerificationStepState extends State<OtpVerificationStep> {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Masukkan ${AppConstants.otpLength} digit kode OTP yang dikirim ke ${widget.targetDestination}.',
+            widget.showSimulationHint
+                ? 'Masukkan ${AppConstants.otpLength} digit kode OTP yang dikirim ke ${widget.targetDestination}.'
+                : 'Kode OTP ${AppConstants.otpLength} digit telah dikirim ke ${widget.targetDestination} via Servio Mail.',
             style: context.servioText.bodySecondary.copyWith(
               color: colors.textSecondary,
             ),
@@ -135,17 +139,24 @@ class _OtpVerificationStepState extends State<OtpVerificationStep> {
                     ? StatusBadgeTone.primary
                     : StatusBadgeTone.warning,
               ),
-              InkWell(
-                onTap: widget.isLoading
-                    ? null
-                    : () => _otpController.text = MockAuthUsers.demoOtpCode,
-                borderRadius: AppRadius.pillAll,
-                child: const StatusBadge(
-                  label: 'Kode Simulasi: ${MockAuthUsers.demoOtpCode}',
-                  icon: PhosphorIconsRegular.sparkle,
+              if (widget.showSimulationHint)
+                InkWell(
+                  onTap: widget.isLoading
+                      ? null
+                      : () => _otpController.text = MockAuthUsers.demoOtpCode,
+                  borderRadius: AppRadius.pillAll,
+                  child: const StatusBadge(
+                    label: 'Kode Simulasi: ${MockAuthUsers.demoOtpCode}',
+                    icon: PhosphorIconsRegular.sparkle,
+                    tone: StatusBadgeTone.info,
+                  ),
+                )
+              else
+                const StatusBadge(
+                  label: 'Dikirim via Servio Mail',
+                  icon: PhosphorIconsRegular.envelopeSimple,
                   tone: StatusBadgeTone.info,
                 ),
-              ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),

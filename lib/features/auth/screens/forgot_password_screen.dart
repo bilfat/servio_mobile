@@ -39,6 +39,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   String? _errorMessage;
 
   @override
+  void initState() {
+    super.initState();
+    final pendingEmail = widget.session.pendingResetEmail;
+    if (pendingEmail != null && pendingEmail.isNotEmpty) {
+      _emailController.text = pendingEmail;
+      _step = 2;
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _newPasswordController.dispose();
@@ -92,12 +102,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _resendOtp() async {
-    await widget.session.startPasswordReset(_emailController.text);
+    final res = await widget.session.startPasswordReset(
+      widget.session.pendingResetEmail ?? _emailController.text,
+    );
     if (!mounted) return;
     FloatingToast.show(
       context,
-      message: 'Kode pemulihan simulasi telah dikirim ulang.',
-      type: ToastType.info,
+      message:
+          res.message ??
+          'Kode OTP pemulihan telah dikirim ulang ke email Anda via Servio Mail.',
+      type: res.isSuccess ? ToastType.info : ToastType.error,
     );
   }
 
@@ -112,6 +126,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     setState(() => _isLoading = true);
     final result = await widget.session.completePasswordReset(
       _newPasswordController.text,
+      confirmPassword: _confirmPasswordController.text,
     );
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -167,6 +182,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   changeAccountLabel: 'Ganti Email Akun',
                   isLoading: _isLoading,
                   errorMessage: _errorMessage,
+                  showSimulationHint: !widget.session.isLiveAuth,
                   onVerifyOtp: _verifyOtp,
                   onResendOtp: _resendOtp,
                   onChangeAccount: () => setState(() {

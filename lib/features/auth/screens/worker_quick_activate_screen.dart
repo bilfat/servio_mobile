@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/theme/app_radius.dart';
@@ -50,7 +51,30 @@ class _WorkerQuickActivateScreenState extends State<WorkerQuickActivateScreen> {
     final initial = widget.initialToken?.trim();
     if (initial != null && initial.isNotEmpty) {
       _tokenController.text = initial;
-      _preview = widget.session.previewWorkerInvitation(initial);
+      if (widget.session.isLiveAuth) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _previewTokenAsync(initial);
+        });
+      } else {
+        _preview = widget.session.previewWorkerInvitation(initial);
+      }
+    }
+  }
+
+  Future<void> _previewTokenAsync(String rawToken) async {
+    try {
+      final preview = await widget.session.previewWorkerInvitationAsync(rawToken);
+      if (!mounted) return;
+      setState(() {
+        _preview = preview;
+        _errorMsg = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _preview = null;
+        _errorMsg = e.message;
+      });
     }
   }
 
@@ -63,6 +87,13 @@ class _WorkerQuickActivateScreenState extends State<WorkerQuickActivateScreen> {
   }
 
   void _onTokenChanged(String value) {
+    if (widget.session.isLiveAuth) {
+      setState(() {
+        _preview = null;
+        _errorMsg = null;
+      });
+      return;
+    }
     final extracted = MockAuthUsers.extractInvitationToken(value);
     setState(() {
       _preview = extracted == null
@@ -273,17 +304,32 @@ class _WorkerQuickActivateScreenState extends State<WorkerQuickActivateScreen> {
             validator: (v) =>
                 FormValidators.validateRequired(v, 'Token undangan'),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ActionChip(
-              label: const Text('Gunakan Demo: INV-TECH-2026'),
-              onPressed: () {
-                _tokenController.text = MockAuthUsers.demoInvitationToken;
-                _onTokenChanged(MockAuthUsers.demoInvitationToken);
-              },
+          if (!widget.session.isLiveAuth) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                label: const Text('Gunakan Demo: INV-TECH-2026'),
+                onPressed: () {
+                  _tokenController.text = MockAuthUsers.demoInvitationToken;
+                  _onTokenChanged(MockAuthUsers.demoInvitationToken);
+                },
+              ),
             ),
-          ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ServioButton.outline(
+                label: 'Periksa Token Undangan',
+                icon: PhosphorIconsRegular.magnifyingGlass,
+                isExpanded: false,
+                onPressed: _isLoading
+                    ? null
+                    : () => _previewTokenAsync(_tokenController.text),
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           ServioTextField(
             key: const Key('worker_quick_password_field'),

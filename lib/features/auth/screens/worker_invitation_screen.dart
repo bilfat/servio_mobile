@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/theme/app_radius.dart';
@@ -57,7 +58,13 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
     final initial = widget.initialToken?.trim();
     if (initial != null && initial.isNotEmpty) {
       _tokenController.text = initial;
-      _applyTokenInspection(initial);
+      if (widget.session.isLiveAuth) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _inspectTokenAsync(initial);
+        });
+      } else {
+        _applyTokenInspection(initial);
+      }
     }
   }
 
@@ -73,7 +80,58 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
   }
 
   void _inspectToken([String? rawInput]) {
+    if (widget.session.isLiveAuth) {
+      _inspectTokenAsync(rawInput);
+      return;
+    }
     setState(() => _applyTokenInspection(rawInput));
+  }
+
+  Future<void> _inspectTokenAsync([String? rawInput]) async {
+    final input = rawInput ?? _tokenController.text;
+    final extracted = MockAuthUsers.extractInvitationToken(input);
+    if (extracted == null || extracted.isEmpty) {
+      setState(() {
+        _preview = null;
+        _tokenError = 'Token undangan wajib diisi.';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _tokenError = null;
+      _submitError = null;
+    });
+
+    try {
+      final preview = await widget.session.previewWorkerInvitationAsync(input);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        if (preview == null) {
+          _preview = null;
+          _tokenError = 'Token undangan tidak ditemukan atau telah kedaluwarsa.';
+          return;
+        }
+        _preview = preview;
+        if (_tokenController.text != extracted) {
+          _tokenController.text = extracted;
+          _tokenController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _tokenController.text.length),
+          );
+        }
+        _displayNameController.text = preview.workerName;
+        _phoneController.text = preview.phone;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _preview = null;
+        _tokenError = e.message;
+      });
+    }
   }
 
   void _applyTokenInspection([String? rawInput]) {
@@ -91,8 +149,8 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
     _tokenError = null;
     _preview = preview;
     if (extracted != null && extracted.isNotEmpty) {
-      if (_tokenController.text != extracted.toUpperCase()) {
-        _tokenController.text = extracted.toUpperCase();
+      if (_tokenController.text != extracted) {
+        _tokenController.text = extracted;
         _tokenController.selection = TextSelection.fromPosition(
           TextPosition(offset: _tokenController.text.length),
         );
@@ -103,6 +161,15 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
   }
 
   void _onTokenChanged(String value) {
+    if (widget.session.isLiveAuth) {
+      if (_preview != null || _tokenError != null) {
+        setState(() {
+          _preview = null;
+          _tokenError = null;
+        });
+      }
+      return;
+    }
     final preview = widget.session.previewWorkerInvitation(value);
     if (preview != null) {
       setState(() {
@@ -261,26 +328,28 @@ class _WorkerInvitationScreenState extends State<WorkerInvitationScreen> {
                 runSpacing: AppSpacing.sm,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  InkWell(
-                    onTap: () =>
-                        _inspectToken(MockAuthUsers.demoInvitationToken),
-                    borderRadius: AppRadius.pillAll,
-                    child: const StatusBadge(
-                      label: 'Token Demo: ${MockAuthUsers.demoInvitationToken}',
-                      icon: PhosphorIconsRegular.sparkle,
-                      tone: StatusBadgeTone.info,
+                  if (!widget.session.isLiveAuth) ...[
+                    InkWell(
+                      onTap: () =>
+                          _inspectToken(MockAuthUsers.demoInvitationToken),
+                      borderRadius: AppRadius.pillAll,
+                      child: const StatusBadge(
+                        label: 'Token Demo: ${MockAuthUsers.demoInvitationToken}',
+                        icon: PhosphorIconsRegular.sparkle,
+                        tone: StatusBadgeTone.info,
+                      ),
                     ),
-                  ),
-                  InkWell(
-                    onTap: () =>
-                        _inspectToken(MockAuthUsers.demoStaffInvitationToken),
-                    borderRadius: AppRadius.pillAll,
-                    child: const StatusBadge(
-                      label: 'Staf: ${MockAuthUsers.demoStaffInvitationToken}',
-                      icon: PhosphorIconsRegular.identificationBadge,
-                      tone: StatusBadgeTone.primary,
+                    InkWell(
+                      onTap: () =>
+                          _inspectToken(MockAuthUsers.demoStaffInvitationToken),
+                      borderRadius: AppRadius.pillAll,
+                      child: const StatusBadge(
+                        label: 'Staf: ${MockAuthUsers.demoStaffInvitationToken}',
+                        icon: PhosphorIconsRegular.identificationBadge,
+                        tone: StatusBadgeTone.primary,
+                      ),
                     ),
-                  ),
+                  ],
                   ActionChip(
                     key: const ValueKey('worker_invite_token_visibility_btn'),
                     avatar: Icon(

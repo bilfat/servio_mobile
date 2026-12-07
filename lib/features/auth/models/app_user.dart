@@ -12,6 +12,16 @@ enum ServioRole {
       _ => ServioRole.guest,
     };
   }
+
+  /// Parses an identity-service role code (`CUSTOMER`, `WORKER_TECHNICIAN`) to a mobile [ServioRole].
+  static ServioRole? parseBackendRole(String? rawRole) {
+    final normalized = rawRole?.trim().toUpperCase();
+    return switch (normalized) {
+      'CUSTOMER' => ServioRole.customer,
+      'WORKER_TECHNICIAN' || 'WORKER' => ServioRole.worker,
+      _ => null,
+    };
+  }
 }
 
 /// Immutable user profile model for active Customer and Worker sessions.
@@ -32,6 +42,7 @@ class AppUser {
     this.bio,
     this.emergencyContact,
     this.avatarLabel,
+    this.avatarUrl,
     this.ktpFileLabel,
     this.kycAddress,
     this.googleLinked = false,
@@ -52,6 +63,7 @@ class AppUser {
   final String? bio;
   final String? emergencyContact;
   final String? avatarLabel;
+  final String? avatarUrl;
   final String? ktpFileLabel;
   final String? kycAddress;
   final bool googleLinked;
@@ -74,6 +86,7 @@ class AppUser {
     String? emergencyContact,
     String? avatarLabel,
     bool clearAvatarLabel = false,
+    String? avatarUrl,
     String? ktpFileLabel,
     String? kycAddress,
     bool? googleLinked,
@@ -94,9 +107,122 @@ class AppUser {
       bio: bio ?? this.bio,
       emergencyContact: emergencyContact ?? this.emergencyContact,
       avatarLabel: clearAvatarLabel ? null : (avatarLabel ?? this.avatarLabel),
+      avatarUrl: avatarUrl ?? this.avatarUrl,
       ktpFileLabel: ktpFileLabel ?? this.ktpFileLabel,
       kycAddress: kycAddress ?? this.kycAddress,
       googleLinked: googleLinked ?? this.googleLinked,
+    );
+  }
+
+  /// Maps an Identity Service payload (`/auth/login`, `/auth/me`, `/profiles/me`) to [AppUser].
+  factory AppUser.fromBackendJson(
+    Map<String, dynamic> json, {
+    ServioRole fallbackRole = ServioRole.guest,
+  }) {
+    final userMap = _asMap(json['user']);
+    final personalProfile =
+        _asMap(json['personal_profile']) ??
+        _asMap(json['personalProfile']) ??
+        _asMap(userMap?['personal_profile']) ??
+        _asMap(userMap?['personalProfile']);
+    final activeRoleMap =
+        _asMap(json['activeRole']) ?? _asMap(json['active_context']);
+    final activeOrg =
+        _asMap(json['activeOrganization']) ??
+        _asMap(json['active_organization']);
+
+    final rawRole = _firstNonEmpty([
+      json['role'],
+      activeRoleMap?['role'],
+      activeRoleMap?['code'],
+      userMap?['role'],
+    ]);
+    final resolvedRole = rawRole != null
+        ? (ServioRole.parseBackendRole(rawRole) ?? ServioRole.guest)
+        : fallbackRole;
+
+    final rawStatus = _firstNonEmpty([
+      json['status'],
+      json['account_status'],
+      userMap?['status'],
+    ]);
+    final isVerified = rawStatus != null
+        ? rawStatus.toUpperCase() == 'ACTIVE'
+        : (json['emailVerified'] == true ||
+              json['email_verified'] == true ||
+              json['email_otp_verified'] == true);
+
+    return AppUser(
+      id: _firstNonEmpty([json['id'], userMap?['id']]) ?? '',
+      name:
+          _firstNonEmpty([
+            json['fullName'],
+            json['full_name'],
+            json['name'],
+            json['display_name'],
+            userMap?['fullName'],
+            userMap?['name'],
+            personalProfile?['displayName'],
+            personalProfile?['legalName'],
+          ]) ??
+          'Pengguna SERVIO',
+      email: _firstNonEmpty([json['email'], userMap?['email']]) ?? '',
+      phone:
+          _firstNonEmpty([
+            json['phone'],
+            json['phone_e164'],
+            userMap?['phone'],
+            userMap?['phone_e164'],
+          ]) ??
+          '',
+      role: resolvedRole,
+      isVerified: isVerified,
+      employeeId: _firstNonEmpty([
+        json['employeeId'],
+        json['employee_id'],
+        userMap?['employeeId'],
+        userMap?['employee_id'],
+      ]),
+      organizationName: _firstNonEmpty([
+        activeOrg?['name'],
+        activeOrg?['brandName'],
+        activeOrg?['legalName'],
+        json['organizationName'],
+        json['organization_name'],
+      ]),
+      nik: _firstNonEmpty([json['nik'], json['nik_raw'], json['nik_masked']]),
+      gender: _firstNonEmpty([
+        json['gender'],
+        personalProfile?['gender'],
+        userMap?['gender'],
+      ]),
+      birthDate: _firstNonEmpty([
+        json['birth_date'],
+        json['birthDate'],
+        json['date_of_birth'],
+        personalProfile?['dateOfBirth'],
+        userMap?['birth_date'],
+      ]),
+      bio: _firstNonEmpty([
+        json['bio'],
+        personalProfile?['bio'],
+        userMap?['bio'],
+      ]),
+      emergencyContact: _firstNonEmpty([
+        json['emergency_contact'],
+        json['emergencyContact'],
+        personalProfile?['emergency_contact'],
+        personalProfile?['emergencyContact'],
+        userMap?['emergency_contact'],
+      ]),
+      avatarUrl: _firstNonEmpty([
+        json['photo_url'],
+        json['avatarUrl'],
+        json['avatar'],
+        personalProfile?['avatar'],
+        userMap?['avatarUrl'],
+        userMap?['avatar'],
+      ]),
     );
   }
 
@@ -118,6 +244,7 @@ class AppUser {
       if (bio != null) 'bio': bio,
       if (emergencyContact != null) 'emergencyContact': emergencyContact,
       if (avatarLabel != null) 'avatarLabel': avatarLabel,
+      if (avatarUrl != null) 'avatarUrl': avatarUrl,
       if (ktpFileLabel != null) 'ktpFileLabel': ktpFileLabel,
       if (kycAddress != null) 'kycAddress': kycAddress,
       if (googleLinked) 'googleLinked': googleLinked,
@@ -153,9 +280,23 @@ class AppUser {
       bio: json['bio'] as String?,
       emergencyContact: json['emergencyContact'] as String?,
       avatarLabel: json['avatarLabel'] as String?,
+      avatarUrl: json['avatarUrl'] as String?,
       ktpFileLabel: json['ktpFileLabel'] as String?,
       kycAddress: json['kycAddress'] as String?,
       googleLinked: json['googleLinked'] as bool? ?? false,
     );
+  }
+
+  static Map<String, dynamic>? _asMap(Object? value) {
+    return value is Map<String, dynamic> ? value : null;
+  }
+
+  static String? _firstNonEmpty(List<Object?> candidates) {
+    for (final item in candidates) {
+      if (item is String && item.trim().isNotEmpty) {
+        return item.trim();
+      }
+    }
+    return null;
   }
 }
