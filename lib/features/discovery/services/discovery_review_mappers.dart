@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/network/api_config.dart';
 import '../models/product_model.dart';
 import '../models/review_model.dart';
@@ -72,6 +74,13 @@ class DiscoveryReviewMappers {
     }
     if (matchesAny(text, const ['perawatan', 'maintenance', 'berkala', 'kontrak', 'rutin', 'toren', 'filter air'])) {
       return 'maintenance';
+    }
+    if (matchesAny(text, const [
+          'elektronik', 'pendingin', 'freon', 'kulkas', 'freezer',
+          'mesin cuci', 'pcb', 'kelistrikan', 'listrik', 'mcb', 'korslet', 'kompresor',
+        ]) ||
+        RegExp(r'\bac\b').hasMatch(text)) {
+      return 'repair';
     }
     if (matchesAny(text, const [
       'plumbing', 'pipa', 'bocor', 'saluran', 'mampet', 'cat ', 'renovasi',
@@ -154,7 +163,7 @@ class DiscoveryReviewMappers {
 
   /// Maps `:8008` reputation/summary map into [RatingDistributionSummary].
   static RatingDistributionSummary mapRatingDistribution(Map<String, dynamic> json) {
-    final rawDist = json['distribution'];
+    final rawDist = json['distribution'] ?? json['rating_distribution'];
     final distMap = rawDist is Map ? rawDist : const {};
     return RatingDistributionSummary(
       average: doubleVal(json['average_rating'] ?? json['average']),
@@ -295,6 +304,50 @@ class DiscoveryReviewMappers {
   static bool matchesAny(String text, List<String> keywords) => keywords.any(text.contains);
   static Map<String, dynamic> asMap(Object? v) => v is Map<String, dynamic> ? v : (v is Map ? Map<String, dynamic>.from(v) : const {});
   static List<dynamic> asList(Object? v) => v is List ? v : const [];
+
+  /// Parses either a [Map] or a JSON-encoded string object safely.
+  static Map<String, dynamic> parseJsonMap(Object? raw) {
+    if (raw is Map) return asMap(raw);
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+          return asMap(jsonDecode(trimmed));
+        } catch (_) {
+          return const {};
+        }
+      }
+    }
+    return const {};
+  }
+
+  /// Formats either a plain string or nested address object into a readable line.
+  static String formatAddress(
+    dynamic raw,
+    Map<String, dynamic> fallbackParent, {
+    String fallback = 'Jakarta',
+  }) {
+    final direct = raw is String ? nullableStr(raw) : null;
+    if (direct != null) return direct;
+
+    final map = raw is Map ? asMap(raw) : fallbackParent;
+    final parts = <String>[];
+    void addPart(Object? value) {
+      if (value is Map) return;
+      final s = nullableStr(value);
+      if (s != null && !parts.contains(s)) parts.add(s);
+    }
+
+    addPart(map['street_address'] ?? map['streetAddress'] ?? map['address_line'] ?? map['address']);
+    addPart(map['district']);
+    addPart(map['city'] ?? map['office_city']);
+    addPart(map['province']);
+    addPart(map['postal_code'] ?? map['postalCode']);
+    if (parts.isNotEmpty) return parts.join(', ');
+
+    final parentLine = nullableStr(fallbackParent['street_address'] ?? fallbackParent['address_line']);
+    return parentLine ?? fallback;
+  }
   static List<String> stringList(Object? v) => v is List ? v.map((e) => e?.toString().trim() ?? '').where((e) => e.isNotEmpty).toList(growable: false) : const [];
   static String str(Object? v, {String fallback = ''}) => nullableStr(v) ?? fallback;
   static String? nullableStr(Object? v) { final s = v?.toString().trim(); return (s == null || s.isEmpty) ? null : s; }
@@ -324,7 +377,9 @@ class DiscoveryReviewMappers {
 
   static List<String> extractCityCodes(Map<String, dynamic> json, Map<String, dynamic> provider) {
     final out = <String>[];
-    final source = asList(json['coverage_cities']).isNotEmpty ? asList(json['coverage_cities']) : asList(asMap(provider['service_area'])['serviceAreas']);
+    final serviceArea = asMap(provider['service_area']);
+    final location = asMap(json['location']);
+    final source = asList(json['coverage_cities']).isNotEmpty ? asList(json['coverage_cities']) : asList(serviceArea['serviceAreas']);
     for (final entry in source) {
       if (entry is String && entry.trim().isNotEmpty) {
         out.add(entry.trim().toUpperCase());
@@ -332,6 +387,10 @@ class DiscoveryReviewMappers {
         final code = nullableStr(entry['code'] ?? entry['city_code']);
         if (code != null) out.add(code.toUpperCase());
       }
+    }
+    for (final candidate in [serviceArea['selected_city_code'], location['selected_city_code']]) {
+      final code = nullableStr(candidate)?.toUpperCase();
+      if (code != null && !out.contains(code)) out.add(code);
     }
     return out;
   }

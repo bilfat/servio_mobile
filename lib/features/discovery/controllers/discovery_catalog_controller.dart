@@ -165,19 +165,13 @@ class DiscoveryCatalogController extends ChangeNotifier {
     if (!useRemoteApi) {
       final q = search?.trim().toLowerCase() ?? '';
       return _services.where((s) {
-        if (q.isNotEmpty &&
-            !s.title.toLowerCase().contains(q) &&
-            !s.providerName.toLowerCase().contains(q)) {
+        if (q.isNotEmpty && !s.title.toLowerCase().contains(q) && !s.providerName.toLowerCase().contains(q)) {
           return false;
         }
-        if (categoryIds != null &&
-            categoryIds.isNotEmpty &&
-            !categoryIds.contains(s.categoryId)) {
+        if (categoryIds != null && categoryIds.isNotEmpty && !categoryIds.contains(s.categoryId)) {
           return false;
         }
-        if (subcategoryIds != null &&
-            subcategoryIds.isNotEmpty &&
-            !subcategoryIds.contains(s.subcategoryId)) {
+        if (subcategoryIds != null && subcategoryIds.isNotEmpty && !subcategoryIds.contains(s.subcategoryId)) {
           return false;
         }
         return true;
@@ -191,21 +185,11 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
     try {
       final items = await _service.fetchServices(
-        search: search,
-        categoryIds: categoryIds,
-        subcategoryIds: subcategoryIds,
-        priceModel: priceModel,
-        minPrice: minPrice,
-        maxPrice: maxPrice,
-        lat: lat,
-        lng: lng,
-        cityCode: cityCode,
-        sort: sort,
-        limit: limit,
+        search: search, categoryIds: categoryIds, subcategoryIds: subcategoryIds,
+        priceModel: priceModel, minPrice: minPrice, maxPrice: maxPrice,
+        lat: lat, lng: lng, cityCode: cityCode, sort: sort, limit: limit,
       );
-      if (reqId != _servicesReqId) {
-        return _services;
-      }
+      if (reqId != _servicesReqId) return _services;
       _services = items;
       _syncProvidersFromServices(items);
       _isLoading = false;
@@ -237,24 +221,10 @@ class DiscoveryCatalogController extends ChangeNotifier {
     if (!useRemoteApi) {
       final q = search?.trim().toLowerCase() ?? '';
       return _products.where((p) {
-        if (merchantId != null &&
-            merchantId.isNotEmpty &&
-            p.merchantId != merchantId) {
-          return false;
-        }
-        if (q.isNotEmpty &&
-            !p.title.toLowerCase().contains(q) &&
-            !p.brandName.toLowerCase().contains(q)) {
-          return false;
-        }
-        if (categoryIds != null &&
-            categoryIds.isNotEmpty &&
-            !categoryIds.contains(p.categoryId)) {
-          return false;
-        }
-        if (brands != null && brands.isNotEmpty && !brands.contains(p.brandName)) {
-          return false;
-        }
+        if (merchantId != null && merchantId.isNotEmpty && p.merchantId != merchantId) return false;
+        if (q.isNotEmpty && !p.title.toLowerCase().contains(q) && !p.brandName.toLowerCase().contains(q)) return false;
+        if (categoryIds != null && categoryIds.isNotEmpty && !categoryIds.contains(p.categoryId)) return false;
+        if (brands != null && brands.isNotEmpty && !brands.contains(p.brandName)) return false;
         return true;
       }).toList(growable: false);
     }
@@ -266,20 +236,11 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
     try {
       final items = await _service.fetchProducts(
-        search: search,
-        categoryIds: categoryIds,
-        subcategoryIds: subcategoryIds,
-        brands: brands,
-        priceMin: priceMin,
-        priceMax: priceMax,
-        merchantId: merchantId,
-        availability: availability,
-        sort: sort,
-        limit: limit,
+        search: search, categoryIds: categoryIds, subcategoryIds: subcategoryIds,
+        brands: brands, priceMin: priceMin, priceMax: priceMax,
+        merchantId: merchantId, availability: availability, sort: sort, limit: limit,
       );
-      if (reqId != _productsReqId) {
-        return _products;
-      }
+      if (reqId != _productsReqId) return _products;
       _products = items;
       _syncMerchantsFromProducts(items);
       _isLoading = false;
@@ -301,9 +262,9 @@ class DiscoveryCatalogController extends ChangeNotifier {
     double? lat,
     double? lng,
     String? cityCode,
-  }) => _runDetailLoad(
-    () async {
-      final result = await _service.fetchServiceDetail(id, lat: lat, lng: lng, cityCode: cityCode);
+  }) => _runDetailLoad<ServiceDetailResult, ServiceItemModel>(
+    fetch: () => _service.fetchServiceDetail(id, lat: lat, lng: lng, cityCode: cityCode),
+    apply: (result) {
       _serviceDetailsById[id] = result.service;
       _serviceReviews[id] = result.reviews;
       _serviceRatings[id] = result.ratingSummary;
@@ -313,30 +274,31 @@ class DiscoveryCatalogController extends ChangeNotifier {
       _services = _upsertById(_services, result.service, (s) => s.id);
       return result.service;
     },
-    () => findServiceById(id),
+    fallback: () => findServiceById(id),
   );
 
   /// Loads full product detail, variants, reviews, and merchant reputation into cache.
-  Future<ProductItemModel?> loadProductDetail(String id) => _runDetailLoad(
-    () async {
-      final result = await _service.fetchProductDetail(id);
-      _productDetailsById[id] = result.product;
-      _productReviews[id] = result.reviews;
-      _productRatings[id] = result.ratingSummary;
-      if (result.merchantReputation != null && result.product.merchantId.isNotEmpty) {
-        _businessRatings[result.product.merchantId] = result.merchantReputation!;
-      }
-      _products = _upsertById(_products, result.product, (p) => p.id);
-      return result.product;
-    },
-    () => findProductById(id),
-  );
+  Future<ProductItemModel?> loadProductDetail(String id) =>
+      _runDetailLoad<ProductDetailResult, ProductItemModel>(
+        fetch: () => _service.fetchProductDetail(id),
+        apply: (result) {
+          _productDetailsById[id] = result.product;
+          _productReviews[id] = result.reviews;
+          _productRatings[id] = result.ratingSummary;
+          if (result.merchantReputation != null && result.product.merchantId.isNotEmpty) {
+            _businessRatings[result.product.merchantId] = result.merchantReputation!;
+          }
+          _products = _upsertById(_products, result.product, (p) => p.id);
+          return result.product;
+        },
+        fallback: () => findProductById(id),
+      );
 
   /// Loads provider storefront profile, offerings, and `:8008` reputation/reviews.
   Future<ProviderStorefrontModel?> loadProviderStorefront(String id, {String? cityCode}) =>
-      _runDetailLoad(
-        () async {
-          final result = await _service.fetchProviderStorefront(id, cityCode: cityCode);
+      _runDetailLoad<ProviderStorefrontResult, ProviderStorefrontModel>(
+        fetch: () => _service.fetchProviderStorefront(id, cityCode: cityCode),
+        apply: (result) {
           _providers = _upsertById(_providers, result.provider, (p) => p.id);
           _businessReviews[id] = result.reviews;
           _businessRatings[id] = result.ratingSummary;
@@ -345,38 +307,41 @@ class DiscoveryCatalogController extends ChangeNotifier {
           }
           return result.provider;
         },
-        () => findProviderById(id),
+        fallback: () => findProviderById(id),
       );
 
   /// Loads merchant storefront profile, products, and `:8008` reputation/reviews.
-  Future<MerchantStorefrontModel?> loadMerchantStorefront(String id) => _runDetailLoad(
-    () async {
-      final result = await _service.fetchMerchantStorefront(id);
-      _merchants = _upsertById(_merchants, result.merchant, (m) => m.id);
-      _businessReviews[id] = result.reviews;
-      _businessRatings[id] = result.ratingSummary;
-      for (final p in result.products) {
-        _products = _upsertById(_products, p, (x) => x.id);
-      }
-      return result.merchant;
-    },
-    () => findMerchantById(id),
-  );
+  Future<MerchantStorefrontModel?> loadMerchantStorefront(String id) =>
+      _runDetailLoad<MerchantStorefrontResult, MerchantStorefrontModel>(
+        fetch: () => _service.fetchMerchantStorefront(id),
+        apply: (result) {
+          _merchants = _upsertById(_merchants, result.merchant, (m) => m.id);
+          _businessReviews[id] = result.reviews;
+          _businessRatings[id] = result.ratingSummary;
+          for (final p in result.products) {
+            _products = _upsertById(_products, p, (x) => x.id);
+          }
+          return result.merchant;
+        },
+        fallback: () => findMerchantById(id),
+      );
 
-  Future<T?> _runDetailLoad<T>(
-    Future<T> Function() loader,
-    T? Function() fallback,
-  ) async {
+  Future<T?> _runDetailLoad<R, T>({
+    required Future<R> Function() fetch,
+    required T Function(R result) apply,
+    required T? Function() fallback,
+  }) async {
     if (!useRemoteApi) return fallback();
     final reqId = ++_detailReqId;
     _isLoadingDetail = true;
     notifyListeners();
     try {
-      final loaded = await loader();
+      final fetched = await fetch();
       if (reqId != _detailReqId) return fallback();
+      final applied = apply(fetched);
       _isLoadingDetail = false;
       notifyListeners();
-      return loaded;
+      return applied;
     } catch (err) {
       if (reqId == _detailReqId) {
         _errorMessage = _extractErrorMessage(err);

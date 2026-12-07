@@ -72,86 +72,35 @@ void main() {
       final mockClient = MockClient((request) async {
         expect(request.url.toString(), 'http://127.0.0.1:8002/api/v1/categories/tree');
         expect(request.headers.containsKey('X-Gateway-Key'), isFalse);
-        return http.Response(
-          jsonEncode({
-            'success': true,
-            'code': 'CATEGORY_TREE_LOADED',
-            'data': [
-              {
-                'id': 'mst-jasa',
-                'code': 'JASA',
-                'name': 'Jasa',
-                'categories': [
-                  {
-                    'id': 'cat-ac-1',
-                    'master_code': 'JASA',
-                    'name': 'Servis & Instalasi AC',
-                    'description': 'Cuci AC dan isi freon',
-                    'icon_name': 'fan',
-                    'subcategories': [
-                      {
-                        'id': 'sub-ac-1',
-                        'category_id': 'cat-ac-1',
-                        'name': 'Cuci AC Split',
-                        'description': 'Pembersihan unit indoor outdoor',
-                      },
-                    ],
-                  },
-                  {
-                    'id': 'cat-plumb-1',
-                    'master_code': 'JASA',
-                    'name': 'Plumbing & Pipa Air',
-                    'description': 'Perbaikan pipa bocor dan saluran',
-                    'subcategories': [],
-                  },
-                  {
-                    'id': 'cat-clean-1',
-                    'master_code': 'JASA',
-                    'name': 'Deep Cleaning Sofa & Karpet',
-                    'description': 'Sanitasi rumah dan furnitur',
-                    'subcategories': [],
-                  },
-                  {
-                    'id': 'cat-maint-1',
-                    'master_code': 'JASA',
-                    'name': 'Kontrak Perawatan Berkala & Kuras Toren',
-                    'description': 'Paket servis rutin',
-                    'subcategories': [],
-                  },
-                  {
-                    'id': 'cat-env-1',
-                    'master_code': 'JASA',
-                    'name': 'Anti Rayap & Pengendalian Hama',
-                    'description': 'Pest control dan sterilisasi',
-                    'subcategories': [],
-                  },
-                  {
-                    'id': 'cat-auto-1',
-                    'master_code': 'JASA',
-                    'name': 'Tune Up & Servis Mobil',
-                    'description': 'Ganti oli dan aki darurat',
-                    'subcategories': [],
-                  },
-                ],
-              },
-              {
-                'id': 'mst-prod',
-                'code': 'PRODUK',
-                'name': 'Produk',
-                'categories': [
-                  {
-                    'id': 'cat-prod-1',
-                    'master_code': 'PRODUK',
-                    'name': 'Suku Cadang AC',
-                    'description': 'Freon R32 dan filter',
-                    'subcategories': [],
-                  },
-                ],
-              },
-            ],
-          }),
-          200,
-        );
+        return _json({
+          'success': true,
+          'code': 'CATEGORY_TREE_LOADED',
+          'data': [
+            {
+              'id': 'mst-jasa', 'code': 'JASA', 'name': 'Jasa',
+              'categories': [
+                {
+                  'id': 'cat-ac-1', 'master_code': 'JASA', 'name': 'Servis & Instalasi AC',
+                  'description': 'Cuci AC dan isi freon', 'icon_name': 'fan',
+                  'subcategories': [
+                    {'id': 'sub-ac-1', 'category_id': 'cat-ac-1', 'name': 'Cuci AC Split', 'description': 'Pembersihan unit indoor outdoor'},
+                  ],
+                },
+                {'id': 'cat-plumb-1', 'master_code': 'JASA', 'name': 'Plumbing & Pipa Air', 'description': 'Perbaikan pipa bocor dan saluran', 'subcategories': []},
+                {'id': 'cat-clean-1', 'master_code': 'JASA', 'name': 'Deep Cleaning Sofa & Karpet', 'description': 'Sanitasi rumah dan furnitur', 'subcategories': []},
+                {'id': 'cat-maint-1', 'master_code': 'JASA', 'name': 'Kontrak Perawatan Berkala & Kuras Toren', 'description': 'Paket servis rutin', 'subcategories': []},
+                {'id': 'cat-env-1', 'master_code': 'JASA', 'name': 'Anti Rayap & Pengendalian Hama', 'description': 'Pest control dan sterilisasi', 'subcategories': []},
+                {'id': 'cat-auto-1', 'master_code': 'JASA', 'name': 'Tune Up & Servis Mobil', 'description': 'Ganti oli dan aki darurat', 'subcategories': []},
+              ],
+            },
+            {
+              'id': 'mst-prod', 'code': 'PRODUK', 'name': 'Produk',
+              'categories': [
+                {'id': 'cat-prod-1', 'master_code': 'PRODUK', 'name': 'Suku Cadang AC', 'description': 'Freon R32 dan filter', 'subcategories': []},
+              ],
+            },
+          ],
+        });
       });
 
       final service = _createService(mockClient);
@@ -177,69 +126,34 @@ void main() {
       final mockClient = MockClient((request) async {
         if (request.url.port == 8004 && request.url.path == '/api/v1/services') {
           capturedServicesUri = request.url;
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'data': {
-                'items': [
-                  {
-                    'id': 'srv-live-1',
-                    'display_name': 'Cuci AC Split Pro',
-                    'description': 'Cuci menyeluruh indoor outdoor',
-                    'primary_media': {
-                      'id': 'sm-1',
-                      'url': '/api/v1/service-media/sm-1',
-                    },
-                    'pricing': {
-                      'model': 'RANGE',
-                      'min_price_idr': 85000,
-                      'max_price_idr': 150000,
-                    },
-                    'survey_summary': {
-                      'available': false,
-                      'required': false,
-                      'fee_model': 'FREE',
-                      'fee_idr': 0,
-                    },
-                    'provider': {
-                      'organization_id': 'prv-live-1',
-                      'store_name': 'Sejuk Nusantara',
-                      'office_city': 'Jakarta Selatan',
-                      'latitude': -6.26,
-                      'longitude': 106.81,
-                    },
-                    'category': {'id': 'cat-ac', 'name': 'Servis AC'},
-                    'subcategory': {'id': 'sub-ac', 'name': 'Cuci AC'},
-                    'duration': {'min': 1, 'max': 2, 'unit': 'HOUR'},
-                    'warranty_config': {
-                      'days': 30,
-                      'name': 'Garansi Dingin 30 Hari',
-                    },
-                  },
-                ],
-              },
-            }),
-            200,
-          );
-        }
-
-        if (request.url.port == 8008 &&
-            request.url.path == '/api/v1/after-sales/catalog/ratings/summary') {
-          capturedRatingsUri = request.url;
-          return http.Response(
-            jsonEncode({
-              'success': true,
-              'data': {
-                'srv-live-1': {
-                  'target_type': 'SERVICE',
-                  'target_id': 'srv-live-1',
-                  'total_reviews': 14,
-                  'average_rating': 4.85,
+          return _json({
+            'success': true,
+            'data': {
+              'items': [
+                {
+                  'id': 'srv-live-1', 'display_name': 'Cuci AC Split Pro',
+                  'description': 'Cuci menyeluruh indoor outdoor',
+                  'primary_media': {'id': 'sm-1', 'url': '/api/v1/service-media/sm-1'},
+                  'pricing': {'model': 'RANGE', 'min_price_idr': 85000, 'max_price_idr': 150000},
+                  'survey_summary': {'available': false, 'required': false, 'fee_model': 'FREE', 'fee_idr': 0},
+                  'provider': {'organization_id': 'prv-live-1', 'store_name': 'Sejuk Nusantara', 'office_city': 'Jakarta Selatan', 'latitude': -6.26, 'longitude': 106.81},
+                  'category': {'id': 'cat-ac', 'name': 'Servis AC'},
+                  'subcategory': {'id': 'sub-ac', 'name': 'Cuci AC'},
+                  'duration': {'min': 1, 'max': 2, 'unit': 'HOUR'},
+                  'warranty_config': {'days': 30, 'name': 'Garansi Dingin 30 Hari'},
                 },
-              },
-            }),
-            200,
-          );
+              ],
+            },
+          });
+        }
+        if (request.url.port == 8008 && request.url.path == '/api/v1/after-sales/catalog/ratings/summary') {
+          capturedRatingsUri = request.url;
+          return _json({
+            'success': true,
+            'data': {
+              'srv-live-1': {'target_type': 'SERVICE', 'target_id': 'srv-live-1', 'total_reviews': 14, 'average_rating': 4.85},
+            },
+          });
         }
 
         return http.Response('Not found', 404);
@@ -658,6 +572,136 @@ void main() {
       final summary = await service.fetchRatingsSummary('PRODUCT', ['p1']);
       expect(summary, isEmpty);
     });
+
+    test('parses stringified :8004 warranty_config camelCase/after-sales keys and rating_distribution + selected_city_code', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.port == 8004 && request.url.path == '/api/v1/services/srv-w-1') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'id': 'srv-w-1',
+                'display_name': 'Servis Kulkas 2 Pintu',
+                'category': {'id': 'cat-el', 'name': 'Elektronik Rumah Tangga'},
+                'pricing': {'min_price_idr': 150000, 'max_price_idr': 350000},
+                'provider': {
+                  'organization_id': 'prv-w-1',
+                  'store_name': 'Elektro Jaya',
+                  'service_area': {'selected_city_code': 'jkt-barat'},
+                },
+                'location': {'selected_city_code': 'bekasi'},
+                'warranty_config': jsonEncode({
+                  'durationDays': 45,
+                  'presetName': 'Garansi Kompresor 45 Hari',
+                  'coverage_text': 'Perbaikan ulang modul PCB.',
+                  'exclusion_text': 'Kerusakan akibat petir.',
+                  'terms_text': 'Klaim via aplikasi SERVIO.',
+                }),
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.port == 8008) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [],
+              'meta': {
+                'summary': {
+                  'average_rating': 4.7,
+                  'total_reviews': 3,
+                  'rating_distribution': {'5': 2, '4': 1, '3': 0, '2': 0, '1': 0},
+                },
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final service = _createService(mockClient);
+      final detail = await service.fetchServiceDetail('srv-w-1');
+
+      expect(detail.service.domainId, 'repair');
+      expect(detail.service.warrantyDays, 45);
+      expect(detail.service.warrantyName, 'Garansi Kompresor 45 Hari');
+      expect(detail.service.warrantyCoverage, 'Perbaikan ulang modul PCB.');
+      expect(detail.service.warrantyExclusions, 'Kerusakan akibat petir.');
+      expect(detail.service.warrantyTerms, 'Klaim via aplikasi SERVIO.');
+      expect(detail.service.supportedCities, containsAll(['JKT-BARAT', 'BEKASI']));
+      expect(detail.ratingSummary.starCounts[5], 2);
+      expect(detail.ratingSummary.starCounts[4], 1);
+    });
+
+    test('formats Map-shaped storefront address cleanly in provider and merchant storefronts', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.port == 8004 &&
+            request.url.path == '/api/v1/providers/prv-addr-1/services') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'provider_public_profile': {
+                  'organization_id': 'prv-addr-1',
+                  'store_name': 'Mitra Alamat Rapi',
+                  'city': 'Jakarta Selatan',
+                  'address': {
+                    'street_address': 'Jl. Kemang Raya No. 10',
+                    'district': 'Mampang Prapatan',
+                    'city': 'Jakarta Selatan',
+                    'postal_code': '12730',
+                  },
+                },
+                'items': [],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.port == 8003 &&
+            request.url.path == '/api/v1/merchants/mrc-addr-1/storefront') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'merchant': {
+                  'organization_id': 'mrc-addr-1',
+                  'store_name': 'Toko Sparepart Rapi',
+                  'city': 'Bandung',
+                  'address': {
+                    'address': 'Jl. Dago No. 88',
+                    'district': 'Coblong',
+                    'city': 'Bandung',
+                    'province': 'Jawa Barat',
+                    'postal_code': '40135',
+                  },
+                },
+                'products': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final service = _createService(mockClient);
+      final providerStore = await service.fetchProviderStorefront('prv-addr-1');
+      final merchantStore = await service.fetchMerchantStorefront('mrc-addr-1');
+
+      expect(
+        providerStore.provider.address,
+        'Jl. Kemang Raya No. 10, Mampang Prapatan, Jakarta Selatan, 12730',
+      );
+      expect(providerStore.provider.address.contains('{'), isFalse);
+      expect(
+        merchantStore.merchant.address,
+        'Jl. Dago No. 88, Coblong, Bandung, Jawa Barat, 40135',
+      );
+      expect(merchantStore.merchant.address.contains('{'), isFalse);
+    });
   });
 
   group('DiscoveryCatalogController', () {
@@ -820,8 +864,97 @@ void main() {
       expect(delivery!.isDeliverable, isTrue);
       expect(delivery.isWithinRange, isTrue);
     });
+
+    test('prevents out-of-order loadServiceDetail response from overwriting newer detail caches or reviews', () async {
+      final slowDetailCompleter = Completer<http.Response>();
+      final fastDetailCompleter = Completer<http.Response>();
+
+      final mockClient = MockClient((request) async {
+        if (request.url.port == 8004 &&
+            request.url.path == '/api/v1/services/srv-race-1') {
+          return slowDetailCompleter.future;
+        }
+        if (request.url.port == 8004 &&
+            request.url.path == '/api/v1/services/srv-race-2') {
+          return fastDetailCompleter.future;
+        }
+        if (request.url.port == 8008 &&
+            request.url.path == '/api/v1/after-sales/catalog/services/srv-race-1/reviews') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [
+                {'id': 'rev-stale', 'rating': 2, 'review_text': 'Stale review'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (request.url.port == 8008 &&
+            request.url.path == '/api/v1/after-sales/catalog/services/srv-race-2/reviews') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [
+                {'id': 'rev-fresh', 'rating': 5, 'review_text': 'Fresh review'},
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+      });
+
+      final controller = DiscoveryCatalogController(
+        apiService: _createService(mockClient),
+        useRemoteApi: true,
+      );
+
+      final slowFuture = controller.loadServiceDetail('srv-race-1');
+      final fastFuture = controller.loadServiceDetail('srv-race-2');
+
+      fastDetailCompleter.complete(
+        http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'id': 'srv-race-2',
+              'display_name': 'Layanan Fresh',
+              'pricing': {'min_price_idr': 100000, 'max_price_idr': 100000},
+            },
+          }),
+          200,
+        ),
+      );
+      await fastFuture;
+
+      slowDetailCompleter.complete(
+        http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'id': 'srv-race-1',
+              'display_name': 'Layanan Stale',
+              'pricing': {'min_price_idr': 50000, 'max_price_idr': 50000},
+            },
+          }),
+          200,
+        ),
+      );
+      await slowFuture;
+
+      expect(controller.findServiceById('srv-race-2')?.title, 'Layanan Fresh');
+      expect(controller.reviewsForService('srv-race-2').single.id, 'rev-fresh');
+      // Stale request must NOT mutate caches or lists once superseded by srv-race-2
+      expect(controller.findServiceById('srv-race-1'), isNull);
+      expect(controller.reviewsForService('srv-race-1'), isEmpty);
+      expect(controller.services.any((s) => s.id == 'srv-race-1'), isFalse);
+    });
   });
 }
+
+http.Response _json(Object body, [int statusCode = 200]) =>
+    http.Response(jsonEncode(body), statusCode);
 
 DiscoveryApiService _createService(http.Client client) {
   return DiscoveryApiService(

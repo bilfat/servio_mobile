@@ -80,7 +80,7 @@ class DiscoveryJsonMappers {
     final definition = DiscoveryReviewMappers.asMap(json['service_definition']);
     final pricing = DiscoveryReviewMappers.asMap(json['pricing']);
     final survey = DiscoveryReviewMappers.asMap(json['survey'] ?? json['survey_summary']);
-    final warranty = DiscoveryReviewMappers.asMap(json['warranty_config']);
+    final warranty = DiscoveryReviewMappers.parseJsonMap(json['warranty_config']);
     final primaryMedia = DiscoveryReviewMappers.asMap(json['primary_media']);
     final gallery = DiscoveryReviewMappers.asList(json['gallery']);
 
@@ -98,7 +98,9 @@ class DiscoveryJsonMappers {
       rawMediaUrl = DiscoveryReviewMappers.nullableStr(DiscoveryReviewMappers.asMap(gallery.first)['url']);
     }
     final resolvedMedia = ApiConfig.resolveMediaUrl(rawMediaUrl, baseUrl: serviceBaseUrl);
-    final warrantyDays = DiscoveryReviewMappers.intVal(warranty['days'] ?? warranty['duration_days'] ?? json['warranty_days']);
+    final warrantyDays = DiscoveryReviewMappers.intVal(
+      warranty['durationDays'] ?? warranty['days'] ?? warranty['duration_days'] ?? json['warranty_days'],
+    );
     final serviceModes = DiscoveryReviewMappers.stringList(json['service_modes']);
 
     return ServiceItemModel(
@@ -115,10 +117,10 @@ class DiscoveryJsonMappers {
       rating: DiscoveryReviewMappers.doubleVal(json['rating'] ?? json['average_rating']),
       completedJobs: DiscoveryReviewMappers.intVal(json['completed_jobs'] ?? json['completedJobs']),
       warrantyDays: warrantyDays,
-      warrantyName: DiscoveryReviewMappers.str(warranty['name'] ?? warranty['title'], fallback: warrantyDays > 0 ? 'Garansi Layanan $warrantyDays Hari' : ''),
-      warrantyCoverage: DiscoveryReviewMappers.str(warranty['coverage']),
-      warrantyExclusions: DiscoveryReviewMappers.str(warranty['exclusions']),
-      warrantyTerms: DiscoveryReviewMappers.str(warranty['terms']),
+      warrantyName: DiscoveryReviewMappers.str(warranty['presetName'] ?? warranty['name'] ?? warranty['title'], fallback: warrantyDays > 0 ? 'Garansi Layanan $warrantyDays Hari' : ''),
+      warrantyCoverage: DiscoveryReviewMappers.str(warranty['coverage_text'] ?? warranty['coverage']),
+      warrantyExclusions: DiscoveryReviewMappers.str(warranty['exclusion_text'] ?? warranty['exclusions']),
+      warrantyTerms: DiscoveryReviewMappers.str(warranty['terms_text'] ?? warranty['terms']),
       sopSteps: DiscoveryReviewMappers.stringList(json['sop_steps']),
       includedItems: DiscoveryReviewMappers.stringList(json['included_items']),
       excludedItems: DiscoveryReviewMappers.stringList(json['excluded_items']),
@@ -146,7 +148,7 @@ class DiscoveryJsonMappers {
       id: DiscoveryReviewMappers.str(profile['organization_id'] ?? profile['id'], fallback: fallbackId),
       name: name, avatarInitials: DiscoveryReviewMappers.initials(name),
       cityCode: DiscoveryReviewMappers.str(profile['city_code'], fallback: DiscoveryReviewMappers.toCityCode(city)),
-      city: city, address: DiscoveryReviewMappers.str(profile['address'] ?? profile['street_address'], fallback: city),
+      city: city, address: DiscoveryReviewMappers.formatAddress(profile['address'], profile, fallback: city),
       operatingHours: DiscoveryReviewMappers.formatOperatingHours(profile['operational_hours']),
       isOpenNow: profile['is_open_now'] is bool ? profile['is_open_now'] as bool : true,
       isVerified: profile['is_verified'] is bool ? profile['is_verified'] as bool : true,
@@ -210,7 +212,7 @@ class DiscoveryJsonMappers {
       id: DiscoveryReviewMappers.str(m['organization_id'] ?? m['id'], fallback: fallbackId),
       name: name, avatarInitials: DiscoveryReviewMappers.initials(name),
       cityCode: DiscoveryReviewMappers.str(m['city_code'], fallback: DiscoveryReviewMappers.toCityCode(city)),
-      city: city, address: DiscoveryReviewMappers.str(m['address'] ?? m['street_address'], fallback: city),
+      city: city, address: DiscoveryReviewMappers.formatAddress(m['address'], m, fallback: city),
       operatingHours: DiscoveryReviewMappers.formatOperatingHours(m['operational_hours']),
       isOpenNow: m['is_open_now'] is bool ? m['is_open_now'] as bool : opStatus == 'ACTIVE',
       isVerified: m['is_verified'] is bool ? m['is_verified'] as bool : bizStatus == 'ACTIVE',
