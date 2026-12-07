@@ -36,7 +36,7 @@ class MockWorkerPortal {
         serviceThumbnailLabel: 'Perbaikan AC R32',
         scheduleIsoDate: todayIso,
         assignedAtLabel: '13:30 WIB',
-        responseDeadlineLabel: '14:00 WIB (SLA 30m)',
+        responseDeadlineLabel: '14:00 WIB (Maks. 30 Menit)',
         assignmentStatus: 'ASSIGNED',
         symptoms: const ['Timer berkedip', 'Tidak dingin setelah 15 menit'],
         workerName: 'Ahmad Teknisi',
@@ -61,7 +61,7 @@ class MockWorkerPortal {
           ServiceOrderTimelineEvent(
             id: 'tl-w01-1',
             title: 'Penugasan Baru Dikirim ke Teknisi',
-            description: 'Batas respons SLA 30 menit untuk menerima atau menolak tugas.',
+            description: 'Batas waktu respon 30 menit untuk menerima atau menolak tugas.',
             timestampLabel: '5 menit lalu',
             actor: 'PT Servio Mandiri Teknik',
             subStatus: ServiceOrderSubStatus.assignedPending,
@@ -704,7 +704,7 @@ class MockWorkerPortal {
       WorkerK3ChecklistItem(
         id: 'app_aktif',
         label: 'Baterai & GPS Ponsel Aktif (>= 30%)',
-        subtitle: 'Diperlukan selama sesi OTW dan check-in lokasi',
+        subtitle: 'Diperlukan selama perjalanan dan saat di lokasi pelanggan',
         isChecked: true,
       ),
     ];
@@ -715,30 +715,30 @@ class MockWorkerPortal {
       WorkerNotificationItem(
         id: 'wnot-01',
         category: WorkerNotificationCategory.assignment,
-        title: 'Penugasan Baru #SRV-2026-201 (SLA 30 Menit)',
+        title: 'Penugasan Baru #SRV-2026-201 (Respon 30 Menit)',
         summary: 'Perbaikan AC Daikin Inverter di Kemang Timur menunggu respons Terima/Tolak Anda.',
         timestampLabel: '5 menit lalu',
         targetJobId: 'ord-w01',
-        badgeLabel: 'SLA 30M',
+        badgeLabel: 'RESPON 30M',
         isRead: false,
       ),
       WorkerNotificationItem(
         id: 'wnot-02',
         category: WorkerNotificationCategory.approvalPayment,
         title: 'Pelanggan Lunas! Siap Tutup Kunjungan #SRV-2026-209',
-        summary: 'Tagihan Pompa Booster sudah berstatus PAID. Silakan akhiri kunjungan.',
+        summary: 'Tagihan Pompa Booster sudah lunas. Silakan akhiri kunjungan.',
         timestampLabel: '22 menit lalu',
         targetJobId: 'ord-w09',
-        badgeLabel: 'PAID',
+        badgeLabel: 'LUNAS',
         isRead: false,
       ),
       WorkerNotificationItem(
         id: 'wnot-03',
         category: WorkerNotificationCategory.warrantyRework,
-        title: 'Tugas Garansi Rework Rp 0 (#CLM-WRK-01)',
+        title: 'Tugas Perbaikan Garansi Rp 0 (#CLM-WRK-01)',
         summary: 'Klaim garansi AC Ibu Rina memerlukan kunjungan ulang pengecekan nepel flare.',
         timestampLabel: '1 jam lalu',
-        targetJobId: 'ord-w04',
+        targetJobId: 'rwk-01',
         badgeLabel: 'GARANSI',
         isRead: true,
       ),
@@ -846,10 +846,10 @@ class MockWorkerPortal {
           type: ChatContextType.orderJasa,
           targetId: 'ord-w04',
           title: 'Order Jasa #SRV-2026-204',
-          subtitle: 'Cuci AC Split & Cek Tekanan Refrigeran · OTW',
+          subtitle: 'Cuci AC Split & Cek Tekanan Refrigeran · Menuju Lokasi',
           targetRoute: RouteNames.workerJobDetail('ord-w04'),
           priceLabel: 'Hari ini · 10:00 WIB',
-          statusLabel: 'Teknisi OTW',
+          statusLabel: 'Menuju Lokasi',
         ),
         messages: [
           ChatMessageItem(
@@ -866,7 +866,7 @@ class MockWorkerPortal {
               title: 'Order Jasa #SRV-2026-204',
               subtitle: 'Cuci AC Split & Cek Tekanan Refrigeran',
               targetRoute: RouteNames.workerJobDetail('ord-w04'),
-              statusLabel: 'Teknisi OTW',
+              statusLabel: 'Menuju Lokasi',
             ),
           ),
           const ChatMessageItem(
@@ -897,7 +897,7 @@ class MockWorkerPortal {
           title: 'Tugas Baru #SRV-2026-201',
           subtitle: 'Perbaikan AC Daikin Inverter · Kemang Timur',
           targetRoute: RouteNames.workerJobDetail('ord-w01'),
-          statusLabel: 'SLA 30 Menit',
+          statusLabel: 'Menunggu Respon',
         ),
         messages: const [
           ChatMessageItem(
@@ -925,7 +925,7 @@ class MockWorkerPortal {
         pendingContext: ChatContextPayload(
           type: ChatContextType.warrantyJasa,
           targetId: 'rwk-02',
-          title: 'Garansi Rework #CLM-WRK-02',
+          title: 'Perbaikan Garansi #CLM-WRK-02',
           subtitle: 'Cek Seal Sambungan Pipa · Gratis Rp 0',
           targetRoute: RouteNames.workerJobs,
           priceLabel: 'Rp 0 (Garansi)',

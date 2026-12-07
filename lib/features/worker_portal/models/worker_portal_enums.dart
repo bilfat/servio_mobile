@@ -88,7 +88,7 @@ enum WorkerReworkStatus {
   String get labelId => switch (this) {
     assigned => 'Menunggu Terima',
     accepted => 'Diterima',
-    otw => 'OTW ke Lokasi',
+    otw => 'Menuju Lokasi',
     inProgress => 'Sedang Dikerjakan',
     done => 'Selesai',
   };
@@ -103,7 +103,7 @@ enum WorkerNotificationCategory {
   String get labelId => switch (this) {
     assignment => 'Penugasan Baru',
     approvalPayment => 'Persetujuan & Bayar',
-    warrantyRework => 'Garansi Rework',
+    warrantyRework => 'Perbaikan Garansi',
   };
 }
 

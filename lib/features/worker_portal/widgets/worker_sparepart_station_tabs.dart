@@ -492,37 +492,9 @@ class _WorkerSparepartStationTabsState
                 ),
                 if (rec.status == WorkerRecommendationStatus.pending) ...[
                   const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ServioButton.outline(
-                          label: 'Simulasi Setuju',
-                          onPressed: () =>
-                              widget.controller.simulateRecommendationDecision(
-                            widget.jobId,
-                            rec.id,
-                            approved: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: ServioButton.outline(
-                          label: 'Simulasi Tolak',
-                          onPressed: () =>
-                              widget.controller.simulateRecommendationDecision(
-                            widget.jobId,
-                            rec.id,
-                            approved: false,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
                   ServioButton.workerHighContrast(
                     key: Key('station_handoff_btn_${rec.id}'),
-                    label: 'Buka Lembar Konfirmasi Klien (Handoff)',
+                    label: 'Konfirmasi Rekomendasi ke Pelanggan',
                     icon: PhosphorIconsRegular.handshake,
                     onPressed: () =>
                         WorkerSparepartStationDialogs.openHandoffDialog(

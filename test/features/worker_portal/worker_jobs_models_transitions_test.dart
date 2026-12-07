@@ -216,6 +216,50 @@ void main() {
         expect(controller.sosActive, isFalse);
       },
     );
+
+    test(
+      'keeps waitingWorkerCloseVisit/unpaid in ongoing, isolates materialsForJob, syncs online/available, and resolves rwk-01 notification',
+      () {
+        final controller = WorkerPortalController();
+
+        // ord-w09 (waitingWorkerCloseVisit) must stay in Berlangsung until visit is closed
+        expect(
+          controller
+              .jobsForTab(WorkerJobTab.ongoing)
+              .any((o) => o.id == 'ord-w09'),
+          isTrue,
+        );
+        expect(
+          controller
+              .jobsForTab(WorkerJobTab.completed)
+              .any((o) => o.id == 'ord-w09'),
+          isFalse,
+        );
+
+        // materialsForJob must not bleed SRV-2026-001 items into ord-w01
+        expect(controller.materialsForJob('ord-w01'), isEmpty);
+        expect(controller.materialsForJob('SRV-2026-001'), isNotEmpty);
+
+        // Readiness & availability stay unified
+        controller.toggleReadiness();
+        expect(controller.isOnline, isFalse);
+        expect(controller.isAvailable, isFalse);
+        controller.toggleAvailability();
+        expect(controller.isOnline, isTrue);
+        expect(controller.isAvailable, isTrue);
+
+        // Warranty rework lookup & notification routing
+        expect(controller.findReworkById('rwk-01'), isNotNull);
+        final reworkNotif = MockWorkerPortal.createInitialNotifications()
+            .firstWhere((n) => n.id == 'wnot-03');
+        expect(reworkNotif.targetJobId, 'rwk-01');
+        expect(WorkerReworkStatus.otw.labelId, 'Menuju Lokasi');
+        expect(
+          WorkerNotificationCategory.warrantyRework.labelId,
+          'Perbaikan Garansi',
+        );
+      },
+    );
   });
 
   group('Phase 8 Task 1 — WorkerJobsScreen & ?tab= Routing', () {

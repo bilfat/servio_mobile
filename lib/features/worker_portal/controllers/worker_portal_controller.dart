@@ -162,6 +162,7 @@ class WorkerPortalController extends ChangeNotifier {
     );
   }
 
+  /// Finds a service order OR rework? Finds regular service order by id or orderNumber.
   ServiceOrderModel? findJobById(String jobId) {
     final normalized = jobId.trim();
     for (final order in _orders) {
@@ -174,6 +175,19 @@ class WorkerPortalController extends ChangeNotifier {
     return null;
   }
 
+  /// Finds a Rp 0 warranty rework job by [reworkId] or [caseNumber].
+  WorkerWarrantyReworkModel? findReworkById(String reworkId) {
+    final normalized = reworkId.trim();
+    for (final rework in _reworks) {
+      if (rework.id == normalized ||
+          rework.caseNumber == normalized ||
+          rework.caseNumber.replaceFirst('#', '') == normalized) {
+        return rework;
+      }
+    }
+    return null;
+  }
+
   static const String readinessPrefKey = 'servio_worker_readiness';
 
   Future<void> loadReadinessPreference() async {
@@ -181,11 +195,13 @@ class WorkerPortalController extends ChangeNotifier {
     final saved = prefs.getBool(readinessPrefKey);
     if (saved == null || saved == _isOnline) return;
     _isOnline = saved;
+    _isAvailable = saved;
     notifyListeners();
   }
 
   void toggleReadiness() {
     _isOnline = !_isOnline;
+    _isAvailable = _isOnline;
     notifyListeners();
     SharedPreferences.getInstance().then(
       (prefs) => prefs.setBool(readinessPrefKey, _isOnline),
@@ -194,6 +210,7 @@ class WorkerPortalController extends ChangeNotifier {
 
   void toggleAvailability() {
     _isAvailable = !_isAvailable;
+    _isOnline = _isAvailable;
     notifyListeners();
   }
 
@@ -418,8 +435,9 @@ class WorkerPortalController extends ChangeNotifier {
   }
 
   List<WorkerMaterialUsageItem> materialsForJob(String jobId) {
+    final normalized = jobId.trim();
     return UnmodifiableListView(
-      _materials.where((m) => m.jobId == jobId || jobId.startsWith('ord-w')),
+      _materials.where((m) => m.jobId == normalized),
     );
   }
 
@@ -910,24 +928,30 @@ class WorkerPortalController extends ChangeNotifier {
       return WorkerJobTab.incoming;
     }
 
-    if (order.subStatus == ServiceOrderSubStatus.workFinished ||
-        order.subStatus == ServiceOrderSubStatus.executionPending ||
-        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
-        order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit ||
-        order.subStatus == ServiceOrderSubStatus.visitClosed ||
+    if (order.subStatus == ServiceOrderSubStatus.visitClosed ||
         order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
         order.mainStatus == ServiceOrderMainStatus.completed) {
       return WorkerJobTab.completed;
     }
 
-    if (order.subStatus == ServiceOrderSubStatus.workerOtw ||
+    if (order.subStatus == ServiceOrderSubStatus.diagnosisPending ||
+        order.subStatus == ServiceOrderSubStatus.unassigned ||
+        order.subStatus == ServiceOrderSubStatus.workerOtw ||
         order.subStatus == ServiceOrderSubStatus.workerArrived ||
         order.subStatus == ServiceOrderSubStatus.diagnosing ||
         order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
         order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
         order.subStatus == ServiceOrderSubStatus.priceApproved ||
-        order.subStatus == ServiceOrderSubStatus.executing) {
+        order.subStatus == ServiceOrderSubStatus.executing ||
+        order.subStatus == ServiceOrderSubStatus.workFinished ||
+        order.subStatus == ServiceOrderSubStatus.executionPending ||
+        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+        order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit) {
       return WorkerJobTab.ongoing;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.rescheduleProposed) {
+      return WorkerJobTab.scheduled;
     }
 
     if (order.subStatus == ServiceOrderSubStatus.workerAccepted) {
