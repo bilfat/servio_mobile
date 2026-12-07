@@ -54,6 +54,7 @@ class AccountHubController extends ChangeNotifier {
   bool _isLoadingFavorites = false;
   String? _favoritesError;
   int _favReqId = 0;
+  final Set<String> _togglingTargetKeys = <String>{};
   List<SmartRecommendationModel> _recommendations;
   bool _isLoadingRecommendations = false;
   String? _recommendationsError;
@@ -408,6 +409,39 @@ class AccountHubController extends ChangeNotifier {
     }
   }
 
+  String _favoriteLockKey(String targetType, String targetId) =>
+      '${targetType.trim().toUpperCase()}:${targetId.trim()}';
+
+  void _rollbackFavoriteMutation({
+    required String targetType,
+    required String targetId,
+    required FavoriteItemModel? previousItem,
+    required int previousIdx,
+    required bool wasAdding,
+  }) {
+    final normalizedType = targetType.trim().toUpperCase();
+    final cleanId = targetId.trim();
+    if (wasAdding) {
+      _favorites.removeWhere(
+        (f) =>
+            f.targetId == cleanId && f.targetType.toUpperCase() == normalizedType,
+      );
+      return;
+    }
+
+    if (previousItem == null) return;
+    final alreadyPresent = _favorites.any(
+      (f) =>
+          f.id == previousItem.id ||
+          (f.targetId == cleanId &&
+              f.targetType.toUpperCase() == normalizedType),
+    );
+    if (!alreadyPresent) {
+      final insertIdx = previousIdx.clamp(0, _favorites.length);
+      _favorites.insert(insertIdx, previousItem);
+    }
+  }
+
   /// Toggles a favorite optimistically and syncs with `:8001 POST /me/favorites/toggle`.
   Future<bool> toggleFavorite({
     required String targetType,
@@ -423,12 +457,17 @@ class AccountHubController extends ChangeNotifier {
     if (_disposed) return false;
     final normalizedType = targetType.trim().toUpperCase();
     final cleanId = targetId.trim();
-    final isService = normalizedType == 'SERVICE';
-    final previous = List<FavoriteItemModel>.of(_favorites);
+    final lockKey = _favoriteLockKey(normalizedType, cleanId);
+    if (_togglingTargetKeys.contains(lockKey)) {
+      return isTargetFavorited(cleanId, targetType: normalizedType);
+    }
 
+    _favReqId += 1;
+    final isService = normalizedType == 'SERVICE';
     final existingIdx = _favorites.indexWhere(
       (f) => f.targetId == cleanId && f.targetType.toUpperCase() == normalizedType,
     );
+    final previousItem = existingIdx >= 0 ? _favorites[existingIdx] : null;
     final optimisticFavorited = existingIdx < 0;
 
     if (existingIdx >= 0) {
@@ -462,6 +501,7 @@ class AccountHubController extends ChangeNotifier {
       return optimisticFavorited;
     }
 
+    _togglingTargetKeys.add(lockKey);
     try {
       final result = await _favoritesService!.toggleFavorite(
         targetType: normalizedType,
@@ -476,6 +516,7 @@ class AccountHubController extends ChangeNotifier {
       );
       if (_disposed) return result.favorited;
 
+      _favReqId += 1;
       _favorites.removeWhere(
         (f) =>
             f.targetId == cleanId && f.targetType.toUpperCase() == normalizedType,
@@ -483,22 +524,42 @@ class AccountHubController extends ChangeNotifier {
       if (result.favorited && result.favorite != null) {
         _favorites.insert(0, result.favorite!);
       } else if (result.favorited) {
-        _favorites = previous;
+        _rollbackFavoriteMutation(
+          targetType: normalizedType,
+          targetId: cleanId,
+          previousItem: previousItem,
+          previousIdx: existingIdx,
+          wasAdding: false,
+        );
       }
       _safeNotify();
       return result.favorited;
     } on ApiException catch (e) {
       if (_disposed) return !optimisticFavorited;
-      _favorites = previous;
+      _rollbackFavoriteMutation(
+        targetType: normalizedType,
+        targetId: cleanId,
+        previousItem: previousItem,
+        previousIdx: existingIdx,
+        wasAdding: optimisticFavorited,
+      );
       _favoritesError = e.message;
       _safeNotify();
       return !optimisticFavorited;
     } catch (_) {
       if (_disposed) return !optimisticFavorited;
-      _favorites = previous;
+      _rollbackFavoriteMutation(
+        targetType: normalizedType,
+        targetId: cleanId,
+        previousItem: previousItem,
+        previousIdx: existingIdx,
+        wasAdding: optimisticFavorited,
+      );
       _favoritesError = 'Gagal memperbarui status favorit.';
       _safeNotify();
       return !optimisticFavorited;
+    } finally {
+      _togglingTargetKeys.remove(lockKey);
     }
   }
 
@@ -518,13 +579,19 @@ class AccountHubController extends ChangeNotifier {
   /// Removes a favorite optimistically and deletes it on `:8001 DELETE /me/favorites/{id}` with rollback on error.
   Future<bool> removeFavoriteRemote(String favoriteId) async {
     if (_disposed) return false;
-    final idx = _favorites.indexWhere(
-      (f) => f.id == favoriteId || f.targetId == favoriteId,
-    );
+    var idx = _favorites.indexWhere((f) => f.id == favoriteId);
+    if (idx < 0) {
+      idx = _favorites.indexWhere((f) => f.targetId == favoriteId);
+    }
     if (idx < 0) return false;
 
     final removed = _favorites[idx];
-    final previous = List<FavoriteItemModel>.of(_favorites);
+    final lockKey = _favoriteLockKey(removed.targetType, removed.targetId);
+    if (_togglingTargetKeys.contains(lockKey)) {
+      return false;
+    }
+
+    _favReqId += 1;
     _favorites.removeAt(idx);
     _favoritesError = null;
     _safeNotify();
@@ -533,6 +600,7 @@ class AccountHubController extends ChangeNotifier {
       return true;
     }
 
+    _togglingTargetKeys.add(lockKey);
     try {
       final remoteId =
           removed.id.startsWith('local-') || removed.id.trim().isEmpty
@@ -543,19 +611,34 @@ class AccountHubController extends ChangeNotifier {
         targetType: removed.targetType,
       );
       if (_disposed) return true;
+      _favReqId += 1;
       return true;
     } on ApiException catch (e) {
       if (_disposed) return false;
-      _favorites = previous;
+      _rollbackFavoriteMutation(
+        targetType: removed.targetType,
+        targetId: removed.targetId,
+        previousItem: removed,
+        previousIdx: idx,
+        wasAdding: false,
+      );
       _favoritesError = e.message;
       _safeNotify();
       return false;
     } catch (_) {
       if (_disposed) return false;
-      _favorites = previous;
+      _rollbackFavoriteMutation(
+        targetType: removed.targetType,
+        targetId: removed.targetId,
+        previousItem: removed,
+        previousIdx: idx,
+        wasAdding: false,
+      );
       _favoritesError = 'Gagal menghapus item dari favorit.';
       _safeNotify();
       return false;
+    } finally {
+      _togglingTargetKeys.remove(lockKey);
     }
   }
 
@@ -655,6 +738,7 @@ class AccountHubController extends ChangeNotifier {
   void resetForLogout() {
     _recReqId += 1;
     _favReqId += 1;
+    _togglingTargetKeys.clear();
     _isLoadingSessions = false;
     _isMutatingSession = false;
     _sessionsError = null;

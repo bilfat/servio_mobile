@@ -263,12 +263,14 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       ]),
       builder: (context, _) {
         final active = _location.activeLocation;
-        final isFavorite = widget.accountController != null
-            ? widget.accountController!.isTargetFavorited(
-                service.id,
-                isService: true,
-              )
-            : _isFavorite;
+        final isFavorite = _isGuestFavoriteBlocked
+            ? false
+            : (widget.accountController != null
+                  ? widget.accountController!.isTargetFavorited(
+                      service.id,
+                      isService: true,
+                    )
+                  : _isFavorite);
 
         return FocusedPageScaffold(
           title: 'Detail Layanan',

@@ -300,12 +300,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _location,
         );
         final inStock = selectedVariant?.inStock ?? product.hasStock;
-        final isFavorite = widget.accountController != null
-            ? widget.accountController!.isTargetFavorited(
-                product.id,
-                isService: false,
-              )
-            : _isFavorite;
+        final isFavorite = _isGuestFavoriteBlocked
+            ? false
+            : (widget.accountController != null
+                  ? widget.accountController!.isTargetFavorited(
+                      product.id,
+                      isService: false,
+                    )
+                  : _isFavorite);
 
         return FocusedPageScaffold(
           title: 'Detail Produk',

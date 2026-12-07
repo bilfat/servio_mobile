@@ -445,6 +445,215 @@ void main() {
         await Future.wait<void>([recFuture, favFuture]);
       },
     );
+
+    test(
+      'double-tap toggleFavorite on same target while first is in flight fires only 1 HTTP request',
+      () async {
+        final completer = Completer<http.Response>();
+        var toggleCalls = 0;
+
+        final mockClient = MockClient((request) async {
+          if (request.url.path.endsWith('/me/favorites/toggle')) {
+            toggleCalls++;
+            return completer.future;
+          }
+          return _jsonResponse({'success': false}, status: 404);
+        });
+
+        final controller = AccountHubController(
+          favoritesService: FavoritesApiService(httpClient: mockClient),
+          canUseRemote: () => true,
+        );
+        addTearDown(controller.dispose);
+
+        final first = controller.toggleFavorite(
+          targetType: 'SERVICE',
+          targetId: 'srv-double-tap',
+          title: 'Servis Double Tap',
+        );
+        final second = controller.toggleFavorite(
+          targetType: 'SERVICE',
+          targetId: 'srv-double-tap',
+          title: 'Servis Double Tap',
+        );
+
+        await Future<void>.delayed(Duration.zero);
+        expect(toggleCalls, 1);
+
+        completer.complete(
+          _jsonResponse({
+            'success': true,
+            'data': {
+              'favorited': true,
+              'favorite': {
+                'id': 'fav-dt-1',
+                'target_type': 'SERVICE',
+                'target_id': 'srv-double-tap',
+                'is_service': true,
+                'title': 'Servis Double Tap',
+                'partner_name': 'Mitra',
+                'price_idr': 100000,
+                'rating': 4.8,
+              },
+            },
+          }, status: 201),
+        );
+
+        final results = await Future.wait([first, second]);
+        expect(results, [true, true]);
+        await Future<void>.delayed(Duration.zero);
+        expect(toggleCalls, 1);
+        expect(
+          controller.isTargetFavorited('srv-double-tap', isService: true),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'failed toggleFavorite for item A while item B succeeds concurrently rolls back only item A and preserves item B',
+      () async {
+        final completerA = Completer<http.Response>();
+        final completerB = Completer<http.Response>();
+
+        final mockClient = MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          if (body['target_id'] == 'srv-item-a') {
+            return completerA.future;
+          }
+          if (body['target_id'] == 'prd-item-b') {
+            return completerB.future;
+          }
+          return _jsonResponse({'success': false}, status: 404);
+        });
+
+        final controller = AccountHubController(
+          favoritesService: FavoritesApiService(httpClient: mockClient),
+          canUseRemote: () => true,
+        );
+        addTearDown(controller.dispose);
+
+        final futureA = controller.toggleFavorite(
+          targetType: 'SERVICE',
+          targetId: 'srv-item-a',
+          title: 'Item A',
+        );
+        final futureB = controller.toggleFavorite(
+          targetType: 'PRODUCT',
+          targetId: 'prd-item-b',
+          title: 'Item B',
+        );
+
+        // Item B succeeds first
+        completerB.complete(
+          _jsonResponse({
+            'success': true,
+            'data': {
+              'favorited': true,
+              'favorite': {
+                'id': 'fav-b-uuid',
+                'target_type': 'PRODUCT',
+                'target_id': 'prd-item-b',
+                'is_service': false,
+                'title': 'Item B',
+                'partner_name': 'Toko B',
+                'price_idr': 50000,
+                'rating': 4.9,
+              },
+            },
+          }, status: 201),
+        );
+        expect(await futureB, isTrue);
+
+        // Item A fails after B already committed
+        completerA.complete(
+          _jsonResponse({
+            'success': false,
+            'error': {'code': 'ERR_A', 'message': 'Gagal A'},
+          }, status: 500),
+        );
+        expect(await futureA, isFalse);
+
+        expect(
+          controller.isTargetFavorited('srv-item-a', isService: true),
+          isFalse,
+        );
+        expect(
+          controller.isTargetFavorited('prd-item-b', isService: false),
+          isTrue,
+        );
+        expect(
+          controller.favorites.any((f) => f.id == 'fav-b-uuid'),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'earlier in-flight loadFavorites resolving after toggleFavorite does not overwrite mutated list',
+      () async {
+        final loadCompleter = Completer<http.Response>();
+
+        final mockClient = MockClient((request) async {
+          if (request.method == 'GET' &&
+              request.url.path.endsWith('/me/favorites')) {
+            return loadCompleter.future;
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/me/favorites/toggle')) {
+            return _jsonResponse({
+              'success': true,
+              'data': {
+                'favorited': true,
+                'favorite': {
+                  'id': 'fav-newer-1',
+                  'target_type': 'PRODUCT',
+                  'target_id': 'prd-newer',
+                  'is_service': false,
+                  'title': 'Produk Baru',
+                  'partner_name': 'Toko Baru',
+                  'price_idr': 75000,
+                  'rating': 5.0,
+                },
+              },
+            }, status: 201);
+          }
+          return _jsonResponse({'success': false}, status: 404);
+        });
+
+        final controller = AccountHubController(
+          favoritesService: FavoritesApiService(httpClient: mockClient),
+          canUseRemote: () => true,
+        );
+        addTearDown(controller.dispose);
+
+        final loadFuture = controller.loadFavorites();
+        final toggled = await controller.toggleFavorite(
+          targetType: 'PRODUCT',
+          targetId: 'prd-newer',
+          title: 'Produk Baru',
+        );
+        expect(toggled, isTrue);
+
+        // Now stale initial load resolves with an empty list
+        loadCompleter.complete(
+          _jsonResponse({
+            'success': true,
+            'data': {'items': <dynamic>[]},
+          }),
+        );
+        await loadFuture;
+
+        expect(
+          controller.isTargetFavorited('prd-newer', isService: false),
+          isTrue,
+        );
+        expect(
+          controller.favorites.any((f) => f.id == 'fav-newer-1'),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('FavoritesScreen & Detail Screen Heart Sync Widgets', () {
@@ -674,6 +883,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Seeded AccountHubController includes srv-cuci-ac, yet Guest must see unfilled heart.
+        expect(find.byIcon(PhosphorIconsRegular.heart), findsOneWidget);
+        expect(find.byIcon(PhosphorIconsFill.heart), findsNothing);
+
         await tester.tap(find.byTooltip('Favorit'));
         await tester.pumpAndSettle();
         expect(authPrompts, 1);
@@ -693,6 +906,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+
+        // Seeded AccountHubController includes prd-freon-r32, yet Guest must see unfilled heart.
+        expect(find.byIcon(PhosphorIconsRegular.heart), findsOneWidget);
+        expect(find.byIcon(PhosphorIconsFill.heart), findsNothing);
 
         await tester.tap(find.byTooltip('Favorit'));
         await tester.pumpAndSettle();
