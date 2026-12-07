@@ -16,6 +16,7 @@ import '../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../features/discovery/services/discovery_api_service.dart';
 import '../../features/location/services/address_api_service.dart';
 import '../../features/notifications/controllers/customer_notification_controller.dart';
+import '../../features/notifications/services/notifications_api_service.dart';
 import '../../features/product_orders/controllers/product_order_controller.dart';
 import '../../features/product_orders/services/order_barang_api_service.dart';
 import '../../features/service_orders/controllers/service_order_controller.dart';
@@ -70,6 +71,7 @@ class AppControllerRegistry {
     financeService = FinanceApiService(client: apiClient);
     orderJasaService = OrderJasaApiService(client: apiClient);
     afterSalesService = AfterSalesApiService(client: apiClient);
+    notificationService = NotificationsApiService(client: apiClient);
     chatService = ChatApiService(client: apiClient);
     reverbClient = ReverbSocketClient();
     discoveryController =
@@ -116,7 +118,10 @@ class AppControllerRegistry {
       financeApiService: financeService,
       canUseRemote: () => hasLiveSession,
     );
-    notificationController = CustomerNotificationController();
+    notificationController = CustomerNotificationController(
+      apiService: notificationService,
+      canUseRemote: () => hasLiveSession,
+    );
     chatController = ChatController(
       apiService: chatService,
       reverbClient: reverbClient,
@@ -131,7 +136,10 @@ class AppControllerRegistry {
       canUseRemote: () => hasLiveSession,
     );
     workerPortalController = WorkerPortalController();
-    workerNotifController = WorkerNotificationController();
+    workerNotifController = WorkerNotificationController(
+      apiService: notificationService,
+      canUseRemote: () => hasLiveSession,
+    );
     workerChatController = ChatController.forWorker();
   }
 
@@ -151,6 +159,7 @@ class AppControllerRegistry {
   late final FinanceApiService financeService;
   late final OrderJasaApiService orderJasaService;
   late final AfterSalesApiService afterSalesService;
+  late final NotificationsApiService notificationService;
   late final ChatApiService chatService;
   late final ReverbSocketClient reverbClient;
   late final LocationController locationController;
@@ -198,6 +207,8 @@ class AppControllerRegistry {
         hasLiveSession = false;
         _syncedUserId = null;
         locationController.resetToSeeded();
+        notificationController.resetForLogout();
+        workerNotifController.resetForLogout();
         accountHubController.resetForLogout();
       }
       return;
@@ -218,6 +229,10 @@ class AppControllerRegistry {
     final uid = sessionController.currentUser?.id;
     if (nextLive && uid != null && _syncedUserId != uid) {
       _syncedUserId = uid;
+      if (sessionController.isWorker) {
+        await workerNotifController.syncRemote();
+        return;
+      }
       final activeCity = locationController.activeLocation.label;
       await Future.wait([
         locationController.syncAddressesFromBackend(),
@@ -226,6 +241,7 @@ class AppControllerRegistry {
         serviceOrderController.syncOrdersFromRemote(),
         spayWalletController.refreshWalletRemote(),
         afterSalesController.syncFromRemote(),
+        notificationController.syncRemote(),
         chatController.syncInboxRemote(),
         accountHubController.loadDeviceSessions(),
         accountHubController.loadFavorites(),
@@ -304,6 +320,7 @@ class AppControllerRegistry {
     productOrderController.resetForLogout();
     spayWalletController.resetForLogout();
     notificationController.resetForLogout();
+    workerNotifController.resetForLogout();
     chatController.resetForLogout();
     afterSalesController.resetForLogout();
     accountHubController.resetForLogout();

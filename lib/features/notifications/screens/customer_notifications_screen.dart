@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -16,6 +18,7 @@ import '../controllers/customer_notification_controller.dart';
 import '../models/notification_models.dart';
 import '../widgets/notification_filter_pills.dart';
 import '../widgets/notification_item_card.dart';
+import '../widgets/notification_sync_error_banner.dart';
 
 /// Customer Notifications screen (`/notifications`, `CUST-22`), embeddable or standalone with [showScaffoldAppBar].
 class CustomerNotificationsScreen extends StatefulWidget {
@@ -41,13 +44,71 @@ class _CustomerNotificationsScreenState
     extends State<CustomerNotificationsScreen> {
   CustomerNotificationController? _ownedController;
   NotificationCategory? _selectedCategory;
+  bool _didInitialLiveSync = false;
 
   CustomerNotificationController get _controller =>
       widget.controller ??
       (_ownedController ??= CustomerNotificationController());
 
   @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_onSessionChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _maybeTriggerInitialLiveSync();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant CustomerNotificationsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      oldWidget.session.removeListener(_onSessionChanged);
+      widget.session.addListener(_onSessionChanged);
+    }
+    if (oldWidget.session != widget.session ||
+        oldWidget.controller != widget.controller) {
+      _didInitialLiveSync = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _maybeTriggerInitialLiveSync();
+      });
+    }
+  }
+
+  void _onSessionChanged() {
+    if (!mounted) return;
+    if (widget.session.isGuest) {
+      _didInitialLiveSync = false;
+      return;
+    }
+    if (!_didInitialLiveSync) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _maybeTriggerInitialLiveSync();
+      });
+    }
+  }
+
+  void _maybeTriggerInitialLiveSync() {
+    if (widget.session.isGuest) {
+      _didInitialLiveSync = false;
+      return;
+    }
+    if (_didInitialLiveSync) return;
+    if (widget.session.isAuthenticated &&
+        widget.session.isLiveAuth &&
+        !_controller.hasSyncedRemote &&
+        !_controller.isLoading) {
+      _didInitialLiveSync = true;
+      unawaited(_controller.syncRemote());
+    }
+  }
+
+  @override
   void dispose() {
+    widget.session.removeListener(_onSessionChanged);
     _ownedController?.dispose();
     super.dispose();
   }
@@ -179,41 +240,67 @@ class _CustomerNotificationsScreenState
                 ],
               ),
             ),
+            if (_controller.isLoading && items.isNotEmpty)
+              const LinearProgressIndicator(minHeight: 2),
+            if (_controller.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                child: NotificationSyncErrorBanner(
+                  message: _controller.errorMessage!,
+                  onRetry: _controller.isLoading
+                      ? null
+                      : () => unawaited(_controller.syncRemote()),
+                ),
+              ),
             Expanded(
-              child: items.isEmpty
-                  ? ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
-                        bottomPad,
-                      ),
-                      children: const [
-                        EmptyStateView(
-                          title: 'Belum Ada Notifikasi',
-                          message:
-                              'Semua pembaruan transaksi dan garansi pada kategori ini akan muncul di sini.',
-                          icon: PhosphorIconsRegular.bellSlash,
-                        ),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        bottomPad,
-                      ),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        return NotificationItemCard(
-                          item: item,
-                          onTap: () => _handleItemTap(item),
-                        );
-                      },
+              child: (_controller.isLoading &&
+                      items.isEmpty &&
+                      !_controller.hasSyncedRemote)
+                  ? const Center(child: CircularProgressIndicator())
+                  : RefreshIndicator(
+                      onRefresh: _controller.syncRemote,
+                      child: items.isEmpty
+                          ? ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.lg,
+                                AppSpacing.lg,
+                                bottomPad,
+                              ),
+                              children: const [
+                                EmptyStateView(
+                                  title: 'Belum Ada Notifikasi',
+                                  message:
+                                      'Semua pembaruan transaksi dan garansi pada kategori ini akan muncul di sini.',
+                                  icon: PhosphorIconsRegular.bellSlash,
+                                ),
+                              ],
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.sm,
+                                AppSpacing.lg,
+                                bottomPad,
+                              ),
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                final item = items[index];
+                                return NotificationItemCard(
+                                  item: item,
+                                  onTap: () => _handleItemTap(item),
+                                );
+                              },
+                            ),
                     ),
             ),
           ],
