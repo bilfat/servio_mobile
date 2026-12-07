@@ -1,6 +1,7 @@
 import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import '../models/worker_portal_enums.dart';
 
 /// Pure `05B` Worker execution state transitions (`WORK-01`–`WORK-03`).
 class WorkerOrderTransitions {
@@ -301,6 +302,10 @@ class WorkerOrderTransitions {
     required String workSummary,
     required String testResults,
     String notes = '',
+    String voltage = '',
+    String currentAmpere = '',
+    String freonPsi = '',
+    String outputTemp = '',
   }) {
     if (beforePhotos.isEmpty ||
         afterPhotos.isEmpty ||
@@ -338,6 +343,30 @@ class WorkerOrderTransitions {
             parameter: 'Catatan Lapangan',
             value: notes.trim(),
             standard: 'Info tambahan',
+          ),
+        if (voltage.trim().isNotEmpty)
+          ProofTestedParameter(
+            parameter: 'Tegangan',
+            value: '${voltage.trim()} V',
+            standard: '220 V ± 10%',
+          ),
+        if (currentAmpere.trim().isNotEmpty)
+          ProofTestedParameter(
+            parameter: 'Arus Listrik',
+            value: '${currentAmpere.trim()} A',
+            standard: 'Sesuai kapasitas unit',
+          ),
+        if (freonPsi.trim().isNotEmpty)
+          ProofTestedParameter(
+            parameter: 'Tekanan Freon',
+            value: '${freonPsi.trim()} PSI',
+            standard: 'Normal operasional',
+          ),
+        if (outputTemp.trim().isNotEmpty)
+          ProofTestedParameter(
+            parameter: 'Suhu Output',
+            value: '${outputTemp.trim()} °C',
+            standard: 'Dingin optimal',
           ),
       ],
       beforeLabels: List<String>.unmodifiable(beforePhotos),
@@ -412,6 +441,59 @@ class WorkerOrderTransitions {
         subStatus: ServiceOrderSubStatus.awaitingCustomerConfirmation,
       ),
     );
+  }
+
+  /// Resolves the canonical Worker Jobs tab bucket for [order].
+  static WorkerJobTab? resolveJobTab(ServiceOrderModel order) {
+    final assignmentStatus = order.assignmentStatus?.trim().toUpperCase();
+    if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        assignmentStatus == 'REJECTED' ||
+        assignmentStatus == 'EXPIRED' ||
+        assignmentStatus == 'SUPERSEDED') {
+      return WorkerJobTab.history;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.assignedPending) {
+      return WorkerJobTab.incoming;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.visitClosed ||
+        order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
+        order.mainStatus == ServiceOrderMainStatus.completed) {
+      return WorkerJobTab.completed;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.diagnosisPending ||
+        order.subStatus == ServiceOrderSubStatus.unassigned ||
+        order.subStatus == ServiceOrderSubStatus.workerOtw ||
+        order.subStatus == ServiceOrderSubStatus.workerArrived ||
+        order.subStatus == ServiceOrderSubStatus.diagnosing ||
+        order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+        order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
+        order.subStatus == ServiceOrderSubStatus.priceApproved ||
+        order.subStatus == ServiceOrderSubStatus.executing ||
+        order.subStatus == ServiceOrderSubStatus.workFinished ||
+        order.subStatus == ServiceOrderSubStatus.executionPending ||
+        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+        order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit) {
+      return WorkerJobTab.ongoing;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.rescheduleProposed) {
+      return WorkerJobTab.scheduled;
+    }
+
+    if (order.subStatus == ServiceOrderSubStatus.workerAccepted) {
+      if (isFutureSchedule(order)) {
+        return WorkerJobTab.scheduled;
+      }
+      if (isTodaySchedule(order) || isOverdueSchedule(order)) {
+        return WorkerJobTab.today;
+      }
+      return WorkerJobTab.today;
+    }
+
+    return null;
   }
 }
 

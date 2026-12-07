@@ -16,6 +16,7 @@ import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_
 import 'package:servio_mobile/shared/widgets/glass_container.dart';
 import 'package:servio_mobile/shared/widgets/telegram_bottom_bar.dart';
 import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
+import 'package:servio_mobile/shared/widgets/worker_top_header.dart';
 
 void main() {
   setUp(() {
@@ -109,26 +110,46 @@ void main() {
         ),
       );
 
+      final headerReadiness = find.descendant(
+        of: find.byType(WorkerTopHeader),
+        matching: find.text('Siap Bertugas'),
+      );
       expect(find.byType(TelegramBottomBar), findsNothing);
       expect(find.text('Dashboard'), findsOneWidget);
-      expect(find.text('Siap Bertugas'), findsOneWidget);
+      expect(headerReadiness, findsOneWidget);
 
-      await tester.tap(find.text('Siap Bertugas'));
+      await tester.tap(headerReadiness);
       await tester.pumpAndSettle();
-      expect(find.text('Istirahat'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(WorkerTopHeader),
+          matching: find.text('Istirahat'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Status diubah ke Istirahat.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      // Open 3-line Sidebar Drawer & verify all 5 Website menu items
+      // Open 3-line Sidebar Drawer & verify single grouped section headers + all 5 Website menu items
       await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
       await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('PEKERJAAN'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Pekerjaan Saya'), findsOneWidget);
       expect(find.text('Chat Pelanggan'), findsOneWidget);
       expect(find.text('Bantuan & SOP'), findsOneWidget);
       expect(find.text('Profil & Portofolio'), findsOneWidget);
 
-      await tester.tap(find.text('Profil & Portofolio'));
+      final profilItem = find.text('Profil & Portofolio');
+      await tester.ensureVisible(profilItem);
+      await tester.pumpAndSettle();
+      await tester.tap(profilItem);
       await tester.pumpAndSettle();
 
       final profileScroll = find
@@ -226,7 +247,10 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Profil & Portofolio'));
+      final profilItem = find.text('Profil & Portofolio');
+      await tester.ensureVisible(profilItem);
+      await tester.pumpAndSettle();
+      await tester.tap(profilItem);
       await tester.pumpAndSettle();
 
       expect(find.text('Akun Terverifikasi'), findsOneWidget);

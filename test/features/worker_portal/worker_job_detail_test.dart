@@ -159,10 +159,14 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      // Unified optional readings persisted & sparepart station hidden after finishing work
+      // Unified optional readings persisted to both proofForJob and ServiceOrderModel.proof
       final savedProof = controller.proofForJob('ord-w05');
       expect(savedProof.voltage, '222');
       expect(savedProof.currentAmpere, '3.8');
+      final orderProofParams =
+          controller.findJobById('ord-w05')!.proof!.testedParameters;
+      expect(orderProofParams.any((p) => p.value == '222 V'), isTrue);
+      expect(orderProofParams.any((p) => p.value == '3.8 A'), isTrue);
       expect(find.text('Kelola Sparepart & Material'), findsNothing);
 
       // Now unpaid -> Laporkan Kendala Pembayaran visible in sticky footer

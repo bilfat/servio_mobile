@@ -96,9 +96,10 @@ class WorkerReworkDetailView extends StatelessWidget {
                       tone: tone,
                       compact: true,
                     ),
-                    if (rework.slaDeadlineAtLabel != null)
+                    if (rework.slaDeadlineAtLabel != null &&
+                        rework.slaDeadlineAtLabel!.trim().isNotEmpty)
                       StatusBadge(
-                        label: rework.slaDeadlineAtLabel!,
+                        label: rework.slaDeadlineAtLabel!.trim(),
                         tone: StatusBadgeTone.info,
                         compact: true,
                       ),
@@ -140,7 +141,7 @@ class WorkerReworkDetailView extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Solusi Diminta: ${rework.requestedSolution}',
+                  'Solusi Diminta: ${rework.requestedSolution.trim().toUpperCase() == 'REWORK' ? 'Perbaikan Ulang (Rp 0)' : rework.requestedSolution}',
                   style: textTheme.caption.copyWith(
                     color: colors.warning,
                     fontWeight: FontWeight.w600,
@@ -250,12 +251,21 @@ class WorkerReworkDetailView extends StatelessWidget {
                     const SizedBox(height: AppSpacing.sm),
                     SizedBox(
                       width: 120,
-                      child: ServioPhotoPreviewArt(
-                        label: rework.completionPhoto!,
-                        kind: ServioPhotoArtKind.work,
-                        badgeText: 'Selesai',
-                        height: 80,
-                        showFooterLabel: true,
+                      child: InkWell(
+                        onTap: () => showServioPhotoLightbox(
+                          context,
+                          label: rework.completionPhoto!,
+                          kind: ServioPhotoArtKind.work,
+                          badgeText: 'Selesai',
+                        ),
+                        borderRadius: AppRadius.inputAll,
+                        child: ServioPhotoPreviewArt(
+                          label: rework.completionPhoto!,
+                          kind: ServioPhotoArtKind.work,
+                          badgeText: 'Selesai',
+                          height: 80,
+                          showFooterLabel: true,
+                        ),
                       ),
                     ),
                   ],

@@ -244,11 +244,22 @@ class WorkerPhotoGalleryField extends StatelessWidget {
                             kind: kind,
                             badgeText: '#${index + 1}',
                           ),
-                          child: Text(
-                            'Lihat Penuh',
-                            style: textTheme.microLabel.copyWith(
-                              color: colors.primaryBright,
-                              fontWeight: FontWeight.w700,
+                          borderRadius: AppRadius.inputAll,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: 1,
+                              child: Text(
+                                'Lihat Penuh',
+                                style: textTheme.microLabel.copyWith(
+                                  color: colors.primaryBright,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ),

@@ -162,7 +162,7 @@ class WorkerPortalController extends ChangeNotifier {
     );
   }
 
-  /// Finds a service order OR rework? Finds regular service order by id or orderNumber.
+  /// Finds a regular service order by id or orderNumber.
   ServiceOrderModel? findJobById(String jobId) {
     final normalized = jobId.trim();
     for (final order in _orders) {
@@ -199,19 +199,17 @@ class WorkerPortalController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleReadiness() {
-    _isOnline = !_isOnline;
-    _isAvailable = _isOnline;
+  void toggleReadiness() => _setReadiness(!_isOnline);
+
+  void toggleAvailability() => _setReadiness(!_isAvailable);
+
+  void _setReadiness(bool next) {
+    _isOnline = next;
+    _isAvailable = next;
     notifyListeners();
     SharedPreferences.getInstance().then(
-      (prefs) => prefs.setBool(readinessPrefKey, _isOnline),
+      (prefs) => prefs.setBool(readinessPrefKey, next),
     );
-  }
-
-  void toggleAvailability() {
-    _isAvailable = !_isAvailable;
-    _isOnline = _isAvailable;
-    notifyListeners();
   }
 
   /// Refreshes local job queue state and records the latest sync timestamp.
@@ -377,6 +375,10 @@ class WorkerPortalController extends ChangeNotifier {
         workSummary: workSummary,
         testResults: testResults,
         notes: notes,
+        voltage: voltage,
+        currentAmpere: currentAmpere,
+        freonPsi: freonPsi,
+        outputTemp: outputTemp,
       ),
     );
     if (updated != null &&
@@ -384,16 +386,20 @@ class WorkerPortalController extends ChangeNotifier {
             currentAmpere.trim().isNotEmpty ||
             freonPsi.trim().isNotEmpty ||
             outputTemp.trim().isNotEmpty)) {
-      final cleanNotes = workSummary.trim().isNotEmpty
-          ? workSummary.trim()
-          : 'Pengerjaan selesai dan unit teruji normal.';
+      final cleanNotes = [
+        workSummary.trim(),
+        testResults.trim(),
+        if (notes.trim().isNotEmpty) notes.trim(),
+      ].where((part) => part.isNotEmpty).join(' • ');
       _proofByJob[updated.id] = WorkerProofReadings(
         jobId: updated.id,
         voltage: voltage.trim(),
         currentAmpere: currentAmpere.trim(),
         freonPsi: freonPsi.trim(),
         outputTemp: outputTemp.trim(),
-        technicianNotes: cleanNotes,
+        technicianNotes: cleanNotes.isNotEmpty
+            ? cleanNotes
+            : 'Pengerjaan selesai dan unit teruji normal.',
         confirmedAllChecks: true,
         isSigned: true,
         beforePhotos: List<String>.unmodifiable(beforePhotos),
@@ -942,60 +948,7 @@ class WorkerPortalController extends ChangeNotifier {
   }
 
   bool _matchesTab(ServiceOrderModel order, WorkerJobTab tab) {
-    return _resolveTab(order) == tab;
-  }
-
-  WorkerJobTab? _resolveTab(ServiceOrderModel order) {
-    final assignmentStatus = order.assignmentStatus?.trim().toUpperCase();
-    if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
-        assignmentStatus == 'REJECTED' ||
-        assignmentStatus == 'EXPIRED' ||
-        assignmentStatus == 'SUPERSEDED') {
-      return WorkerJobTab.history;
-    }
-
-    if (order.subStatus == ServiceOrderSubStatus.assignedPending) {
-      return WorkerJobTab.incoming;
-    }
-
-    if (order.subStatus == ServiceOrderSubStatus.visitClosed ||
-        order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation ||
-        order.mainStatus == ServiceOrderMainStatus.completed) {
-      return WorkerJobTab.completed;
-    }
-
-    if (order.subStatus == ServiceOrderSubStatus.diagnosisPending ||
-        order.subStatus == ServiceOrderSubStatus.unassigned ||
-        order.subStatus == ServiceOrderSubStatus.workerOtw ||
-        order.subStatus == ServiceOrderSubStatus.workerArrived ||
-        order.subStatus == ServiceOrderSubStatus.diagnosing ||
-        order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
-        order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
-        order.subStatus == ServiceOrderSubStatus.priceApproved ||
-        order.subStatus == ServiceOrderSubStatus.executing ||
-        order.subStatus == ServiceOrderSubStatus.workFinished ||
-        order.subStatus == ServiceOrderSubStatus.executionPending ||
-        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
-        order.subStatus == ServiceOrderSubStatus.waitingWorkerCloseVisit) {
-      return WorkerJobTab.ongoing;
-    }
-
-    if (order.subStatus == ServiceOrderSubStatus.rescheduleProposed) {
-      return WorkerJobTab.scheduled;
-    }
-
-    if (order.subStatus == ServiceOrderSubStatus.workerAccepted) {
-      if (WorkerOrderTransitions.isFutureSchedule(order)) {
-        return WorkerJobTab.scheduled;
-      }
-      if (WorkerOrderTransitions.isTodaySchedule(order) ||
-          WorkerOrderTransitions.isOverdueSchedule(order)) {
-        return WorkerJobTab.today;
-      }
-      return WorkerJobTab.today;
-    }
-
-    return null;
+    return WorkerOrderTransitions.resolveJobTab(order) == tab;
   }
 
   ServiceOrderModel? _mutateOrder(

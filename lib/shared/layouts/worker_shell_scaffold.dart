@@ -171,8 +171,6 @@ class _WorkerSidebarDrawer extends StatelessWidget {
         avatarLabel != null && avatarLabel!.trim().isNotEmpty;
     final dotColor = isOnline ? colors.success : colors.warning;
 
-    String? lastSection;
-
     return Drawer(
       backgroundColor: colors.surfaceCard,
       width: 300,
@@ -369,89 +367,7 @@ class _WorkerSidebarDrawer extends StatelessWidget {
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.md,
               ),
-              children: [
-                for (final item in items) ...[
-                  if (item.sectionTitle != lastSection) ...[
-                    if (lastSection != null) const SizedBox(height: AppSpacing.md),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.sm,
-                        AppSpacing.xs,
-                        AppSpacing.sm,
-                        AppSpacing.xs,
-                      ),
-                      child: Text(
-                        item.sectionTitle,
-                        style: textTheme.microLabel.copyWith(
-                          color: colors.textMuted,
-                          letterSpacing: 0.8,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  Builder(
-                    builder: (_) {
-                      lastSection = item.sectionTitle;
-                      final active = item.index == currentIndex;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: InkWell(
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            onSelect(item.index);
-                          },
-                          borderRadius: AppRadius.inputAll,
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.md,
-                              vertical: AppSpacing.sm,
-                            ),
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? colors.primary
-                                  : Colors.transparent,
-                              borderRadius: AppRadius.inputAll,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  active ? item.activeIcon : item.icon,
-                                  size: 20,
-                                  color: active
-                                      ? ServioColorTokens.onPrimary
-                                      : colors.textSecondary,
-                                ),
-                                const SizedBox(width: AppSpacing.md),
-                                Expanded(
-                                  child: Text(
-                                    item.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.bodyPrimary.copyWith(
-                                      color: active
-                                          ? ServioColorTokens.onPrimary
-                                          : colors.textPrimary,
-                                      fontWeight: active
-                                          ? FontWeight.w700
-                                          : FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                if (item.badgeCount > 0) ...[
-                                  const SizedBox(width: AppSpacing.xs),
-                                  ServioCountBadge(count: item.badgeCount),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ],
+              children: _buildDrawerChildren(context, colors: colors),
             ),
           ),
           if (onLogout != null)
@@ -504,5 +420,94 @@ class _WorkerSidebarDrawer extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  List<Widget> _buildDrawerChildren(
+    BuildContext context, {
+    required ServioColorTokens colors,
+  }) {
+    final textTheme = context.servioText;
+    final children = <Widget>[];
+    String? lastSection;
+    for (final item in items) {
+      if (item.sectionTitle != lastSection) {
+        if (lastSection != null) {
+          children.add(const SizedBox(height: AppSpacing.sm));
+        }
+        lastSection = item.sectionTitle;
+        children.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: Text(
+              item.sectionTitle,
+              style: textTheme.microLabel.copyWith(
+                color: colors.textMuted,
+                letterSpacing: 0.8,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
+      }
+      final active = item.index == currentIndex;
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: InkWell(
+            onTap: () {
+              Navigator.of(context).pop();
+              onSelect(item.index);
+            },
+            borderRadius: AppRadius.inputAll,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                color: active ? colors.primary : Colors.transparent,
+                borderRadius: AppRadius.inputAll,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    active ? item.activeIcon : item.icon,
+                    size: 20,
+                    color: active
+                        ? ServioColorTokens.onPrimary
+                        : colors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: active
+                            ? ServioColorTokens.onPrimary
+                            : colors.textPrimary,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (item.badgeCount > 0) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    ServioCountBadge(count: item.badgeCount),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return children;
   }
 }

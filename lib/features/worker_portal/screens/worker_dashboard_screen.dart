@@ -98,7 +98,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           onTap: () => setState(() => _selectedTab = tab),
                           borderRadius: AppRadius.pillAll,
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 42),
+                            constraints: const BoxConstraints(minHeight: 48),
                             child: Container(
                               alignment: Alignment.center,
                               padding: const EdgeInsets.symmetric(

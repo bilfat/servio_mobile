@@ -341,10 +341,16 @@ class WorkerServiceOrderCard extends StatelessWidget {
               photoLabel: order.attachmentNames[3],
             ),
             borderRadius: AppRadius.pillAll,
-            child: StatusBadge(
-              label: '+$overflow',
-              tone: StatusBadgeTone.neutral,
-              compact: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                child: StatusBadge(
+                  label: '+$overflow',
+                  tone: StatusBadgeTone.neutral,
+                  compact: true,
+                ),
+              ),
             ),
           ),
       ],

@@ -168,6 +168,14 @@ class WorkerStatusHeroPanel extends StatelessWidget {
         icon: PhosphorIconsFill.clock,
         tone: StatusBadgeTone.warning,
       ),
+      ServiceOrderSubStatus.diagnosisPending => (
+        badge: 'MENUNGGU PEMERIKSAAN',
+        headline: 'Menunggu Pemeriksaan & Diagnosis Unit',
+        description:
+            'Mulai perjalanan ke lokasi sesuai jadwal untuk pemeriksaan unit.',
+        icon: PhosphorIconsFill.stethoscope,
+        tone: StatusBadgeTone.warning,
+      ),
       ServiceOrderSubStatus.rescheduleProposed => (
         badge: 'USULAN JADWAL ULANG',
         headline: 'Menunggu Konfirmasi Jadwal Baru',
@@ -376,6 +384,7 @@ class WorkerJobStickyFooter extends StatelessWidget {
           onPressed: null,
         );
       case ServiceOrderSubStatus.workerAccepted:
+      case ServiceOrderSubStatus.diagnosisPending:
         final isFuture = WorkerOrderTransitions.isFutureSchedule(order);
         return ServioButton.workerHighContrast(
           label: isFuture

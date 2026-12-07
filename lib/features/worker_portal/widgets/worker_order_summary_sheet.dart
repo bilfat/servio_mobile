@@ -150,34 +150,37 @@ class _WorkerOrderSummarySheetState extends State<WorkerOrderSummarySheet> {
                 key: const Key('worker_summary_copy_button'),
                 onTap: _copyOrderNumber,
                 borderRadius: AppRadius.pillAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _copied
-                            ? PhosphorIconsBold.check
-                            : PhosphorIconsRegular.copy,
-                        size: 15,
-                        color: _copied ? colors.success : colors.primaryBright,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Flexible(
-                        child: Text(
-                          _copied ? 'Tersalin!' : 'Salin Nomor Order',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.caption.copyWith(
-                            color: _copied ? colors.success : colors.primaryBright,
-                            fontWeight: FontWeight.w700,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _copied
+                              ? PhosphorIconsBold.check
+                              : PhosphorIconsRegular.copy,
+                          size: 15,
+                          color: _copied ? colors.success : colors.primaryBright,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            _copied ? 'Tersalin!' : 'Salin Nomor Order',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.caption.copyWith(
+                              color: _copied ? colors.success : colors.primaryBright,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
