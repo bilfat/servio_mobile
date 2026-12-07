@@ -26,7 +26,7 @@ class CustomerShellScaffold extends StatelessWidget {
   final bool showBottomBar;
   final Widget? floatingActionButton;
 
-  /// Default 5 Customer tabs (`Beranda`, `Jasa`, `Tanya AI` center spotlight, `Belanja`, `Profil`).
+  /// Default 5 Customer tabs (`Beranda`, `Jasa`, `Tanya AI` center spotlight, `Produk`, `Profil`).
   static List<TelegramNavItem> defaultNavItems({
     int activeOrdersCount = 0,
     int unreadNotifCount = 0,
@@ -49,7 +49,7 @@ class CustomerShellScaffold extends StatelessWidget {
         activeIcon: PhosphorIconsFill.sparkle,
       ),
       const TelegramNavItem(
-        label: 'Belanja',
+        label: 'Produk',
         icon: PhosphorIconsRegular.package,
         activeIcon: PhosphorIconsFill.package,
       ),

@@ -16,8 +16,8 @@ class CatalogHeroVisual extends StatelessWidget {
     required this.iconKey,
     this.topStartBadge,
     this.topEndBadge,
-    this.minHeight = 104,
-    this.outerPadding = AppSpacing.md,
+    this.minHeight = 90,
+    this.outerPadding = AppSpacing.sm,
   });
 
   final String domainId;
@@ -123,8 +123,8 @@ class CatalogHeroVisual extends StatelessWidget {
           Center(
             child: Container(
               key: const ValueKey('catalog_hero_icon_box'),
-              width: 44,
-              height: 44,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: colors.surfaceCard.withValues(alpha: 0.85),
                 borderRadius: AppRadius.inputAll,
@@ -134,7 +134,7 @@ class CatalogHeroVisual extends StatelessWidget {
               ),
               child: Icon(
                 resolveIcon(iconKey),
-                size: 24,
+                size: 21,
                 color: palette.accent,
               ),
             ),

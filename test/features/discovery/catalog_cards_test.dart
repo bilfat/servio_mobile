@@ -9,6 +9,7 @@ import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/discovery/models/product_model.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
 import 'package:servio_mobile/features/discovery/models/storefront_model.dart';
+import 'package:servio_mobile/features/discovery/widgets/discovery_two_column_grid.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/provider_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
@@ -169,6 +170,37 @@ void main() {
         expect(domainRect.overlaps(iconBoxRect), isFalse);
       },
     );
+
+    testWidgets(
+      'DiscoveryTwoColumnGrid aligns paired card heights and keeps odd trailing slot half-width',
+      (tester) async {
+        final threeServices = MockServices.all.take(3).toList();
+        await tester.pumpWidget(
+          wrapWithViewport(
+            width: 360,
+            child: DiscoveryTwoColumnGrid<ServiceItemModel>(
+              entries: threeServices,
+              itemBuilder: (s) => ServiceCard(
+                service: s,
+                distanceKm: 1.8,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceCard), findsNWidgets(3));
+        final cards = find.byType(ServiceCard);
+        final rect0 = tester.getRect(cards.at(0));
+        final rect1 = tester.getRect(cards.at(1));
+        final rect2 = tester.getRect(cards.at(2));
+
+        expect(rect0.height, rect1.height);
+        expect(rect2.width, closeTo(rect0.width, 1.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('ProductCard', () {
@@ -210,7 +242,7 @@ void main() {
         await tester.tap(find.text(product.merchantName));
         expect(merchantTapped, isTrue);
 
-        await tester.tap(find.text('+ Keranjang'));
+        await tester.tap(find.byTooltip('+ Keranjang'));
         expect(addedToCart, isTrue);
 
         await tester.tap(find.text(product.title));
@@ -284,11 +316,11 @@ void main() {
         expect(find.text('Stok Habis'), findsOneWidget);
         expect(find.text('Di Luar Jangkauan'), findsOneWidget);
 
-        final firstCartBtn = find.text('+ Keranjang').at(0);
+        final firstCartBtn = find.byTooltip('+ Keranjang').at(0);
         await tester.ensureVisible(firstCartBtn);
         await tester.tap(firstCartBtn);
 
-        final secondCartBtn = find.text('+ Keranjang').at(1);
+        final secondCartBtn = find.byTooltip('+ Keranjang').at(1);
         await tester.ensureVisible(secondCartBtn);
         await tester.tap(secondCartBtn);
         await tester.pumpAndSettle();

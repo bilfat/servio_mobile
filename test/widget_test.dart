@@ -1448,7 +1448,7 @@ void main() {
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Jasa'), findsOneWidget);
       expect(find.text('Tanya AI'), findsOneWidget);
-      expect(find.text('Belanja'), findsOneWidget);
+      expect(find.text('Produk'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
 
       // Strictly 2 right-side icons on ShopeeTopHeader (Keranjang + Chat, no Notifikasi)
@@ -1463,7 +1463,7 @@ void main() {
       expect(find.text('Repair & Teknis'), findsOneWidget);
       expect(find.text('Buka Tanya AI'), findsNothing);
 
-      // 4. Switch Tabs: Jasa (1) -> Tanya AI (2, header hidden) -> Belanja (3) & Fly-to-Cart
+      // 4. Switch Tabs: Jasa (1) -> Tanya AI (2, header hidden) -> Produk (3) & Fly-to-Cart
       await tester.tap(find.text('Jasa'));
       await tester.pumpAndSettle();
       expect(find.byType(ServicesCatalogScreen), findsOneWidget);
@@ -1474,12 +1474,12 @@ void main() {
       expect(find.byType(AiDiscoveryTab), findsOneWidget);
       expect(find.byType(ShopeeTopHeader), findsNothing);
 
-      await tester.tap(find.text('Belanja'));
+      await tester.tap(find.text('Produk'));
       await tester.pumpAndSettle();
       expect(find.byType(ProductsCatalogScreen), findsOneWidget);
       expect(find.byType(ShopeeTopHeader), findsOneWidget);
 
-      final addCartBtn = find.text('+ Keranjang').first;
+      final addCartBtn = find.byTooltip('+ Keranjang').first;
       await tester.ensureVisible(addCartBtn);
       await tester.pumpAndSettle();
       await tester.tap(addCartBtn);

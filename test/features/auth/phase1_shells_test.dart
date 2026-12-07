@@ -63,7 +63,7 @@ void main() {
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Jasa'), findsOneWidget);
       expect(find.text('Tanya AI'), findsOneWidget);
-      expect(find.text('Belanja'), findsOneWidget);
+      expect(find.text('Produk'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Repair & Teknis'), findsOneWidget);
       expect(find.text('Sparepart Asli'), findsOneWidget);

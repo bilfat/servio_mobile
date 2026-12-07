@@ -63,7 +63,7 @@ void main() {
           'Beranda',
           'Jasa',
           'Tanya AI',
-          'Belanja',
+          'Produk',
           'Profil',
         ]);
 
@@ -221,11 +221,11 @@ void main() {
         expect(find.byType(AiDiscoveryTab), findsOneWidget);
         expect(find.byType(ShopeeTopHeader), findsNothing);
 
-        // Tab 3: Belanja -> embedded ProductsCatalogScreen + ShopeeTopHeader visible
+        // Tab 3: Produk -> embedded ProductsCatalogScreen + ShopeeTopHeader visible
         await tester.tap(
           find.descendant(
             of: find.byType(TelegramBottomBar),
-            matching: find.text('Belanja'),
+            matching: find.text('Produk'),
           ),
         );
         await tester.pumpAndSettle();
@@ -429,7 +429,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
-          for (final label in <String>['Jasa', 'Tanya AI', 'Belanja', 'Profil', 'Beranda']) {
+          for (final label in <String>['Jasa', 'Tanya AI', 'Produk', 'Profil', 'Beranda']) {
             await tester.tap(
               find.descendant(
                 of: find.byType(TelegramBottomBar),

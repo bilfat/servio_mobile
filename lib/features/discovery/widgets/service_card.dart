@@ -12,7 +12,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../models/service_model.dart';
 import 'catalog_hero_visual.dart';
 
-/// Reusable catalog card for a verified Servio service listing (`CUST-01`, `CUST-04`).
+/// Compact 1|1 catalog card for a verified Servio service listing (`CUST-01`, `CUST-04`).
 class ServiceCard extends StatelessWidget {
   const ServiceCard({
     super.key,
@@ -52,83 +52,81 @@ class ServiceCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: AppRadius.cardAll,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               mainAxisSize: MainAxisSize.min,
               children: [
-                CatalogHeroVisual(
-                  domainId: service.domainId,
-                  iconKey: service.imageIconKey,
-                  topStartBadge: service.hasWarranty
-                      ? StatusBadge(
-                          label: 'Garansi ${service.warrantyDays} Hr',
-                          tone: StatusBadgeTone.success,
-                          icon: PhosphorIconsFill.shieldCheck,
-                          compact: true,
-                        )
-                      : null,
-                  topEndBadge: distanceKm != null
-                      ? StatusBadge(
-                          label: DistanceCalculator.formatDistance(distanceKm!),
-                          tone: StatusBadgeTone.neutral,
-                          icon: PhosphorIconsRegular.mapPin,
-                          compact: true,
-                        )
-                      : null,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const StatusBadge(
-                      label: 'Layanan Jasa',
-                      tone: StatusBadgeTone.info,
-                      icon: PhosphorIconsRegular.wrench,
-                      compact: true,
+                    CatalogHeroVisual(
+                      domainId: service.domainId,
+                      iconKey: service.imageIconKey,
+                      outerPadding: AppSpacing.sm,
+                      topStartBadge: service.hasWarranty
+                          ? StatusBadge(
+                              label: 'Garansi ${service.warrantyDays} Hr',
+                              tone: StatusBadgeTone.success,
+                              icon: PhosphorIconsFill.shieldCheck,
+                              compact: true,
+                            )
+                          : null,
+                      topEndBadge: distanceKm != null
+                          ? StatusBadge(
+                              label: DistanceCalculator.formatDistance(
+                                distanceKm!,
+                              ),
+                              tone: StatusBadgeTone.neutral,
+                              icon: PhosphorIconsRegular.mapPin,
+                              compact: true,
+                            )
+                          : null,
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      service.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     StatusBadge(
                       label: service.surveyRequirement.badgeLabel,
                       tone: _surveyTone(),
                       compact: true,
                     ),
-                    const StatusBadge(
-                      label: 'Resmi',
-                      tone: StatusBadgeTone.primary,
-                      icon: PhosphorIconsFill.sealCheck,
-                      compact: true,
+                    const SizedBox(height: 6),
+                    _ProviderLocationRow(
+                      providerName: service.providerName,
+                      providerCity: service.providerCity,
+                      onTap: onProviderTap,
+                    ),
+                    const SizedBox(height: 4),
+                    _ServiceRatingRow(
+                      rating: service.rating,
+                      completedJobs: service.completedJobs,
+                      durationLabel: service.durationLabel,
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  service.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _ProviderLocationRow(
-                  providerName: service.providerName,
-                  providerCity: service.providerCity,
-                  onTap: onProviderTap,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _ServiceRatingRow(
-                  rating: service.rating,
-                  completedJobs: service.completedJobs,
-                  durationLabel: service.durationLabel,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  priceLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.tabularStyle(
-                    textTheme.bodyPrimary.copyWith(
-                      color: colors.primaryBright,
-                      fontWeight: FontWeight.w700,
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    priceLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.tabularStyle(
+                      textTheme.bodyPrimary.copyWith(
+                        color: colors.primaryBright,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -161,10 +159,10 @@ class _ProviderLocationRow extends StatelessWidget {
       children: [
         Icon(
           PhosphorIconsFill.sealCheck,
-          size: 14,
+          size: 13,
           color: colors.primaryBright,
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: 4),
         Expanded(
           child: Text(
             '$providerName · $providerCity',
@@ -208,15 +206,15 @@ class _ServiceRatingRow extends StatelessWidget {
       children: [
         Icon(
           PhosphorIconsFill.star,
-          size: 14,
+          size: 13,
           color: colors.warning,
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: 4),
         Flexible(
           child: Text(
             rating > 0
                 ? '${rating.toStringAsFixed(1)} ($completedJobs)'
-                : 'Belum ada penilaian',
+                : 'Baru',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.tabularStyle(
@@ -227,13 +225,13 @@ class _ServiceRatingRow extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: 6),
         Icon(
           PhosphorIconsRegular.clock,
-          size: 13,
+          size: 12,
           color: colors.textMuted,
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: 3),
         Flexible(
           child: Text(
             durationLabel,

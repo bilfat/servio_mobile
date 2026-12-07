@@ -16,7 +16,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../models/product_model.dart';
 import 'catalog_hero_visual.dart';
 
-/// Reusable catalog card for a sparepart or equipment listing (`CUST-01`, `CUST-06`).
+/// Compact 1|1 catalog card for a sparepart or equipment listing (`CUST-01`, `CUST-06`).
 class ProductCard extends StatefulWidget {
   const ProductCard({
     super.key,
@@ -113,117 +113,124 @@ class _ProductCardState extends State<ProductCard> {
           onTap: widget.onTap,
           borderRadius: AppRadius.cardAll,
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.all(AppSpacing.sm),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               mainAxisSize: MainAxisSize.min,
               children: [
-                KeyedSubtree(
-                  key: _flightSourceKey,
-                  child: CatalogHeroVisual(
-                    domainId: product.domainId,
-                    iconKey: product.imageIconKey,
-                    topStartBadge: _stockBadge(),
-                    topEndBadge: widget.distanceKm != null
-                        ? StatusBadge(
-                            label: DistanceCalculator.formatDistance(
-                              widget.distanceKm!,
-                            ),
-                            tone: _isOutOfRange
-                                ? StatusBadgeTone.error
-                                : StatusBadgeTone.neutral,
-                            icon: PhosphorIconsRegular.mapPin,
-                            compact: true,
-                          )
-                        : null,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const StatusBadge(
-                      label: 'Produk & Part',
-                      tone: StatusBadgeTone.primary,
-                      icon: PhosphorIconsRegular.package,
-                      compact: true,
+                    KeyedSubtree(
+                      key: _flightSourceKey,
+                      child: CatalogHeroVisual(
+                        domainId: product.domainId,
+                        iconKey: product.imageIconKey,
+                        outerPadding: AppSpacing.sm,
+                        topStartBadge: _stockBadge(),
+                        topEndBadge: widget.distanceKm != null
+                            ? StatusBadge(
+                                label: DistanceCalculator.formatDistance(
+                                  widget.distanceKm!,
+                                ),
+                                tone: _isOutOfRange
+                                    ? StatusBadgeTone.error
+                                    : StatusBadgeTone.neutral,
+                                icon: PhosphorIconsRegular.mapPin,
+                                compact: true,
+                              )
+                            : null,
+                      ),
                     ),
-                    if (_isOutOfRange)
+                    const SizedBox(height: AppSpacing.sm),
+                    if (_isOutOfRange) ...[
                       const StatusBadge(
                         label: 'Di Luar Jangkauan',
                         tone: StatusBadgeTone.error,
                         icon: PhosphorIconsFill.warningCircle,
                         compact: true,
                       ),
-                    if (product.hasWarranty)
-                      StatusBadge(
-                        label: 'Garansi ${product.warrantyDays} Hr',
-                        tone: StatusBadgeTone.info,
-                        compact: true,
+                      const SizedBox(height: 4),
+                    ],
+                    Text(
+                      product.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${product.variants.length} Varian · ${product.brandName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.caption.copyWith(color: colors.textMuted),
+                    ),
+                    const SizedBox(height: 4),
+                    _MerchantLinkRow(
+                      merchantName: product.merchantName,
+                      onTap: widget.onMerchantTap,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          PhosphorIconsFill.star,
+                          size: 13,
+                          color: colors.warning,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            product.rating > 0
+                                ? '${product.rating.toStringAsFixed(1)} · ${product.soldCount} terjual'
+                                : 'Belum ada ulasan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.tabularStyle(
+                              textTheme.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  product.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${product.variants.length} Varian · ${product.brandName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.caption.copyWith(color: colors.textMuted),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _MerchantLinkRow(
-                  merchantName: product.merchantName,
-                  onTap: widget.onMerchantTap,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    Icon(
-                      PhosphorIconsFill.star,
-                      size: 14,
-                      color: colors.warning,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        product.rating > 0
-                            ? '${product.rating.toStringAsFixed(1)} (${product.reviewCount}) · ${product.soldCount} terjual'
-                            : 'Belum ada ulasan',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.tabularStyle(
-                          textTheme.caption.copyWith(
-                            color: colors.textSecondary,
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _formatPriceRange(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.tabularStyle(
+                            textTheme.bodyPrimary.copyWith(
+                              color: colors.primaryBright,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  _formatPriceRange(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.tabularStyle(
-                    textTheme.bodyPrimary.copyWith(
-                      color: colors.primaryBright,
-                      fontWeight: FontWeight.w700,
-                    ),
+                      const SizedBox(width: 6),
+                      _CompactCartIconButton(
+                        key: ValueKey('product_card_add_cart_${product.id}'),
+                        enabled: canAddToCart,
+                        onPressed:
+                            canAddToCart ? _handleAddToCartPressed : null,
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _CompactCartButton(
-                  enabled: canAddToCart,
-                  onPressed: canAddToCart ? _handleAddToCartPressed : null,
                 ),
               ],
             ),
@@ -249,10 +256,10 @@ class _MerchantLinkRow extends StatelessWidget {
       children: [
         Icon(
           PhosphorIconsRegular.storefront,
-          size: 14,
+          size: 13,
           color: onTap != null ? colors.primaryBright : colors.textSecondary,
         ),
-        const SizedBox(width: AppSpacing.xs),
+        const SizedBox(width: 4),
         Expanded(
           child: Text(
             merchantName,
@@ -279,8 +286,9 @@ class _MerchantLinkRow extends StatelessWidget {
   }
 }
 
-class _CompactCartButton extends StatelessWidget {
-  const _CompactCartButton({
+class _CompactCartIconButton extends StatelessWidget {
+  const _CompactCartIconButton({
+    super.key,
     required this.enabled,
     required this.onPressed,
   });
@@ -291,53 +299,35 @@ class _CompactCartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
-    final textTheme = context.servioText;
     final fg = enabled ? colors.primaryBright : colors.textDisabled;
     final bg = enabled ? colors.skyLight : colors.surfaceSoft;
     final borderColor = enabled
-        ? colors.primaryBright.withValues(alpha: 0.3)
+        ? colors.primaryBright.withValues(alpha: 0.35)
         : colors.border;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: AppRadius.inputAll,
-        child: Ink(
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: AppRadius.inputAll,
-            border: Border.all(color: borderColor),
-          ),
-          child: InkWell(
-            onTap: enabled ? onPressed : null,
-            borderRadius: AppRadius.inputAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.sm,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    PhosphorIconsRegular.shoppingCartSimple,
-                    size: 16,
-                    color: fg,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Flexible(
-                    child: Text(
-                      '+ Keranjang',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.caption.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
+    return Tooltip(
+      message: '+ Keranjang',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: AppRadius.inputAll,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: AppRadius.inputAll,
+              border: Border.all(color: borderColor),
+            ),
+            child: InkWell(
+              onTap: enabled ? onPressed : null,
+              borderRadius: AppRadius.inputAll,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(
+                  PhosphorIconsBold.shoppingCartSimple,
+                  size: 18,
+                  color: fg,
+                ),
               ),
             ),
           ),

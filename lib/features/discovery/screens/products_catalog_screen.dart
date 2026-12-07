@@ -286,7 +286,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                       title: 'Suku Cadang & Peralatan Resmi',
                       subtitle:
                           '${products.length} produk · Radius ${_criteria.withinRadiusOnly ? '80 km' : 'Semua'}',
-                      badgeLabel: 'Belanja',
+                      badgeLabel: 'Produk',
                       badgeTone: StatusBadgeTone.primary,
                     ),
                     const SizedBox(height: AppSpacing.sm),

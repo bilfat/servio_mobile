@@ -102,7 +102,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Layanan Teknisi Terverifikasi'), findsOneWidget);
-        expect(find.text('Layanan Jasa'), findsWidgets);
+        expect(find.text('Jasa'), findsOneWidget);
         expect(find.byType(ServiceCard), findsWidgets);
         expect(find.byType(ProductCard), findsNothing);
         expect(find.text('Suku Cadang & Peralatan Resmi'), findsNothing);
@@ -120,7 +120,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Suku Cadang & Peralatan Resmi'), findsOneWidget);
-        expect(find.text('Produk & Part'), findsWidgets);
+        expect(find.text('Produk'), findsOneWidget);
         expect(find.byType(ProductCard), findsWidgets);
         expect(find.byType(ServiceCard), findsNothing);
         expect(find.text('Layanan Teknisi Terverifikasi'), findsNothing);
@@ -251,7 +251,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('+ Keranjang'));
+        await tester.tap(find.byTooltip('+ Keranjang'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 220));
         expect(addedCount, 1);
@@ -308,7 +308,7 @@ void main() {
         await tester.tap(find.text('Produk & Sparepart'));
         await tester.pumpAndSettle();
 
-        final addBtn = find.text('+ Keranjang').first;
+        final addBtn = find.byTooltip('+ Keranjang').first;
         await tester.ensureVisible(addBtn);
         await tester.tap(addBtn);
         await tester.pump();
