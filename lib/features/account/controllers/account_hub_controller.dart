@@ -54,6 +54,8 @@ class AccountHubController extends ChangeNotifier {
   bool _isLoadingFavorites = false;
   String? _favoritesError;
   int _favReqId = 0;
+  int _activeFavoriteLoads = 0;
+  int _favoriteResetEpoch = 0;
   final Set<String> _togglingTargetKeys = <String>{};
   List<SmartRecommendationModel> _recommendations;
   bool _isLoadingRecommendations = false;
@@ -385,6 +387,8 @@ class AccountHubController extends ChangeNotifier {
   Future<void> loadFavorites({String? targetType}) async {
     if (!isFavoritesRemoteEnabled || _disposed) return;
     final reqId = ++_favReqId;
+    final resetEpoch = _favoriteResetEpoch;
+    _activeFavoriteLoads += 1;
     _isLoadingFavorites = true;
     _favoritesError = null;
     _safeNotify();
@@ -393,17 +397,26 @@ class AccountHubController extends ChangeNotifier {
       final items = await _favoritesService!.listFavorites(
         targetType: targetType,
       );
-      if (_disposed || reqId != _favReqId) return;
+      if (_disposed || reqId != _favReqId || resetEpoch != _favoriteResetEpoch) {
+        return;
+      }
       _favorites = List<FavoriteItemModel>.of(items);
     } on ApiException catch (e) {
-      if (_disposed || reqId != _favReqId) return;
+      if (_disposed || reqId != _favReqId || resetEpoch != _favoriteResetEpoch) {
+        return;
+      }
       _favoritesError = e.message;
     } catch (_) {
-      if (_disposed || reqId != _favReqId) return;
+      if (_disposed || reqId != _favReqId || resetEpoch != _favoriteResetEpoch) {
+        return;
+      }
       _favoritesError = 'Gagal memuat daftar favorit.';
     } finally {
-      if (!_disposed && reqId == _favReqId) {
-        _isLoadingFavorites = false;
+      if (!_disposed && resetEpoch == _favoriteResetEpoch) {
+        if (_activeFavoriteLoads > 0) {
+          _activeFavoriteLoads -= 1;
+        }
+        _isLoadingFavorites = _activeFavoriteLoads > 0;
         _safeNotify();
       }
     }
@@ -738,6 +751,8 @@ class AccountHubController extends ChangeNotifier {
   void resetForLogout() {
     _recReqId += 1;
     _favReqId += 1;
+    _favoriteResetEpoch += 1;
+    _activeFavoriteLoads = 0;
     _togglingTargetKeys.clear();
     _isLoadingSessions = false;
     _isMutatingSession = false;

@@ -652,6 +652,7 @@ void main() {
           controller.favorites.any((f) => f.id == 'fav-newer-1'),
           isTrue,
         );
+        expect(controller.isLoadingFavorites, isFalse);
       },
     );
   });
