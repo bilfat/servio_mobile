@@ -1074,7 +1074,7 @@ void main() {
       await tester.pumpAndSettle();
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
-      expect(find.text('Mulai Perjalanan (OTW)'), findsOneWidget);
+      expect(find.text('Mulai Perjalanan'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // 3. Open Materials & Proof sub-pages (Bottom Bar Hidden)
@@ -1096,15 +1096,29 @@ void main() {
       workerNav.popUntil((route) => route.isFirst);
       await tester.pumpAndSettle();
 
-      // 4. Tab Pekerjaan (6 tabs + Rework)
-      await tester.tap(find.text('Pekerjaan'));
+      // 4. Sidebar -> Pekerjaan Saya (6 tabs + Rework)
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Pekerjaan Saya'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(WorkerJobsScreen), findsOneWidget);
       expect(find.textContaining('#CLM-WRK-01'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 5. Tab Chat Worker -> open room -> tap Order Context Card -> Job Detail
-      await tester.tap(find.text('Chat'));
+      // 5. Sidebar -> Chat Pelanggan -> open room -> tap Order Context Card -> Job Detail
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Chat Pelanggan'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ChatInboxScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1119,8 +1133,15 @@ void main() {
       workerNav.popUntil((route) => route.isFirst);
       await tester.pumpAndSettle();
 
-      // 6. Tab Profil -> SOP Guide -> Logout
-      await tester.tap(find.text('Profil'));
+      // 6. Sidebar -> Profil & Portofolio -> SOP Guide -> Logout
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Profil & Portofolio'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1376,12 +1397,37 @@ void main() {
       nav.pop();
       await tester.pumpAndSettle();
 
-      // 4. Bottom nav: Chat & Profil tabs inside Worker Shell
-      await tester.tap(find.text('Chat'));
+      // 4. Sidebar Drawer: Chat Pelanggan, Bantuan & SOP, & Profil & Portofolio inside Worker Shell
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Chat Pelanggan'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ChatInboxScreen), findsOneWidget);
 
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Bantuan & SOP'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkerGuideScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Profil & Portofolio'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(WorkerProfileHubScreen), findsOneWidget);
     },
