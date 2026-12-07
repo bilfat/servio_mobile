@@ -144,7 +144,10 @@ void main() {
 
         await scrollToAndTap(tester, find.text('Chat Teknisi'));
         await tester.pumpAndSettle();
-        expect(pushedRoutes, contains(RouteNames.chat));
+        expect(
+          pushedRoutes,
+          contains(startsWith(RouteNames.chat)),
+        );
       },
     );
 

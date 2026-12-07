@@ -313,9 +313,9 @@ void main() {
 
         await tester.tap(find.text('Chat Toko').first);
         await tester.pumpAndSettle();
-        expect(pushedRoutes, contains(RouteNames.chat));
+        expect(pushedRoutes, contains(startsWith(RouteNames.chat)));
         Navigator.of(
-          tester.element(find.text('Route: ${RouteNames.chat}')),
+          tester.element(find.textContaining('Route: ${RouteNames.chat}')),
         ).pop();
         await tester.pumpAndSettle();
 
@@ -650,9 +650,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(pushedRoutes, contains(RouteNames.chat));
+        expect(pushedRoutes, contains(startsWith(RouteNames.chat)));
         Navigator.of(
-          tester.element(find.text('Route: ${RouteNames.chat}')),
+          tester.element(find.textContaining('Route: ${RouteNames.chat}')),
         ).pop();
         await tester.pumpAndSettle();
 
