@@ -19,10 +19,13 @@ import '../../../shared/widgets/status_badge.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
-import '../widgets/simulated_route_map_card.dart';
+import '../widgets/service_timeline_card.dart';
 import '../widgets/tracking_status_sections.dart';
 
-/// Focused Live Tracking Teknisi screen (`CUST-14`, `/tracking/service/:orderId`).
+/// Focused Status & Timeline Pelacakan Teknisi screen (`CUST-14`, `/tracking/service/:orderId`).
+///
+/// Displays live order status, journey stage progression, worker info, and chronological timeline
+/// without live GPS coordinate map rendering.
 class LiveServiceTrackingScreen extends StatefulWidget {
   const LiveServiceTrackingScreen({
     super.key,
@@ -74,22 +77,8 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
     FloatingToast.show(
       context,
       message:
-          'Telemetri diperbarui (${updated.trackingLastUpdatedLabel}) · Lat ${updated.trackingLat.toStringAsFixed(4)}',
+          'Status pelacakan diperbarui (${updated.trackingLastUpdatedLabel}) · ${updated.trackingStatus.labelId}',
       type: ToastType.info,
-    );
-  }
-
-  void _toggleStaleSimulation(ServiceOrderModel order) {
-    AppMotion.selectionHaptic();
-    final nextStale = !order.isTelemetryStale;
-    _controller.setTrackingStale(order.id, isStale: nextStale);
-    if (!mounted) return;
-    FloatingToast.show(
-      context,
-      message: nextStale
-          ? 'Simulasi sinyal GPS terhenti (TRACKING_STALE) aktif.'
-          : 'Sinyal GPS kembali normal.',
-      type: nextStale ? ToastType.warning : ToastType.success,
     );
   }
 
@@ -138,7 +127,7 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
     }
     FloatingToast.show(
       context,
-      message: 'Status lokasi diperbarui: ${updated.trackingStatus.labelId}',
+      message: 'Status perjalanan diperbarui: ${updated.trackingStatus.labelId}',
       type: ToastType.success,
     );
   }
@@ -154,13 +143,13 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
         final order = _controller.findOrderById(widget.orderId);
         if (order == null) {
           return FocusedPageScaffold(
-            title: 'Live Tracking Teknisi',
+            title: 'Status Perjalanan Teknisi',
             subtitle: widget.orderId,
             body: EmptyStateView(
               title: 'Pesanan Tidak Ditemukan',
               message:
                   'Data pelacakan untuk pesanan "${widget.orderId}" tidak tersedia.',
-              icon: PhosphorIconsRegular.mapPinLine,
+              icon: PhosphorIconsRegular.path,
               actionLabel: 'Kembali',
               onAction: () => Navigator.of(context).maybePop(),
             ),
@@ -174,7 +163,7 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
         final canAdvance = _canAdvanceTracking(order);
 
         return FocusedPageScaffold(
-          title: 'Live Tracking Teknisi',
+          title: 'Status Perjalanan Teknisi',
           subtitle: '${order.orderNumber} · ${order.serviceTitle}',
           actions: [
             IconButton(
@@ -197,42 +186,22 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
               AppSpacing.xxl,
             ),
             children: [
-              _TelemetryControlBar(
+              _TrackingStatusHeaderCard(
                 order: order,
                 autoRefreshEnabled: _autoRefreshEnabled,
                 onToggleAutoRefresh: _toggleAutoRefresh,
-                onToggleStale: () => _toggleStaleSimulation(order),
-                colors: colors,
                 textTheme: textTheme,
               ),
               const SizedBox(height: AppSpacing.md),
-              if (order.isTelemetryStale) ...[
-                StaleTelemetryBanner(
-                  lastUpdatedLabel: order.trackingLastUpdatedLabel,
-                  onRefresh: _manualRefresh,
-                ),
-                const SizedBox(height: AppSpacing.md),
-              ],
               if (isInactive) ...[
                 InactiveTelemetryBanner(order: order),
                 const SizedBox(height: AppSpacing.md),
               ],
-              SimulatedRouteMapCard(
-                trackingStatus: order.trackingStatus,
-                etaMinutes: order.trackingEtaMinutes,
-                distanceKm: order.trackingDistanceKm,
-                originLabel: order.providerName,
-                destinationLabel: '${order.addressStreet}, ${order.cityLabel}',
-                workerName: order.workerName,
-                latitude: order.trackingLat,
-                longitude: order.trackingLng,
-                lastUpdatedLabel: order.trackingLastUpdatedLabel,
-                isTelemetryStale: order.isTelemetryStale,
-              ),
-              const SizedBox(height: AppSpacing.md),
               TrackingStageProgressionCard(status: order.trackingStatus),
               const SizedBox(height: AppSpacing.md),
               TrackingWorkerSummaryCard(order: order),
+              const SizedBox(height: AppSpacing.md),
+              ServiceTimelineCard(order: order),
               const SizedBox(height: AppSpacing.lg),
               ServioButton.primary(
                 label: order.trackingStatus == TrackingStatus.arrived
@@ -269,22 +238,25 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
   }
 }
 
-class _TelemetryControlBar extends StatelessWidget {
-  const _TelemetryControlBar({
+class _TrackingStatusHeaderCard extends StatelessWidget {
+  const _TrackingStatusHeaderCard({
     required this.order,
     required this.autoRefreshEnabled,
     required this.onToggleAutoRefresh,
-    required this.onToggleStale,
-    required this.colors,
     required this.textTheme,
   });
 
   final ServiceOrderModel order;
   final bool autoRefreshEnabled;
   final ValueChanged<bool> onToggleAutoRefresh;
-  final VoidCallback onToggleStale;
-  final dynamic colors;
   final TextTheme textTheme;
+
+  StatusBadgeTone _statusTone(TrackingStatus status) => switch (status) {
+    TrackingStatus.arrived => StatusBadgeTone.success,
+    TrackingStatus.nearby => StatusBadgeTone.info,
+    TrackingStatus.departed => StatusBadgeTone.primary,
+    TrackingStatus.inactive => StatusBadgeTone.neutral,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -305,44 +277,41 @@ class _TelemetryControlBar extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 StatusBadge(
-                  key: const Key('tracking_last_updated_pill'),
-                  label: 'Update: ${order.trackingLastUpdatedLabel}',
-                  tone: order.isTelemetryStale
-                      ? StatusBadgeTone.warning
-                      : StatusBadgeTone.success,
-                  icon: order.isTelemetryStale
-                      ? PhosphorIconsFill.warning
-                      : PhosphorIconsFill.broadcast,
+                  label: order.trackingStatus.labelId,
+                  tone: _statusTone(order.trackingStatus),
+                  icon: PhosphorIconsFill.truck,
                   compact: true,
                 ),
-                InkWell(
-                  key: const Key('tracking_toggle_stale_button'),
-                  onTap: onToggleStale,
-                  borderRadius: AppRadius.pillAll,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.surfaceSoft,
-                      borderRadius: AppRadius.pillAll,
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Text(
-                      order.isTelemetryStale
-                          ? 'Pulihkan Sinyal GPS'
-                          : 'Simulasi Sinyal Stale',
-                      style: textTheme.microLabel.copyWith(
-                        color: c.primaryBright,
-                      ),
-                    ),
-                  ),
+                StatusBadge(
+                  key: const Key('tracking_last_updated_pill'),
+                  label: 'Update: ${order.trackingLastUpdatedLabel}',
+                  tone: StatusBadgeTone.neutral,
+                  icon: PhosphorIconsRegular.clock,
+                  compact: true,
                 ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          Text(
+            order.trackingStatus == TrackingStatus.inactive
+                ? 'Menunggu status perjalanan teknisi dari penyedia jasa'
+                : order.trackingStatus == TrackingStatus.arrived
+                ? 'Teknisi telah tiba di lokasi layanan'
+                : 'Estimasi tiba ~${order.trackingEtaMinutes} menit · tujuan ${order.cityLabel}',
+            style: AppTypography.tabularStyle(
+              textTheme.bodySecondary.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Alamat layanan: ${order.addressStreet}, ${order.cityLabel}',
+            style: textTheme.caption.copyWith(color: c.textSecondary),
+          ),
+          Divider(height: AppSpacing.lg, color: c.border),
           Row(
             children: [
               Icon(
@@ -364,8 +333,8 @@ class _TelemetryControlBar extends StatelessWidget {
                     ),
                     Text(
                       autoRefreshEnabled
-                          ? 'Aktif · sinkronisasi koordinat tiap 10d'
-                          : 'Nonaktif · tekan Refresh atau aktifkan simulasi',
+                          ? 'Aktif · menyegarkan status pesanan tiap 10d'
+                          : 'Nonaktif · tekan Refresh untuk memperbarui status',
                       style: textTheme.caption.copyWith(color: c.textSecondary),
                     ),
                   ],

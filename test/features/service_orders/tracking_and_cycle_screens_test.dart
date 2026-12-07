@@ -101,10 +101,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SimulatedRouteMapCard), findsOneWidget);
+        expect(find.byType(SimulatedRouteMapCard), findsNothing);
+        expect(find.textContaining('Lat:'), findsNothing);
         expect(find.textContaining('Teknisi Sedang OTW'), findsWidgets);
         expect(find.textContaining('12 menit'), findsWidgets);
-        expect(find.textContaining('3.4 km'), findsWidgets);
 
         await scrollToAndTap(
           tester,
@@ -117,8 +117,9 @@ void main() {
           TrackingStatus.nearby,
         );
         expect(find.textContaining('Dekat Lokasi Anda'), findsWidgets);
+        await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+        await tester.pumpAndSettle();
         expect(find.textContaining('3 menit'), findsWidgets);
-        expect(find.textContaining('0.6 km'), findsWidgets);
 
         FloatingToast.dismiss();
         await tester.pump();
@@ -164,7 +165,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SimulatedRouteMapCard), findsOneWidget);
+        expect(find.byType(SimulatedRouteMapCard), findsNothing);
         expect(find.textContaining('Pelacakan Belum Aktif'), findsWidgets);
 
         await tester.pumpWidget(

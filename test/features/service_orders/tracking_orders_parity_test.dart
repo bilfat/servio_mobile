@@ -103,7 +103,7 @@ void main() {
 
   group('1. LiveServiceTrackingScreen Parity', () {
     testWidgets(
-      'supports Refresh button, coordinate projection, 10s auto-refresh toggle, and TRACKING_STALE banner',
+      'supports Refresh button, status & timeline sync without live GPS map, and 10s auto-refresh toggle',
       (tester) async {
         final controller = ServiceOrderController();
         addTearDown(controller.dispose);
@@ -119,22 +119,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Lat: -6.2615, Lng: 106.8106'), findsWidgets);
+        expect(find.textContaining('Lat:'), findsNothing);
+        expect(find.textContaining('Sinyal GPS'), findsNothing);
         expect(find.byKey(const Key('tracking_last_updated_pill')), findsOneWidget);
+        expect(find.text('Progres Perjalanan'), findsOneWidget);
+        expect(find.text('Timeline Layanan'), findsOneWidget);
 
-        // Toggle STALE on -> warning banner appears
-        await tester.tap(find.byKey(const Key('tracking_toggle_stale_button')));
-        await tester.pumpAndSettle();
-        expect(controller.findOrderById('ord-104')!.isTelemetryStale, isTrue);
-        expect(
-          find.text('Sinyal GPS Terhenti (TRACKING_STALE)'),
-          findsOneWidget,
-        );
-
-        // Manual AppBar Refresh clears STALE & advances telemetry drift
+        // Manual AppBar Refresh keeps status synced cleanly
         await tester.tap(find.byKey(const Key('tracking_refresh_button')));
         await tester.pump(const Duration(milliseconds: 200));
-        expect(controller.findOrderById('ord-104')!.isTelemetryStale, isFalse);
         expect(
           controller.findOrderById('ord-104')!.trackingDistanceKm,
           closeTo(3.2, 0.01),
