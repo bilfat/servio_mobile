@@ -41,6 +41,7 @@ class _AddBankAccountSheetState extends State<AddBankAccountSheet> {
   SupportedBank _selectedBank = SupportedBank.bca;
   String? _accountError;
   String? _holderError;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -49,7 +50,8 @@ class _AddBankAccountSheetState extends State<AddBankAccountSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
     final digits = _accountController.text.replaceAll(RegExp(r'\D'), '');
     final holder = _holderController.text.trim();
 
@@ -64,12 +66,33 @@ class _AddBankAccountSheetState extends State<AddBankAccountSheet> {
 
     if (_accountError != null || _holderError != null) return;
 
-    final created = widget.controller.addBankAccount(
-      bank: _selectedBank,
-      accountNumber: digits,
-      accountHolderName: holder,
-    );
-    if (created == null) return;
+    final BankDestinationModel? created;
+    if (widget.controller.hasRemoteSupport) {
+      setState(() => _isSubmitting = true);
+      created = await widget.controller.addBankAccountRemote(
+        bank: _selectedBank,
+        accountNumber: digits,
+        accountHolderName: holder,
+      );
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      if (created == null) {
+        FloatingToast.show(
+          context,
+          message:
+              widget.controller.syncError ?? 'Gagal menambahkan rekening bank.',
+          type: ToastType.error,
+        );
+        return;
+      }
+    } else {
+      created = widget.controller.addBankAccount(
+        bank: _selectedBank,
+        accountNumber: digits,
+        accountHolderName: holder,
+      );
+      if (created == null) return;
+    }
 
     FloatingToast.show(
       context,

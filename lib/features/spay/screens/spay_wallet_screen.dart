@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -32,12 +34,32 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
       widget.controller ?? (_ownedController ??= SPayWalletController());
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.refreshWalletRemote());
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _ownedController?.dispose();
     super.dispose();
   }
 
-  void _handleRefresh() {
+  Future<void> _handleRefresh() async {
+    if (_controller.hasRemoteSupport) {
+      await _controller.refreshWalletRemote();
+      if (!mounted) return;
+      FloatingToast.show(
+        context,
+        message: _controller.syncError ?? 'Saldo & mutasi S-Pay diperbarui.',
+        type: _controller.syncError == null ? ToastType.success : ToastType.error,
+      );
+      return;
+    }
     _controller.refreshWallet();
     FloatingToast.show(
       context,

@@ -49,6 +49,7 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
   late String _selectedBankId;
   _WithdrawStep _step = _WithdrawStep.form;
   WithdrawalQuoteModel? _confirmedQuote;
+  String? _remoteQuoteId;
   WithdrawalRequestModel? _lastResult;
   bool _simulateFailure = false;
   String? _amountError;
@@ -120,7 +121,7 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
     setState(() => _amountError = null);
   }
 
-  void _goToConfirmation() {
+  Future<void> _goToConfirmation() async {
     final amount = _parsedAmount;
     if (amount < SPayWalletController.minWithdrawalAmount) {
       setState(() {
@@ -131,6 +132,32 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
     }
     if (amount > widget.controller.availableBalance) {
       setState(() => _amountError = 'Nominal melebihi saldo tersedia');
+      return;
+    }
+
+    if (widget.controller.hasRemoteSupport) {
+      if (_selectedBankId.isEmpty) {
+        setState(() => _amountError = 'Pilih rekening bank terverifikasi');
+        return;
+      }
+      final remoteResult = await widget.controller.quoteWithdrawalRemote(
+        amount,
+        bankId: _selectedBankId,
+      );
+      if (!mounted) return;
+      if (remoteResult == null) {
+        setState(() {
+          _amountError =
+              widget.controller.syncError ?? 'Pilih rekening bank terverifikasi';
+        });
+        return;
+      }
+      setState(() {
+        _amountError = null;
+        _remoteQuoteId = remoteResult.quoteId;
+        _confirmedQuote = remoteResult.quote;
+        _step = _WithdrawStep.confirm;
+      });
       return;
     }
 
@@ -145,15 +172,41 @@ class _SPayWithdrawSheetState extends State<SPayWithdrawSheet> {
 
     setState(() {
       _amountError = null;
+      _remoteQuoteId = null;
       _confirmedQuote = quote;
       _step = _WithdrawStep.confirm;
     });
   }
 
-  void _startProcessingWithdrawal() {
+  Future<void> _startProcessingWithdrawal() async {
     final quote = _confirmedQuote;
     if (quote == null) return;
     setState(() => _step = _WithdrawStep.processing);
+    if (widget.controller.hasRemoteSupport) {
+      final request = await widget.controller.submitWithdrawalRemote(
+        amount: quote.grossAmount,
+        bankId: quote.bankDestinationId,
+        quoteId: _remoteQuoteId,
+      );
+      if (!mounted) return;
+      if (request == null) {
+        FloatingToast.show(
+          context,
+          message:
+              widget.controller.syncError ??
+              'Pencairan gagal diproses. Periksa kembali saldo dan rekening.',
+          type: ToastType.error,
+        );
+        setState(() => _step = _WithdrawStep.confirm);
+        return;
+      }
+      setState(() {
+        _lastResult = request;
+        _step = _WithdrawStep.receipt;
+      });
+      return;
+    }
+
     _processingTimer?.cancel();
     _processingTimer = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;

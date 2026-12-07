@@ -8,6 +8,7 @@ import 'package:servio_mobile/features/account/models/account_feature_models.dar
 import 'package:servio_mobile/features/account/services/favorites_api_service.dart';
 import 'package:servio_mobile/features/ai_diagnosis/services/ai_api_service.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 
 /// State manager for Customer Security Sessions, Maintenance, Loyalty, Favorites, Recommendations & Support (`CUST-27`).
 class AccountHubController extends ChangeNotifier {
@@ -15,10 +16,13 @@ class AccountHubController extends ChangeNotifier {
     AuthApiService? authService,
     AiApiService? aiService,
     FavoritesApiService? favoritesService,
+    OrderJasaApiService? orderJasaApiService,
     bool Function()? canUseRemote,
+    List<ServiceLogbookEntry>? initialLogbook,
   }) : _authService = authService,
        _aiService = aiService,
        _favoritesService = favoritesService,
+       _orderJasaApiService = orderJasaApiService,
        _canUseRemote = canUseRemote,
        _deviceSessions = List<DeviceSessionModel>.of(
          MockAccountFeatures.createInitialDeviceSessions(),
@@ -28,7 +32,7 @@ class AccountHubController extends ChangeNotifier {
        ),
        _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet(),
        _logbook = List<ServiceLogbookEntry>.of(
-         MockAccountFeatures.createInitialLogbook(),
+         initialLogbook ?? MockAccountFeatures.createInitialLogbook(),
        ),
        _favorites = List<FavoriteItemModel>.of(
          MockAccountFeatures.createInitialFavorites(),
@@ -40,6 +44,7 @@ class AccountHubController extends ChangeNotifier {
   final AuthApiService? _authService;
   final AiApiService? _aiService;
   final FavoritesApiService? _favoritesService;
+  final OrderJasaApiService? _orderJasaApiService;
   final bool Function()? _canUseRemote;
 
   bool _disposed = false;
@@ -64,6 +69,9 @@ class AccountHubController extends ChangeNotifier {
   int _recReqId = 0;
   final List<SupportTicketModel> _submittedTickets = <SupportTicketModel>[];
   int _nextTicketSeq = 104200;
+  bool _isLoadingLogbook = false;
+  String? _logbookError;
+  int _logbookReqId = 0;
 
   List<DeviceSessionModel> get deviceSessions =>
       UnmodifiableListView(_deviceSessions);
@@ -76,6 +84,10 @@ class AccountHubController extends ChangeNotifier {
       _aiService != null && (_canUseRemote?.call() ?? true);
   bool get isFavoritesRemoteEnabled =>
       _favoritesService != null && (_canUseRemote?.call() ?? true);
+  bool get isLogbookRemoteEnabled =>
+      _orderJasaApiService != null && (_canUseRemote?.call() ?? true);
+  bool get isLoadingLogbook => _isLoadingLogbook;
+  String? get logbookError => _logbookError;
   bool get isLoadingFavorites => _isLoadingFavorites;
   String? get favoritesError => _favoritesError;
   bool get isLoadingRecommendations => _isLoadingRecommendations;
@@ -747,10 +759,40 @@ class AccountHubController extends ChangeNotifier {
     return ticket;
   }
 
+  /// Fetches completed service logbook entries from `:8007` `GET /logbook`.
+  Future<void> loadLogbook({
+    String? search,
+    String? serviceOfferingId,
+  }) async {
+    final api = _orderJasaApiService;
+    if (api == null || !isLogbookRemoteEnabled) return;
+    final reqId = ++_logbookReqId;
+    _isLoadingLogbook = true;
+    _logbookError = null;
+    _safeNotify();
+    try {
+      final fetched = await api.fetchLogbook(
+        search: search,
+        serviceOfferingId: serviceOfferingId,
+      );
+      if (reqId != _logbookReqId) return;
+      _logbook = List<ServiceLogbookEntry>.of(fetched);
+    } catch (error) {
+      if (reqId != _logbookReqId) return;
+      _logbookError = error.toString();
+    } finally {
+      if (reqId == _logbookReqId) {
+        _isLoadingLogbook = false;
+        _safeNotify();
+      }
+    }
+  }
+
   /// Restores seeded state on customer logout.
   void resetForLogout() {
     _recReqId += 1;
     _favReqId += 1;
+    _logbookReqId += 1;
     _favoriteResetEpoch += 1;
     _activeFavoriteLoads = 0;
     _togglingTargetKeys.clear();
@@ -759,6 +801,8 @@ class AccountHubController extends ChangeNotifier {
     _sessionsError = null;
     _isLoadingFavorites = false;
     _favoritesError = null;
+    _isLoadingLogbook = false;
+    _logbookError = null;
     _isLoadingRecommendations = false;
     _recommendationsError = null;
     _recommendationProviderMode = null;

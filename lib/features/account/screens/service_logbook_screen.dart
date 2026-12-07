@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -32,6 +34,16 @@ class _ServiceLogbookScreenState extends State<ServiceLogbookScreen> {
       widget.controller ?? (_ownedController ??= AccountHubController());
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.isLogbookRemoteEnabled) {
+        unawaited(_controller.loadLogbook());
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _ownedController?.dispose();
     super.dispose();
@@ -41,32 +53,47 @@ class _ServiceLogbookScreenState extends State<ServiceLogbookScreen> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final entries = _controller.logbook;
 
-    return FocusedPageScaffold(
-      title: 'Buku Logbook Servis',
-      subtitle: 'Catatan perawatan & suku cadang terpasang resmi',
-      body: entries.isEmpty
-          ? Center(
-              child: EmptyStateView(
-                title: 'Belum Ada Riwayat Servis',
-                message:
-                    'Catatan perawatan perangkat dan suku cadang terpasang akan muncul setelah order selesai.',
-                icon: PhosphorIconsRegular.notebook,
-                actionLabel: 'Cari Jasa Servis',
-                onAction: () =>
-                    Navigator.of(context).pushNamed(RouteNames.services),
-              ),
-            )
-          : ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          AppSpacing.xxl,
-        ),
-        children: [
-          ServioButton.outline(
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final entries = _controller.logbook;
+
+        return FocusedPageScaffold(
+          title: 'Buku Logbook Servis',
+          subtitle: 'Catatan perawatan & suku cadang terpasang resmi',
+          body: entries.isEmpty
+              ? Center(
+                  child: _controller.isLoadingLogbook
+                      ? const CircularProgressIndicator()
+                      : EmptyStateView(
+                          title: 'Belum Ada Riwayat Servis',
+                          message:
+                              'Catatan perawatan perangkat dan suku cadang terpasang akan muncul setelah order selesai.',
+                          icon: PhosphorIconsRegular.notebook,
+                          actionLabel: 'Cari Jasa Servis',
+                          onAction: () => Navigator.of(
+                            context,
+                          ).pushNamed(RouteNames.services),
+                        ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _controller.isLogbookRemoteEnabled
+                      ? _controller.loadLogbook
+                      : () async {},
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.xxl,
+                    ),
+                    children: [
+                      if (_controller.isLoadingLogbook) ...[
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      ServioButton.outline(
             label: 'Ekspor PDF Logbook',
             icon: PhosphorIconsRegular.filePdf,
             onPressed: () => FloatingToast.show(
@@ -159,6 +186,9 @@ class _ServiceLogbookScreenState extends State<ServiceLogbookScreen> {
           ],
         ],
       ),
+                ),
+        );
+      },
     );
   }
 }
