@@ -41,12 +41,29 @@ class AssignedWorkerCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Teknisi Bertugas',
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                Text(
+                  'Teknisi Bertugas',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const StatusBadge(
+                  label: 'Terkonfirmasi',
+                  tone: StatusBadgeTone.success,
+                  compact: true,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 48,
@@ -88,16 +105,51 @@ class AssignedWorkerCard extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(
+                          PhosphorIconsFill.sealCheck,
+                          size: 13,
+                          color: colors.success,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'Mitra Terverifikasi Servio',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.microLabel.copyWith(
+                              color: colors.success,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (order.workerPhone != null &&
+                        order.workerPhone!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        order.workerPhone!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.tabularStyle(
+                          textTheme.caption.copyWith(color: colors.textMuted),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (order.workerRating != null)
+              if (order.workerRating != null) ...[
+                const SizedBox(width: AppSpacing.xs),
                 StatusBadge(
                   label: order.workerRating!.toStringAsFixed(1),
                   tone: StatusBadgeTone.warning,
                   icon: PhosphorIconsFill.star,
                   compact: true,
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),

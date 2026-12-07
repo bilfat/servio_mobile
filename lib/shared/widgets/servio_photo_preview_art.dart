@@ -13,6 +13,7 @@ enum ServioPhotoArtKind {
   before,
   after,
   damage,
+  work,
 }
 
 /// Stylized vector illustration photo card driven purely by [ServioColorTokens].
@@ -41,6 +42,7 @@ class ServioPhotoPreviewArt extends StatelessWidget {
       ServioPhotoArtKind.after => StatusBadgeTone.success,
       ServioPhotoArtKind.before => StatusBadgeTone.warning,
       ServioPhotoArtKind.damage => StatusBadgeTone.error,
+      ServioPhotoArtKind.work => StatusBadgeTone.primary,
     };
     final palette = StatusBadge.resolveToneColors(colors, tone);
     final seed = label.codeUnits.fold<int>(0, (sum, c) => sum + c);
@@ -151,6 +153,7 @@ class ServioPhotoPreviewArt extends StatelessWidget {
     ServioPhotoArtKind.before => PhosphorIconsFill.wrench,
     ServioPhotoArtKind.after => PhosphorIconsFill.sparkle,
     ServioPhotoArtKind.damage => PhosphorIconsFill.warningCircle,
+    ServioPhotoArtKind.work => PhosphorIconsFill.toolbox,
   };
 }
 

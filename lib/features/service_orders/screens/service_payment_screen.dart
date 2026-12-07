@@ -202,6 +202,7 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
           body: Stack(
             children: [
               ListView(
+                cacheExtent: 600,
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
                   AppSpacing.md,
