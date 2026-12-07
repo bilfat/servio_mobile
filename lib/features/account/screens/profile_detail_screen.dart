@@ -104,17 +104,12 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               label: label,
               icon: PhosphorIconsRegular.userCircle,
               onPressed: () async {
-                final res = widget.session.isLiveAuth
-                    ? await widget.session.uploadProfileAvatar(
-                        bytes: _sampleAvatarPngBytes,
-                        filename:
-                            '${label.toLowerCase().replaceAll(' ', '_')}.png',
-                        avatarLabel: label,
-                      )
-                    : await widget.session.updateProfile(
-                        displayName: currentName,
-                        avatarLabel: label,
-                      );
+                final res = await widget.session.uploadProfileAvatar(
+                  bytes: _sampleAvatarPngBytes,
+                  filename:
+                      '${label.toLowerCase().replaceAll(' ', '_')}.png',
+                  avatarLabel: label,
+                );
                 if (!mounted) return;
                 if (!res.isSuccess) {
                   FloatingToast.show(

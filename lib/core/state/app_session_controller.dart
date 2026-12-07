@@ -48,6 +48,7 @@ class AppSessionController extends ChangeNotifier {
   AppUser? _currentUser;
   bool _hasSeenOnboarding = false;
   bool _isInitialized = false;
+  bool _hasStoredToken = false;
 
   PendingCustomerRegistration? _pendingRegistration;
   int _registrationResendCount = 0;
@@ -61,6 +62,8 @@ class AppSessionController extends ChangeNotifier {
   bool get hasSeenOnboarding => _hasSeenOnboarding;
   bool get isInitialized => _isInitialized;
   bool get isLiveAuth => _authService != null;
+  bool get hasLiveSessionToken =>
+      _authService != null && (!enableLocalDemoFallback || _hasStoredToken);
   AuthApiService? get authService => _authService;
   bool get isGuest => currentRole == ServioRole.guest;
   bool get isCustomer => currentRole == ServioRole.customer;
@@ -81,7 +84,8 @@ class AppSessionController extends ChangeNotifier {
 
     if (_authService != null) {
       final token = await _tokenStorage.readToken();
-      if (token != null && token.isNotEmpty) {
+      _hasStoredToken = token != null && token.isNotEmpty;
+      if (_hasStoredToken) {
         try {
           final freshUser = await _authService.fetchMe();
           if (freshUser.role != ServioRole.guest) {
@@ -200,6 +204,7 @@ class AppSessionController extends ChangeNotifier {
   Future<AuthActionResult> loginWithGoogleSimulation({
     String email = MockAuthUsers.demoCustomerEmail,
   }) async {
+    await _tokenStorage.clearToken();
     final linked = _mockDelegate.resolveGoogleSimulationUser(email);
     await _activateUserSession(linked);
     return AuthActionResult.success(
@@ -224,6 +229,7 @@ class AppSessionController extends ChangeNotifier {
       await enterGuestMode();
       return;
     }
+    await _tokenStorage.clearToken();
     await _activateUserSession(_mockDelegate.resolveDemoRoleUser(role));
   }
 
@@ -423,7 +429,8 @@ class AppSessionController extends ChangeNotifier {
         return preview;
       } on ApiException catch (e) {
         if (enableLocalDemoFallback && e.isNetworkError) {
-          return _mockDelegate.previewWorkerInvitation(rawToken);
+          final mock = _mockDelegate.previewWorkerInvitation(rawToken);
+          if (mock != null) return mock;
         }
         rethrow;
       }
@@ -448,26 +455,19 @@ class AppSessionController extends ChangeNotifier {
         var preview = _cachedInvitationPreviews[cleanToken];
         preview ??= await previewWorkerInvitationAsync(cleanToken);
         final isStaff = preview?.isStaff ?? false;
-
-        final passwordError = FormValidators.validatePassword(password);
-        if (passwordError != null) return AuthActionResult.failure(passwordError);
-
-        if (!isStaff) {
-          final nameError = FormValidators.validateRequired(
-            displayName,
-            'Nama lengkap sesuai KTP',
-          );
-          if (nameError != null) return AuthActionResult.failure(nameError);
-          final effectivePhone = phone.trim().isEmpty
-              ? (preview?.phone ?? '')
-              : phone.trim();
-          final phoneError = FormValidators.validatePhone(effectivePhone);
-          if (phoneError != null) return AuthActionResult.failure(phoneError);
-          if (!sopAgreed) {
-            return const AuthActionResult.failure(
-              'Anda wajib menyetujui SOP Kerja & Etika Layanan SERVIO.',
+        final effectivePhone = phone.trim().isEmpty
+            ? (preview?.phone ?? '')
+            : phone.trim();
+        final validationError =
+            LocalMockAuthDelegate.validateWorkerInvitationInput(
+              isStaff: isStaff,
+              password: password,
+              displayName: displayName,
+              phone: effectivePhone,
+              sopAgreed: sopAgreed,
             );
-          }
+        if (validationError != null) {
+          return AuthActionResult.failure(validationError);
         }
 
         final payload = await _authService.acceptInvitation(
@@ -714,18 +714,34 @@ class AppSessionController extends ChangeNotifier {
     return result;
   }
 
+  /// Checks whether a non-empty Bearer token is currently persisted.
+  Future<bool> hasStoredAuthToken() async {
+    final token = await _tokenStorage.readToken();
+    _hasStoredToken = token != null && token.isNotEmpty;
+    return _hasStoredToken;
+  }
+
+  Future<bool> _shouldUseLiveAuth() async {
+    if (_authService == null) return false;
+    if (!enableLocalDemoFallback) {
+      _hasStoredToken = true;
+      return true;
+    }
+    return hasStoredAuthToken();
+  }
+
   /// Refreshes the authenticated user's profile from `GET /profiles/me`.
   Future<AuthActionResult> refreshProfile() {
     return _runAuthorizedAction(
       unauthenticatedMessage: 'Silakan masuk terlebih dahulu.',
       action: (user) async {
-        if (_authService == null) {
+        if (!await _shouldUseLiveAuth()) {
           return AuthActionResult.success(role: user.role, user: user);
         }
-        final remote = await _authService.fetchMyProfile(
+        final remote = await _authService!.fetchMyProfile(
           fallbackRole: user.role,
         );
-        final merged = _mergeRemoteUser(remote, user);
+        final merged = SessionPersistenceStore.mergeRemoteUser(remote, user);
         _currentUser = merged;
         notifyListeners();
         await _store.saveUser(merged);
@@ -761,8 +777,8 @@ class AppSessionController extends ChangeNotifier {
           nextPhone = phone.trim();
         }
 
-        if (_authService != null) {
-          final remote = await _authService.updateMyProfile(
+        if (await _shouldUseLiveAuth()) {
+          final remote = await _authService!.updateMyProfile(
             displayName: displayName,
             phone: phone,
             bio: bio,
@@ -771,7 +787,7 @@ class AppSessionController extends ChangeNotifier {
             emergencyContact: emergencyContact,
             fallbackRole: user.role,
           );
-          final merged = _mergeRemoteUser(
+          final merged = SessionPersistenceStore.mergeRemoteUser(
             remote,
             user,
             avatarLabel: avatarLabel,
@@ -785,22 +801,17 @@ class AppSessionController extends ChangeNotifier {
           );
         }
 
-        final trimmedBio = bio?.trim();
-        final trimmedEmergency = emergencyContact?.trim();
-        final updated = user.copyWith(
-          name: displayName.trim(),
+        final updated = _mockDelegate.updateProfile(
+          user: user,
+          displayName: displayName,
           phone: nextPhone,
-          bio: (trimmedBio == null || trimmedBio.isEmpty) ? null : trimmedBio,
-          gender: gender ?? user.gender,
-          birthDate: birthDate?.trim() ?? user.birthDate,
-          emergencyContact:
-              (trimmedEmergency == null || trimmedEmergency.isEmpty)
-              ? null
-              : trimmedEmergency,
-          avatarLabel: avatarLabel ?? user.avatarLabel,
+          bio: bio,
+          gender: gender,
+          birthDate: birthDate,
+          emergencyContact: emergencyContact,
+          avatarLabel: avatarLabel,
           clearAvatarLabel: clearAvatarLabel,
         );
-        _mockDelegate.syncUserRecord(updated);
         await _activateUserSession(updated);
         return AuthActionResult.success(
           role: updated.role,
@@ -821,8 +832,8 @@ class AppSessionController extends ChangeNotifier {
       unauthenticatedMessage: 'Silakan masuk untuk mengunggah foto profil.',
       action: (user) async {
         String? nextAvatarUrl = user.avatarUrl;
-        if (_authService != null) {
-          nextAvatarUrl = await _authService.uploadAvatar(
+        if (await _shouldUseLiveAuth()) {
+          nextAvatarUrl = await _authService!.uploadAvatar(
             bytes: bytes,
             filename: filename,
           );
@@ -856,8 +867,8 @@ class AppSessionController extends ChangeNotifier {
         if (nikError != null) return AuthActionResult.failure(nikError);
 
         var storedNik = nik.trim();
-        if (_authService != null) {
-          storedNik = await _authService.submitCustomerNik(storedNik);
+        if (await _shouldUseLiveAuth()) {
+          storedNik = await _authService!.submitCustomerNik(storedNik);
         }
 
         final updated = user.copyWith(nik: storedNik);
@@ -883,8 +894,8 @@ class AppSessionController extends ChangeNotifier {
         final pwdError = FormValidators.validatePassword(newPassword);
         if (pwdError != null) return AuthActionResult.failure(pwdError);
 
-        if (_authService != null) {
-          await _authService.changePassword(
+        if (await _shouldUseLiveAuth()) {
+          await _authService!.changePassword(
             currentPassword: oldPassword,
             newPassword: newPassword,
           );
@@ -906,9 +917,9 @@ class AppSessionController extends ChangeNotifier {
 
   /// Logs out the current user (`POST /auth/logout` in live mode) and returns to Guest.
   Future<void> logout() async {
-    if (_authService != null) {
+    if (await _shouldUseLiveAuth()) {
       try {
-        await _authService.logout();
+        await _authService!.logout();
       } catch (_) {
         // Always complete local logout even if network or server session expired.
       }
@@ -937,33 +948,17 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  AppUser _mergeRemoteUser(
-    AppUser remote,
-    AppUser local, {
-    String? avatarLabel,
-    bool clearAvatarLabel = false,
-  }) {
-    return remote.copyWith(
-      role: local.role,
-      employeeId: remote.employeeId ?? local.employeeId,
-      organizationName: remote.organizationName ?? local.organizationName,
-      loyaltyTier: remote.loyaltyTier ?? local.loyaltyTier,
-      nik: remote.nik ?? local.nik,
-      avatarLabel: avatarLabel ?? local.avatarLabel,
-      clearAvatarLabel: clearAvatarLabel,
-      googleLinked: local.googleLinked,
-    );
-  }
-
   Future<void> _activateUserSession(AppUser user) async {
     _currentUser = user;
     _clearPendingAuthFlows();
+    await hasStoredAuthToken();
     notifyListeners();
     await _store.saveUser(user);
   }
 
   Future<void> _clearAuthenticatedSession() async {
     _currentUser = null;
+    _hasStoredToken = false;
     await _tokenStorage.clearToken();
     await _store.clearUser();
   }

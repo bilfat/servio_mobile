@@ -148,4 +148,23 @@ class SessionPersistenceStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(pendingRegKey);
   }
+
+  /// Merges remote profile fields with locally preserved role, NIK, and UI metadata.
+  static AppUser mergeRemoteUser(
+    AppUser remote,
+    AppUser local, {
+    String? avatarLabel,
+    bool clearAvatarLabel = false,
+  }) {
+    return remote.copyWith(
+      role: local.role,
+      employeeId: remote.employeeId ?? local.employeeId,
+      organizationName: remote.organizationName ?? local.organizationName,
+      loyaltyTier: remote.loyaltyTier ?? local.loyaltyTier,
+      nik: remote.nik ?? local.nik,
+      avatarLabel: avatarLabel ?? local.avatarLabel,
+      clearAvatarLabel: clearAvatarLabel,
+      googleLinked: local.googleLinked,
+    );
+  }
 }

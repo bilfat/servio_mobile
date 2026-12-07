@@ -115,8 +115,10 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
     final result = await widget.session.verifyRegistrationOtp(
       otp,
       optionalNik: nikText.isEmpty ? null : nikText,
-      optionalKtpLabel: _ktpFileLabel,
-      optionalKycAddress: _kycAddressController.text.trim(),
+      optionalKtpLabel: widget.session.isLiveAuth ? null : _ktpFileLabel,
+      optionalKycAddress: widget.session.isLiveAuth
+          ? null
+          : _kycAddressController.text.trim(),
     );
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -275,44 +277,46 @@ class _RegisterCustomerScreenState extends State<RegisterCustomerScreen> {
                                   prefixIcon:
                                       PhosphorIconsRegular.identificationCard,
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                ServioTextField(
-                                  key: const ValueKey(
-                                    'register_kyc_address_field',
+                                if (!widget.session.isLiveAuth) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  ServioTextField(
+                                    key: const ValueKey(
+                                      'register_kyc_address_field',
+                                    ),
+                                    controller: _kycAddressController,
+                                    label: 'Alamat Lengkap Domisili (Opsional)',
+                                    hint: 'Nama jalan, kelurahan, kota',
+                                    prefixIcon: PhosphorIconsRegular.houseLine,
                                   ),
-                                  controller: _kycAddressController,
-                                  label: 'Alamat Lengkap Domisili (Opsional)',
-                                  hint: 'Nama jalan, kelurahan, kota',
-                                  prefixIcon: PhosphorIconsRegular.houseLine,
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                OutlinedButton.icon(
-                                  key: const ValueKey(
-                                    'register_kyc_upload_btn',
+                                  const SizedBox(height: AppSpacing.xs),
+                                  OutlinedButton.icon(
+                                    key: const ValueKey(
+                                      'register_kyc_upload_btn',
+                                    ),
+                                    onPressed: () {
+                                      setState(
+                                        () => _ktpFileLabel =
+                                            'e-ktp_customer_verified.jpg',
+                                      );
+                                      FloatingToast.show(
+                                        context,
+                                        message:
+                                            'Foto e-KTP simulasi dilampirkan.',
+                                        type: ToastType.info,
+                                      );
+                                    },
+                                    icon: Icon(
+                                      _ktpFileLabel != null
+                                          ? PhosphorIconsFill.checkCircle
+                                          : PhosphorIconsRegular.camera,
+                                    ),
+                                    label: Text(
+                                      _ktpFileLabel != null
+                                          ? '$_ktpFileLabel Terlampir ✓'
+                                          : 'Unggah Foto e-KTP (Opsional)',
+                                    ),
                                   ),
-                                  onPressed: () {
-                                    setState(
-                                      () => _ktpFileLabel =
-                                          'e-ktp_customer_verified.jpg',
-                                    );
-                                    FloatingToast.show(
-                                      context,
-                                      message:
-                                          'Foto e-KTP simulasi dilampirkan.',
-                                      type: ToastType.info,
-                                    );
-                                  },
-                                  icon: Icon(
-                                    _ktpFileLabel != null
-                                        ? PhosphorIconsFill.checkCircle
-                                        : PhosphorIconsRegular.camera,
-                                  ),
-                                  label: Text(
-                                    _ktpFileLabel != null
-                                        ? '$_ktpFileLabel Terlampir ✓'
-                                        : 'Unggah Foto e-KTP (Opsional)',
-                                  ),
-                                ),
+                                ],
                               ],
                             ),
                           ),

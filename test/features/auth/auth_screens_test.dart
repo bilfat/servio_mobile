@@ -1,7 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
@@ -10,6 +16,7 @@ import 'package:servio_mobile/features/auth/screens/forgot_password_screen.dart'
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/auth/screens/register_customer_screen.dart';
 import 'package:servio_mobile/features/auth/screens/worker_invitation_screen.dart';
+import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
 
 void main() {
   setUp(() {
@@ -315,6 +322,64 @@ void main() {
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'RegisterCustomerScreen hides mock e-KTP upload & KYC address when isLiveAuth is true',
+    (tester) async {
+      final tokenStorage = TokenStorage();
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'user_id': 'usr-live-reg',
+              'status': 'VERIFICATION_REQUIRED',
+              'verification': {
+                'challenge_id': 'chl-live-1',
+                'destination': 'siti.live@example.com',
+              },
+            },
+          }),
+          201,
+        );
+      });
+      final session = AppSessionController(
+        authService: AuthApiService(
+          client: ApiClient(httpClient: mockClient, tokenStorage: tokenStorage),
+          tokenStorage: tokenStorage,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        ),
+        tokenStorage: tokenStorage,
+        enableLocalDemoFallback: true,
+      );
+      addTearDown(session.dispose);
+
+      await session.startCustomerRegistration(
+        fullName: 'Siti Live',
+        email: 'siti.live@example.com',
+        phone: '081234567890',
+        password: 'password123',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: RegisterCustomerScreen(session: session),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('register_kyc_nik_field')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('register_kyc_address_field')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('register_kyc_upload_btn')),
+        findsNothing,
+      );
     },
   );
 }

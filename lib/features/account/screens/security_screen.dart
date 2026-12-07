@@ -46,15 +46,19 @@ class _SecurityScreenState extends State<SecurityScreen> {
       widget.accountController ??
       (_ownedAccount ??= AccountHubController(
         authService: widget.session.authService,
+        canUseRemote: () => widget.session.hasLiveSessionToken,
       ));
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _account.loadDeviceSessions();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (widget.accountController == null) {
+        await widget.session.hasStoredAuthToken();
       }
+      if (!mounted) return;
+      await _account.loadDeviceSessions();
     });
   }
 
@@ -253,6 +257,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                                 );
                                 if (result.success && result.requiresRelogin) {
                                   await widget.session.handleUnauthorized();
+                                  if (!mounted || !context.mounted) return;
                                   widget.onLoggedOutAll?.call();
                                 }
                               },

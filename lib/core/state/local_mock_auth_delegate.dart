@@ -149,6 +149,31 @@ class LocalMockAuthDelegate {
     return record.preview;
   }
 
+  /// Validates worker/staff invitation activation inputs before submission.
+  static String? validateWorkerInvitationInput({
+    required bool isStaff,
+    required String password,
+    required String displayName,
+    required String phone,
+    required bool sopAgreed,
+  }) {
+    final passwordError = FormValidators.validatePassword(password);
+    if (passwordError != null) return passwordError;
+    if (isStaff) return null;
+
+    final nameError = FormValidators.validateRequired(
+      displayName,
+      'Nama lengkap sesuai KTP',
+    );
+    if (nameError != null) return nameError;
+    final phoneError = FormValidators.validatePhone(phone);
+    if (phoneError != null) return phoneError;
+    if (!sopAgreed) {
+      return 'Anda wajib menyetujui SOP Kerja & Etika Layanan SERVIO.';
+    }
+    return null;
+  }
+
   AuthActionResult completeWorkerInvitation({
     required String token,
     required String password,
@@ -352,6 +377,37 @@ class LocalMockAuthDelegate {
     if (existing != null) {
       accounts[emailKey] = existing.copyWith(user: updated);
     }
+  }
+
+  /// Applies profile metadata updates locally for offline and demo sessions.
+  AppUser updateProfile({
+    required AppUser user,
+    required String displayName,
+    String? phone,
+    String? bio,
+    String? gender,
+    String? birthDate,
+    String? emergencyContact,
+    String? avatarLabel,
+    bool clearAvatarLabel = false,
+  }) {
+    final trimmedBio = bio?.trim();
+    final trimmedEmergency = emergencyContact?.trim();
+    final updated = user.copyWith(
+      name: displayName.trim(),
+      phone: phone ?? user.phone,
+      bio: (trimmedBio == null || trimmedBio.isEmpty) ? null : trimmedBio,
+      gender: gender ?? user.gender,
+      birthDate: birthDate?.trim() ?? user.birthDate,
+      emergencyContact:
+          (trimmedEmergency == null || trimmedEmergency.isEmpty)
+          ? null
+          : trimmedEmergency,
+      avatarLabel: avatarLabel ?? user.avatarLabel,
+      clearAvatarLabel: clearAvatarLabel,
+    );
+    syncUserRecord(updated);
+    return updated;
   }
 
   AuthActionResult changePassword({
