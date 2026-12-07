@@ -2,6 +2,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
+import 'category_domain_model.dart';
 import 'product_model.dart';
 import 'storefront_model.dart';
 
@@ -97,15 +98,17 @@ class ProductFilterCriteria {
 class ProductsCatalogEngine {
   const ProductsCatalogEngine._();
 
-  /// Filters and sorts [MockProducts.all] by search query, merchant, 80km radius, & criteria.
+  /// Filters and sorts products by search query, merchant, 80km radius, & criteria.
   static List<ProductItemModel> filterProducts({
     required String query,
     String? merchantId,
     required ProductFilterCriteria criteria,
     required double Function(ProductItemModel product) distanceTo,
+    List<ProductItemModel>? sourceProducts,
+    List<ServiceCategoryModel>? categories,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
-    final filtered = MockProducts.all.where((product) {
+    final filtered = (sourceProducts ?? MockProducts.all).where((product) {
       if (merchantId != null &&
           merchantId.isNotEmpty &&
           product.merchantId != merchantId) {
@@ -127,9 +130,15 @@ class ProductsCatalogEngine {
         if (!criteria.categoryIds.contains(product.categoryId)) {
           return false;
         }
-        final catSubIds = MockCategoriesDomains.subcategoriesForCategory(
-          product.categoryId,
-        ).map((s) => s.id).toSet();
+        final catSubIds = (categories != null
+                ? categories
+                      .where((c) => c.id == product.categoryId)
+                      .expand((c) => c.subcategories)
+                : MockCategoriesDomains.subcategoriesForCategory(
+                    product.categoryId,
+                  ))
+            .map((s) => s.id)
+            .toSet();
         final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);
         if (pickedForCat.isNotEmpty &&
             !pickedForCat.contains(product.subcategoryId)) {
@@ -171,9 +180,10 @@ class ProductsCatalogEngine {
     required String query,
     required bool withinRadiusOnly,
     required double Function(MerchantStorefrontModel merchant) distanceTo,
+    List<MerchantStorefrontModel>? sourceMerchants,
   }) {
     final q = query.trim().toLowerCase();
-    final list = MockProvidersMerchants.merchants.where((m) {
+    final list = (sourceMerchants ?? MockProvidersMerchants.merchants).where((m) {
       if (withinRadiusOnly &&
           distanceTo(m) > AppConstants.maxCoverageRadiusKm) {
         return false;

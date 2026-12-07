@@ -12,6 +12,7 @@ import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../data/mock/mock_services.dart';
+import '../../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../../features/discovery/models/product_model.dart';
 import '../../../features/discovery/models/service_model.dart';
 import '../../../features/discovery/models/storefront_model.dart';
@@ -51,6 +52,7 @@ class HomeCatalogFeed extends StatefulWidget {
     required this.onChangeLocationTap,
     this.isLoading = false,
     this.cartTargetKey,
+    this.catalogController,
   });
 
   final LocationController locationController;
@@ -64,6 +66,7 @@ class HomeCatalogFeed extends StatefulWidget {
   final VoidCallback onChangeLocationTap;
   final bool isLoading;
   final GlobalKey? cartTargetKey;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<HomeCatalogFeed> createState() => _HomeCatalogFeedState();
@@ -128,7 +131,10 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
     final textTheme = context.servioText;
 
     return ListenableBuilder(
-      listenable: widget.locationController,
+      listenable: Listenable.merge([
+        widget.locationController,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
         final loc = widget.locationController.activeLocation;
 
@@ -188,10 +194,11 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
   }
 
   Widget _buildActiveFeedBody(ActiveLocation loc) {
+    final catalog = widget.catalogController;
     switch (_selectedTab) {
       case HomeFeedTab.services:
         final services = _nearestEntries<ServiceItemModel>(
-          MockServices.all,
+          catalog?.services ?? MockServices.all,
           loc,
           (s) => s.latitude,
           (s) => s.longitude,
@@ -207,14 +214,19 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
             distanceKm: entry.distanceKm,
             onTap: () => widget.onServiceTap(entry.item),
             onProviderTap: () => widget.onProviderTap(
-              MockProvidersMerchants.findProviderById(entry.item.providerId) ??
-                  MockProvidersMerchants.providers.first,
+              catalog?.findProviderById(entry.item.providerId) ??
+                  MockProvidersMerchants.findProviderById(
+                    entry.item.providerId,
+                  ) ??
+                  (catalog != null && catalog.providers.isNotEmpty
+                      ? catalog.providers.first
+                      : MockProvidersMerchants.providers.first),
             ),
           ),
         );
       case HomeFeedTab.products:
         final products = _nearestEntries<ProductItemModel>(
-          MockProducts.all,
+          catalog?.products ?? MockProducts.all,
           loc,
           (p) => p.latitude,
           (p) => p.longitude,
@@ -237,7 +249,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
         );
       case HomeFeedTab.providers:
         final providers = _nearestEntries<ProviderStorefrontModel>(
-          MockProvidersMerchants.providers,
+          catalog?.providers ?? MockProvidersMerchants.providers,
           loc,
           (p) => p.latitude,
           (p) => p.longitude,

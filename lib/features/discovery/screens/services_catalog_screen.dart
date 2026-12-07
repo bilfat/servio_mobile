@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -15,6 +17,7 @@ import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import '../widgets/catalog_summary_strip.dart';
@@ -29,12 +32,14 @@ class ServicesCatalogScreen extends StatefulWidget {
     super.key,
     this.session,
     this.locationController,
+    this.catalogController,
     this.initialCriteria = ServiceFilterCriteria.empty,
     this.embeddedInShell = false,
   });
 
   final AppSessionController? session;
   final LocationController? locationController;
+  final DiscoveryCatalogController? catalogController;
   final ServiceFilterCriteria initialCriteria;
   final bool embeddedInShell;
 
@@ -48,6 +53,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   LocationController? _ownedLocationController;
   late ServiceFilterCriteria _criteria;
   String _query = '';
+  Timer? _searchDebounce;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -60,10 +66,28 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   void initState() {
     super.initState();
     _criteria = widget.initialCriteria;
+    final catalog = widget.catalogController;
+    if (catalog != null &&
+        catalog.useRemoteApi &&
+        !catalog.hasLoadedInitial &&
+        !catalog.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final active = _location.activeLocation;
+        unawaited(
+          catalog.loadInitialCatalog(
+            lat: active.latitude,
+            lng: active.longitude,
+            cityCode: active.cityCode,
+          ),
+        );
+      });
+    }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _ownedSession?.dispose();
     _ownedLocationController?.dispose();
@@ -85,6 +109,46 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       query: _query,
       criteria: _criteria,
       distanceTo: _distanceTo,
+      sourceServices: widget.catalogController?.services,
+      categories: widget.catalogController?.categories,
+    );
+  }
+
+  Future<void> _triggerRemoteServices() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final active = _location.activeLocation;
+    final sortParam = switch (_criteria.sortBy) {
+      ServiceSortOption.relevant => null,
+      ServiceSortOption.priceAsc => 'price_asc',
+      ServiceSortOption.priceDesc => 'price_desc',
+      ServiceSortOption.ratingDesc => 'rating_desc',
+    };
+    await catalog.loadServicesFiltered(
+      search: _query.trim().isEmpty ? null : _query.trim(),
+      categoryIds: _criteria.categoryIds.isEmpty
+          ? null
+          : _criteria.categoryIds.toList(growable: false),
+      subcategoryIds: _criteria.subcategoryIds.isEmpty
+          ? null
+          : _criteria.subcategoryIds.toList(growable: false),
+      maxPrice: _criteria.maxPrice < ServiceFilterCriteria.defaultMaxPrice
+          ? _criteria.maxPrice.round()
+          : null,
+      lat: active.latitude,
+      lng: active.longitude,
+      cityCode: active.cityCode,
+      sort: sortParam,
+    );
+  }
+
+  void _scheduleRemoteSearch() {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_triggerRemoteServices()),
     );
   }
 
@@ -93,18 +157,22 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       context,
       initialCriteria: _criteria,
       locationController: _location,
+      categories: widget.catalogController?.serviceCategories,
     );
     if (next != null && mounted) {
       setState(() => _criteria = next);
+      unawaited(_triggerRemoteServices());
     }
   }
 
   void _resetAll() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _query = '';
       _criteria = ServiceFilterCriteria.empty;
     });
+    unawaited(_triggerRemoteServices());
   }
 
   List<_ActiveFilterBadge> get _activeBadges {
@@ -122,7 +190,9 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       );
     }
     for (final catId in _criteria.categoryIds) {
-      final cat = MockCategoriesDomains.findById(catId);
+      final cat =
+          widget.catalogController?.findCategoryById(catId) ??
+          MockCategoriesDomains.findById(catId);
       if (cat != null) {
         items.add(
           _ActiveFilterBadge(
@@ -138,7 +208,9 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       }
     }
     for (final subId in _criteria.subcategoryIds) {
-      final sub = MockCategoriesDomains.findSubcategoryById(subId);
+      final sub =
+          widget.catalogController?.findSubcategoryById(subId) ??
+          MockCategoriesDomains.findSubcategoryById(subId);
       if (sub != null) {
         items.add(
           _ActiveFilterBadge(
@@ -215,7 +287,10 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     final textTheme = context.servioText;
 
     return AnimatedBuilder(
-      animation: _location,
+      animation: Listenable.merge([
+        _location,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
         final services = _filteredServices;
         final activeBadges = _activeBadges;
@@ -248,12 +323,17 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                     controller: _searchController,
                     hint: 'Cari jasa servis AC, listrik, pipa...',
                     prefixIcon: PhosphorIconsRegular.magnifyingGlass,
-                    onChanged: (value) => setState(() => _query = value),
+                    onChanged: (value) {
+                      setState(() => _query = value);
+                      _scheduleRemoteSearch();
+                    },
                     suffix: _query.isNotEmpty
                         ? IconButton(
                             onPressed: () {
+                              _searchDebounce?.cancel();
                               _searchController.clear();
                               setState(() => _query = '');
+                              unawaited(_triggerRemoteServices());
                             },
                             constraints: const BoxConstraints(
                               minWidth: 48,
@@ -335,58 +415,62 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
               ),
             ),
             Expanded(
-              child: services.isEmpty
-                  ? ScrollableEmptyState(
-                      padding: EdgeInsets.only(
-                        bottom: widget.embeddedInShell
-                            ? AppSpacing.bottomNavClearance(context)
-                            : 0,
-                      ),
-                      title: 'Layanan Tidak Ditemukan',
-                      message:
-                          'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
-                      icon: PhosphorIconsRegular.magnifyingGlass,
-                      actionLabel: 'Reset Filter',
-                      onAction: _resetAll,
-                    )
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        widget.embeddedInShell
-                            ? AppSpacing.bottomNavClearance(context)
-                            : AppSpacing.xxl,
-                      ),
-                      children: [
-                        Text(
-                          'Menampilkan ${services.length} layanan terdekat',
-                          style: AppTypography.tabularStyle(
-                            textTheme.caption.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
+              child: RefreshIndicator(
+                onRefresh: _triggerRemoteServices,
+                child: services.isEmpty
+                    ? ScrollableEmptyState(
+                        padding: EdgeInsets.only(
+                          bottom: widget.embeddedInShell
+                              ? AppSpacing.bottomNavClearance(context)
+                              : 0,
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        DiscoveryTwoColumnGrid<ServiceItemModel>(
-                          entries: services,
-                          itemBuilder: (service) => ServiceCard(
-                            key: ValueKey('service_card_${service.id}'),
-                            service: service,
-                            distanceKm: _distanceTo(service),
-                            onTap: () => Navigator.of(context).pushNamed(
-                              RouteNames.serviceDetail(service.id),
-                            ),
-                            onProviderTap: () =>
-                                Navigator.of(context).pushNamed(
-                              RouteNames.providerStorefront(
-                                service.providerId,
+                        title: 'Layanan Tidak Ditemukan',
+                        message:
+                            'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
+                        icon: PhosphorIconsRegular.magnifyingGlass,
+                        actionLabel: 'Reset Filter',
+                        onAction: _resetAll,
+                      )
+                    : ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          widget.embeddedInShell
+                              ? AppSpacing.bottomNavClearance(context)
+                              : AppSpacing.xxl,
+                        ),
+                        children: [
+                          Text(
+                            'Menampilkan ${services.length} layanan terdekat',
+                            style: AppTypography.tabularStyle(
+                              textTheme.caption.copyWith(
+                                color: colors.textSecondary,
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(height: AppSpacing.sm),
+                          DiscoveryTwoColumnGrid<ServiceItemModel>(
+                            entries: services,
+                            itemBuilder: (service) => ServiceCard(
+                              key: ValueKey('service_card_${service.id}'),
+                              service: service,
+                              distanceKm: _distanceTo(service),
+                              onTap: () => Navigator.of(context).pushNamed(
+                                RouteNames.serviceDetail(service.id),
+                              ),
+                              onProviderTap: () =>
+                                  Navigator.of(context).pushNamed(
+                                RouteNames.providerStorefront(
+                                  service.providerId,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ],
         );

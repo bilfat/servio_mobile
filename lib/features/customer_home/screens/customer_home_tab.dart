@@ -14,6 +14,7 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../account/controllers/account_hub_controller.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../../discovery/widgets/service_detail_sections.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
 import '../../service_orders/models/service_order_enums.dart';
@@ -39,6 +40,7 @@ class CustomerHomeTab extends StatefulWidget {
     this.serviceOrderController,
     this.spayWalletController,
     this.accountHubController,
+    this.catalogController,
     this.onActiveOrderTap,
     this.isFeedLoading = false,
     this.cartTargetKey,
@@ -54,6 +56,7 @@ class CustomerHomeTab extends StatefulWidget {
   final ServiceOrderController? serviceOrderController;
   final SPayWalletController? spayWalletController;
   final AccountHubController? accountHubController;
+  final DiscoveryCatalogController? catalogController;
   final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
   final GlobalKey? cartTargetKey;
@@ -68,7 +71,17 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
 
   Future<void> _handleRefresh() async {
     setState(() => _isRefreshing = true);
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      final loc = widget.locationController.activeLocation;
+      await catalog.refreshCatalog(
+        lat: loc.latitude,
+        lng: loc.longitude,
+        cityCode: loc.cityCode,
+      );
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
     if (mounted) {
       setState(() => _isRefreshing = false);
     }
@@ -150,7 +163,10 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.session,
+      listenable: Listenable.merge([
+        widget.session,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
         final isGuest = widget.session.isGuest;
         final user = widget.session.currentUser;
@@ -220,6 +236,7 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
           ],
           const SizedBox(height: AppSpacing.lg),
           BigCategoryGrid(
+            catalogController: widget.catalogController,
             onDomainTap: (domain) =>
                 _pushNamed(RouteNames.searchWith(category: domain.id)),
             onProductsTap: () => _pushNamed(RouteNames.products),
@@ -231,7 +248,10 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
             child: HomeCatalogFeed(
               locationController: widget.locationController,
               cartController: widget.cartController,
-              isLoading: widget.isFeedLoading || _isRefreshing,
+              catalogController: widget.catalogController,
+              isLoading: widget.isFeedLoading ||
+                  _isRefreshing ||
+                  (widget.catalogController?.isLoading ?? false),
               cartTargetKey: widget.cartTargetKey,
               onServiceTap: (service) =>
                   _pushNamed(RouteNames.serviceDetail(service.id)),

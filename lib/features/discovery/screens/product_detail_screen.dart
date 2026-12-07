@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -15,6 +17,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../account/controllers/account_hub_controller.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/product_delivery_status_box.dart';
@@ -33,6 +36,7 @@ class ProductDetailScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.catalogController,
     this.accountController,
     this.onRequireAuth,
     this.isGuest,
@@ -42,6 +46,7 @@ class ProductDetailScreen extends StatefulWidget {
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
   final AccountHubController? accountController;
   final VoidCallback? onRequireAuth;
   final bool? isGuest;
@@ -63,6 +68,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _carouselSyncVersion = 0;
   bool _isFavorite = false;
   int? _selectedRatingFilter;
+  String? _lastLocationKey;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -74,7 +80,62 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       widget.cartController ?? (_ownedCart ??= CartController());
 
   @override
+  void initState() {
+    super.initState();
+    final active = _location.activeLocation;
+    _lastLocationKey =
+        '${active.cityCode}:${active.latitude}:${active.longitude}';
+    _location.addListener(_onLocationChanged);
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_loadRemoteDetailAndDelivery());
+      });
+    }
+  }
+
+  Future<void> _loadRemoteDetailAndDelivery() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final loaded = await catalog.loadProductDetail(widget.productId);
+    final merchantId =
+        loaded?.merchantId ??
+        catalog.findProductById(widget.productId)?.merchantId;
+    if (merchantId != null && merchantId.isNotEmpty) {
+      final active = _location.activeLocation;
+      await catalog.checkDelivery(
+        merchantId,
+        destLat: active.latitude,
+        destLng: active.longitude,
+        destCity: active.cityCode,
+      );
+    }
+  }
+
+  void _onLocationChanged() {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final active = _location.activeLocation;
+    final key = '${active.cityCode}:${active.latitude}:${active.longitude}';
+    if (key == _lastLocationKey) return;
+    _lastLocationKey = key;
+    final merchantId = catalog.findProductById(widget.productId)?.merchantId;
+    if (merchantId != null && merchantId.isNotEmpty) {
+      unawaited(
+        catalog.checkDelivery(
+          merchantId,
+          destLat: active.latitude,
+          destLng: active.longitude,
+          destCity: active.cityCode,
+        ),
+      );
+    }
+  }
+
+  @override
   void dispose() {
+    _location.removeListener(_onLocationChanged);
     _ownedSession?.dispose();
     _ownedLocation?.dispose();
     _ownedCart?.dispose();
@@ -261,44 +322,56 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
-    final product = MockProducts.findById(widget.productId);
-
-    if (product == null) {
-      return FocusedPageScaffold(
-        title: 'Detail Produk',
-        body: EmptyStateView(
-          title: 'Produk Tidak Ditemukan',
-          message: 'Produk atau sparepart yang Anda cari tidak tersedia.',
-          actionLabel: 'Kembali',
-          onAction: () => Navigator.of(context).maybePop(),
-        ),
-      );
-    }
-
-    final safeVariantIdx = product.variants.isNotEmpty
-        ? _selectedVariantIndex.clamp(0, product.variants.length - 1)
-        : 0;
-    final selectedVariant = product.variants.isNotEmpty
-        ? product.variants[safeVariantIdx]
-        : null;
-    final merchant = MockProvidersMerchants.findMerchantById(
-      product.merchantId,
-    );
-    final reviews = MockProvidersMerchants.reviewsForProduct(product.id);
-    final summary = MockProvidersMerchants.ratingSummaryForProduct(product.id);
+    final catalog = widget.catalogController;
 
     return AnimatedBuilder(
       animation: Listenable.merge([
         _location,
         _cart,
+        if (widget.session != null) widget.session!,
         if (widget.accountController != null) widget.accountController!,
+        if (catalog != null) catalog,
       ]),
       builder: (context, _) {
-        final active = _location.activeLocation;
-        final isEligible = ProductDeliveryStatusBox.isEligible(
-          product,
-          _location,
+        final product =
+            catalog?.findProductById(widget.productId) ??
+            MockProducts.findById(widget.productId);
+
+        if (product == null) {
+          return FocusedPageScaffold(
+            title: 'Detail Produk',
+            body: EmptyStateView(
+              title: 'Produk Tidak Ditemukan',
+              message: 'Produk atau sparepart yang Anda cari tidak tersedia.',
+              actionLabel: 'Kembali',
+              onAction: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final safeVariantIdx = product.variants.isNotEmpty
+            ? _selectedVariantIndex.clamp(0, product.variants.length - 1)
+            : 0;
+        final selectedVariant = product.variants.isNotEmpty
+            ? product.variants[safeVariantIdx]
+            : null;
+        final merchant =
+            catalog?.findMerchantById(product.merchantId) ??
+            MockProvidersMerchants.findMerchantById(product.merchantId);
+        final reviews =
+            catalog?.reviewsForProduct(product.id) ??
+            MockProvidersMerchants.reviewsForProduct(product.id);
+        final summary =
+            catalog?.ratingSummaryForProduct(product.id) ??
+            MockProvidersMerchants.ratingSummaryForProduct(product.id);
+        final deliveryCheck = catalog?.cachedDeliveryForMerchant(
+          product.merchantId,
         );
+        final active = _location.activeLocation;
+        final isEligible =
+            (catalog != null && catalog.useRemoteApi && deliveryCheck != null)
+            ? deliveryCheck.isDeliverable
+            : ProductDeliveryStatusBox.isEligible(product, _location);
         final inStock = selectedVariant?.inStock ?? product.hasStock;
         final isFavorite = _isGuestFavoriteBlocked
             ? false
@@ -411,6 +484,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                   locationController: _location,
                   isCustomer: !_session.isGuest,
+                  deliveryCheck: deliveryCheck,
                 ),
                 if (merchant != null) ...[
                   const SizedBox(height: AppSpacing.md),
@@ -450,6 +524,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   locationController: _location,
                   onAddRelatedProduct: _addRelatedProduct,
                   cartTargetKey: _cartActionKey,
+                  catalogController: catalog,
                 ),
               ],
             ),

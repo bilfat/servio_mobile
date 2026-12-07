@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -10,6 +12,7 @@ import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/category_domain_model.dart';
 import '../widgets/category_group_card.dart';
 import '../widgets/discovery_domain_filter_strip.dart';
@@ -21,10 +24,12 @@ class CategoriesScreen extends StatefulWidget {
     super.key,
     this.initialMasterCode = 'JASA',
     this.initialDomainId,
+    this.catalogController,
   });
 
   final String initialMasterCode;
   final String? initialDomainId;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<CategoriesScreen> createState() => _CategoriesScreenState();
@@ -40,10 +45,22 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     _selectedMasterCode =
         widget.initialMasterCode.toUpperCase() == 'PRODUK' ? 'PRODUK' : 'JASA';
     _selectedDomainId = widget.initialDomainId;
+    final catalog = widget.catalogController;
+    if (catalog != null &&
+        catalog.useRemoteApi &&
+        !catalog.hasLoadedInitial &&
+        !catalog.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(catalog.loadInitialCatalog());
+      });
+    }
   }
 
   List<ServiceCategoryModel> get _visibleCategories {
-    final base = MockCategoriesDomains.categoriesForMaster(_selectedMasterCode);
+    final base =
+        widget.catalogController?.categoriesForMaster(_selectedMasterCode) ??
+        MockCategoriesDomains.categoriesForMaster(_selectedMasterCode);
     if (_selectedDomainId == null) return base;
     return base
         .where((c) => c.domainId == _selectedDomainId)
@@ -68,9 +85,21 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final categories = _visibleCategories;
 
-    return FocusedPageScaffold(
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
+      builder: (context, _) {
+        final categories = _visibleCategories;
+        final serviceCatsCount =
+            widget.catalogController?.serviceCategories.length ??
+            MockCategoriesDomains.serviceCategories.length;
+        final productCatsCount =
+            widget.catalogController?.productCategories.length ??
+            MockCategoriesDomains.productCategories.length;
+
+        return FocusedPageScaffold(
       title: 'Semua Kategori',
       subtitle: 'Direktori resmi Jasa & Sparepart Servio',
       actions: [
@@ -126,8 +155,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 label: 'Layanan Jasa',
                 icon: PhosphorIconsRegular.wrench,
                 domainId: 'repair',
-                trailingBadge:
-                    '${MockCategoriesDomains.serviceCategories.length}',
+                trailingBadge: '$serviceCatsCount',
                 selected: _selectedMasterCode == 'JASA',
                 onTap: () => setState(() => _selectedMasterCode = 'JASA'),
               ),
@@ -136,8 +164,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 label: 'Suku Cadang & Produk',
                 icon: PhosphorIconsRegular.package,
                 domainId: 'sparepart',
-                trailingBadge:
-                    '${MockCategoriesDomains.productCategories.length}',
+                trailingBadge: '$productCatsCount',
                 selected: _selectedMasterCode == 'PRODUK',
                 onTap: () => setState(() => _selectedMasterCode = 'PRODUK'),
               ),
@@ -181,6 +208,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ],
         ],
       ),
+        );
+      },
     );
   }
 }

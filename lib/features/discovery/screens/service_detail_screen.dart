@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -16,6 +18,7 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../account/controllers/account_hub_controller.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
@@ -36,6 +39,7 @@ class ServiceDetailScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.catalogController,
     this.accountController,
     this.onRequireAuth,
     this.isGuest,
@@ -46,6 +50,7 @@ class ServiceDetailScreen extends StatefulWidget {
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
   final AccountHubController? accountController;
   final VoidCallback? onRequireAuth;
   final bool? isGuest;
@@ -81,6 +86,21 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     _lastLocationCityCode = _location.activeLocation.cityCode;
     _selectedCityCode = widget.initialCityCode ?? _lastLocationCityCode!;
     _location.addListener(_syncWithActiveLocation);
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final active = _location.activeLocation;
+        unawaited(
+          catalog.loadServiceDetail(
+            widget.serviceId,
+            lat: active.latitude,
+            lng: active.longitude,
+            cityCode: active.cityCode,
+          ),
+        );
+      });
+    }
   }
 
   void _syncWithActiveLocation() {
@@ -217,14 +237,18 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     );
   }
 
-  List<ServiceItemModel> _similarServices(ServiceItemModel service) {
-    final sameDomain = MockServices.byDomain(service.domainId)
-        .where((s) => s.id != service.id)
+  List<ServiceItemModel> _similarServices(
+    ServiceItemModel service,
+    DiscoveryCatalogController? catalog,
+  ) {
+    final all = catalog?.services ?? MockServices.all;
+    final sameDomain = all
+        .where((s) => s.domainId == service.domainId && s.id != service.id)
         .toList(growable: false);
     if (sameDomain.isNotEmpty) {
       return sameDomain.take(4).toList(growable: false);
     }
-    return MockServices.all
+    return all
         .where((s) => s.id != service.id)
         .take(4)
         .toList(growable: false);
@@ -234,34 +258,47 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final service = MockServices.findById(widget.serviceId);
-
-    if (service == null) {
-      return FocusedPageScaffold(
-        title: 'Detail Layanan',
-        body: EmptyStateView(
-          title: 'Layanan Tidak Ditemukan',
-          message: 'Layanan yang Anda cari sudah tidak tersedia.',
-          actionLabel: 'Kembali ke Katalog',
-          onAction: () => Navigator.of(context).maybePop(),
-        ),
-      );
-    }
-
-    final provider = MockProvidersMerchants.findProviderById(service.providerId);
-    final similarServices = _similarServices(service);
-    final relatedProducts = MockProducts.relatedToService(service);
-    final reviews = MockProvidersMerchants.reviewsForService(service.id);
-    final summary = MockProvidersMerchants.ratingSummaryForService(service.id);
-    final isCovered = service.supportsCity(_selectedCityCode);
+    final catalog = widget.catalogController;
 
     return AnimatedBuilder(
       animation: Listenable.merge([
         _location,
         _cart,
+        if (widget.session != null) widget.session!,
         if (widget.accountController != null) widget.accountController!,
+        if (catalog != null) catalog,
       ]),
       builder: (context, _) {
+        final service =
+            catalog?.findServiceById(widget.serviceId) ??
+            MockServices.findById(widget.serviceId);
+
+        if (service == null) {
+          return FocusedPageScaffold(
+            title: 'Detail Layanan',
+            body: EmptyStateView(
+              title: 'Layanan Tidak Ditemukan',
+              message: 'Layanan yang Anda cari sudah tidak tersedia.',
+              actionLabel: 'Kembali ke Katalog',
+              onAction: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final provider =
+            catalog?.findProviderById(service.providerId) ??
+            MockProvidersMerchants.findProviderById(service.providerId);
+        final similarServices = _similarServices(service, catalog);
+        final relatedProducts =
+            catalog?.relatedProductsForService(service) ??
+            MockProducts.relatedToService(service);
+        final reviews =
+            catalog?.reviewsForService(service.id) ??
+            MockProvidersMerchants.reviewsForService(service.id);
+        final summary =
+            catalog?.ratingSummaryForService(service.id) ??
+            MockProvidersMerchants.ratingSummaryForService(service.id);
+        final isCovered = service.supportsCity(_selectedCityCode);
         final active = _location.activeLocation;
         final isFavorite = _isGuestFavoriteBlocked
             ? false

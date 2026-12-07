@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../data/mock/mock_categories_domains.dart';
+import '../../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../../features/discovery/models/category_domain_model.dart';
 
 /// Gojek-style 2x4 Big Category Grid (6 Big Domains + Sparepart Asli + Semua Kategori).
@@ -16,11 +17,13 @@ class BigCategoryGrid extends StatelessWidget {
     required this.onDomainTap,
     required this.onProductsTap,
     required this.onAllCategoriesTap,
+    this.catalogController,
   });
 
   final ValueChanged<BigDomainModel> onDomainTap;
   final VoidCallback onProductsTap;
   final VoidCallback onAllCategoriesTap;
+  final DiscoveryCatalogController? catalogController;
 
   static IconData _resolveDomainIcon(String iconKey) => switch (iconKey) {
         'wrench' => PhosphorIconsRegular.wrench,
@@ -36,7 +39,7 @@ class BigCategoryGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final domains = MockCategoriesDomains.bigDomains;
+    final domains = catalogController?.bigDomains ?? MockCategoriesDomains.bigDomains;
 
     final tiles = <_CategoryTileData>[
       for (final domain in domains)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -16,6 +18,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_count_badge.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
@@ -36,12 +39,14 @@ class MerchantStorefrontScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.catalogController,
   });
 
   final String merchantId;
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<MerchantStorefrontScreen> createState() =>
@@ -71,6 +76,18 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
       widget.cartController ?? (_ownedCart ??= CartController());
 
   @override
+  void initState() {
+    super.initState();
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(catalog.loadMerchantStorefront(widget.merchantId));
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _ownedSession?.dispose();
@@ -81,7 +98,9 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
 
   List<ProductItemModel> _filteredProducts(String merchantId) {
     final q = _query.trim().toLowerCase();
-    final list = MockProducts.byMerchant(merchantId).where((p) {
+    final source = (widget.catalogController?.products ?? MockProducts.all)
+        .where((p) => p.merchantId == merchantId);
+    final list = source.where((p) {
       if (_readyStockOnly && !p.hasStock) return false;
       if (_selectedCategoryId != null && p.categoryId != _selectedCategoryId) {
         return false;
@@ -152,28 +171,37 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
-    final merchant = MockProvidersMerchants.findMerchantById(widget.merchantId);
-
-    if (merchant == null) {
-      return FocusedPageScaffold(
-        title: 'Profil Toko',
-        body: EmptyStateView(
-          title: 'Toko Tidak Ditemukan',
-          message: 'Merchant sparepart yang Anda cari tidak tersedia.',
-          actionLabel: 'Kembali',
-          onAction: () => Navigator.of(context).maybePop(),
-        ),
-      );
-    }
-
-    final reviews = MockProvidersMerchants.reviewsForBusiness(merchant.id);
-    final summary = MockProvidersMerchants.ratingSummaryForBusiness(
-      merchant.id,
-    );
+    final catalog = widget.catalogController;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_location, _cart]),
+      animation: Listenable.merge([
+        _location,
+        _cart,
+        if (catalog != null) catalog,
+      ]),
       builder: (context, _) {
+        final merchant =
+            catalog?.findMerchantById(widget.merchantId) ??
+            MockProvidersMerchants.findMerchantById(widget.merchantId);
+
+        if (merchant == null) {
+          return FocusedPageScaffold(
+            title: 'Profil Toko',
+            body: EmptyStateView(
+              title: 'Toko Tidak Ditemukan',
+              message: 'Merchant sparepart yang Anda cari tidak tersedia.',
+              actionLabel: 'Kembali',
+              onAction: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final reviews =
+            catalog?.reviewsForBusiness(merchant.id) ??
+            MockProvidersMerchants.reviewsForBusiness(merchant.id);
+        final summary =
+            catalog?.ratingSummaryForBusiness(merchant.id) ??
+            MockProvidersMerchants.ratingSummaryForBusiness(merchant.id);
         final active = _location.activeLocation;
         final distanceKm = DistanceCalculator.calculateKm(
           active.latitude,
@@ -288,7 +316,9 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
                         onTap: () =>
                             setState(() => _selectedCategoryId = null),
                       ),
-                      for (final cat in MockCategoriesDomains.productCategories) ...[
+                      for (final cat
+                          in (catalog?.productCategories ??
+                              MockCategoriesDomains.productCategories)) ...[
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: ValueKey('merchant_cat_${cat.id}'),

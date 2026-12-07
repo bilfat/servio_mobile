@@ -14,6 +14,7 @@ import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../ai_diagnosis/screens/ai_discovery_tab.dart';
 import '../../chat/controllers/chat_controller.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../../discovery/screens/products_catalog_screen.dart';
 import '../../discovery/screens/services_catalog_screen.dart';
 import '../../location/widgets/location_picker_sheet.dart';
@@ -42,6 +43,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
     this.chatController,
     this.afterSalesController,
     this.accountHubController,
+    this.catalogController,
     this.initialTabIndex = 0,
     this.initialAiQuery,
   });
@@ -58,6 +60,7 @@ class CustomerPhase1ShellScreen extends StatefulWidget {
   final ChatController? chatController;
   final AfterSalesController? afterSalesController;
   final AccountHubController? accountHubController;
+  final DiscoveryCatalogController? catalogController;
   final int initialTabIndex;
   final String? initialAiQuery;
 
@@ -221,6 +224,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             serviceOrderController: _serviceOrderController,
             spayWalletController: _spayWalletController,
             accountHubController: _accountHubController,
+            catalogController: widget.catalogController,
             cartTargetKey: _cartHeaderKey,
             onOpenAiTab: () => setState(() => _currentIndex = 2),
             onOpenAiWithQuery: (query) => setState(() {
@@ -245,10 +249,12 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             embeddedInShell: true,
             session: widget.session,
             locationController: _locationController,
+            catalogController: widget.catalogController,
           ),
           2 => AiDiscoveryTab(
             session: widget.session,
             controller: _aiController,
+            catalogController: widget.catalogController,
             initialQuery: _pendingAiQuery,
             onInitialQueryConsumed: () {
               if (mounted && _pendingAiQuery != null) {
@@ -262,6 +268,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             session: widget.session,
             locationController: _locationController,
             cartController: _cartController,
+            catalogController: widget.catalogController,
             cartTargetKey: _cartHeaderKey,
           ),
           _ => CustomerAccountHubTab(

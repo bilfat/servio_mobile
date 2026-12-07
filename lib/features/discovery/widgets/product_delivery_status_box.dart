@@ -15,6 +15,7 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../models/product_model.dart';
+import '../services/discovery_review_mappers.dart';
 
 /// Live distance & delivery eligibility card for [ProductDetailScreen] (`CUST-07`).
 class ProductDeliveryStatusBox extends StatelessWidget {
@@ -24,12 +25,14 @@ class ProductDeliveryStatusBox extends StatelessWidget {
     required this.locationController,
     this.isCustomer = false,
     this.embeddedInUnifiedCard = false,
+    this.deliveryCheck,
   });
 
   final ProductItemModel product;
   final LocationController locationController;
   final bool isCustomer;
   final bool embeddedInUnifiedCard;
+  final DeliveryCheckResult? deliveryCheck;
 
   /// Effective delivery radius clamped by platform [AppConstants.maxCoverageRadiusKm].
   static double effectiveRadiusKm(ProductItemModel product) =>
@@ -67,9 +70,12 @@ class ProductDeliveryStatusBox extends StatelessWidget {
       animation: locationController,
       builder: (context, _) {
         final active = locationController.activeLocation;
-        final distanceKm = distanceKmFor(product, locationController);
-        final maxRadius = effectiveRadiusKm(product);
-        final eligible = distanceKm <= maxRadius;
+        final remote = deliveryCheck;
+        final distanceKm =
+            remote?.distanceKm ?? distanceKmFor(product, locationController);
+        final maxRadius =
+            remote?.maximumDistanceKm ?? effectiveRadiusKm(product);
+        final eligible = remote?.isDeliverable ?? (distanceKm <= maxRadius);
         final maxRadiusLabel = maxRadius.round();
 
         final body = Column(
@@ -140,7 +146,10 @@ class ProductDeliveryStatusBox extends StatelessWidget {
                         Text(
                           eligible
                               ? 'Dikirim dari ${product.merchantCity} ke ${active.label} (maks $maxRadiusLabel km).'
-                              : 'Jarak toko ${DistanceCalculator.formatDistance(distanceKm)} dari ${active.label} melebihi batas pengiriman $maxRadiusLabel km.',
+                              : (remote?.reason != null &&
+                                        remote!.reason!.trim().isNotEmpty
+                                    ? remote.reason!
+                                    : 'Jarak toko ${DistanceCalculator.formatDistance(distanceKm)} dari ${active.label} melebihi batas pengiriman $maxRadiusLabel km.'),
                           style: AppTypography.tabularStyle(
                             textTheme.caption.copyWith(
                               color: colors.textSecondary,

@@ -14,6 +14,7 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
+import '../services/discovery_review_mappers.dart';
 import 'discovery_filter_pill.dart';
 import 'product_delivery_status_box.dart';
 
@@ -163,6 +164,7 @@ class ProductUnifiedTransactionCard extends StatelessWidget {
     required this.onOpenVariantPicker,
     required this.locationController,
     required this.isCustomer,
+    this.deliveryCheck,
   });
 
   final ProductItemModel product;
@@ -171,6 +173,7 @@ class ProductUnifiedTransactionCard extends StatelessWidget {
   final VoidCallback onOpenVariantPicker;
   final LocationController locationController;
   final bool isCustomer;
+  final DeliveryCheckResult? deliveryCheck;
 
   void _openWarrantySheet(BuildContext context) {
     ServioBottomSheet.show<void>(
@@ -267,6 +270,7 @@ class ProductUnifiedTransactionCard extends StatelessWidget {
             locationController: locationController,
             isCustomer: isCustomer,
             embeddedInUnifiedCard: true,
+            deliveryCheck: deliveryCheck,
           ),
           Divider(height: 1, thickness: 1, color: colors.border),
           Material(

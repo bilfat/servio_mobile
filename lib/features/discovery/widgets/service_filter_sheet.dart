@@ -9,6 +9,7 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../models/category_domain_model.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import 'discovery_filter_pill.dart';
@@ -26,6 +27,7 @@ class ServiceFilterSheet extends StatefulWidget {
     this.locationController,
     this.initialLocationDraft,
     this.onLocationDraftChanged,
+    this.categories,
   });
 
   final ServiceFilterCriteria initialCriteria;
@@ -33,12 +35,14 @@ class ServiceFilterSheet extends StatefulWidget {
   final LocationController? locationController;
   final FilterLocationDraft? initialLocationDraft;
   final ValueChanged<FilterLocationDraft>? onLocationDraftChanged;
+  final List<ServiceCategoryModel>? categories;
 
   /// Shows the standardized [ServiceFilterSheet] via [ServioBottomSheet].
   static Future<ServiceFilterCriteria?> show(
     BuildContext context, {
     required ServiceFilterCriteria initialCriteria,
     LocationController? locationController,
+    List<ServiceCategoryModel>? categories,
   }) async {
     var working = initialCriteria;
     var didApply = false;
@@ -78,6 +82,7 @@ class ServiceFilterSheet extends StatefulWidget {
         locationController: locationController,
         initialLocationDraft: locationDraft,
         onLocationDraftChanged: (next) => locationDraft = next,
+        categories: categories,
       ),
     );
 
@@ -117,7 +122,12 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
 
   void _toggleCategory(String categoryId) {
     if (_criteria.categoryIds.contains(categoryId)) {
-      final subs = MockCategoriesDomains.subcategoriesForCategory(categoryId);
+      final subs = widget.categories != null
+          ? widget.categories!
+                .where((c) => c.id == categoryId)
+                .expand((c) => c.subcategories)
+                .toList(growable: false)
+          : MockCategoriesDomains.subcategoriesForCategory(categoryId);
       _update(_criteria.withoutCategory(categoryId, subs.map((s) => s.id)));
       return;
     }
@@ -161,7 +171,8 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final categories = MockCategoriesDomains.serviceCategories;
+    final categories =
+        widget.categories ?? MockCategoriesDomains.serviceCategories;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

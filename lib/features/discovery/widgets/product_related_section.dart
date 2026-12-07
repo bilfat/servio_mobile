@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_services.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
 import 'discovery_filter_pill.dart';
@@ -26,12 +27,14 @@ class ProductRelatedSection extends StatefulWidget {
     required this.locationController,
     required this.onAddRelatedProduct,
     this.cartTargetKey,
+    this.catalogController,
   });
 
   final ProductItemModel product;
   final LocationController locationController;
   final ValueChanged<ProductItemModel> onAddRelatedProduct;
   final GlobalKey? cartTargetKey;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<ProductRelatedSection> createState() => _ProductRelatedSectionState();
@@ -42,6 +45,10 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
   _MerchantScope _merchantScope = _MerchantScope.all;
 
   List<ServiceItemModel> get _relatedServices {
+    final catalog = widget.catalogController;
+    if (catalog != null) {
+      return catalog.relatedServicesForProduct(widget.product);
+    }
     final matching = MockServices.byDomain(widget.product.domainId);
     return (matching.isNotEmpty ? matching : MockServices.all)
         .take(4)
@@ -49,7 +56,8 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
   }
 
   List<ProductItemModel> get _relatedProducts {
-    final base = MockProducts.all.where((p) => p.id != widget.product.id);
+    final source = widget.catalogController?.products ?? MockProducts.all;
+    final base = source.where((p) => p.id != widget.product.id);
     final scoped = switch (_merchantScope) {
       _MerchantScope.sameMerchant => base.where(
         (p) => p.merchantId == widget.product.merchantId,

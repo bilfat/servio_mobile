@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import '../../data/mock/mock_providers_merchants.dart';
+import '../../data/mock/mock_services.dart';
+import '../../features/account/controllers/account_hub_controller.dart';
+import '../../features/account/services/favorites_api_service.dart';
+import '../../features/after_sales/controllers/after_sales_controller.dart';
+import '../../features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
+import '../../features/ai_diagnosis/services/ai_api_service.dart';
+import '../../features/auth/services/auth_api_service.dart';
+import '../../features/chat/controllers/chat_controller.dart';
+import '../../features/discovery/controllers/discovery_catalog_controller.dart';
+import '../../features/discovery/services/discovery_api_service.dart';
+import '../../features/location/services/address_api_service.dart';
+import '../../features/notifications/controllers/customer_notification_controller.dart';
+import '../../features/product_orders/controllers/product_order_controller.dart';
+import '../../features/service_orders/controllers/service_order_controller.dart';
+import '../../features/spay/controllers/spay_wallet_controller.dart';
+import '../../features/worker_portal/controllers/worker_notification_controller.dart';
+import '../../features/worker_portal/controllers/worker_portal_controller.dart';
+import '../network/api_client.dart';
+import '../network/token_storage.dart';
+import 'app_session_controller.dart';
+import 'cart_controller.dart';
+import 'location_controller.dart';
+
+/// Centralizes lifecycle, live session sync, and logout reset for [ServioApp] controllers.
+class AppControllerRegistry {
+  AppControllerRegistry({
+    AppSessionController? injectedSessionController,
+    DiscoveryCatalogController? injectedDiscoveryController,
+    FavoritesApiService? injectedFavoritesService,
+    AiApiService? injectedAiService,
+    ApiClient? injectedApiClient,
+    TokenStorage? injectedTokenStorage,
+  }) : _ownsSessionController = injectedSessionController == null,
+       _ownsDiscoveryController = injectedDiscoveryController == null,
+       _ownsFavoritesService = injectedFavoritesService == null,
+       _ownsAiService = injectedAiService == null,
+       _ownsApiClient = injectedApiClient == null {
+    tokenStorage = injectedTokenStorage ?? TokenStorage();
+    apiClient =
+        injectedApiClient ??
+        ApiClient(
+          tokenStorage: tokenStorage,
+          onUnauthorized: () => sessionController.handleUnauthorized(),
+        );
+    sessionController =
+        injectedSessionController ??
+        AppSessionController(
+          authService: AuthApiService(
+            client: apiClient,
+            tokenStorage: tokenStorage,
+          ),
+          tokenStorage: tokenStorage,
+          enableLocalDemoFallback: true,
+        );
+    _wasAuthenticated = sessionController.isAuthenticated;
+
+    favoritesService =
+        injectedFavoritesService ?? FavoritesApiService(client: apiClient);
+    aiService = injectedAiService ?? AiApiService(tokenStorage: tokenStorage);
+    discoveryController =
+        injectedDiscoveryController ??
+        DiscoveryCatalogController(
+          apiService: DiscoveryApiService(tokenStorage: tokenStorage),
+          useRemoteApi: sessionController.isLiveAuth,
+        );
+
+    locationController = LocationController(
+      addressService: AddressApiService(
+        client: apiClient,
+        tokenStorage: tokenStorage,
+      ),
+      canUseRemote: () => hasLiveSession,
+    );
+    cartController = CartController();
+    aiController = AiDiagnosisController(
+      aiService: aiService,
+      canUseRemote: () => hasLiveSession,
+      customerIdProvider: () => sessionController.currentUser?.id,
+    );
+    serviceOrderController = ServiceOrderController();
+    spayWalletController = SPayWalletController();
+    afterSalesController = AfterSalesController(
+      spayWalletController: spayWalletController,
+    );
+    productOrderController = ProductOrderController(
+      spayWalletController: spayWalletController,
+      afterSalesController: afterSalesController,
+    );
+    notificationController = CustomerNotificationController();
+    chatController = ChatController();
+    accountHubController = AccountHubController(
+      authService: sessionController.authService,
+      aiService: aiService,
+      favoritesService: favoritesService,
+      canUseRemote: () => hasLiveSession,
+    );
+    workerPortalController = WorkerPortalController();
+    workerNotifController = WorkerNotificationController();
+    workerChatController = ChatController.forWorker();
+  }
+
+  final bool _ownsSessionController;
+  final bool _ownsDiscoveryController;
+  final bool _ownsFavoritesService;
+  final bool _ownsAiService;
+  final bool _ownsApiClient;
+
+  late final TokenStorage tokenStorage;
+  late final ApiClient apiClient;
+  late final AppSessionController sessionController;
+  late final DiscoveryCatalogController discoveryController;
+  late final FavoritesApiService favoritesService;
+  late final AiApiService aiService;
+  late final LocationController locationController;
+  late final CartController cartController;
+  late final AiDiagnosisController aiController;
+  late final ServiceOrderController serviceOrderController;
+  late final SPayWalletController spayWalletController;
+  late final AfterSalesController afterSalesController;
+  late final ProductOrderController productOrderController;
+  late final CustomerNotificationController notificationController;
+  late final ChatController chatController;
+  late final AccountHubController accountHubController;
+  late final WorkerPortalController workerPortalController;
+  late final WorkerNotificationController workerNotifController;
+  late final ChatController workerChatController;
+
+  bool hasLiveSession = false;
+  bool _wasAuthenticated = false;
+  String? _syncedUserId;
+
+  /// Attaches session listeners and starts initial live catalog/session sync.
+  void init() {
+    sessionController.addListener(_onSessionChanged);
+    if (sessionController.isLiveAuth && discoveryController.useRemoteApi) {
+      final active = locationController.activeLocation;
+      unawaited(
+        Future<void>.microtask(
+          () => discoveryController.loadInitialCatalog(
+            lat: active.latitude,
+            lng: active.longitude,
+            cityCode: active.cityCode,
+          ),
+        ),
+      );
+    }
+    if (sessionController.isAuthenticated) {
+      unawaited(refreshLiveSessionSync());
+    }
+  }
+
+  void _onSessionChanged() {
+    if (!sessionController.isAuthenticated) {
+      if (_wasAuthenticated) {
+        _wasAuthenticated = false;
+        hasLiveSession = false;
+        _syncedUserId = null;
+        locationController.resetToSeeded();
+        accountHubController.resetForLogout();
+      }
+      return;
+    }
+    _wasAuthenticated = true;
+    unawaited(refreshLiveSessionSync());
+  }
+
+  /// Syncs remote addresses, device sessions, favorites, and recommendations on live login.
+  Future<void> refreshLiveSessionSync() async {
+    final token = await tokenStorage.readToken();
+    final nextLive =
+        sessionController.isLiveAuth &&
+        sessionController.isAuthenticated &&
+        token != null &&
+        token.isNotEmpty;
+    hasLiveSession = nextLive;
+    final uid = sessionController.currentUser?.id;
+    if (nextLive && uid != null && _syncedUserId != uid) {
+      _syncedUserId = uid;
+      final activeCity = locationController.activeLocation.label;
+      await Future.wait([
+        locationController.syncAddressesFromBackend(),
+        accountHubController.loadDeviceSessions(),
+        accountHubController.loadFavorites(),
+        accountHubController.loadRecommendations(city: activeCity),
+      ]);
+    }
+  }
+
+  /// Resolves booking wizard seed fields supporting live & mock IDs cleanly.
+  ({
+    String? serviceId,
+    String? providerId,
+    String? cityCode,
+    String? rebookOrderId,
+  })
+  resolveBookingSeed({
+    required Map<String, String> query,
+    required Object? extra,
+  }) {
+    final extraMap = extra is Map ? extra : null;
+    var serviceId =
+        _nonEmpty(query['serviceId']) ??
+        _nonEmpty(extraMap?['serviceId']?.toString());
+    var providerId =
+        _nonEmpty(query['providerId']) ??
+        _nonEmpty(extraMap?['providerId']?.toString());
+    final cityCode =
+        _nonEmpty(query['cityCode']) ??
+        _nonEmpty(query['city']) ??
+        _nonEmpty(extraMap?['cityCode']?.toString()) ??
+        _nonEmpty(extraMap?['city']?.toString());
+    var rebookOrderId =
+        _nonEmpty(query['rebookOrderId']) ??
+        _nonEmpty(query['rebook']) ??
+        _nonEmpty(extraMap?['rebookOrderId']?.toString()) ??
+        _nonEmpty(extraMap?['rebook']?.toString());
+
+    if (extra is String && extra.trim().isNotEmpty) {
+      final rawExtra = extra.trim();
+      if (discoveryController.findServiceById(rawExtra) != null ||
+          MockServices.findById(rawExtra) != null) {
+        serviceId ??= rawExtra;
+      } else if (discoveryController.findProviderById(rawExtra) != null ||
+          MockProvidersMerchants.findProviderById(rawExtra) != null ||
+          rawExtra.startsWith('prv-')) {
+        providerId ??= rawExtra;
+      } else if (rawExtra.startsWith('ord-')) {
+        rebookOrderId ??= rawExtra;
+      } else {
+        serviceId ??= rawExtra;
+      }
+    }
+
+    return (
+      serviceId: serviceId,
+      providerId: providerId,
+      cityCode: cityCode,
+      rebookOrderId: rebookOrderId,
+    );
+  }
+
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
+  /// Clears authenticated customer caches and resets state for logout.
+  void resetForLogout() {
+    hasLiveSession = false;
+    _syncedUserId = null;
+    cartController.clear();
+    locationController.resetToSeeded();
+    serviceOrderController.resetForLogout();
+    productOrderController.resetForLogout();
+    spayWalletController.resetForLogout();
+    notificationController.resetForLogout();
+    chatController.resetForLogout();
+    afterSalesController.resetForLogout();
+    accountHubController.resetForLogout();
+  }
+
+  /// Disposes owned controllers and HTTP clients cleanly.
+  void dispose() {
+    sessionController.removeListener(_onSessionChanged);
+    if (_ownsApiClient) {
+      apiClient.close();
+    }
+    if (_ownsFavoritesService) {
+      favoritesService.close();
+    }
+    if (_ownsAiService) {
+      aiService.close();
+    }
+    if (_ownsDiscoveryController) {
+      discoveryController.dispose();
+    }
+    locationController.dispose();
+    cartController.dispose();
+    aiController.dispose();
+    serviceOrderController.dispose();
+    productOrderController.dispose();
+    spayWalletController.dispose();
+    notificationController.dispose();
+    chatController.dispose();
+    afterSalesController.dispose();
+    accountHubController.dispose();
+    workerPortalController.dispose();
+    workerNotifController.dispose();
+    workerChatController.dispose();
+    if (_ownsSessionController) {
+      sessionController.dispose();
+    }
+  }
+}

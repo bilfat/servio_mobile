@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -18,6 +20,7 @@ import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_filter_models.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
@@ -36,6 +39,7 @@ class ProductsCatalogScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.catalogController,
     this.initialMerchantId,
     this.initialCriteria,
     this.embeddedInShell = false,
@@ -45,6 +49,7 @@ class ProductsCatalogScreen extends StatefulWidget {
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
   final String? initialMerchantId;
   final ProductFilterCriteria? initialCriteria;
   final bool embeddedInShell;
@@ -63,6 +68,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   late ProductFilterCriteria _criteria;
   String? _selectedMerchantId;
   String _query = '';
+  Timer? _searchDebounce;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -82,10 +88,21 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
         (_selectedMerchantId != null
             ? const ProductFilterCriteria(withinRadiusOnly: false)
             : ProductFilterCriteria.empty);
+    final catalog = widget.catalogController;
+    if (catalog != null &&
+        catalog.useRemoteApi &&
+        !catalog.hasLoadedInitial &&
+        !catalog.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(catalog.loadInitialCatalog());
+      });
+    }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _ownedSession?.dispose();
     _ownedLocationController?.dispose();
@@ -103,6 +120,57 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     );
   }
 
+  Future<void> _triggerRemoteProducts() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final sortParam = switch (_criteria.sortBy) {
+      ProductSortOption.nearest => null,
+      ProductSortOption.priceAsc => 'price_asc',
+      ProductSortOption.priceDesc => 'price_desc',
+      ProductSortOption.ratingDesc => 'rating_desc',
+    };
+    await catalog.loadProductsFiltered(
+      search: _query.trim().isEmpty ? null : _query.trim(),
+      categoryIds: _criteria.categoryIds.isEmpty
+          ? null
+          : _criteria.categoryIds.toList(growable: false),
+      subcategoryIds: _criteria.subcategoryIds.isEmpty
+          ? null
+          : _criteria.subcategoryIds.toList(growable: false),
+      brands: _criteria.brands.isEmpty
+          ? null
+          : _criteria.brands.toList(growable: false),
+      priceMax: _criteria.maxPrice < ProductFilterCriteria.defaultMaxPrice
+          ? _criteria.maxPrice.round()
+          : null,
+      merchantId: _selectedMerchantId,
+      availability: _criteria.readyStockOnly ? 'IN_STOCK' : null,
+      sort: sortParam,
+    );
+  }
+
+  void _scheduleRemoteSearch() {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_triggerRemoteProducts()),
+    );
+  }
+
+  List<String>? get _availableBrands {
+    final products = widget.catalogController?.products;
+    if (products == null || products.isEmpty) return null;
+    final brands = products
+        .map((p) => p.brandName)
+        .where((b) => b.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return brands.isEmpty ? null : brands;
+  }
+
   Future<void> _openFilterSheet() async {
     final resetCriteria = _selectedMerchantId != null
         ? const ProductFilterCriteria(withinRadiusOnly: false)
@@ -112,19 +180,24 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       initialCriteria: _criteria,
       resetCriteria: resetCriteria,
       locationController: _location,
+      categories: widget.catalogController?.productCategories,
+      availableBrands: _availableBrands,
     );
     if (next != null && mounted) {
       setState(() => _criteria = next);
+      unawaited(_triggerRemoteProducts());
     }
   }
 
   void _resetAll() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _query = '';
       _selectedMerchantId = null;
       _criteria = ProductFilterCriteria.empty;
     });
+    unawaited(_triggerRemoteProducts());
   }
 
   void _addProductToCart(ProductItemModel product) {
@@ -166,7 +239,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       );
     }
     for (final catId in _criteria.categoryIds) {
-      final cat = MockCategoriesDomains.findById(catId);
+      final cat =
+          widget.catalogController?.findCategoryById(catId) ??
+          MockCategoriesDomains.findById(catId);
       if (cat != null) {
         items.add(
           _ProductBadge(
@@ -182,7 +257,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       }
     }
     for (final subId in _criteria.subcategoryIds) {
-      final sub = MockCategoriesDomains.findSubcategoryById(subId);
+      final sub =
+          widget.catalogController?.findSubcategoryById(subId) ??
+          MockCategoriesDomains.findSubcategoryById(subId);
       if (sub != null) {
         items.add(
           _ProductBadge(
@@ -250,13 +327,20 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     final textTheme = context.servioText;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_location, _cart]),
+      animation: Listenable.merge([
+        _location,
+        _cart,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
+        final catalog = widget.catalogController;
         final products = ProductsCatalogEngine.filterProducts(
           query: _query,
           merchantId: _selectedMerchantId,
           criteria: _criteria,
           distanceTo: (p) => _distanceToCoords(p.latitude, p.longitude),
+          sourceProducts: catalog?.products,
+          categories: catalog?.categories,
         );
         final effectiveCartTargetKey =
             widget.cartTargetKey ??
@@ -266,10 +350,12 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                 query: _query,
                 withinRadiusOnly: _criteria.withinRadiusOnly,
                 distanceTo: (m) => _distanceToCoords(m.latitude, m.longitude),
+                sourceMerchants: catalog?.merchants,
               )
             : const <MerchantStorefrontModel>[];
         final selectedMerchant = _selectedMerchantId != null
-            ? MockProvidersMerchants.findMerchantById(_selectedMerchantId!)
+            ? (catalog?.findMerchantById(_selectedMerchantId!) ??
+                  MockProvidersMerchants.findMerchantById(_selectedMerchantId!))
             : null;
         final activeBadges = _activeBadges;
 
@@ -301,12 +387,17 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                     controller: _searchController,
                     hint: 'Cari freon, filter AC, PCB, oli...',
                     prefixIcon: PhosphorIconsRegular.magnifyingGlass,
-                    onChanged: (value) => setState(() => _query = value),
+                    onChanged: (value) {
+                      setState(() => _query = value);
+                      _scheduleRemoteSearch();
+                    },
                     suffix: _query.isNotEmpty
                         ? IconButton(
                             onPressed: () {
+                              _searchDebounce?.cancel();
                               _searchController.clear();
                               setState(() => _query = '');
+                              unawaited(_triggerRemoteProducts());
                             },
                             constraints: const BoxConstraints(
                               minWidth: 48,
@@ -380,29 +471,32 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
               ),
             ),
             Expanded(
-              child: products.isEmpty
-                  ? ScrollableEmptyState(
-                      padding: EdgeInsets.only(
-                        bottom: widget.embeddedInShell
-                            ? AppSpacing.bottomNavClearance(context)
-                            : 0,
-                      ),
-                      title: 'Produk Tidak Ditemukan',
-                      message:
-                          'Tidak ada sparepart dalam radius atau filter aktif Anda.',
-                      icon: PhosphorIconsRegular.package,
-                      actionLabel: 'Reset Filter',
-                      onAction: _resetAll,
-                    )
-                  : ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        widget.embeddedInShell
-                            ? AppSpacing.bottomNavClearance(context)
-                            : AppSpacing.xxl,
-                      ),
+              child: RefreshIndicator(
+                onRefresh: _triggerRemoteProducts,
+                child: products.isEmpty
+                    ? ScrollableEmptyState(
+                        padding: EdgeInsets.only(
+                          bottom: widget.embeddedInShell
+                              ? AppSpacing.bottomNavClearance(context)
+                              : 0,
+                        ),
+                        title: 'Produk Tidak Ditemukan',
+                        message:
+                            'Tidak ada sparepart dalam radius atau filter aktif Anda.',
+                        icon: PhosphorIconsRegular.package,
+                        actionLabel: 'Reset Filter',
+                        onAction: _resetAll,
+                      )
+                    : ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          widget.embeddedInShell
+                              ? AppSpacing.bottomNavClearance(context)
+                              : AppSpacing.xxl,
+                        ),
                       children: [
                         if (selectedMerchant != null) ...[
                           SelectedMerchantBanner(
@@ -494,6 +588,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                         ),
                       ],
                     ),
+              ),
             ),
           ],
         );

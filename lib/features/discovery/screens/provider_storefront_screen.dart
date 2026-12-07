@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -14,6 +16,7 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/service_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
@@ -33,11 +36,13 @@ class ProviderStorefrontScreen extends StatefulWidget {
     required this.providerId,
     this.session,
     this.locationController,
+    this.catalogController,
   });
 
   final String providerId;
   final AppSessionController? session;
   final LocationController? locationController;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<ProviderStorefrontScreen> createState() =>
@@ -63,6 +68,23 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
       widget.locationController ?? (_ownedLocation ??= LocationController());
 
   @override
+  void initState() {
+    super.initState();
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          catalog.loadProviderStorefront(
+            widget.providerId,
+            cityCode: _location.activeLocation.cityCode,
+          ),
+        );
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _ownedSession?.dispose();
@@ -72,8 +94,10 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
 
   List<ServiceItemModel> _filteredServices(String providerId) {
     final q = _query.trim().toLowerCase();
-    final list = MockServices.byProvider(providerId).where((s) {
-      if (_activeServicesOnly && s.completedJobs <= 0) return false;
+    final source = (widget.catalogController?.services ?? MockServices.all)
+        .where((s) => s.providerId == providerId);
+    final list = source.where((s) {
+      if (_activeServicesOnly && !s.isActive) return false;
       if (_selectedCategoryId != null && s.categoryId != _selectedCategoryId) {
         return false;
       }
@@ -131,28 +155,36 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
-    final provider = MockProvidersMerchants.findProviderById(widget.providerId);
-
-    if (provider == null) {
-      return FocusedPageScaffold(
-        title: 'Profil Mitra',
-        body: EmptyStateView(
-          title: 'Mitra Tidak Ditemukan',
-          message: 'Profil penyedia jasa yang Anda cari tidak tersedia.',
-          actionLabel: 'Kembali',
-          onAction: () => Navigator.of(context).maybePop(),
-        ),
-      );
-    }
-
-    final reviews = MockProvidersMerchants.reviewsForBusiness(provider.id);
-    final summary = MockProvidersMerchants.ratingSummaryForBusiness(
-      provider.id,
-    );
+    final catalog = widget.catalogController;
 
     return AnimatedBuilder(
-      animation: _location,
+      animation: Listenable.merge([
+        _location,
+        if (catalog != null) catalog,
+      ]),
       builder: (context, _) {
+        final provider =
+            catalog?.findProviderById(widget.providerId) ??
+            MockProvidersMerchants.findProviderById(widget.providerId);
+
+        if (provider == null) {
+          return FocusedPageScaffold(
+            title: 'Profil Mitra',
+            body: EmptyStateView(
+              title: 'Mitra Tidak Ditemukan',
+              message: 'Profil penyedia jasa yang Anda cari tidak tersedia.',
+              actionLabel: 'Kembali',
+              onAction: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+
+        final reviews =
+            catalog?.reviewsForBusiness(provider.id) ??
+            MockProvidersMerchants.reviewsForBusiness(provider.id);
+        final summary =
+            catalog?.ratingSummaryForBusiness(provider.id) ??
+            MockProvidersMerchants.ratingSummaryForBusiness(provider.id);
         final active = _location.activeLocation;
         final distanceKm = DistanceCalculator.calculateKm(
           active.latitude,
@@ -267,9 +299,11 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
                             setState(() => _selectedCategoryId = null),
                       ),
                       for (final cat
-                          in MockCategoriesDomains.serviceCategories.where(
-                            (c) => provider.domainIds.contains(c.domainId),
-                          )) ...[
+                          in (catalog?.serviceCategories ??
+                                  MockCategoriesDomains.serviceCategories)
+                              .where(
+                                (c) => provider.domainIds.contains(c.domainId),
+                              )) ...[
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: ValueKey('provider_cat_${cat.id}'),

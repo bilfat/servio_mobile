@@ -5,6 +5,7 @@ import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../data/mock/mock_services.dart';
+import 'category_domain_model.dart';
 import 'product_model.dart';
 import 'service_model.dart';
 import 'storefront_model.dart';
@@ -191,8 +192,20 @@ class UnifiedSearchEngine {
     required String query,
     required SearchFilterCriteria criteria,
     required double Function(double lat, double lng) distanceTo,
+    List<ServiceItemModel>? sourceServices,
   }) {
-    final base = MockServices.search(query).where((s) {
+    final q = query.trim().toLowerCase();
+    final candidates = sourceServices != null
+        ? (q.isEmpty
+              ? sourceServices
+              : sourceServices.where((s) {
+                  return s.title.toLowerCase().contains(q) ||
+                      s.description.toLowerCase().contains(q) ||
+                      s.providerName.toLowerCase().contains(q) ||
+                      s.domainId.toLowerCase().contains(q);
+                }))
+        : MockServices.search(query);
+    final base = candidates.where((s) {
       if (criteria.domainId != null && s.domainId != criteria.domainId) {
         return false;
       }
@@ -231,8 +244,20 @@ class UnifiedSearchEngine {
     required String query,
     required SearchFilterCriteria criteria,
     required double Function(double lat, double lng) distanceTo,
+    List<ProductItemModel>? sourceProducts,
   }) {
-    final base = MockProducts.search(query).where((p) {
+    final q = query.trim().toLowerCase();
+    final candidates = sourceProducts != null
+        ? (q.isEmpty
+              ? sourceProducts
+              : sourceProducts.where((p) {
+                  return p.title.toLowerCase().contains(q) ||
+                      p.brandName.toLowerCase().contains(q) ||
+                      p.merchantName.toLowerCase().contains(q) ||
+                      p.description.toLowerCase().contains(q);
+                }))
+        : MockProducts.search(query);
+    final base = candidates.where((p) {
       if (criteria.domainId != null && p.domainId != criteria.domainId) {
         return false;
       }
@@ -267,9 +292,10 @@ class UnifiedSearchEngine {
     required String query,
     required SearchFilterCriteria criteria,
     required double Function(double lat, double lng) distanceTo,
+    List<ProviderStorefrontModel>? sourceProviders,
   }) {
     final q = query.trim().toLowerCase();
-    final base = MockProvidersMerchants.providers.where((p) {
+    final base = (sourceProviders ?? MockProvidersMerchants.providers).where((p) {
       if (q.isNotEmpty) {
         final match =
             p.name.toLowerCase().contains(q) ||
@@ -307,9 +333,11 @@ class ServicesCatalogEngine {
     required String query,
     required ServiceFilterCriteria criteria,
     required double Function(ServiceItemModel service) distanceTo,
+    List<ServiceItemModel>? sourceServices,
+    List<ServiceCategoryModel>? categories,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
-    final filtered = MockServices.all.where((service) {
+    final filtered = (sourceServices ?? MockServices.all).where((service) {
       if (normalizedQuery.isNotEmpty) {
         final matchesText =
             service.title.toLowerCase().contains(normalizedQuery) ||
@@ -321,9 +349,15 @@ class ServicesCatalogEngine {
         if (!criteria.categoryIds.contains(service.categoryId)) {
           return false;
         }
-        final catSubIds = MockCategoriesDomains.subcategoriesForCategory(
-          service.categoryId,
-        ).map((s) => s.id).toSet();
+        final catSubIds = (categories != null
+                ? categories
+                      .where((c) => c.id == service.categoryId)
+                      .expand((c) => c.subcategories)
+                : MockCategoriesDomains.subcategoriesForCategory(
+                    service.categoryId,
+                  ))
+            .map((s) => s.id)
+            .toSet();
         final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);
         if (pickedForCat.isNotEmpty &&
             !pickedForCat.contains(service.subcategoryId)) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -16,6 +18,7 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/category_domain_model.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
@@ -33,12 +36,14 @@ class CategoryDetailScreen extends StatefulWidget {
     this.initialSubcategoryId,
     this.locationController,
     this.cartController,
+    this.catalogController,
   });
 
   final String categoryId;
   final String? initialSubcategoryId;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<CategoryDetailScreen> createState() => _CategoryDetailScreenState();
@@ -58,6 +63,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       widget.cartController ?? (_ownedCartController ??= CartController());
 
   ServiceCategoryModel? get _category =>
+      widget.catalogController?.findCategoryById(widget.categoryId) ??
       MockCategoriesDomains.findById(widget.categoryId);
 
   BigDomainModel? get _domain =>
@@ -69,6 +75,16 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     _selectedSubcategoryId = widget.initialSubcategoryId;
     final cat = _category;
     _activeTab = cat != null && cat.masterCode == 'PRODUK' ? 'PRODUK' : 'JASA';
+    final catalog = widget.catalogController;
+    if (catalog != null &&
+        catalog.useRemoteApi &&
+        !catalog.hasLoadedInitial &&
+        !catalog.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(catalog.loadInitialCatalog());
+      });
+    }
   }
 
   @override
@@ -83,7 +99,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     if (cat != null) return cat.subcategories;
     final dom = _domain;
     if (dom == null) return const [];
-    return MockCategoriesDomains.allCategories
+    return (widget.catalogController?.categories ??
+            MockCategoriesDomains.allCategories)
         .where((c) => c.domainId == dom.id)
         .expand((c) => c.subcategories)
         .toList(growable: false);
@@ -102,7 +119,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   List<ServiceItemModel> get _filteredServices {
     final cat = _category;
     final dom = _domain;
-    final list = MockServices.all.where((s) {
+    final source = widget.catalogController?.services ?? MockServices.all;
+    final list = source.where((s) {
       if (cat != null && cat.masterCode == 'JASA' && s.categoryId != cat.id) {
         return false;
       }
@@ -128,7 +146,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   List<ProductItemModel> get _filteredProducts {
     final cat = _category;
     final dom = _domain;
-    final list = MockProducts.all.where((p) {
+    final source = widget.catalogController?.products ?? MockProducts.all;
+    final list = source.where((p) {
       if (cat != null && cat.masterCode == 'PRODUK' && p.categoryId != cat.id) {
         return false;
       }
@@ -177,18 +196,20 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cat = _category;
-    final dom = _domain;
-    final title = cat?.name ?? dom?.name ?? 'Detail Kategori';
-    final description =
-        cat?.description ?? dom?.tagline ?? 'Eksplorasi layanan & sparepart';
-    final domainId = cat?.domainId ?? dom?.id ?? 'repair';
-    final iconKey = cat?.iconKey ?? dom?.iconKey ?? 'wrench';
-    final subcategories = _subcategories;
-
     return AnimatedBuilder(
-      animation: _location,
+      animation: Listenable.merge([
+        _location,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
+        final cat = _category;
+        final dom = _domain;
+        final title = cat?.name ?? dom?.name ?? 'Detail Kategori';
+        final description =
+            cat?.description ?? dom?.tagline ?? 'Eksplorasi layanan & sparepart';
+        final domainId = cat?.domainId ?? dom?.id ?? 'repair';
+        final iconKey = cat?.iconKey ?? dom?.iconKey ?? 'wrench';
+        final subcategories = _subcategories;
         final services = _filteredServices;
         final products = _filteredProducts;
         final isServicesTab = _activeTab == 'JASA';

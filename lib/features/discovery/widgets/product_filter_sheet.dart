@@ -10,6 +10,7 @@ import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../models/category_domain_model.dart';
 import '../models/product_filter_models.dart';
 import 'discovery_filter_pill.dart';
 import 'discovery_filter_shared.dart';
@@ -26,6 +27,8 @@ class ProductFilterSheet extends StatefulWidget {
     this.locationController,
     this.initialLocationDraft,
     this.onLocationDraftChanged,
+    this.categories,
+    this.availableBrands,
   });
 
   final ProductFilterCriteria initialCriteria;
@@ -33,6 +36,8 @@ class ProductFilterSheet extends StatefulWidget {
   final LocationController? locationController;
   final FilterLocationDraft? initialLocationDraft;
   final ValueChanged<FilterLocationDraft>? onLocationDraftChanged;
+  final List<ServiceCategoryModel>? categories;
+  final List<String>? availableBrands;
 
   /// Opens the standardized [ProductFilterSheet] inside [ServioBottomSheet].
   static Future<ProductFilterCriteria?> show(
@@ -40,6 +45,8 @@ class ProductFilterSheet extends StatefulWidget {
     required ProductFilterCriteria initialCriteria,
     ProductFilterCriteria resetCriteria = ProductFilterCriteria.empty,
     LocationController? locationController,
+    List<ServiceCategoryModel>? categories,
+    List<String>? availableBrands,
   }) async {
     var working = initialCriteria;
     var didApply = false;
@@ -77,6 +84,8 @@ class ProductFilterSheet extends StatefulWidget {
         locationController: locationController,
         initialLocationDraft: locationDraft,
         onLocationDraftChanged: (next) => locationDraft = next,
+        categories: categories,
+        availableBrands: availableBrands,
       ),
     );
 
@@ -116,7 +125,12 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
 
   void _toggleCategory(String categoryId) {
     if (_criteria.categoryIds.contains(categoryId)) {
-      final subs = MockCategoriesDomains.subcategoriesForCategory(categoryId);
+      final subs = widget.categories != null
+          ? widget.categories!
+                .where((c) => c.id == categoryId)
+                .expand((c) => c.subcategories)
+                .toList(growable: false)
+          : MockCategoriesDomains.subcategoriesForCategory(categoryId);
       _update(_criteria.withoutCategory(categoryId, subs.map((s) => s.id)));
       return;
     }
@@ -168,8 +182,9 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final categories = MockCategoriesDomains.productCategories;
-    final brands = MockProducts.availableBrands;
+    final categories =
+        widget.categories ?? MockCategoriesDomains.productCategories;
+    final brands = widget.availableBrands ?? MockProducts.availableBrands;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

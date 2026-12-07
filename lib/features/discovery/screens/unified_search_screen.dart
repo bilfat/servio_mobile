@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -13,6 +15,7 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../controllers/discovery_catalog_controller.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
@@ -33,6 +36,7 @@ class UnifiedSearchScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.catalogController,
   });
 
   final String? initialQuery;
@@ -40,6 +44,7 @@ class UnifiedSearchScreen extends StatefulWidget {
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   State<UnifiedSearchScreen> createState() => _UnifiedSearchScreenState();
@@ -65,6 +70,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   late UnifiedSearchTab _activeTab;
   late String _query;
   final List<String> _recentKeywords = <String>[];
+  Timer? _searchDebounce;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -93,15 +99,63 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       _activeTab = UnifiedSearchTab.all;
       _criteria = SearchFilterCriteria.empty;
     }
+
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_query.isNotEmpty) {
+          unawaited(_triggerRemoteSearch(_query));
+        } else if (!catalog.hasLoadedInitial && !catalog.isLoading) {
+          final active = _location.activeLocation;
+          unawaited(
+            catalog.loadInitialCatalog(
+              lat: active.latitude,
+              lng: active.longitude,
+              cityCode: active.cityCode,
+            ),
+          );
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _ownedSession?.dispose();
     _ownedLocation?.dispose();
     _ownedCart?.dispose();
     super.dispose();
+  }
+
+  Future<void> _triggerRemoteSearch(String query) async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final trimmed = query.trim();
+    final active = _location.activeLocation;
+    await Future.wait([
+      catalog.loadServicesFiltered(
+        search: trimmed.isEmpty ? null : trimmed,
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      ),
+      catalog.loadProductsFiltered(
+        search: trimmed.isEmpty ? null : trimmed,
+      ),
+    ]);
+  }
+
+  void _scheduleRemoteSearch(String query) {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_triggerRemoteSearch(query)),
+    );
   }
 
   double _distanceTo(double lat, double lng) {
@@ -115,6 +169,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   }
 
   void _applyKeyword(String keyword) {
+    _searchDebounce?.cancel();
     _searchController.value = TextEditingValue(
       text: keyword,
       selection: TextSelection.collapsed(offset: keyword.length),
@@ -127,20 +182,25 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
         _recentKeywords.removeLast();
       }
     });
+    unawaited(_triggerRemoteSearch(keyword));
   }
 
   void _clearSearch() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() => _query = '');
+    unawaited(_triggerRemoteSearch(''));
   }
 
   void _resetAll() {
+    _searchDebounce?.cancel();
     _searchController.clear();
     setState(() {
       _query = '';
       _criteria = SearchFilterCriteria.empty;
       _activeTab = UnifiedSearchTab.all;
     });
+    unawaited(_triggerRemoteSearch(''));
   }
 
   Future<void> _openFilterSheet() async {
@@ -195,22 +255,30 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
     final colors = context.servioColors;
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_location, _cart]),
+      animation: Listenable.merge([
+        _location,
+        _cart,
+        if (widget.catalogController != null) widget.catalogController!,
+      ]),
       builder: (context, _) {
+        final catalog = widget.catalogController;
         final services = UnifiedSearchEngine.filterServices(
           query: _query,
           criteria: _criteria,
           distanceTo: _distanceTo,
+          sourceServices: catalog?.services,
         );
         final products = UnifiedSearchEngine.filterProducts(
           query: _query,
           criteria: _criteria,
           distanceTo: _distanceTo,
+          sourceProducts: catalog?.products,
         );
         final providers = UnifiedSearchEngine.filterProviders(
           query: _query,
           criteria: _criteria,
           distanceTo: _distanceTo,
+          sourceProviders: catalog?.providers,
         );
         final totalCount = services.length + products.length + providers.length;
 
@@ -256,8 +324,10 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                             controller: _searchController,
                             hint: 'Cari servis, sparepart, atau mitra...',
                             prefixIcon: PhosphorIconsRegular.magnifyingGlass,
-                            onChanged: (value) =>
-                                setState(() => _query = value),
+                            onChanged: (value) {
+                              setState(() => _query = value);
+                              _scheduleRemoteSearch(value);
+                            },
                             onFieldSubmitted: (value) {
                               if (value.trim().isNotEmpty) {
                                 _applyKeyword(value.trim());

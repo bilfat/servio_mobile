@@ -33,6 +33,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
   bool _isLoading = false;
   bool _isLoadingDetail = false;
+  bool _hasLoadedInitial = false;
   String? _errorMessage;
 
   int _catalogReqId = 0;
@@ -60,6 +61,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   bool get isLoadingDetail => _isLoadingDetail;
+  bool get hasLoadedInitial => _hasLoadedInitial;
   String? get errorMessage => _errorMessage;
 
   List<BigDomainModel> get bigDomains => MockCategoriesDomains.bigDomains;
@@ -137,6 +139,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     _errorMessage = (nextCategories == null && nextServices == null && nextProducts == null)
         ? (firstError ?? 'Gagal memuat katalog dari server.')
         : firstError;
+    _hasLoadedInitial = true;
     _isLoading = false;
     notifyListeners();
   }
