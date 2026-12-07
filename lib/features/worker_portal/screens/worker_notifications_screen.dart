@@ -209,11 +209,16 @@ class _WorkerNotificationsScreenState extends State<WorkerNotificationsScreen> {
                           InkWell(
                             onTap: () {
                               _controller.markAsRead(item.id);
+                              final jobId = item.targetJobId.trim();
                               if (widget.onNavigateJob != null) {
-                                widget.onNavigateJob!(item.targetJobId);
+                                widget.onNavigateJob!(jobId);
+                              } else if (jobId.isNotEmpty) {
+                                Navigator.of(context).pushNamed(
+                                  RouteNames.workerJobDetail(jobId),
+                                );
                               } else {
                                 Navigator.of(context).pushNamed(
-                                  RouteNames.workerJobDetail(item.targetJobId),
+                                  RouteNames.workerJobs,
                                 );
                               }
                             },
