@@ -23,7 +23,7 @@ enum ClaimSolutionType {
 
   String get labelId => switch (this) {
     replacement => 'Tukar Unit Baru',
-    rework => 'Perbaikan Ulang (Rework)',
+    rework => 'Perbaikan Ulang Teknisi',
     refund => 'Refund ke S-Pay',
   };
 }
@@ -147,10 +147,10 @@ enum ReturnShipmentStatus {
     approved => 'Disetujui Retur',
     waitingReturn => 'Menunggu Kirim Balik',
     returnShipped => 'Dalam Pengiriman Balik',
-    itemReceived => 'Diterima Gudang QC',
-    inspection => 'Inspeksi Kualitas (QC)',
+    itemReceived => 'Diterima Toko / Mitra',
+    inspection => 'Pemeriksaan Barang',
     resolved => 'Refund / Pengganti Selesai',
-    rejected => 'Retur Ditolak QC',
+    rejected => 'Retur Ditolak',
   };
 }
 

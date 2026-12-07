@@ -233,4 +233,42 @@ void main() {
     );
     expect(ticket?.ticketNumber, startsWith('SRV-TCK-'));
   });
+
+  test('AfterSalesController updates chosenSolution on proposal acceptance & exposes clean Indonesian labels', () {
+    const altCase = WarrantyClaimCaseModel(
+      id: 'case-alt-01',
+      caseNumber: '#CLM-ALT-01',
+      warrantyId: 'wrm-01',
+      orderId: 'ord-101',
+      orderNumber: '#SRV-2026-101',
+      itemTitle: 'Servis AC Split',
+      partnerName: 'Sejuk Jaya Teknik',
+      category: AfterSalesCategory.service,
+      status: AfterSalesMainStatus.awaitingCustomerConsent,
+      chosenSolution: ClaimSolutionType.rework,
+      selectedReason: 'Kendala ulang',
+      description: 'Masih bocor setelah perbaikan awal.',
+      claimedQuantity: 1,
+      claimAmountIdr: 185000,
+      proposal: SolutionProposalModel(
+        id: 'prop-alt-01',
+        proposedSolution: ClaimSolutionType.refund,
+        partnerNote: 'Teknisi penuh, mitra tawarkan pengembalian dana penuh.',
+        proposedAmountIdr: 185000,
+      ),
+    );
+    final controller = AfterSalesController(initialCases: const [altCase]);
+    addTearDown(controller.dispose);
+
+    expect(controller.needsActionCountForCategory(AfterSalesCategory.service), 1);
+
+    final accepted = controller.decideSolutionProposal(
+      'case-alt-01',
+      accept: true,
+    );
+    expect(accepted?.chosenSolution, ClaimSolutionType.refund);
+    expect(accepted?.status, AfterSalesMainStatus.inResolution);
+    expect(ClaimSolutionType.rework.labelId, 'Perbaikan Ulang Teknisi');
+    expect(ReturnShipmentStatus.itemReceived.labelId, 'Diterima Toko / Mitra');
+  });
 }

@@ -9,14 +9,16 @@ import 'package:servio_mobile/features/spay/models/spay_models.dart';
 
 /// State manager for Warranties (`07`), Returns (`CUST-25`), Mediation & Reviews (`CUST-26`).
 class AfterSalesController extends ChangeNotifier {
-  AfterSalesController({SPayWalletController? spayWalletController})
-    : _spayWalletController = spayWalletController,
-      _warranties = List<WarrantyCardModel>.of(
-        MockAfterSales.createInitialWarranties(),
-      ),
-      _cases = List<WarrantyClaimCaseModel>.of(
-        MockAfterSales.createInitialCases(),
-      ),
+  AfterSalesController({
+    SPayWalletController? spayWalletController,
+    List<WarrantyClaimCaseModel>? initialCases,
+  }) : _spayWalletController = spayWalletController,
+       _warranties = List<WarrantyCardModel>.of(
+         MockAfterSales.createInitialWarranties(),
+       ),
+       _cases = List<WarrantyClaimCaseModel>.of(
+         initialCases ?? MockAfterSales.createInitialCases(),
+       ),
       _returns = List<ReturnShipmentModel>.of(
         MockAfterSales.createInitialReturns(),
       ),
@@ -67,6 +69,19 @@ class AfterSalesController extends ChangeNotifier {
   int get needsActionCount => activeSubmissions
       .where((c) => c.status.needsCustomerAction || c.isSlaOverdue)
       .length;
+
+  /// Count of active cases in [category] requiring customer response or action.
+  int needsActionCountForCategory(AfterSalesCategory category) =>
+      activeSubmissions
+          .where(
+            (c) =>
+                c.category == category &&
+                (c.status.needsCustomerAction ||
+                    (c.isSlaOverdue && !c.escalatedToSupport) ||
+                    (c.replacementShipment?.shippingStatus == 'SHIPPED' &&
+                        !c.status.isTerminal)),
+          )
+          .length;
 
   List<ReturnShipmentModel> get returns => UnmodifiableListView(_returns);
   List<DisputeCaseModel> get disputes => UnmodifiableListView(_disputes);
@@ -241,6 +256,7 @@ class AfterSalesController extends ChangeNotifier {
     );
     final updated = current.copyWith(
       proposal: updatedProposal,
+      chosenSolution: accept ? proposal.proposedSolution : current.chosenSolution,
       status: accept
           ? AfterSalesMainStatus.inResolution
           : AfterSalesMainStatus.underReview,
@@ -301,7 +317,7 @@ class AfterSalesController extends ChangeNotifier {
   WarrantyClaimCaseModel? escalateOverdueClaim(String caseId) {
     return escalateOrReportRejectedClaim(
       caseId,
-      reason: 'Laporan SLA > 72 jam diterima untuk mediasi langsung.',
+      reason: 'Laporan keterlambatan respon (>3 hari) diterima untuk mediasi langsung.',
     );
   }
 
@@ -426,7 +442,7 @@ class AfterSalesController extends ChangeNotifier {
         shippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
         feeProofRef: _nonEmptyOrNull(feeProofRef),
         customerNotes: _nonEmptyOrNull(customerNotes),
-        financeStatusLabel: 'Dalam perjalanan ke Gudang QC',
+        financeStatusLabel: 'Dalam perjalanan ke pusat pemeriksaan',
         shippingExpenses: ret.shippingExpenses?.copyWith(
           returnShippingIdr: safeFee,
           returnShippingStatus: safeFee > 0

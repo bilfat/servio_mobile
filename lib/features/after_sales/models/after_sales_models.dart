@@ -211,6 +211,7 @@ class WarrantyClaimCaseModel {
 
   WarrantyClaimCaseModel copyWith({
     AfterSalesMainStatus? status,
+    ClaimSolutionType? chosenSolution,
     bool? escalatedToSupport,
     List<String>? evidencePhotos,
     List<ClaimTimelineStep>? timelineSteps,
@@ -238,7 +239,7 @@ class WarrantyClaimCaseModel {
       partnerName: partnerName,
       category: category,
       status: status ?? this.status,
-      chosenSolution: chosenSolution,
+      chosenSolution: chosenSolution ?? this.chosenSolution,
       selectedReason: selectedReason,
       description: description,
       claimedQuantity: claimedQuantity,

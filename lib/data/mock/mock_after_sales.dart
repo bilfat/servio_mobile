@@ -165,7 +165,7 @@ class MockAfterSales {
         claimedQuantity: 1,
         claimAmountIdr: 220000,
         isSlaOverdue: false,
-        slaCountdownLabel: 'SLA Respon 18j tersisa',
+        slaCountdownLabel: 'Batas respon tersisa 18 jam',
         linkedOrderRoute: '/orders/ord-102',
         evidencePhotos: ['foto_pompa_1.jpg', 'foto_pipa_hisap_2.jpg'],
         proposal: SolutionProposalModel(
@@ -252,14 +252,14 @@ class MockAfterSales {
         claimedQuantity: 1,
         claimAmountIdr: 85000,
         isSlaOverdue: true,
-        slaCountdownLabel: 'Lewat SLA 72 Jam (76j)',
+        slaCountdownLabel: 'Respon Mitra Terlambat (>3 Hari)',
         linkedOrderRoute: '/orders/products/prd-ord-205',
         evidencePhotos: ['video_trip_mcb.jpg'],
         physicalReturnInfo: PhysicalReturnInfoModel(
           requiresPhysicalReturn: true,
           returnAddress:
-              'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
-          recipientName: 'Tim QC Retur ElectroPart',
+              'Pusat Penerimaan Retur Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+          recipientName: 'Tim Penerimaan Retur ElectroPart',
           recipientPhone: '021-5590-1122',
           packagingInstructions:
               'Sertakan dus asli & tempelkan nomor RMA di luar paket.',
@@ -278,7 +278,7 @@ class MockAfterSales {
           totalRefundIdr: 85000,
           refundReference: 'RFN-2026-0205',
           statusNote:
-              'Menunggu unit fisik diterima di Gudang QC untuk verifikasi pencairan S-Pay.',
+              'Menunggu barang fisik diterima untuk verifikasi pencairan dana ke S-Pay.',
           stepIndex: 0,
         ),
         timelineSteps: [
@@ -339,12 +339,12 @@ class MockAfterSales {
         physicalReturnInfo: PhysicalReturnInfoModel(
           requiresPhysicalReturn: true,
           returnAddress:
-              'Gudang QC Servio Jakarta Barat — Daan Mogot Blok C No. 4',
+              'Pusat Penerimaan Retur Servio Jakarta Barat — Daan Mogot Blok C No. 4',
           recipientName: 'Bagian Retur DinginPart',
           recipientPhone: '0811-2233-4455',
           shippingFeePayer: 'MERCHANT',
           warehouseReceipt: WarehouseReceiptModel(
-            receivedBy: 'Budi (Admin Gudang QC)',
+            receivedBy: 'Budi (Petugas Retur Servio)',
             quantityReceived: 1,
             packageCondition: 'BAIK & TERSEGEL',
           ),
@@ -355,7 +355,7 @@ class MockAfterSales {
             isSkuMatched: true,
             inventoryDisposition: 'DEFECTIVE_RETURN_TO_SUPPLIER',
             conditionFound: 'Sensor NTC putus internal, segel asli utuh.',
-            inspectionNote: 'Lolos QC, unit pengganti baru langsung dikirim.',
+            inspectionNote: 'Barang terverifikasi, unit pengganti baru langsung dikirim.',
           ),
           shippingExpenses: ShippingExpensesModel(
             initialShippingIdr: 15000,
@@ -401,7 +401,7 @@ class MockAfterSales {
         physicalReturnInfo: PhysicalReturnInfoModel(
           requiresPhysicalReturn: true,
           warehouseReceipt: WarehouseReceiptModel(
-            receivedBy: 'Sari (Petugas QC)',
+            receivedBy: 'Sari (Petugas Retur)',
             quantityReceived: 1,
             packageCondition: 'BAIK',
           ),
@@ -468,10 +468,10 @@ class MockAfterSales {
         itemTitle: 'MCB Schneider 16A 1 Phase (1 unit)',
         status: ReturnShipmentStatus.waitingReturn,
         warehouseAddress:
-            'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+            'Pusat Penerimaan Retur Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
         refundAmount: 85000,
         qcSummary:
-            'Siapkan dus & segel toko; tim QC memproses maks 1x24 jam setelah paket tiba.',
+            'Siapkan dus & segel toko; tim pemeriksa memproses maks 1x24 jam setelah paket tiba.',
         reason: 'Unit trip terus pada beban di bawah 800W',
         description:
             'MCB baru terpasang namun langsung memutus arus saat menyalakan AC 1 PK.',
@@ -492,16 +492,16 @@ class MockAfterSales {
         itemTitle: 'Relay Overload Kompresor Kulkas (1 unit)',
         status: ReturnShipmentStatus.resolved,
         warehouseAddress:
-            'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+            'Pusat Penerimaan Retur Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
         refundAmount: 76000,
-        qcSummary: 'Inspeksi QC selesai & refund S-Pay berhasil diproses.',
+        qcSummary: 'Pemeriksaan barang selesai & refund S-Pay berhasil diproses.',
         courierName: 'SiCepat Express',
         trackingNumber: 'SC-RET-55102',
         claimedFee: 11000,
         shippingReceiptRef: 'resi_sicepat_55102.jpg',
         feeProofRef: 'struk_ongkir_11000.jpg',
         customerNotes: 'Dikemas dengan bubble wrap 3 lapis.',
-        financeStatusLabel: 'Dana Refund S-Pay Selesai (SUCCEEDED)',
+        financeStatusLabel: 'Dana Refund S-Pay Berhasil Dicairkan',
         reason: 'Pin konektor relay longgar bawaan pabrik',
         description: 'Pin relay tidak mengunci pada terminal kompresor.',
         inventoryDisposition: 'RESTOCK',
@@ -509,7 +509,7 @@ class MockAfterSales {
         resolutionType: 'FULL_REFUND',
         refundDestination: 'Dompet Refund S-Pay Pelanggan',
         warehouseReceipt: WarehouseReceiptModel(
-          receivedBy: 'Sari (Petugas QC)',
+          receivedBy: 'Sari (Petugas Retur)',
           quantityReceived: 1,
           packageCondition: 'BAIK & RAPI',
         ),
@@ -520,7 +520,7 @@ class MockAfterSales {
           isSkuMatched: true,
           inventoryDisposition: 'RESTOCK',
           conditionFound: 'Klip pin longgar manufaktur, segel toko utuh.',
-          inspectionNote: 'Lolos verifikasi QC, refund disetujui.',
+          inspectionNote: 'Barang terverifikasi, refund disetujui.',
         ),
         shippingExpenses: ShippingExpensesModel(
           initialShippingIdr: 10000,
@@ -537,12 +537,12 @@ class MockAfterSales {
         itemTitle: 'Sensor Suhu Evaporator Kulkas',
         status: ReturnShipmentStatus.rejected,
         warehouseAddress:
-            'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+            'Pusat Penerimaan Retur Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
         refundAmount: 45000,
-        qcSummary: 'Retur ditolak setelah pemeriksaan fisik di Gudang QC.',
+        qcSummary: 'Retur ditolak setelah pemeriksaan fisik barang.',
         courierName: 'JNE Reguler',
         trackingNumber: 'JNE-RET-33011',
-        financeStatusLabel: 'Dibatalkan — Tidak Memenuhi Syarat QC',
+        financeStatusLabel: 'Dibatalkan — Tidak Memenuhi Syarat Retur',
         reason: 'Sensor tidak cocok dengan tipe kulkas',
         description: 'Soket 2 pin berbeda dengan modul bawaan.',
         rejectionReason:
@@ -550,7 +550,7 @@ class MockAfterSales {
         inventoryDisposition: 'REJECTED_RETURN_TO_CUSTOMER',
         conditionFound: 'Kabel terpotong 5 cm dan segel garansi rusak.',
         warehouseReceipt: WarehouseReceiptModel(
-          receivedBy: 'Budi (Admin Gudang QC)',
+          receivedBy: 'Budi (Petugas Retur Servio)',
           quantityReceived: 1,
           packageCondition: 'TERBUKA',
         ),

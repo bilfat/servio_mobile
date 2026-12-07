@@ -164,7 +164,7 @@ class ReturnWaivedBannerCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Tanpa Pengiriman Balik Fisik (Return Waived)',
+                  'Tanpa Pengiriman Balik Barang',
                   style: textTheme.caption.copyWith(
                     color: colors.primaryBright,
                     fontWeight: FontWeight.w700,
@@ -209,12 +209,12 @@ class WarehouseReceiptCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Penerimaan Gudang QC',
+                  'Penerimaan Barang Retur',
                   style: textTheme.h3.copyWith(color: colors.textPrimary),
                 ),
               ),
               const StatusBadge(
-                label: 'Diterima Gudang',
+                label: 'Diterima Toko',
                 tone: StatusBadgeTone.info,
                 compact: true,
               ),
@@ -236,11 +236,24 @@ class WarehouseReceiptCard extends StatelessWidget {
   }
 }
 
-/// Structured QC inspection outcome card (`MATCHED|PARTIAL|MISMATCH`).
+/// Structured inspection outcome card (`MATCHED|PARTIAL|MISMATCH`).
 class QcInspectionCard extends StatelessWidget {
   const QcInspectionCard({super.key, required this.qc});
 
   final QcInspectionModel qc;
+
+  String get _outcomeLabel => switch (qc.outcome) {
+    'MATCHED' => 'Sesuai Klaim',
+    'PARTIAL' => 'Disetujui Sebagian',
+    _ => 'Tidak Sesuai',
+  };
+
+  String get _dispositionLabel => switch (qc.inventoryDisposition) {
+    'RESTOCK' => 'Dikembalikan ke Stok Toko',
+    'DEFECTIVE_RETURN_TO_SUPPLIER' => 'Dikembalikan ke Pemasok',
+    'REJECTED_RETURN_TO_CUSTOMER' => 'Dikembalikan ke Pelanggan',
+    _ => qc.inventoryDisposition,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -268,10 +281,10 @@ class QcInspectionCard extends StatelessWidget {
               runSpacing: AppSpacing.xs,
               children: [
                 Text(
-                  'Hasil Inspeksi QC Merchant',
+                  'Hasil Pemeriksaan Toko',
                   style: textTheme.h3.copyWith(color: colors.textPrimary),
                 ),
-                StatusBadge(label: qc.outcome, tone: tone, compact: true),
+                StatusBadge(label: _outcomeLabel, tone: tone, compact: true),
               ],
             ),
           ),
@@ -281,18 +294,18 @@ class QcInspectionCard extends StatelessWidget {
             value: '${qc.quantityApproved} / ${qc.quantityInspected} Unit',
           ),
           _KeyValueRow(
-            label: 'Kesesuaian SKU & Segel',
+            label: 'Kesesuaian Barang & Segel',
             value: qc.isSkuMatched ? 'Cocok & Terverifikasi' : 'Tidak Cocok',
           ),
           _KeyValueRow(
-            label: 'Disposisi Inventori',
-            value: qc.inventoryDisposition,
+            label: 'Tindak Lanjut Barang',
+            value: _dispositionLabel,
           ),
           _KeyValueRow(label: 'Temuan Kondisi', value: qc.conditionFound),
           if (qc.inspectionNote != null) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Catatan QC: ${qc.inspectionNote}',
+              'Catatan Pemeriksa: ${qc.inspectionNote}',
               style: textTheme.caption.copyWith(color: colors.textSecondary),
             ),
           ],
@@ -341,7 +354,8 @@ class ShippingExpensesBreakdownCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           StatusBadge(
-            label: 'Status Ongkir Retur: ${expenses.returnShippingStatus}',
+            label:
+                'Status Ongkir Retur: ${_shippingStatusLabel(expenses.returnShippingStatus)}',
             tone: StatusBadgeTone.primary,
             compact: true,
           ),
@@ -349,6 +363,14 @@ class ShippingExpensesBreakdownCard extends StatelessWidget {
       ),
     );
   }
+
+  static String _shippingStatusLabel(String raw) => switch (raw) {
+    'DITANGGUNG_PENJUAL' => 'Ditanggung Toko',
+    'APPROVED_FINANCE_CONTRACT' => 'Disetujui Servio',
+    'SETTLED_TO_SPAY' => 'Masuk ke S-Pay',
+    'PENDING_FINANCE_CONTRACT' => 'Menunggu Verifikasi',
+    _ => raw,
+  };
 }
 
 /// Replacement unit logistics card (`GoSend` / `Kurir Toko`) + confirm CTA.
@@ -586,13 +608,15 @@ class ReturnResolutionFinanceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Resolusi Final & Eksekusi Finance',
+            'Resolusi Final & Pencairan Dana',
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.sm),
           _KeyValueRow(
             label: 'Jenis Resolusi',
-            value: shipment.resolutionType ?? 'FULL_REFUND',
+            value: shipment.resolutionType == 'FULL_REFUND'
+                ? 'Refund Penuh ke S-Pay'
+                : (shipment.resolutionType ?? 'Refund Penuh ke S-Pay'),
           ),
           _KeyValueRow(
             label: 'Nominal Refund',
