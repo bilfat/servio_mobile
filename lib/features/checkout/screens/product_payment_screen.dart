@@ -168,6 +168,9 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
         return;
       }
       setState(() => _autoCheckCount++);
+      if (_controller.hasRemoteSupport) {
+        unawaited(_controller.verifyCheckoutPaymentRemote(current.id));
+      }
     });
   }
 
@@ -185,8 +188,10 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
       selected: checkout.paymentChannel,
     );
     if (picked == null || !mounted) return;
-    final updated = _controller.switchPaymentChannel(checkout.id, picked);
-    if (updated == null) return;
+    final updated = _controller.hasRemoteSupport
+        ? await _controller.switchPaymentChannelRemote(checkout.id, picked)
+        : _controller.switchPaymentChannel(checkout.id, picked);
+    if (updated == null || !mounted) return;
     _syncCountdownState(startIfPending: true);
     FloatingToast.show(
       context,
@@ -195,10 +200,12 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
     );
   }
 
-  void _regenerateQr(CheckoutGroupModel checkout) {
+  Future<void> _regenerateQr(CheckoutGroupModel checkout) async {
     if (_isVerifying) return;
     AppMotion.lightHaptic();
-    final updated = _controller.regenerateQr(checkout.id);
+    final updated = _controller.hasRemoteSupport
+        ? await _controller.regenerateQrRemote(checkout.id)
+        : _controller.regenerateQr(checkout.id);
     if (updated == null || !mounted) return;
     _syncCountdownState(startIfPending: true);
     FloatingToast.show(
@@ -208,9 +215,33 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
     );
   }
 
-  void _startVerification(CheckoutGroupModel checkout) {
+  Future<void> _startVerification(CheckoutGroupModel checkout) async {
     if (_isVerifying) return;
     AppMotion.mediumHaptic();
+    if (_controller.hasRemoteSupport) {
+      setState(() => _isVerifying = true);
+      final updated = await _controller.verifyCheckoutPaymentRemote(checkout.id);
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      if (updated == null ||
+          updated.paymentStatus != CheckoutPaymentStatus.paid) {
+        FloatingToast.show(
+          context,
+          message:
+              'Pembayaran masih menunggu konfirmasi dari gerbang pembayaran.',
+          type: ToastType.info,
+        );
+        return;
+      }
+      _stopCountdownTimer();
+      FloatingToast.show(
+        context,
+        message: 'Pembayaran ${updated.checkoutNumber} berhasil dikonfirmasi!',
+        type: ToastType.success,
+      );
+      return;
+    }
+
     setState(() => _isVerifying = true);
     _verificationTimer?.cancel();
     _verificationTimer = Timer(const Duration(milliseconds: 1200), () {
@@ -249,11 +280,16 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
       checkoutNumber: checkout.checkoutNumber,
     );
     if (reason == null || !mounted) return;
-    final cancelled = _controller.cancelUnpaidCheckout(
-      checkout.id,
-      reason: reason,
-    );
-    if (cancelled == null) return;
+    final cancelled = _controller.hasRemoteSupport
+        ? await _controller.cancelUnpaidCheckoutRemote(
+            checkout.id,
+            reason: reason,
+          )
+        : _controller.cancelUnpaidCheckout(
+            checkout.id,
+            reason: reason,
+          );
+    if (cancelled == null || !mounted) return;
     _stopCountdownTimer();
     FloatingToast.show(
       context,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -37,6 +39,16 @@ class _CartScreenState extends State<CartScreen> {
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _cart.hasRemoteSupport) {
+        unawaited(_cart.syncFromRemote());
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -90,45 +102,53 @@ class _CartScreenState extends State<CartScreen> {
                   onAction: () =>
                       Navigator.of(context).pushNamed(RouteNames.products),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.xxl,
+              : RefreshIndicator(
+                  onRefresh: _cart.hasRemoteSupport
+                      ? _cart.syncFromRemote
+                      : () async {},
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      AppSpacing.xxl,
+                    ),
+                    itemCount: groups.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) {
+                      final group = groups[index];
+                      return CartMerchantGroupCard(
+                        group: group,
+                        onOpenMerchant: () => Navigator.of(context).pushNamed(
+                          RouteNames.merchantStorefront(group.merchantId),
+                        ),
+                        onOpenProduct: (item) =>
+                            Navigator.of(context).pushNamed(
+                              RouteNames.productDetail(item.productId),
+                            ),
+                        onToggleMerchant: (selected) =>
+                            _cart.selectMerchant(group.merchantId, selected),
+                        onToggleItem: (item) => _cart.toggleSelected(
+                          item.productId,
+                          item.variantId,
+                        ),
+                        onQuantityChanged: (item, qty) => _cart.updateQuantity(
+                          item.productId,
+                          item.variantId,
+                          qty,
+                        ),
+                        onRemoveItem: (item) {
+                          _cart.removeItem(item.productId, item.variantId);
+                          FloatingToast.show(
+                            context,
+                            message: '${item.title} dihapus dari keranjang',
+                            type: ToastType.info,
+                          );
+                        },
+                      );
+                    },
                   ),
-                  itemCount: groups.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) {
-                    final group = groups[index];
-                    return CartMerchantGroupCard(
-                      group: group,
-                      onOpenMerchant: () => Navigator.of(context).pushNamed(
-                        RouteNames.merchantStorefront(group.merchantId),
-                      ),
-                      onOpenProduct: (item) => Navigator.of(context).pushNamed(
-                        RouteNames.productDetail(item.productId),
-                      ),
-                      onToggleMerchant: (selected) =>
-                          _cart.selectMerchant(group.merchantId, selected),
-                      onToggleItem: (item) =>
-                          _cart.toggleSelected(item.productId, item.variantId),
-                      onQuantityChanged: (item, qty) => _cart.updateQuantity(
-                        item.productId,
-                        item.variantId,
-                        qty,
-                      ),
-                      onRemoveItem: (item) {
-                        _cart.removeItem(item.productId, item.variantId);
-                        FloatingToast.show(
-                          context,
-                          message: '${item.title} dihapus dari keranjang',
-                          type: ToastType.info,
-                        );
-                      },
-                    );
-                  },
                 ),
           bottomBar: isEmpty
               ? null

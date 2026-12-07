@@ -127,9 +127,11 @@ class ConfirmDeliveredModal extends StatelessWidget {
         ServioButton.primary(
           label: 'Ya, Barang Sudah Diterima',
           icon: PhosphorIconsRegular.checkCircle,
-          onPressed: () {
+          onPressed: () async {
             AppMotion.mediumHaptic();
-            final updated = controller.confirmDelivered(order.id);
+            final updated = controller.hasRemoteSupport
+                ? await controller.confirmDeliveredRemote(order.id)
+                : controller.confirmDelivered(order.id);
             if (!context.mounted) return;
             if (updated == null) {
               FloatingToast.show(

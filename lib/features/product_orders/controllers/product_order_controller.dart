@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -9,19 +10,36 @@ import 'package:servio_mobile/features/product_orders/controllers/product_checko
 import 'package:servio_mobile/features/product_orders/controllers/product_order_transitions.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
+import 'package:servio_mobile/features/product_orders/services/order_barang_api_service.dart';
+import 'package:servio_mobile/features/product_orders/services/order_barang_json_mappers.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/models/spay_models.dart';
+import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
+
+/// Cached payment intent instruction details for an active `05A` checkout.
+typedef CheckoutPaymentIntentMeta = ({
+  String? financePaymentId,
+  String? qrString,
+  String? vaNumber,
+  DateTime? expiresAt,
+});
 
 /// Deterministic state manager for `05A` Multi-Merchant Checkouts & Product Orders (`CUST-17`..`CUST-20`).
 class ProductOrderController extends ChangeNotifier {
   ProductOrderController({
     SPayWalletController? spayWalletController,
     AfterSalesController? afterSalesController,
+    OrderBarangApiService? apiService,
+    FinanceApiService? financeApiService,
+    bool Function()? canUseRemote,
     List<ProductOrderModel>? initialOrders,
     List<CheckoutGroupModel>? initialCheckouts,
   }) : _spayWalletController = spayWalletController,
        _afterSalesController = afterSalesController,
+       _apiService = apiService,
+       _financeApiService = financeApiService,
+       _canUseRemote = canUseRemote,
        _orders = List<ProductOrderModel>.of(
          initialOrders ?? MockProductOrders05a.createInitialOrders(),
        ),
@@ -31,11 +49,41 @@ class ProductOrderController extends ChangeNotifier {
 
   final SPayWalletController? _spayWalletController;
   final AfterSalesController? _afterSalesController;
+  final OrderBarangApiService? _apiService;
+  final FinanceApiService? _financeApiService;
+  final bool Function()? _canUseRemote;
+  final Map<String, CheckoutPaymentIntentMeta> _paymentIntents =
+      <String, CheckoutPaymentIntentMeta>{};
   List<ProductOrderModel> _orders;
   List<CheckoutGroupModel> _checkouts;
   int _nextCheckoutSeq = 210;
   int _nextOrderSeq = 210;
   int _nextDocSeq = 300;
+  bool _isSyncing = false;
+  String? _syncError;
+  bool _hasSyncedRemote = false;
+  bool _disposed = false;
+
+  bool get hasRemoteSupport =>
+      _apiService != null && (_canUseRemote?.call() ?? true);
+  bool get isSyncing => _isSyncing;
+  String? get syncError => _syncError;
+  bool get hasSyncedRemote => _hasSyncedRemote;
+
+  CheckoutPaymentIntentMeta? paymentIntentFor(String checkoutId) =>
+      _paymentIntents[checkoutId];
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   AfterSalesController? get afterSalesController => _afterSalesController;
   List<ProductOrderModel> get orders => UnmodifiableListView(_orders);
@@ -396,18 +444,372 @@ class ProductOrderController extends ChangeNotifier {
     return _mutateOrder(target.id, ProductOrderTransitions.applyAdvanceShipment);
   }
 
+  /// Syncs customer `05A` orders from `:8005` `GET /orders`.
+  Future<void> syncOrdersFromRemote() async {
+    if (!hasRemoteSupport) return;
+    _isSyncing = true;
+    _syncError = null;
+    _safeNotify();
+    try {
+      final fetched = await _apiService!.fetchOrders();
+      _orders = List<ProductOrderModel>.of(fetched);
+      _hasSyncedRemote = true;
+    } catch (error) {
+      _syncError = error.toString();
+    } finally {
+      _isSyncing = false;
+      _safeNotify();
+    }
+  }
+
+  /// Refreshes a single `05A` order detail & tracking checkpoints from `:8005`.
+  Future<ProductOrderModel?> syncOrderDetailRemote(String orderId) async {
+    if (!hasRemoteSupport) return findOrderById(orderId);
+    try {
+      final detail = await _apiService!.fetchOrderDetail(orderId);
+      _upsertOrder(detail);
+      _syncError = null;
+      _safeNotify();
+      return detail;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return findOrderById(orderId);
+    }
+  }
+
+  /// Requests a live shipping & fee quote via `:8005` `POST /checkout-quotes`.
+  Future<CheckoutQuoteDto?> quoteCheckoutRemote({
+    required String addressId,
+    List<String>? cartItemIds,
+    Map<String, String>? merchantNotes,
+  }) async {
+    if (!hasRemoteSupport) return null;
+    try {
+      final quote = await _apiService!.quoteCheckout(
+        addressId: addressId,
+        cartItemIds: cartItemIds,
+        merchantNotes: merchantNotes,
+      );
+      _syncError = null;
+      return quote;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      rethrow;
+    }
+  }
+
+  /// Creates checkout & initial payment intent on `:8005`, falling back to offline builder.
+  Future<CheckoutGroupModel?> createCheckoutRemote({
+    required CartController cartController,
+    required String addressId,
+    required String recipientName,
+    required String recipientPhone,
+    required String addressStreet,
+    String cityLabel = 'Jakarta Selatan, DKI Jakarta',
+    double customerLatitude = -6.2442,
+    double customerLongitude = 106.7988,
+    ProductPaymentChannel paymentChannel = ProductPaymentChannel.qris,
+    Map<String, DeliveryCourierOption> courierByMerchant =
+        const <String, DeliveryCourierOption>{},
+    Map<String, String> merchantNotes = const <String, String>{},
+  }) async {
+    if (!hasRemoteSupport) {
+      return createCheckoutFromCart(
+        cartController: cartController,
+        recipientName: recipientName,
+        recipientPhone: recipientPhone,
+        addressStreet: addressStreet,
+        cityLabel: cityLabel,
+        customerLatitude: customerLatitude,
+        customerLongitude: customerLongitude,
+        paymentChannel: paymentChannel,
+        courierByMerchant: courierByMerchant,
+        merchantNotes: merchantNotes,
+      );
+    }
+
+    _syncError = null;
+    try {
+      final cartIds = cartController.selectedBackendItemIds;
+      final created = await _apiService!.createCheckout(
+        addressId: addressId,
+        cartItemIds: cartIds.isEmpty ? null : cartIds,
+        merchantNotes: merchantNotes,
+      );
+      final intent = await _apiService.createPaymentIntent(
+        checkoutGroupId: created.checkout.id,
+        method: paymentChannel.code,
+      );
+      _paymentIntents[created.checkout.id] = (
+        financePaymentId: intent.financePaymentId,
+        qrString: intent.qrString,
+        vaNumber: intent.vaNumber,
+        expiresAt: intent.expiresAt,
+      );
+      final resolvedCheckout = created.checkout.copyWith(
+        paymentChannel: intent.channel,
+        paymentStatus: intent.status,
+      );
+      _upsertCheckout(resolvedCheckout);
+      for (final ord in created.orders.reversed) {
+        _upsertOrder(ord);
+      }
+      cartController.clearCheckedOutItems();
+      if (cartController.hasRemoteSupport) {
+        unawaited(cartController.syncFromRemote());
+      }
+      _safeNotify();
+      return resolvedCheckout;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Switches payment channel via `:8005` payment-intents endpoint (or local offline).
+  Future<CheckoutGroupModel?> switchPaymentChannelRemote(
+    String checkoutId,
+    ProductPaymentChannel channel,
+  ) async {
+    if (!hasRemoteSupport) return switchPaymentChannel(checkoutId, channel);
+    try {
+      final intent = await _apiService!.createPaymentIntent(
+        checkoutGroupId: checkoutId,
+        method: channel.code,
+        forceRefresh: true,
+      );
+      _paymentIntents[checkoutId] = (
+        financePaymentId: intent.financePaymentId,
+        qrString: intent.qrString,
+        vaNumber: intent.vaNumber,
+        expiresAt: intent.expiresAt,
+      );
+      final idx = _indexOfCheckout(checkoutId);
+      if (idx >= 0) {
+        _checkouts[idx] = _checkouts[idx].copyWith(
+          paymentChannel: intent.channel,
+          paymentStatus: intent.status,
+        );
+        _safeNotify();
+        return _checkouts[idx];
+      }
+      return null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Regenerates QRIS payment intent on `:8005` (or local offline).
+  Future<CheckoutGroupModel?> regenerateQrRemote(String checkoutId) async {
+    if (!hasRemoteSupport) return regenerateQr(checkoutId);
+    try {
+      final intent = await _apiService!.createPaymentIntent(
+        checkoutGroupId: checkoutId,
+        method: ProductPaymentChannel.qris.code,
+        forceRefresh: true,
+      );
+      _paymentIntents[checkoutId] = (
+        financePaymentId: intent.financePaymentId,
+        qrString: intent.qrString,
+        vaNumber: intent.vaNumber,
+        expiresAt: intent.expiresAt,
+      );
+      final idx = _indexOfCheckout(checkoutId);
+      if (idx >= 0) {
+        final next = _checkouts[idx].copyWith(
+          qrSeedVersion: _checkouts[idx].qrSeedVersion + 1,
+          channelDeadline:
+              intent.expiresAt ??
+              DateTime.now().add(const Duration(minutes: 30)),
+        );
+        _checkouts[idx] = next;
+        _safeNotify();
+        return next;
+      }
+      return null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Syncs active payment with `:8006` Finance or `:8005` Checkout projection.
+  Future<CheckoutGroupModel?> verifyCheckoutPaymentRemote(
+    String checkoutId,
+  ) async {
+    if (!hasRemoteSupport) return verifyCheckoutPayment(checkoutId);
+    final idx = _indexOfCheckout(checkoutId);
+    if (idx < 0) return null;
+
+    try {
+      final intentMeta = _paymentIntents[checkoutId];
+      if (_financeApiService != null &&
+          intentMeta?.financePaymentId != null &&
+          intentMeta!.financePaymentId!.isNotEmpty) {
+        final synced = await _financeApiService.syncPaymentStatus(
+          intentMeta.financePaymentId!,
+        );
+        if (synced.status == 'PAID') {
+          final paidCheckout = _checkouts[idx].copyWith(
+            paymentStatus: CheckoutPaymentStatus.paid,
+          );
+          _checkouts[idx] = paidCheckout;
+          await syncOrdersFromRemote();
+          _safeNotify();
+          return paidCheckout;
+        }
+        return _checkouts[idx];
+      }
+
+      final remoteCheckout = await _apiService!.fetchCheckout(checkoutId);
+      if (remoteCheckout != null) {
+        _upsertCheckout(remoteCheckout);
+        if (remoteCheckout.paymentStatus == CheckoutPaymentStatus.paid) {
+          await syncOrdersFromRemote();
+        }
+        _safeNotify();
+        return remoteCheckout;
+      }
+      return null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Cancels an unpaid checkout on `:8005` (or offline).
+  Future<CheckoutGroupModel?> cancelUnpaidCheckoutRemote(
+    String checkoutId, {
+    required String reason,
+  }) async {
+    if (!hasRemoteSupport) {
+      return cancelUnpaidCheckout(checkoutId, reason: reason);
+    }
+    try {
+      await _apiService!.cancelUnpaidCheckout(checkoutId, reason: reason);
+      final result = cancelUnpaidCheckout(checkoutId, reason: reason);
+      unawaited(syncOrdersFromRemote());
+      return result;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Confirms delivery receipt on `:8005` (`POST /orders/{id}/confirm-received`).
+  Future<ProductOrderModel?> confirmDeliveredRemote(String orderId) async {
+    if (!hasRemoteSupport) return confirmDelivered(orderId);
+    try {
+      final updated = await _apiService!.confirmReceived(orderId);
+      _upsertOrder(updated);
+      _syncError = null;
+      _safeNotify();
+      return updated;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Cancels a `CONFIRMED` order via `:8005` (`POST /orders/{id}/cancel`).
+  Future<ProductOrderModel?> cancelOrderRemote(
+    String orderId, {
+    required String reason,
+    String reasonCode = 'CUSTOMER_CHANGED_MIND',
+  }) async {
+    if (!hasRemoteSupport) {
+      return cancelConfirmedOrder(orderId, reason: reason);
+    }
+    try {
+      final updated = await _apiService!.cancelOrder(
+        orderId,
+        reasonCode: reasonCode,
+        note: reason,
+      );
+      _upsertOrder(updated);
+      _syncError = null;
+      _safeNotify();
+      return updated;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Requests cancellation on a `PROCESSING` order via `:8005`.
+  Future<ProductOrderModel?> requestCancellationRemote(
+    String orderId, {
+    required String reason,
+    String reasonCode = 'CUSTOMER_CHANGED_MIND',
+  }) async {
+    if (!hasRemoteSupport) {
+      return requestCancellationProcessing(orderId, reason: reason);
+    }
+    try {
+      await _apiService!.requestCancellation(
+        orderId,
+        reasonCode: reasonCode,
+        note: reason,
+      );
+      final updated = requestCancellationProcessing(orderId, reason: reason);
+      unawaited(syncOrderDetailRemote(orderId));
+      return updated;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  void _upsertCheckout(CheckoutGroupModel checkout) {
+    final idx = _checkouts.indexWhere((c) => c.id == checkout.id);
+    if (idx >= 0) {
+      _checkouts[idx] = checkout;
+    } else {
+      _checkouts.insert(0, checkout);
+    }
+  }
+
+  void _upsertOrder(ProductOrderModel order) {
+    final idx = _orders.indexWhere((o) => o.id == order.id);
+    if (idx >= 0) {
+      _orders[idx] = order;
+    } else {
+      _orders.insert(0, order);
+    }
+  }
+
   /// Restores seeded mock state on customer logout.
   void resetForLogout() {
-    _orders = List<ProductOrderModel>.of(
-      MockProductOrders05a.createInitialOrders(),
-    );
-    _checkouts = List<CheckoutGroupModel>.of(
-      MockProductOrders05a.createInitialCheckouts(),
-    );
+    _paymentIntents.clear();
+    _hasSyncedRemote = false;
+    _isSyncing = false;
+    _syncError = null;
+    if (_apiService != null) {
+      _orders = <ProductOrderModel>[];
+      _checkouts = <CheckoutGroupModel>[];
+    } else {
+      _orders = List<ProductOrderModel>.of(
+        MockProductOrders05a.createInitialOrders(),
+      );
+      _checkouts = List<CheckoutGroupModel>.of(
+        MockProductOrders05a.createInitialCheckouts(),
+      );
+    }
     _nextCheckoutSeq = 210;
     _nextOrderSeq = 210;
     _nextDocSeq = 300;
-    notifyListeners();
+    _safeNotify();
   }
 
   void _updateOrdersInCheckout(

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/features/product_orders/services/order_barang_api_service.dart';
 
 /// Single product-variant line item stored in [CartController].
 class CartLineItem {
@@ -84,7 +86,77 @@ class CartStoreGroup {
 
 /// Manages local shopping cart state across product catalog, details, and header badge.
 class CartController extends ChangeNotifier {
+  CartController({
+    OrderBarangApiService? apiService,
+    bool Function()? canUseRemote,
+  }) : _apiService = apiService,
+       _canUseRemote = canUseRemote;
+
+  final OrderBarangApiService? _apiService;
+  final bool Function()? _canUseRemote;
   final List<CartLineItem> _items = <CartLineItem>[];
+  final Map<String, String> _backendItemIds = <String, String>{};
+  bool _isLoading = false;
+  String? _syncError;
+  bool _disposed = false;
+
+  bool get hasRemoteSupport =>
+      _apiService != null && (_canUseRemote?.call() ?? true);
+  bool get isLoading => _isLoading;
+  String? get syncError => _syncError;
+
+  List<String> get selectedBackendItemIds => _items
+      .where((item) => item.selected)
+      .map((item) => _backendItemIds[_itemKey(item.productId, item.variantId)])
+      .whereType<String>()
+      .where((id) => id.isNotEmpty)
+      .toList(growable: false);
+
+  static String _itemKey(String productId, String variantId) =>
+      '$productId|$variantId';
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  /// Syncs cart items from `:8005` `GET /cart` when live backend mode is active.
+  Future<void> syncFromRemote() async {
+    if (!hasRemoteSupport) return;
+    _isLoading = true;
+    _syncError = null;
+    _safeNotify();
+    try {
+      final previousSelection = <String, bool>{
+        for (final item in _items)
+          _itemKey(item.productId, item.variantId): item.selected,
+      };
+      final remoteItems = await _apiService!.fetchCart();
+      _items.clear();
+      _backendItemIds.clear();
+      for (final entry in remoteItems) {
+        final key = _itemKey(entry.item.productId, entry.item.variantId);
+        _backendItemIds[key] = entry.backendItemId;
+        _items.add(
+          entry.item.copyWith(
+            selected: previousSelection[key] ?? entry.item.selected,
+          ),
+        );
+      }
+    } catch (error) {
+      _syncError = error.toString();
+    } finally {
+      _isLoading = false;
+      _safeNotify();
+    }
+  }
 
   List<CartLineItem> get items => UnmodifiableListView(_items);
 
@@ -187,6 +259,53 @@ class CartController extends ChangeNotifier {
       );
     }
     notifyListeners();
+    if (hasRemoteSupport) {
+      unawaited(
+        _syncAddRemote(
+          productId: productId,
+          variantId: variantId,
+          quantity: quantity,
+          merchantId: merchantId,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncAddRemote({
+    required String productId,
+    required String variantId,
+    required int quantity,
+    required String merchantId,
+  }) async {
+    final key = _itemKey(productId, variantId);
+    try {
+      final existingBackendId = _backendItemIds[key];
+      if (existingBackendId != null && existingBackendId.isNotEmpty) {
+        final current = _items.where(
+          (i) => i.productId == productId && i.variantId == variantId,
+        );
+        if (current.isNotEmpty) {
+          await _apiService!.updateCartItem(
+            existingBackendId,
+            current.first.quantity,
+          );
+          return;
+        }
+      }
+      final added = await _apiService!.addCartItem(
+        productId: productId,
+        variantId: variantId,
+        quantity: quantity,
+        merchantOrgId: merchantId,
+      );
+      if (added.backendItemId.isNotEmpty) {
+        _backendItemIds[key] = added.backendItemId;
+      }
+      _syncError = null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+    }
   }
 
   /// Updates quantity for `(productId, variantId)`; removes the line if [quantity] <= 0.
@@ -205,6 +324,30 @@ class CartController extends ChangeNotifier {
       );
     }
     notifyListeners();
+    if (hasRemoteSupport) {
+      unawaited(_syncQuantityRemote(productId, variantId, quantity));
+    }
+  }
+
+  Future<void> _syncQuantityRemote(
+    String productId,
+    String variantId,
+    int quantity,
+  ) async {
+    final backendId = _backendItemIds[_itemKey(productId, variantId)];
+    if (backendId == null || backendId.isEmpty) return;
+    try {
+      if (quantity <= 0) {
+        await _apiService!.removeCartItem(backendId);
+        _backendItemIds.remove(_itemKey(productId, variantId));
+      } else {
+        await _apiService!.updateCartItem(backendId, quantity);
+      }
+      _syncError = null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+    }
   }
 
   /// Toggles checkout selection for `(productId, variantId)`.
@@ -255,6 +398,22 @@ class CartController extends ChangeNotifier {
     if (_items.length != before) {
       notifyListeners();
     }
+    if (hasRemoteSupport) {
+      unawaited(_syncRemoveRemote(productId, variantId));
+    }
+  }
+
+  Future<void> _syncRemoveRemote(String productId, String variantId) async {
+    final key = _itemKey(productId, variantId);
+    final backendId = _backendItemIds.remove(key);
+    if (backendId == null || backendId.isEmpty) return;
+    try {
+      await _apiService!.removeCartItem(backendId);
+      _syncError = null;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+    }
   }
 
   /// Removes only checked-out (`selected == true`) items while keeping unselected items.
@@ -266,10 +425,20 @@ class CartController extends ChangeNotifier {
     }
   }
 
+  /// Clears local cart and remote mapping on customer logout.
+  void resetForLogout() {
+    _items.clear();
+    _backendItemIds.clear();
+    _syncError = null;
+    _isLoading = false;
+    _safeNotify();
+  }
+
   /// Clears all items in the cart.
   void clear() {
     if (_items.isEmpty) return;
     _items.clear();
+    _backendItemIds.clear();
     notifyListeners();
   }
 }

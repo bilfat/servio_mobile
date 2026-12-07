@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -41,6 +43,20 @@ class _ShipmentTrackingScreenState extends State<ShipmentTrackingScreen> {
   ProductOrderController get _controller =>
       widget.productOrderController ??
       (_ownedController ??= ProductOrderController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasRemoteSupport) return;
+      final order = _controller.findOrderByShipmentId(widget.shipmentId);
+      if (order != null) {
+        unawaited(_controller.syncOrderDetailRemote(order.id));
+      } else {
+        unawaited(_controller.syncOrdersFromRemote());
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -235,27 +251,46 @@ class _ShipmentTrackingScreenState extends State<ShipmentTrackingScreen> {
               const SizedBox(height: AppSpacing.md),
               ShipmentManifestTimeline(checkpoints: order.checkpoints),
               const SizedBox(height: AppSpacing.lg),
-              ServioButton.primary(
-                label: canAdvance
-                    ? 'Simulasikan Langkah Pengiriman Berikutnya'
-                    : 'Pengiriman Sudah Mencapai Status Akhir',
-                icon: PhosphorIconsRegular.fastForward,
-                onPressed: canAdvance
-                    ? () {
-                        AppMotion.mediumHaptic();
-                        final updated = _controller.advanceShipmentCheckpoint(
-                          order.shipmentId,
-                        );
-                        if (!context.mounted || updated == null) return;
-                        FloatingToast.show(
-                          context,
-                          message:
-                              'Status pengiriman diperbarui: ${updated.canonicalStatus.labelId}',
-                          type: ToastType.success,
-                        );
-                      }
-                    : null,
-              ),
+              if (_controller.hasRemoteSupport)
+                ServioButton.primary(
+                  label: 'Perbarui Status Pengiriman',
+                  icon: PhosphorIconsRegular.arrowsClockwise,
+                  onPressed: () async {
+                    AppMotion.mediumHaptic();
+                    final refreshed = await _controller.syncOrderDetailRemote(
+                      order.id,
+                    );
+                    if (!context.mounted || refreshed == null) return;
+                    FloatingToast.show(
+                      context,
+                      message:
+                          'Status pengiriman: ${refreshed.canonicalStatus.labelId}',
+                      type: ToastType.info,
+                    );
+                  },
+                )
+              else
+                ServioButton.primary(
+                  label: canAdvance
+                      ? 'Simulasikan Langkah Pengiriman Berikutnya'
+                      : 'Pengiriman Sudah Mencapai Status Akhir',
+                  icon: PhosphorIconsRegular.fastForward,
+                  onPressed: canAdvance
+                      ? () {
+                          AppMotion.mediumHaptic();
+                          final updated = _controller.advanceShipmentCheckpoint(
+                            order.shipmentId,
+                          );
+                          if (!context.mounted || updated == null) return;
+                          FloatingToast.show(
+                            context,
+                            message:
+                                'Status pengiriman diperbarui: ${updated.canonicalStatus.labelId}',
+                            type: ToastType.success,
+                          );
+                        }
+                      : null,
+                ),
             ],
           ),
         );

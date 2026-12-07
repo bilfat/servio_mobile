@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -46,6 +48,16 @@ class _ProductOrderDetailScreenState extends State<ProductOrderDetailScreen> {
   ProductOrderController get _controller =>
       widget.productOrderController ??
       (_ownedController ??= ProductOrderController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncOrderDetailRemote(widget.orderId));
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -264,8 +276,12 @@ class _ProductOrderDetailScreenState extends State<ProductOrderDetailScreen> {
             order: order,
             isUnpaidExpired: expired,
           ),
-          body: ListView(
-            cacheExtent: 600,
+          body: RefreshIndicator(
+            onRefresh: _controller.hasRemoteSupport
+                ? () => _controller.syncOrderDetailRemote(widget.orderId)
+                : () async {},
+            child: ListView(
+              cacheExtent: 600,
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.md,
@@ -316,6 +332,7 @@ class _ProductOrderDetailScreenState extends State<ProductOrderDetailScreen> {
                 ),
               ],
             ],
+          ),
           ),
         );
       },

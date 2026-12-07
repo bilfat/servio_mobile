@@ -89,16 +89,21 @@ class _CancelUnpaidCheckoutModalState extends State<CancelUnpaidCheckoutModal> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final extra = _notesController.text.trim();
     final combined = extra.isEmpty
         ? _selectedReason
         : '$_selectedReason ($extra)';
     AppMotion.mediumHaptic();
-    final cancelled = widget.controller.cancelUnpaidCheckout(
-      widget.order.checkoutGroupId,
-      reason: combined,
-    );
+    final cancelled = widget.controller.hasRemoteSupport
+        ? await widget.controller.cancelUnpaidCheckoutRemote(
+            widget.order.checkoutGroupId,
+            reason: combined,
+          )
+        : widget.controller.cancelUnpaidCheckout(
+            widget.order.checkoutGroupId,
+            reason: combined,
+          );
     if (!mounted) return;
     if (cancelled == null) {
       FloatingToast.show(
@@ -164,16 +169,21 @@ class _CancelConfirmedModalState extends State<CancelConfirmedModal> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final extra = _notesController.text.trim();
     final combined = extra.isEmpty
         ? _selectedReason
         : '$_selectedReason — $extra';
     AppMotion.mediumHaptic();
-    final updated = widget.controller.cancelConfirmedOrder(
-      widget.order.id,
-      reason: combined,
-    );
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.cancelOrderRemote(
+            widget.order.id,
+            reason: combined,
+          )
+        : widget.controller.cancelConfirmedOrder(
+            widget.order.id,
+            reason: combined,
+          );
     if (!mounted) return;
     if (updated == null) {
       FloatingToast.show(
@@ -242,16 +252,21 @@ class _RequestCancellationModalState extends State<RequestCancellationModal> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final extra = _notesController.text.trim();
     final combined = extra.isEmpty
         ? _selectedReason
         : '$_selectedReason — $extra';
     AppMotion.mediumHaptic();
-    final updated = widget.controller.requestCancellationProcessing(
-      widget.order.id,
-      reason: combined,
-    );
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.requestCancellationRemote(
+            widget.order.id,
+            reason: combined,
+          )
+        : widget.controller.requestCancellationProcessing(
+            widget.order.id,
+            reason: combined,
+          );
     if (!mounted) return;
     if (updated == null) {
       FloatingToast.show(

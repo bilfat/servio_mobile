@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -18,6 +20,7 @@ import '../../location/widgets/location_picker_sheet.dart';
 import '../../product_orders/controllers/product_checkout_builder.dart';
 import '../../product_orders/controllers/product_order_controller.dart';
 import '../../product_orders/models/product_order_enums.dart';
+import '../../product_orders/services/order_barang_json_mappers.dart';
 import '../widgets/checkout_address_card.dart';
 import '../widgets/checkout_breakdown_card.dart';
 import '../widgets/checkout_merchant_card.dart';
@@ -68,6 +71,8 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
   String? _lastLocationSignature;
   String? _quoteError;
   bool _isRetryingQuote = false;
+  bool _isSubmitting = false;
+  CheckoutQuoteDto? _remoteQuote;
 
   CartController get _cart =>
       widget.cartController ?? (_ownedCart ??= CartController());
@@ -89,6 +94,11 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
     _cart.addListener(_syncMerchantControllers);
     _location.addListener(_handleLocationChange);
     _syncMerchantControllers();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _orderController.hasRemoteSupport) {
+        unawaited(_fetchRemoteQuote());
+      }
+    });
   }
 
   @override
@@ -243,11 +253,63 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
     }
   }
 
-  void _retryShippingQuote() {
+  String? _resolveRemoteAddressId() {
+    final selectedId = _location.activeLocation.selectedAddressId;
+    if (selectedId != null && selectedId.trim().isNotEmpty) {
+      return selectedId.trim();
+    }
+    if (_location.savedAddresses.isNotEmpty) {
+      return _location.savedAddresses.first.id;
+    }
+    return null;
+  }
+
+  Future<void> _fetchRemoteQuote() async {
+    final addressId = _resolveRemoteAddressId();
+    if (addressId == null || !_orderController.hasRemoteSupport) return;
+    try {
+      final notes = <String, String>{
+        for (final entry in _merchantNoteControllers.entries)
+          if (entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
+      };
+      final itemIds = _cart.selectedBackendItemIds;
+      final quote = await _orderController.quoteCheckoutRemote(
+        addressId: addressId,
+        cartItemIds: itemIds.isEmpty ? null : itemIds,
+        merchantNotes: notes,
+      );
+      if (!mounted) return;
+      setState(() {
+        _remoteQuote = quote;
+        _quoteError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _quoteError = 'Gagal mengambil kuotasi ongkir: $error';
+      });
+    }
+  }
+
+  Future<void> _retryShippingQuote() async {
     setState(() {
       _isRetryingQuote = true;
       _quoteError = null;
     });
+    if (_orderController.hasRemoteSupport) {
+      await _fetchRemoteQuote();
+      if (!mounted) return;
+      setState(() => _isRetryingQuote = false);
+      if (_quoteError == null) {
+        FloatingToast.show(
+          context,
+          message: 'Kuotasi ongkir & stok toko berhasil diperbarui.',
+          type: ToastType.success,
+        );
+      }
+      return;
+    }
     Future<void>.delayed(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       setState(() => _isRetryingQuote = false);
@@ -259,7 +321,8 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
     });
   }
 
-  void _submitCheckout(_ResolvedAddress address) {
+  Future<void> _submitCheckout(_ResolvedAddress address) async {
+    if (_isSubmitting) return;
     if (_quoteError != null) {
       FloatingToast.show(
         context,
@@ -273,8 +336,49 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
         entry.key: entry.value.text,
     };
     final active = _location.activeLocation;
-    final checkout = _orderController.createCheckoutFromCart(
+
+    if (!_orderController.hasRemoteSupport) {
+      final checkout = _orderController.createCheckoutFromCart(
+        cartController: _cart,
+        recipientName: address.recipientName,
+        recipientPhone: address.recipientPhone,
+        addressStreet: address.addressStreet,
+        cityLabel: address.cityLabel,
+        customerLatitude: active.latitude,
+        customerLongitude: active.longitude,
+        paymentChannel: _selectedChannel,
+        courierByMerchant: Map<String, DeliveryCourierOption>.of(
+          _courierByMerchant,
+        ),
+        merchantNotes: notes,
+      );
+      if (checkout == null) {
+        FloatingToast.show(
+          context,
+          message: 'Lengkapi alamat pengiriman dan pilih minimal satu produk.',
+          type: ToastType.warning,
+        );
+        return;
+      }
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(RouteNames.productPayment(checkout.id));
+      return;
+    }
+
+    final addressId = _resolveRemoteAddressId();
+    if (addressId == null) {
+      FloatingToast.show(
+        context,
+        message: 'Tambahkan atau pilih alamat pengiriman tersimpan terlebih dahulu.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    final checkout = await _orderController.createCheckoutRemote(
       cartController: _cart,
+      addressId: addressId,
       recipientName: address.recipientName,
       recipientPhone: address.recipientPhone,
       addressStreet: address.addressStreet,
@@ -287,11 +391,13 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
       ),
       merchantNotes: notes,
     );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
     if (checkout == null) {
       FloatingToast.show(
         context,
-        message: 'Lengkapi alamat pengiriman dan pilih minimal satu produk.',
-        type: ToastType.warning,
+        message: _orderController.syncError ?? 'Checkout gagal diproses.',
+        type: ToastType.error,
       );
       return;
     }
@@ -330,27 +436,33 @@ class _ProductCheckoutScreenState extends State<ProductCheckoutScreen> {
 
         final activeLoc = _location.activeLocation;
         final address = _resolveShippingAddress();
-        final itemsSubtotal = groups.fold<int>(
-          0,
-          (sum, g) => sum + g.subtotal,
-        );
-        final shippingTotal = groups.fold<int>(0, (sum, g) {
-          final courier =
-              _courierByMerchant[g.merchantId] ??
-              DeliveryCourierOption.merchantDelivery;
-          final quote = ProductCheckoutBuilder.computeMerchantShippingQuote(
-            merchantId: g.merchantId,
-            courier: courier,
-            customerLatitude: activeLoc.latitude,
-            customerLongitude: activeLoc.longitude,
-          );
-          return sum + quote.shippingFee;
-        });
-        const serviceFee = ProductCheckoutBuilder.customerServiceFee;
+        final itemsSubtotal =
+            _remoteQuote?.itemsSubtotalIdr ??
+            groups.fold<int>(0, (sum, g) => sum + g.subtotal);
+        final shippingTotal =
+            _remoteQuote?.shippingFeeIdr ??
+            groups.fold<int>(0, (sum, g) {
+              final courier =
+                  _courierByMerchant[g.merchantId] ??
+                  DeliveryCourierOption.merchantDelivery;
+              final quote = ProductCheckoutBuilder.computeMerchantShippingQuote(
+                merchantId: g.merchantId,
+                courier: courier,
+                customerLatitude: activeLoc.latitude,
+                customerLongitude: activeLoc.longitude,
+              );
+              return sum + quote.shippingFee;
+            });
+        final serviceFee =
+            _remoteQuote?.customerServiceFeeIdr ??
+            ProductCheckoutBuilder.customerServiceFee;
         final gatewayFee = _selectedChannel.gatewayFee;
-        final tax = ProductCheckoutBuilder.taxForServiceFee(serviceFee);
-        final grandTotal =
-            itemsSubtotal + shippingTotal + serviceFee + gatewayFee + tax;
+        final tax =
+            _remoteQuote?.customerTaxIdr ??
+            ProductCheckoutBuilder.taxForServiceFee(serviceFee);
+        final grandTotal = _remoteQuote != null
+            ? (_remoteQuote!.totalAmountIdr + gatewayFee)
+            : (itemsSubtotal + shippingTotal + serviceFee + gatewayFee + tax);
 
         return FocusedPageScaffold(
           title: 'Checkout Produk',
