@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -34,6 +35,27 @@ void main() {
           hostOverride: '192.168.1.50',
         ),
         '192.168.1.50',
+      );
+      expect(
+        ApiConfig.resolveHost(
+          isWeb: false,
+          targetPlatform: TargetPlatform.android,
+        ),
+        '10.0.2.2',
+      );
+      expect(
+        ApiConfig.resolveHost(
+          isWeb: false,
+          targetPlatform: TargetPlatform.windows,
+        ),
+        '127.0.0.1',
+      );
+      expect(
+        ApiConfig.resolveHost(
+          isWeb: true,
+          targetPlatform: TargetPlatform.android,
+        ),
+        '127.0.0.1',
       );
     });
 
@@ -313,6 +335,109 @@ void main() {
       );
 
       expect(unauthorizedCount, 1);
+    });
+
+    test('does not invoke onUnauthorized on 401 when authenticated is false', () async {
+      var unauthorizedCount = 0;
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'code': 'IDENTITY_INVALID_CREDENTIALS',
+            'message': 'Email atau kata sandi salah.',
+          }),
+          401,
+        );
+      });
+
+      final client = ApiClient(
+        httpClient: mockClient,
+        tokenStorage: TokenStorage(),
+        onUnauthorized: () {
+          unauthorizedCount++;
+        },
+      );
+
+      await expectLater(
+        () => client.post(
+          'http://127.0.0.1:8001/api/v1/auth/login',
+          body: {'identifier': 'user@servio.id', 'password': 'wrong'},
+          authenticated: false,
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 401)
+              .having((e) => e.code, 'code', 'IDENTITY_INVALID_CREDENTIALS')
+              .having((e) => e.message, 'message', 'Email atau kata sandi salah.'),
+        ),
+      );
+
+      expect(unauthorizedCount, 0);
+    });
+
+    test('handles empty 204 body, top-level JSON list, non-JSON 502, and PHP empty arrays', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/empty')) {
+          return http.Response('', 204);
+        }
+        if (request.url.path.endsWith('/list')) {
+          return http.Response(
+            jsonEncode([
+              {'id': 'addr-1', 'label': 'Rumah'},
+              {'id': 'addr-2', 'label': 'Kantor'},
+            ]),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/bad-gateway')) {
+          return http.Response('<html>Bad Gateway</html>', 502);
+        }
+        return http.Response(
+          jsonEncode({
+            'success': false,
+            'code': 'IDENTITY_FORBIDDEN',
+            'message': 'Akses ditolak.',
+            'error': {
+              'field_errors': <dynamic>[],
+              'details': <dynamic>[],
+            },
+          }),
+          403,
+        );
+      });
+
+      final client = ApiClient(
+        httpClient: mockClient,
+        tokenStorage: TokenStorage(),
+      );
+
+      final emptyResult = await client.delete('http://127.0.0.1:8001/api/v1/empty');
+      expect(emptyResult, isEmpty);
+
+      final listResult = await client.get('http://127.0.0.1:8001/api/v1/list');
+      expect(listResult['items'], isA<List<dynamic>>());
+      expect((listResult['items'] as List<dynamic>).length, 2);
+
+      await expectLater(
+        () => client.get('http://127.0.0.1:8001/api/v1/bad-gateway'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 502)
+              .having((e) => e.code, 'code', 'HTTP_502')
+              .having((e) => e.message, 'message', contains('502')),
+        ),
+      );
+
+      await expectLater(
+        () => client.get('http://127.0.0.1:8001/api/v1/php-empty'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 403)
+              .having((e) => e.code, 'code', 'IDENTITY_FORBIDDEN')
+              .having((e) => e.fieldErrors, 'fieldErrors', isEmpty)
+              .having((e) => e.details, 'details', isEmpty),
+        ),
+      );
     });
 
     test('maps network timeout to structured ApiException', () async {

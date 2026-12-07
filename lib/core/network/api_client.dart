@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -146,13 +145,8 @@ class ApiClient {
       }
     }
 
-    final response = await _execute(
-      () async {
-        final streamed = await _httpClient.send(request).timeout(_timeout);
-        return http.Response.fromStream(streamed);
-      },
-    );
-    return _handleResponse(response);
+    final response = await _sendAndRead(request);
+    return _handleResponse(response, authenticated: authenticated);
   }
 
   /// Closes the underlying HTTP client when owned by this instance.
@@ -181,11 +175,8 @@ class ApiClient {
       request.body = body is String ? body : jsonEncode(body);
     }
 
-    final response = await _execute(() async {
-      final streamed = await _httpClient.send(request).timeout(_timeout);
-      return http.Response.fromStream(streamed);
-    });
-    return _handleResponse(response);
+    final response = await _sendAndRead(request);
+    return _handleResponse(response, authenticated: authenticated);
   }
 
   Uri _buildUri(String url, {Map<String, String>? queryParameters}) {
@@ -228,9 +219,12 @@ class ApiClient {
     return headers;
   }
 
-  Future<http.Response> _execute(Future<http.Response> Function() run) async {
+  Future<http.Response> _sendAndRead(http.BaseRequest request) async {
     try {
-      return await run();
+      return await () async {
+        final streamed = await _httpClient.send(request);
+        return http.Response.fromStream(streamed);
+      }().timeout(_timeout);
     } on ApiException {
       rethrow;
     } on TimeoutException {
@@ -238,21 +232,27 @@ class ApiClient {
         'Koneksi ke server melebihi batas waktu. Silakan coba lagi.',
         code: 'NETWORK_TIMEOUT',
       );
-    } on SocketException {
-      throw ApiException.network(
-        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
-        code: 'NETWORK_UNREACHABLE',
-      );
     } on http.ClientException catch (error) {
       throw ApiException.network(
         'Gagal berkomunikasi dengan server: ${error.message}',
         code: 'NETWORK_CLIENT_ERROR',
       );
+    } catch (error) {
+      if (error.runtimeType.toString().contains('SocketException')) {
+        throw ApiException.network(
+          'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+          code: 'NETWORK_UNREACHABLE',
+        );
+      }
+      rethrow;
     }
   }
 
-  Future<Map<String, dynamic>> _handleResponse(http.Response response) async {
-    if (response.statusCode == 401) {
+  Future<Map<String, dynamic>> _handleResponse(
+    http.Response response, {
+    required bool authenticated,
+  }) async {
+    if (response.statusCode == 401 && authenticated) {
       await _onUnauthorized?.call();
     }
 

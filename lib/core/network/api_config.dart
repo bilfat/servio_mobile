@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/foundation.dart';
 
 /// Runtime base URL configuration for SERVIO microservices.
@@ -54,14 +52,15 @@ class ApiConfig {
   /// Default host resolved for the active runtime platform.
   static String get defaultHost => resolveHost(
     isWeb: kIsWeb,
-    isAndroid: !kIsWeb && Platform.isAndroid,
+    targetPlatform: defaultTargetPlatform,
     hostOverride: _envHost,
   );
 
   /// Resolves the backend host from platform flags and optional override.
   static String resolveHost({
     required bool isWeb,
-    required bool isAndroid,
+    bool? isAndroid,
+    TargetPlatform? targetPlatform,
     String hostOverride = '',
   }) {
     final trimmedOverride = hostOverride.trim();
@@ -71,7 +70,9 @@ class ApiConfig {
     if (isWeb) {
       return '127.0.0.1';
     }
-    if (isAndroid) {
+    final resolvedIsAndroid =
+        isAndroid ?? (targetPlatform == TargetPlatform.android);
+    if (resolvedIsAndroid) {
       return '10.0.2.2';
     }
     return '127.0.0.1';
