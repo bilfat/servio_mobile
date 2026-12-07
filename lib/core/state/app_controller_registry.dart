@@ -5,10 +5,13 @@ import '../../data/mock/mock_services.dart';
 import '../../features/account/controllers/account_hub_controller.dart';
 import '../../features/account/services/favorites_api_service.dart';
 import '../../features/after_sales/controllers/after_sales_controller.dart';
+import '../../features/after_sales/services/after_sales_api_service.dart';
 import '../../features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../features/ai_diagnosis/services/ai_api_service.dart';
 import '../../features/auth/services/auth_api_service.dart';
 import '../../features/chat/controllers/chat_controller.dart';
+import '../../features/chat/services/chat_api_service.dart';
+import '../../features/chat/services/reverb_socket_client.dart';
 import '../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../features/discovery/services/discovery_api_service.dart';
 import '../../features/location/services/address_api_service.dart';
@@ -66,6 +69,9 @@ class AppControllerRegistry {
     orderBarangService = OrderBarangApiService(client: apiClient);
     financeService = FinanceApiService(client: apiClient);
     orderJasaService = OrderJasaApiService(client: apiClient);
+    afterSalesService = AfterSalesApiService(client: apiClient);
+    chatService = ChatApiService(client: apiClient);
+    reverbClient = ReverbSocketClient();
     discoveryController =
         injectedDiscoveryController ??
         DiscoveryCatalogController(
@@ -100,6 +106,8 @@ class AppControllerRegistry {
     );
     afterSalesController = AfterSalesController(
       spayWalletController: spayWalletController,
+      apiService: afterSalesService,
+      canUseRemote: () => hasLiveSession,
     );
     productOrderController = ProductOrderController(
       spayWalletController: spayWalletController,
@@ -109,7 +117,12 @@ class AppControllerRegistry {
       canUseRemote: () => hasLiveSession,
     );
     notificationController = CustomerNotificationController();
-    chatController = ChatController();
+    chatController = ChatController(
+      apiService: chatService,
+      reverbClient: reverbClient,
+      canUseRemote: () => hasLiveSession,
+      currentUserIdProvider: () => sessionController.currentUser?.id,
+    );
     accountHubController = AccountHubController(
       authService: sessionController.authService,
       aiService: aiService,
@@ -137,6 +150,9 @@ class AppControllerRegistry {
   late final OrderBarangApiService orderBarangService;
   late final FinanceApiService financeService;
   late final OrderJasaApiService orderJasaService;
+  late final AfterSalesApiService afterSalesService;
+  late final ChatApiService chatService;
+  late final ReverbSocketClient reverbClient;
   late final LocationController locationController;
   late final CartController cartController;
   late final AiDiagnosisController aiController;
@@ -209,6 +225,8 @@ class AppControllerRegistry {
         productOrderController.syncOrdersFromRemote(),
         serviceOrderController.syncOrdersFromRemote(),
         spayWalletController.refreshWalletRemote(),
+        afterSalesController.syncFromRemote(),
+        chatController.syncInboxRemote(),
         accountHubController.loadDeviceSessions(),
         accountHubController.loadFavorites(),
         accountHubController.loadRecommendations(city: activeCity),
@@ -306,6 +324,7 @@ class AppControllerRegistry {
     if (_ownsDiscoveryController) {
       discoveryController.dispose();
     }
+    unawaited(reverbClient.dispose());
     locationController.dispose();
     cartController.dispose();
     aiController.dispose();

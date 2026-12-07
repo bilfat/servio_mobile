@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -48,17 +50,57 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   @override
   void initState() {
     super.initState();
-    final params = widget.initialQueryParams;
-    if (params != null && params.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final targetId = _controller.openFromDeepLink(params);
-        if (targetId == null) return;
-        final conv = _controller.findConversation(targetId);
-        if (conv != null) {
-          _openConversation(conv);
-        }
-      });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final params = widget.initialQueryParams;
+      if (params != null && params.isNotEmpty) {
+        _openDeepLink(params);
+      } else if (_controller.hasRemoteSupport) {
+        unawaited(_controller.syncInboxRemote());
+      }
+    });
+  }
+
+  Future<void> _openDeepLink(Map<String, String> params) async {
+    if (_controller.hasRemoteSupport) {
+      await _controller.syncInboxRemote();
+      if (!mounted) return;
+      final roomId = params['roomId']?.trim();
+      if (roomId != null &&
+          roomId.isNotEmpty &&
+          _controller.findConversation(roomId) != null) {
+        final conv = _controller.findConversation(roomId);
+        if (conv != null) _openConversation(conv);
+        return;
+      }
+      final partnerId = params['partnerId']?.trim();
+      if (partnerId == null || partnerId.isEmpty) return;
+      final roleRaw = params['partnerRole']?.trim().toLowerCase() ?? '';
+      final role = switch (roleRaw) {
+        'technician' || 'worker' => ChatPartnerRole.technician,
+        'provider' => ChatPartnerRole.provider,
+        'merchant' => ChatPartnerRole.merchant,
+        _ => ChatPartnerRole.customer,
+      };
+      final convId = await _controller.openOrCreateConversationRemote(
+        partnerId: partnerId,
+        partnerName: params['partnerName']?.trim().isNotEmpty == true
+            ? params['partnerName']!.trim()
+            : 'Mitra Servio',
+        partnerRole: role,
+        organizationId: params['organizationId'],
+      );
+      if (!mounted || convId == null) return;
+      final conv = _controller.findConversation(convId);
+      if (conv != null) _openConversation(conv);
+      return;
+    }
+
+    final targetId = _controller.openFromDeepLink(params);
+    if (targetId == null) return;
+    final conv = _controller.findConversation(targetId);
+    if (conv != null) {
+      _openConversation(conv);
     }
   }
 
@@ -70,7 +112,11 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   }
 
   void _openConversation(ChatConversationModel conversation) {
-    _controller.markConversationRead(conversation.id);
+    if (_controller.hasRemoteSupport) {
+      unawaited(_controller.markConversationReadRemote(conversation.id));
+    } else {
+      _controller.markConversationRead(conversation.id);
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatRoomScreen(
@@ -142,21 +188,26 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                         icon: PhosphorIconsRegular.chatCircleDots,
                       ),
                     )
-                  : ListView.separated(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.sm,
-                        AppSpacing.lg,
-                        widget.showBackButton
-                            ? AppSpacing.xxl
-                            : AppSpacing.bottomNavClearance(context),
-                      ),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (context, index) => _ConversationTile(
-                        conversation: items[index],
-                        onTap: () => _openConversation(items[index]),
+                  : RefreshIndicator(
+                      onRefresh: _controller.hasRemoteSupport
+                          ? _controller.syncInboxRemote
+                          : () async {},
+                      child: ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          AppSpacing.sm,
+                          AppSpacing.lg,
+                          widget.showBackButton
+                              ? AppSpacing.xxl
+                              : AppSpacing.bottomNavClearance(context),
+                        ),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (context, index) => _ConversationTile(
+                          conversation: items[index],
+                          onTap: () => _openConversation(items[index]),
+                        ),
                       ),
                     ),
             ),

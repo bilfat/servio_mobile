@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -70,12 +72,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _controller.markConversationRead(widget.conversationId);
+      if (!mounted) return;
+      if (_controller.hasRemoteSupport) {
+        unawaited(_controller.attachRoomRealtime(widget.conversationId));
+      } else {
+        _controller.markConversationRead(widget.conversationId);
+      }
     });
   }
 
   @override
   void dispose() {
+    if (_controller.hasRemoteSupport) {
+      unawaited(_controller.detachRoomRealtime(widget.conversationId));
+    }
     _inputController.dispose();
     _ownedController?.dispose();
     super.dispose();
@@ -99,12 +109,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void _sendText() {
     final text = _inputController.text.trim();
     if (text.isEmpty) return;
+    _inputController.clear();
+    if (_controller.hasRemoteSupport) {
+      unawaited(
+        _controller.sendMessageRemote(
+          conversationId: widget.conversationId,
+          text: text,
+        ),
+      );
+      return;
+    }
     _controller.sendMessage(
       conversationId: widget.conversationId,
       text: text,
       senderName: widget.isWorkerMode ? 'Ahmad Teknisi' : 'Rina Pelanggan',
     );
-    _inputController.clear();
   }
 
   Future<void> _pickGalleryPhoto() async {
@@ -157,11 +176,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       ),
     );
     if (chosen == null || chosen.isEmpty || !mounted) return;
-    _controller.sendMultipleImages(
-      conversationId: widget.conversationId,
-      imageLabels: chosen,
-      senderName: widget.isWorkerMode ? 'Ahmad Teknisi' : 'Rina Pelanggan',
-    );
+    if (_controller.hasRemoteSupport) {
+      for (final label in chosen) {
+        await _controller.sendMessageRemote(
+          conversationId: widget.conversationId,
+          imageLabel: label,
+        );
+      }
+    } else {
+      _controller.sendMultipleImages(
+        conversationId: widget.conversationId,
+        imageLabels: chosen,
+        senderName: widget.isWorkerMode ? 'Ahmad Teknisi' : 'Rina Pelanggan',
+      );
+    }
+    if (!mounted) return;
     FloatingToast.show(
       context,
       message: '${chosen.length} foto dari galeri dikirim.',
@@ -172,6 +201,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Future<void> _openCamera() async {
     final captured = await CameraCaptureSheet.show(context);
     if (captured == null || !mounted) return;
+    if (_controller.hasRemoteSupport) {
+      await _controller.sendMessageRemote(
+        conversationId: widget.conversationId,
+        imageLabel: captured,
+      );
+      return;
+    }
     _controller.sendMessage(
       conversationId: widget.conversationId,
       imageLabel: captured,
@@ -418,13 +454,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     isFloatingBar: true,
                     onViewTarget: () =>
                         _navigateTarget(conv.pendingContext!.targetRoute),
-                    onSendContext: () => _controller.sendMessage(
-                      conversationId: conv.id,
-                      context: conv.pendingContext,
-                      senderName: widget.isWorkerMode
-                          ? 'Ahmad Teknisi'
-                          : 'Rina Pelanggan',
-                    ),
+                    onSendContext: () {
+                      if (_controller.hasRemoteSupport) {
+                        unawaited(
+                          _controller.sendMessageRemote(
+                            conversationId: conv.id,
+                            context: conv.pendingContext,
+                          ),
+                        );
+                        return;
+                      }
+                      _controller.sendMessage(
+                        conversationId: conv.id,
+                        context: conv.pendingContext,
+                        senderName: widget.isWorkerMode
+                            ? 'Ahmad Teknisi'
+                            : 'Rina Pelanggan',
+                      );
+                    },
                     onDismiss: () => _controller.dismissPendingContext(conv.id),
                   ),
                 ),
