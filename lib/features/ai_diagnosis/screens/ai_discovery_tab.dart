@@ -431,7 +431,7 @@ class _AiNoticeBanner extends StatelessWidget {
               size: 16,
               color: colors.textSecondary,
             ),
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: EdgeInsets.zero,
           ),
         ],

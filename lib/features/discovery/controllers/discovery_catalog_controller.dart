@@ -33,6 +33,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
   bool _isLoading = false;
   bool _isLoadingDetail = false;
+  int _activeFilteredLoads = 0;
   bool _hasLoadedInitial = false;
   bool _disposed = false;
   String? _errorMessage;
@@ -50,6 +51,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
   final Map<String, ServiceItemModel> _serviceDetailsById = {};
   final Map<String, ProductItemModel> _productDetailsById = {};
+  final Map<String, ServiceItemModel> _filteredServicesById = {};
+  final Map<String, ProductItemModel> _filteredProductsById = {};
   final Map<String, List<ReviewItemModel>> _serviceReviews = {};
   final Map<String, List<ReviewItemModel>> _productReviews = {};
   final Map<String, List<ReviewItemModel>> _businessReviews = {};
@@ -61,6 +64,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
   final Map<String, DeliveryCheckResult> _deliveryChecksByMerchant = {};
 
   bool get isLoading => _isLoading;
+  bool get isLoadingFiltered => _activeFilteredLoads > 0;
   bool get isLoadingDetail => _isLoadingDetail;
   bool get hasLoadedInitial => _hasLoadedInitial;
   String? get errorMessage => _errorMessage;
@@ -160,7 +164,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     String? cityCode,
   }) => loadInitialCatalog(lat: lat, lng: lng, cityCode: cityCode);
 
-  /// Queries `:8004 /services` with race-safe sequence guard.
+  /// Queries `:8004 /services` with race-safe sequence guard without mutating global [_services].
   Future<List<ServiceItemModel>> loadServicesFiltered({
     String? search,
     List<String>? categoryIds,
@@ -190,9 +194,9 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }).toList(growable: false);
     }
 
-    if (_disposed) return _services;
+    if (_disposed) return const [];
     final reqId = ++_servicesReqId;
-    _isLoading = true;
+    _activeFilteredLoads++;
     _errorMessage = null;
     _safeNotify();
 
@@ -202,23 +206,24 @@ class DiscoveryCatalogController extends ChangeNotifier {
         priceModel: priceModel, minPrice: minPrice, maxPrice: maxPrice,
         lat: lat, lng: lng, cityCode: cityCode, sort: sort, limit: limit,
       );
-      if (_disposed || reqId != _servicesReqId) return _services;
-      _services = items;
+      if (_disposed || reqId != _servicesReqId) return const [];
+      for (final item in items) {
+        _filteredServicesById[item.id] = item;
+      }
       _syncProvidersFromServices(items);
-      _isLoading = false;
-      _safeNotify();
       return items;
     } catch (err) {
       if (!_disposed && reqId == _servicesReqId) {
         _errorMessage = _extractErrorMessage(err);
-        _isLoading = false;
-        _safeNotify();
       }
       return _services;
+    } finally {
+      _activeFilteredLoads = (_activeFilteredLoads - 1).clamp(0, 999);
+      if (!_disposed) _safeNotify();
     }
   }
 
-  /// Queries `:8003 /products` with race-safe sequence guard.
+  /// Queries `:8003 /products` with race-safe sequence guard without mutating global [_products].
   Future<List<ProductItemModel>> loadProductsFiltered({
     String? search,
     List<String>? categoryIds,
@@ -242,9 +247,9 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }).toList(growable: false);
     }
 
-    if (_disposed) return _products;
+    if (_disposed) return const [];
     final reqId = ++_productsReqId;
-    _isLoading = true;
+    _activeFilteredLoads++;
     _errorMessage = null;
     _safeNotify();
 
@@ -254,19 +259,20 @@ class DiscoveryCatalogController extends ChangeNotifier {
         brands: brands, priceMin: priceMin, priceMax: priceMax,
         merchantId: merchantId, availability: availability, sort: sort, limit: limit,
       );
-      if (_disposed || reqId != _productsReqId) return _products;
-      _products = items;
+      if (_disposed || reqId != _productsReqId) return const [];
+      for (final item in items) {
+        _filteredProductsById[item.id] = item;
+      }
       _syncMerchantsFromProducts(items);
-      _isLoading = false;
-      _safeNotify();
       return items;
     } catch (err) {
       if (!_disposed && reqId == _productsReqId) {
         _errorMessage = _extractErrorMessage(err);
-        _isLoading = false;
-        _safeNotify();
       }
       return _products;
+    } finally {
+      _activeFilteredLoads = (_activeFilteredLoads - 1).clamp(0, 999);
+      if (!_disposed) _safeNotify();
     }
   }
 
@@ -429,6 +435,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
     for (final s in _services) {
       if (s.id == id) return s;
     }
+    final filtered = _filteredServicesById[id];
+    if (filtered != null) return filtered;
     return MockServices.findById(id);
   }
 
@@ -438,6 +446,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
     for (final p in _products) {
       if (p.id == id) return p;
     }
+    final filtered = _filteredProductsById[id];
+    if (filtered != null) return filtered;
     return MockProducts.findById(id);
   }
 

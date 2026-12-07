@@ -69,6 +69,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   String? _selectedMerchantId;
   String _query = '';
   Timer? _searchDebounce;
+  List<ProductItemModel>? _remoteFilteredProducts;
+  int _remoteFilterSeq = 0;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -120,6 +122,11 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     );
   }
 
+  bool get _hasRemoteQueryOrFilter =>
+      _query.trim().isNotEmpty ||
+      _selectedMerchantId != null ||
+      _criteria.hasActiveFilters;
+
   Future<void> _triggerRemoteProducts() async {
     final catalog = widget.catalogController;
     if (catalog == null || !catalog.useRemoteApi) return;
@@ -129,7 +136,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       ProductSortOption.priceDesc => 'price_desc',
       ProductSortOption.ratingDesc => 'rating_desc',
     };
-    await catalog.loadProductsFiltered(
+    final seq = ++_remoteFilterSeq;
+    final hasFilter = _hasRemoteQueryOrFilter;
+    final items = await catalog.loadProductsFiltered(
       search: _query.trim().isEmpty ? null : _query.trim(),
       categoryIds: _criteria.categoryIds.isEmpty
           ? null
@@ -147,6 +156,10 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       availability: _criteria.readyStockOnly ? 'IN_STOCK' : null,
       sort: sortParam,
     );
+    if (!mounted || seq != _remoteFilterSeq) return;
+    setState(() {
+      _remoteFilteredProducts = hasFilter ? items : null;
+    });
   }
 
   void _scheduleRemoteSearch() {
@@ -196,6 +209,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       _query = '';
       _selectedMerchantId = null;
       _criteria = ProductFilterCriteria.empty;
+      _remoteFilteredProducts = null;
     });
     unawaited(_triggerRemoteProducts());
   }
@@ -225,7 +239,12 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   }
 
   void _updateCriteriaAndRefresh(ProductFilterCriteria next) {
-    setState(() => _criteria = next);
+    setState(() {
+      _criteria = next;
+      if (!_hasRemoteQueryOrFilter) {
+        _remoteFilteredProducts = null;
+      }
+    });
     unawaited(_triggerRemoteProducts());
   }
 
@@ -335,12 +354,16 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       ]),
       builder: (context, _) {
         final catalog = widget.catalogController;
+        final sourceProducts =
+            (_remoteFilteredProducts != null && _hasRemoteQueryOrFilter)
+                ? _remoteFilteredProducts
+                : catalog?.products;
         final products = ProductsCatalogEngine.filterProducts(
           query: _query,
           merchantId: _selectedMerchantId,
           criteria: _criteria,
           distanceTo: (p) => _distanceToCoords(p.latitude, p.longitude),
-          sourceProducts: catalog?.products,
+          sourceProducts: sourceProducts,
           categories: catalog?.categories,
         );
         final effectiveCartTargetKey =
@@ -389,7 +412,12 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                     hint: 'Cari freon, filter AC, PCB, oli...',
                     prefixIcon: PhosphorIconsRegular.magnifyingGlass,
                     onChanged: (value) {
-                      setState(() => _query = value);
+                      setState(() {
+                        _query = value;
+                        if (!_hasRemoteQueryOrFilter) {
+                          _remoteFilteredProducts = null;
+                        }
+                      });
                       _scheduleRemoteSearch();
                     },
                     suffix: _query.isNotEmpty
@@ -397,7 +425,12 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                             onPressed: () {
                               _searchDebounce?.cancel();
                               _searchController.clear();
-                              setState(() => _query = '');
+                              setState(() {
+                                _query = '';
+                                if (!_hasRemoteQueryOrFilter) {
+                                  _remoteFilteredProducts = null;
+                                }
+                              });
                               unawaited(_triggerRemoteProducts());
                             },
                             constraints: const BoxConstraints(
@@ -510,6 +543,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                               setState(() {
                                 _selectedMerchantId = null;
                                 _criteria = ProductFilterCriteria.empty;
+                                if (!_hasRemoteQueryOrFilter) {
+                                  _remoteFilteredProducts = null;
+                                }
                               });
                               unawaited(_triggerRemoteProducts());
                             },

@@ -719,7 +719,7 @@ void main() {
       expect(controller.errorMessage, isNull);
     });
 
-    test('protects against out-of-order async filter responses with request sequence counters', () async {
+    test('protects against out-of-order async filter responses without mutating global services list', () async {
       final slowCompleter = Completer<http.Response>();
       final fastCompleter = Completer<http.Response>();
 
@@ -738,6 +738,7 @@ void main() {
         apiService: _createService(mockClient),
         useRemoteApi: true,
       );
+      final initialServiceIds = controller.services.map((s) => s.id).toList();
 
       final slowFuture = controller.loadServicesFiltered(search: 'slow');
       final fastFuture = controller.loadServicesFiltered(search: 'fast');
@@ -755,8 +756,10 @@ void main() {
           200,
         ),
       );
-      await fastFuture;
-      expect(controller.services.map((s) => s.id), ['srv-fast']);
+      final fastItems = await fastFuture;
+      expect(fastItems.map((s) => s.id), ['srv-fast']);
+      expect(controller.findServiceById('srv-fast')?.title, 'Layanan Fast');
+      expect(controller.services.map((s) => s.id).toList(), initialServiceIds);
 
       slowCompleter.complete(
         http.Response(
@@ -771,8 +774,11 @@ void main() {
           200,
         ),
       );
-      await slowFuture;
-      expect(controller.services.map((s) => s.id), ['srv-fast']);
+      final slowItems = await slowFuture;
+      expect(slowItems, isEmpty);
+      expect(controller.findServiceById('srv-slow'), isNull);
+      expect(controller.findServiceById('srv-fast')?.title, 'Layanan Fast');
+      expect(controller.services.map((s) => s.id).toList(), initialServiceIds);
     });
 
     test('preserves mock fallback catalog when remote endpoints fail offline', () async {
@@ -812,6 +818,7 @@ void main() {
         apiService: _createService(mockClient),
         useRemoteApi: true,
       );
+      final initialProductIds = controller.products.map((p) => p.id).toList();
 
       final slowFuture = controller.loadProductsFiltered(search: 'slow');
       final fastFuture = controller.loadProductsFiltered(search: 'fast');
@@ -832,8 +839,10 @@ void main() {
           200,
         ),
       );
-      await fastFuture;
-      expect(controller.products.map((p) => p.id), ['prd-fast']);
+      final fastItems = await fastFuture;
+      expect(fastItems.map((p) => p.id), ['prd-fast']);
+      expect(controller.findProductById('prd-fast')?.title, 'Produk Fast');
+      expect(controller.products.map((p) => p.id).toList(), initialProductIds);
 
       slowCompleter.complete(
         http.Response(
@@ -851,8 +860,11 @@ void main() {
           200,
         ),
       );
-      await slowFuture;
-      expect(controller.products.map((p) => p.id), ['prd-fast']);
+      final slowItems = await slowFuture;
+      expect(slowItems, isEmpty);
+      expect(controller.findProductById('prd-slow'), isNull);
+      expect(controller.findProductById('prd-fast')?.title, 'Produk Fast');
+      expect(controller.products.map((p) => p.id).toList(), initialProductIds);
 
       // Offline delivery check falls back cleanly to Haversine calculation for mock merchant
       final delivery = await controller.checkDelivery(
@@ -863,6 +875,81 @@ void main() {
       expect(delivery, isNotNull);
       expect(delivery!.isDeliverable, isTrue);
       expect(delivery.isWithinRange, isTrue);
+    });
+
+    test('loadServicesFiltered and loadProductsFiltered preserve global catalog while caching filtered items for detail lookup', () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.port == 8004 && request.url.path == '/api/v1/services') {
+          final search = request.url.queryParameters['search'];
+          if (search == 'Kapasitor') {
+            return http.Response(jsonEncode({'success': true, 'data': {'items': []}}), 200);
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': [
+                  {'id': 'srv-global-1', 'display_name': 'Cuci AC Global'},
+                ],
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.port == 8003 && request.url.path == '/api/v1/products') {
+          final search = request.url.queryParameters['search'];
+          if (search == 'Kapasitor') {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': [
+                  {
+                    'id': 'prd-search-kapasitor',
+                    'name': 'Kapasitor 35uF Khusus',
+                    'display_price': {'min': 88000, 'max': 88000},
+                    'total_stock': 4,
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': [
+                {
+                  'id': 'prd-global-1',
+                  'name': 'Freon R32 Global',
+                  'display_price': {'min': 120000, 'max': 120000},
+                  'total_stock': 8,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': []}), 200);
+      });
+
+      final controller = DiscoveryCatalogController(
+        apiService: _createService(mockClient),
+        useRemoteApi: true,
+      );
+      await controller.loadInitialCatalog();
+      expect(controller.services.map((s) => s.id), ['srv-global-1']);
+      expect(controller.products.map((p) => p.id), ['prd-global-1']);
+
+      final filteredServices = await controller.loadServicesFiltered(search: 'Kapasitor');
+      final filteredProducts = await controller.loadProductsFiltered(search: 'Kapasitor');
+
+      expect(filteredServices, isEmpty);
+      expect(filteredProducts.map((p) => p.id), ['prd-search-kapasitor']);
+      // Global home/category/related lists must remain completely intact!
+      expect(controller.services.map((s) => s.id), ['srv-global-1']);
+      expect(controller.products.map((p) => p.id), ['prd-global-1']);
+      // Filtered item is still resolvable by ID when tapped
+      expect(controller.findProductById('prd-search-kapasitor')?.title, 'Kapasitor 35uF Khusus');
     });
 
     test('prevents out-of-order loadServiceDetail response from overwriting newer detail caches or reviews', () async {

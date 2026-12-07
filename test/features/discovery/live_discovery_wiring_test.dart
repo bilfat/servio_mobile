@@ -868,5 +868,66 @@ void main() {
         expect(controller.hasLoadedInitial, isFalse);
       },
     );
+
+    testWidgets(
+      'Searching "Kapasitor" on UnifiedSearchScreen and filtering ServicesCatalogScreen preserve global catalog on CustomerHomeTab',
+      (tester) async {
+        final harness = _LiveBackendHarness();
+        await _pumpAuthenticatedLiveApp(tester, harness);
+
+        final homeNav = Navigator.of(tester.element(find.byType(CustomerHomeTab)));
+
+        // Verify global catalog is visible on Home before search
+        await tester.scrollUntilVisible(
+          find.text('Live Cuci AC Inverter Pro'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Live Cuci AC Inverter Pro'), findsOneWidget);
+
+        // 1. Open UnifiedSearchScreen and search "Kapasitor" (remote /services returns empty [])
+        homeNav.pushNamed(RouteNames.search);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'Kapasitor');
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(find.text('Live Kapasitor 35uF Premium'), findsOneWidget);
+
+        // Pop back to Home -> CustomerHomeTab MUST still show full global service catalog!
+        homeNav.popUntil((r) => r.isFirst);
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerHomeTab), findsOneWidget);
+        final homeTab = tester.widget<CustomerHomeTab>(find.byType(CustomerHomeTab));
+        expect(
+          homeTab.catalogController?.services.map((s) => s.id),
+          contains('live-srv-1'),
+        );
+        await tester.scrollUntilVisible(
+          find.text('Live Cuci AC Inverter Pro'),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Live Cuci AC Inverter Pro'), findsOneWidget);
+
+        // 2. Open ServicesCatalogScreen, search "Kapasitor" (empty result), then reset -> global service returns
+        homeNav.pushNamed(RouteNames.services);
+        await tester.pumpAndSettle();
+        expect(find.text('Live Cuci AC Inverter Pro'), findsOneWidget);
+        await tester.enterText(find.byType(TextField).first, 'Kapasitor');
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        expect(find.text('Layanan Tidak Ditemukan'), findsOneWidget);
+
+        await tester.tap(find.text('Reset Filter'));
+        await tester.pumpAndSettle();
+        expect(find.text('Live Cuci AC Inverter Pro'), findsOneWidget);
+
+        homeNav.popUntil((r) => r.isFirst);
+        await tester.pumpAndSettle();
+        expect(find.text('Live Cuci AC Inverter Pro'), findsOneWidget);
+      },
+    );
   });
 }

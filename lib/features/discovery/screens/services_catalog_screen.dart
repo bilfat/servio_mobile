@@ -54,6 +54,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   late ServiceFilterCriteria _criteria;
   String _query = '';
   Timer? _searchDebounce;
+  List<ServiceItemModel>? _remoteFilteredServices;
+  int _remoteFilterSeq = 0;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -104,12 +106,18 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     );
   }
 
+  bool get _hasRemoteQueryOrFilter =>
+      _query.trim().isNotEmpty || _criteria.hasActiveFilters;
+
   List<ServiceItemModel> get _filteredServices {
+    final source = (_remoteFilteredServices != null && _hasRemoteQueryOrFilter)
+        ? _remoteFilteredServices
+        : widget.catalogController?.services;
     return ServicesCatalogEngine.filterServices(
       query: _query,
       criteria: _criteria,
       distanceTo: _distanceTo,
-      sourceServices: widget.catalogController?.services,
+      sourceServices: source,
       categories: widget.catalogController?.categories,
     );
   }
@@ -124,7 +132,9 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       ServiceSortOption.priceDesc => 'price_desc',
       ServiceSortOption.ratingDesc => 'rating_desc',
     };
-    await catalog.loadServicesFiltered(
+    final seq = ++_remoteFilterSeq;
+    final hasFilter = _hasRemoteQueryOrFilter;
+    final items = await catalog.loadServicesFiltered(
       search: _query.trim().isEmpty ? null : _query.trim(),
       categoryIds: _criteria.categoryIds.isEmpty
           ? null
@@ -140,6 +150,10 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       cityCode: active.cityCode,
       sort: sortParam,
     );
+    if (!mounted || seq != _remoteFilterSeq) return;
+    setState(() {
+      _remoteFilteredServices = hasFilter ? items : null;
+    });
   }
 
   void _scheduleRemoteSearch() {
@@ -165,7 +179,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   }
 
   void _updateCriteriaAndRefresh(ServiceFilterCriteria next) {
-    setState(() => _criteria = next);
+    setState(() {
+      _criteria = next;
+      if (!_hasRemoteQueryOrFilter) {
+        _remoteFilteredServices = null;
+      }
+    });
     unawaited(_triggerRemoteServices());
   }
 
@@ -175,6 +194,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     setState(() {
       _query = '';
       _criteria = ServiceFilterCriteria.empty;
+      _remoteFilteredServices = null;
     });
     unawaited(_triggerRemoteServices());
   }
@@ -326,7 +346,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                     hint: 'Cari jasa servis AC, listrik, pipa...',
                     prefixIcon: PhosphorIconsRegular.magnifyingGlass,
                     onChanged: (value) {
-                      setState(() => _query = value);
+                      setState(() {
+                        _query = value;
+                        if (!_hasRemoteQueryOrFilter) {
+                          _remoteFilteredServices = null;
+                        }
+                      });
                       _scheduleRemoteSearch();
                     },
                     suffix: _query.isNotEmpty
@@ -334,7 +359,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                             onPressed: () {
                               _searchDebounce?.cancel();
                               _searchController.clear();
-                              setState(() => _query = '');
+                              setState(() {
+                                _query = '';
+                                if (!_hasRemoteQueryOrFilter) {
+                                  _remoteFilteredServices = null;
+                                }
+                              });
                               unawaited(_triggerRemoteServices());
                             },
                             constraints: const BoxConstraints(

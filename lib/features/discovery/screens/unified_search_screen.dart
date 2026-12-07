@@ -18,6 +18,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/product_model.dart';
+import '../models/service_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/discovery_filter_pill.dart';
@@ -71,6 +72,9 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   late String _query;
   final List<String> _recentKeywords = <String>[];
   Timer? _searchDebounce;
+  List<ServiceItemModel>? _remoteFilteredServices;
+  List<ProductItemModel>? _remoteFilteredProducts;
+  int _remoteSearchSeq = 0;
 
   AppSessionController get _session =>
       widget.session ?? (_ownedSession ??= AppSessionController());
@@ -134,18 +138,33 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
     final catalog = widget.catalogController;
     if (catalog == null || !catalog.useRemoteApi) return;
     final trimmed = query.trim();
+    final seq = ++_remoteSearchSeq;
+    if (trimmed.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _remoteFilteredServices = null;
+          _remoteFilteredProducts = null;
+        });
+      }
+      return;
+    }
     final active = _location.activeLocation;
-    await Future.wait([
+    final results = await Future.wait([
       catalog.loadServicesFiltered(
-        search: trimmed.isEmpty ? null : trimmed,
+        search: trimmed,
         lat: active.latitude,
         lng: active.longitude,
         cityCode: active.cityCode,
       ),
       catalog.loadProductsFiltered(
-        search: trimmed.isEmpty ? null : trimmed,
+        search: trimmed,
       ),
     ]);
+    if (!mounted || seq != _remoteSearchSeq) return;
+    setState(() {
+      _remoteFilteredServices = results[0] as List<ServiceItemModel>;
+      _remoteFilteredProducts = results[1] as List<ProductItemModel>;
+    });
   }
 
   void _scheduleRemoteSearch(String query) {
@@ -188,7 +207,11 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
   void _clearSearch() {
     _searchDebounce?.cancel();
     _searchController.clear();
-    setState(() => _query = '');
+    setState(() {
+      _query = '';
+      _remoteFilteredServices = null;
+      _remoteFilteredProducts = null;
+    });
     unawaited(_triggerRemoteSearch(''));
   }
 
@@ -199,6 +222,8 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       _query = '';
       _criteria = SearchFilterCriteria.empty;
       _activeTab = UnifiedSearchTab.all;
+      _remoteFilteredServices = null;
+      _remoteFilteredProducts = null;
     });
     unawaited(_triggerRemoteSearch(''));
   }
@@ -262,17 +287,22 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       ]),
       builder: (context, _) {
         final catalog = widget.catalogController;
+        final hasQuery = _query.trim().isNotEmpty;
         final services = UnifiedSearchEngine.filterServices(
           query: _query,
           criteria: _criteria,
           distanceTo: _distanceTo,
-          sourceServices: catalog?.services,
+          sourceServices: hasQuery && _remoteFilteredServices != null
+              ? _remoteFilteredServices
+              : catalog?.services,
         );
         final products = UnifiedSearchEngine.filterProducts(
           query: _query,
           criteria: _criteria,
           distanceTo: _distanceTo,
-          sourceProducts: catalog?.products,
+          sourceProducts: hasQuery && _remoteFilteredProducts != null
+              ? _remoteFilteredProducts
+              : catalog?.products,
         );
         final providers = UnifiedSearchEngine.filterProviders(
           query: _query,
@@ -325,7 +355,13 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
                             hint: 'Cari servis, sparepart, atau mitra...',
                             prefixIcon: PhosphorIconsRegular.magnifyingGlass,
                             onChanged: (value) {
-                              setState(() => _query = value);
+                              setState(() {
+                                _query = value;
+                                if (value.trim().isEmpty) {
+                                  _remoteFilteredServices = null;
+                                  _remoteFilteredProducts = null;
+                                }
+                              });
                               _scheduleRemoteSearch(value);
                             },
                             onFieldSubmitted: (value) {
