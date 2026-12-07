@@ -30,8 +30,8 @@ class ServiceOrderStatusExtras extends StatelessWidget {
   final OrderStatusHeroConfig config;
   final ValueChanged<OrderStatusActionType> onAction;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Returns whether Card 1 should render a status extra strip above the divider.
+  static bool hasExtras(ServiceOrderModel order, OrderStatusHeroConfig config) {
     final hasCountdown = config.showCountdown && order.paymentDeadline != null;
     final isCancelledOrRejected =
         order.mainStatus == ServiceOrderMainStatus.cancelled ||
@@ -39,13 +39,24 @@ class ServiceOrderStatusExtras extends StatelessWidget {
     final isReschedule =
         order.subStatus == ServiceOrderSubStatus.rescheduleProposed;
     final hasFollowUp = order.followUpDraft != null;
+    return hasCountdown ||
+        isCancelledOrRejected ||
+        isReschedule ||
+        hasFollowUp;
+  }
 
-    if (!hasCountdown &&
-        !isCancelledOrRejected &&
-        !isReschedule &&
-        !hasFollowUp) {
+  @override
+  Widget build(BuildContext context) {
+    if (!hasExtras(order, config)) {
       return const SizedBox.shrink();
     }
+    final hasCountdown = config.showCountdown && order.paymentDeadline != null;
+    final isCancelledOrRejected =
+        order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        order.providerDecisionStatus == 'REJECTED';
+    final isReschedule =
+        order.subStatus == ServiceOrderSubStatus.rescheduleProposed;
+    final hasFollowUp = order.followUpDraft != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

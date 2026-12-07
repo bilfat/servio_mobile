@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -230,6 +229,7 @@ class _VerticalTimelineStep extends StatelessWidget {
       _TimelineStepState.cancelled => (colors.error, 'Dihentikan'),
       _TimelineStepState.upcoming => (colors.border, 'Menunggu'),
     };
+    final dotInk = colors.contrastOn(dotColor);
 
     return IntrinsicHeight(
       child: Row(
@@ -251,21 +251,21 @@ class _VerticalTimelineStep extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: switch (state) {
-                    _TimelineStepState.completed => const Icon(
+                    _TimelineStepState.completed => Icon(
                       PhosphorIconsBold.check,
                       size: 11,
-                      color: ServioColorTokens.onPrimary,
+                      color: dotInk,
                     ),
-                    _TimelineStepState.cancelled => const Icon(
+                    _TimelineStepState.cancelled => Icon(
                       PhosphorIconsBold.x,
                       size: 11,
-                      color: ServioColorTokens.onPrimary,
+                      color: dotInk,
                     ),
                     _TimelineStepState.active => Container(
                       width: 6,
                       height: 6,
-                      decoration: const BoxDecoration(
-                        color: ServioColorTokens.onPrimary,
+                      decoration: BoxDecoration(
+                        color: dotInk,
                         shape: BoxShape.circle,
                       ),
                     ),

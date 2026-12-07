@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -412,6 +411,7 @@ class _StageStepTile extends StatelessWidget {
     final borderColor = (isCurrent || isCancelledCurrent)
         ? accentColor.withValues(alpha: 0.55)
         : colors.border;
+    final accentInk = colors.contrastOn(accentColor);
 
     return Container(
       width: 112,
@@ -439,23 +439,23 @@ class _StageStepTile extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: isDone
-                    ? const Icon(
+                    ? Icon(
                         PhosphorIconsBold.check,
                         size: 13,
-                        color: ServioColorTokens.onPrimary,
+                        color: accentInk,
                       )
                     : isCancelledCurrent
-                    ? const Icon(
+                    ? Icon(
                         PhosphorIconsBold.x,
                         size: 13,
-                        color: ServioColorTokens.onPrimary,
+                        color: accentInk,
                       )
                     : Text(
                         '${stage.number}',
                         style: AppTypography.tabularStyle(
                           textTheme.microLabel.copyWith(
                             color: isCurrent
-                                ? ServioColorTokens.onPrimary
+                                ? accentInk
                                 : colors.textSecondary,
                           ),
                         ),

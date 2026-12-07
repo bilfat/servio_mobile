@@ -391,11 +391,15 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
                         compact: true,
                       )
                     : null,
-                statusExtraWidget: ServiceOrderStatusExtras(
-                  order: order,
-                  config: heroConfig,
-                  onAction: (action) => _handleAction(context, order, action),
-                ),
+                statusExtraWidget:
+                    ServiceOrderStatusExtras.hasExtras(order, heroConfig)
+                    ? ServiceOrderStatusExtras(
+                        order: order,
+                        config: heroConfig,
+                        onAction: (action) =>
+                            _handleAction(context, order, action),
+                      )
+                    : null,
                 onOpenFullTimeline: () =>
                     _openFullTimelineSheet(context, order),
                 addressChild: ServiceOrderAddressSection(order: order),

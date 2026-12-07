@@ -37,9 +37,6 @@ class ServiceOrderStickyBar extends StatelessWidget {
   }
 
   _StickyActionSpec _resolveActions(ServiceOrderModel order) {
-    // Keep hero config resolution active so exhaustive subStatus coverage stays coupled.
-    final heroConfig = OrderStatusHeroConfig.fromOrder(order);
-
     switch (order.subStatus) {
       case ServiceOrderSubStatus.diagnosisPending:
       case ServiceOrderSubStatus.executionPending:
@@ -215,9 +212,7 @@ class ServiceOrderStickyBar extends StatelessWidget {
         return _StickyActionSpec(
           primaryLabel: 'Detail Ringkasan',
           primaryIcon: PhosphorIconsRegular.fileText,
-          onPrimary: () => onAction(
-            heroConfig.primaryAction?.type ?? OrderStatusActionType.openSummary,
-          ),
+          onPrimary: () => onAction(OrderStatusActionType.openSummary),
           secondaryLabel: onChatProvider != null ? 'Chat Provider' : 'Riwayat',
           secondaryIcon: onChatProvider != null
               ? PhosphorIconsRegular.storefront
