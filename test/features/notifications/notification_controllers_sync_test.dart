@@ -1,0 +1,304 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
+import 'package:servio_mobile/data/mock/mock_notifications.dart';
+import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
+import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
+import 'package:servio_mobile/features/notifications/models/notification_models.dart';
+import 'package:servio_mobile/features/notifications/services/notifications_api_service.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_notification_controller.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'servio_auth_bearer_token': 'sync_test_token',
+    });
+  });
+
+  group('CustomerNotificationController remote sync', () {
+    test('zero-arg and disabled remote constructors preserve seeded mocks', () async {
+      final zeroArg = CustomerNotificationController();
+      expect(zeroArg.notifications, hasLength(MockNotifications.createInitialNotifications().length));
+      expect(zeroArg.hasSyncedRemote, isFalse);
+      expect(zeroArg.isLoading, isFalse);
+      expect(zeroArg.errorMessage, isNull);
+
+      var called = false;
+      final mockClient = MockClient((_) async {
+        called = true;
+        return http.Response('{}', 200);
+      });
+      final disabled = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+        ),
+        canUseRemote: () => false,
+      );
+      expect(disabled.notifications, hasLength(MockNotifications.createInitialNotifications().length));
+      await disabled.syncRemote();
+      expect(called, isFalse);
+    });
+
+    test('syncRemote replaces state including empty list, persists read state, reverts on failure, and resets on logout', () async {
+      var returnEmpty = false;
+      var failSync = false;
+      var failMarkRead = false;
+      var failMarkAll = false;
+      final apiCalls = <String>[];
+
+      final mockClient = MockClient((req) async {
+        apiCalls.add('${req.method} ${req.url.path}');
+        if (req.method == 'GET' && req.url.path.endsWith('/notifications')) {
+          if (failSync) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Gagal memuat notifikasi.'}),
+              500,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': returnEmpty
+                    ? <dynamic>[]
+                    : [
+                        {
+                          'id': 'cust-r1',
+                          'category': 'ORDER',
+                          'title': 'Teknisi OTW',
+                          'summary': 'Menuju lokasi.',
+                          'target_route': '/orders/ord-1',
+                          'is_read': false,
+                        },
+                        {
+                          'id': 'cust-r2',
+                          'category': 'PAYMENT',
+                          'title': 'Refund Cair',
+                          'summary': 'Masuk ke S-Pay.',
+                          'target_route': '/spay',
+                          'is_read': false,
+                        },
+                      ],
+                'unread_count': returnEmpty ? 0 : 2,
+              },
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/cust-r1/read')) {
+          if (failMarkRead) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Gagal menandai dibaca.'}),
+              500,
+            );
+          }
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'unread_count': 1}}),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/read-all')) {
+          if (failMarkAll) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Gagal menandai semua dibaca.'}),
+              500,
+            );
+          }
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'updated_count': 1, 'unread_count': 0}}),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final controller = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      await controller.syncRemote();
+      expect(controller.hasSyncedRemote, isTrue);
+      expect(controller.isLoading, isFalse);
+      expect(controller.errorMessage, isNull);
+      expect(controller.notifications, hasLength(2));
+      expect(controller.unreadCount, 2);
+      expect(controller.notifications.first.category, NotificationCategory.orderUpdate);
+
+      // Optimistic + remote failure on single read reverts cleanly
+      failMarkRead = true;
+      await controller.markAsReadRemote('cust-r1');
+      expect(controller.notifications.first.isRead, isFalse);
+      expect(controller.unreadCount, 2);
+      expect(controller.errorMessage, 'Gagal menandai dibaca.');
+
+      // Single read succeeds
+      failMarkRead = false;
+      await controller.markAsReadRemote('cust-r1');
+      expect(controller.notifications.first.isRead, isTrue);
+      expect(controller.unreadCount, 1);
+      expect(controller.errorMessage, isNull);
+
+      // Mark all fails -> reverts only the previously unread item
+      failMarkAll = true;
+      await controller.markAllReadRemote();
+      expect(controller.notifications[0].isRead, isTrue);
+      expect(controller.notifications[1].isRead, isFalse);
+      expect(controller.unreadCount, 1);
+
+      // Mark all succeeds
+      failMarkAll = false;
+      await controller.markAllReadRemote();
+      expect(controller.unreadCount, 0);
+
+      // Subsequent sync failure preserves already synced items and sets errorMessage
+      failSync = true;
+      await controller.syncRemote();
+      expect(controller.notifications, hasLength(2));
+      expect(controller.errorMessage, 'Gagal memuat notifikasi.');
+
+      // Sync returning empty list replaces state cleanly
+      failSync = false;
+      returnEmpty = true;
+      await controller.syncRemote();
+      expect(controller.notifications, isEmpty);
+      expect(controller.unreadCount, 0);
+      expect(controller.errorMessage, isNull);
+
+      // Logout resets to seeded mocks
+      controller.resetForLogout();
+      expect(controller.hasSyncedRemote, isFalse);
+      expect(controller.isLoading, isFalse);
+      expect(controller.errorMessage, isNull);
+      expect(
+        controller.notifications,
+        hasLength(MockNotifications.createInitialNotifications().length),
+      );
+      expect(apiCalls, contains('POST /api/v1/notifications/cust-r1/read'));
+      expect(apiCalls, contains('POST /api/v1/notifications/read-all'));
+    });
+  });
+
+  group('WorkerNotificationController remote sync', () {
+    test('zero-arg constructor preserves seeded mocks and live controller syncs, reads, and resets', () async {
+      final zeroArg = WorkerNotificationController();
+      expect(
+        zeroArg.notifications,
+        hasLength(MockWorkerPortal.createInitialNotifications().length),
+      );
+      expect(zeroArg.hasSyncedRemote, isFalse);
+
+      var failRead = false;
+      var returnEmpty = false;
+      final mockClient = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/notifications')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': returnEmpty
+                    ? <dynamic>[]
+                    : [
+                        {
+                          'id': 'wrk-r1',
+                          'category': 'WARRANTY',
+                          'event_type': 'REWORK_ASSIGNED',
+                          'title': 'Tugas Perbaikan Garansi',
+                          'summary': 'Periksa ulang unit.',
+                          'target_route': '/worker/jobs/rwk-22',
+                          'is_read': false,
+                        },
+                        {
+                          'id': 'wrk-r2',
+                          'category': 'ORDER',
+                          'event_type': 'CONSENT_APPROVED',
+                          'title': 'Biaya Disetujui',
+                          'summary': 'Pelanggan setuju.',
+                          'metadata': {'job_id': 'ord-99'},
+                          'is_read': false,
+                        },
+                      ],
+                'unread_count': returnEmpty ? 0 : 2,
+              },
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/wrk-r1/read')) {
+          if (failRead) {
+            return http.Response(
+              jsonEncode({'success': false, 'message': 'Server error'}),
+              500,
+            );
+          }
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'unread_count': 1}}),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/read-all')) {
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'updated_count': 1, 'unread_count': 0}}),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final controller = WorkerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      await controller.syncRemote();
+      expect(controller.hasSyncedRemote, isTrue);
+      expect(controller.notifications, hasLength(2));
+      expect(
+        controller.notifications[0].category,
+        WorkerNotificationCategory.warrantyRework,
+      );
+      expect(controller.notifications[0].targetJobId, 'rwk-22');
+      expect(
+        controller.notifications[1].category,
+        WorkerNotificationCategory.approvalPayment,
+      );
+      expect(controller.notifications[1].targetJobId, 'ord-99');
+
+      failRead = true;
+      await controller.markAsReadRemote('wrk-r1');
+      expect(controller.notifications[0].isRead, isFalse);
+      expect(controller.errorMessage, 'Server error');
+
+      failRead = false;
+      await controller.markAsReadRemote('wrk-r1');
+      expect(controller.notifications[0].isRead, isTrue);
+      expect(controller.unreadCount, 1);
+
+      await controller.markAllReadRemote();
+      expect(controller.unreadCount, 0);
+
+      returnEmpty = true;
+      await controller.syncRemote();
+      expect(controller.notifications, isEmpty);
+
+      controller.resetForLogout();
+      expect(controller.hasSyncedRemote, isFalse);
+      expect(
+        controller.notifications,
+        hasLength(MockWorkerPortal.createInitialNotifications().length),
+      );
+    });
+  });
+}

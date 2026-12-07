@@ -68,6 +68,10 @@ void main() {
         ApiConfig.identityBaseUrl,
         'http://${ApiConfig.defaultHost}:8001/api/v1',
       );
+      expect(
+        ApiConfig.notificationBaseUrl,
+        'http://${ApiConfig.defaultHost}:8010/api/v1',
+      );
     });
   });
 

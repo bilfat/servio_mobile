@@ -48,6 +48,10 @@ class ApiConfig {
     'SERVIO_CHAT_URL',
     defaultValue: '',
   );
+  static const String _envNotificationUrl = String.fromEnvironment(
+    'SERVIO_NOTIFICATION_URL',
+    defaultValue: '',
+  );
   static const String _envWebUrl = String.fromEnvironment(
     'SERVIO_WEB_URL',
     defaultValue: '',
@@ -135,6 +139,9 @@ class ApiConfig {
       buildBaseUrl(8008, overrideUrl: _envAfterSalesUrl);
 
   static String get chatBaseUrl => buildBaseUrl(8009, overrideUrl: _envChatUrl);
+
+  static String get notificationBaseUrl =>
+      buildBaseUrl(8010, overrideUrl: _envNotificationUrl);
 
   static String get reverbWsUrl {
     final trimmedOverride = _envReverbWsUrl.trim();

@@ -9,6 +9,16 @@ enum NotificationCategory {
     warrantySpay => 'Garansi & S-Pay',
     maintenancePromo => 'Perawatan & Promo',
   };
+
+  /// Maps `:8010` backend categories (`ORDER|PAYMENT|WARRANTY|CHAT|SYSTEM`) to UI tabs.
+  static NotificationCategory fromBackendCategory(String? rawCategory) {
+    return switch ((rawCategory ?? '').trim().toUpperCase()) {
+      'ORDER' || 'CHAT' => NotificationCategory.orderUpdate,
+      'PAYMENT' || 'WARRANTY' => NotificationCategory.warrantySpay,
+      'SYSTEM' => NotificationCategory.maintenancePromo,
+      _ => NotificationCategory.orderUpdate,
+    };
+  }
 }
 
 /// Customer notification entry with target deep-link route (`CUST-22`).
@@ -22,6 +32,7 @@ class CustomerNotificationItem {
     required this.targetRoute,
     this.isRead = false,
     this.badgeLabel,
+    this.backendCategory,
   });
 
   final String id;
@@ -32,8 +43,12 @@ class CustomerNotificationItem {
   final String targetRoute;
   final bool isRead;
   final String? badgeLabel;
+  final String? backendCategory;
 
-  CustomerNotificationItem copyWith({bool? isRead}) {
+  CustomerNotificationItem copyWith({
+    bool? isRead,
+    String? backendCategory,
+  }) {
     return CustomerNotificationItem(
       id: id,
       category: category,
@@ -43,6 +58,7 @@ class CustomerNotificationItem {
       targetRoute: targetRoute,
       isRead: isRead ?? this.isRead,
       badgeLabel: badgeLabel,
+      backendCategory: backendCategory ?? this.backendCategory,
     );
   }
 }
