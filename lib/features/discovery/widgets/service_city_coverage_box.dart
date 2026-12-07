@@ -19,12 +19,14 @@ class ServiceCityCoverageBox extends StatelessWidget {
     required this.selectedCityCode,
     required this.onCityChanged,
     this.onApplyToActiveLocation,
+    this.embeddedInUnifiedCard = false,
   });
 
   final ServiceItemModel service;
   final String selectedCityCode;
   final ValueChanged<OfficialCity> onCityChanged;
   final ValueChanged<OfficialCity>? onApplyToActiveLocation;
+  final bool embeddedInUnifiedCard;
 
   OfficialCity _resolveSelectedCity() {
     return IndonesiaRegionsMock.findCityByCode(selectedCityCode) ??
@@ -51,36 +53,32 @@ class ServiceCityCoverageBox extends StatelessWidget {
     final statusFg = isCovered ? colors.success : colors.warning;
     final statusBorder = statusFg.withValues(alpha: 0.35);
 
-    return GlassContainer(
-      tier: GlassTier.solid,
-      borderRadius: AppRadius.cardAll,
-      padding: AppSpacing.cardPadding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Icon(
-                PhosphorIconsFill.mapPinArea,
-                size: 18,
-                color: colors.primaryBright,
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(
+              PhosphorIconsFill.mapPinArea,
+              size: 18,
+              color: colors.primaryBright,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                'Cek Cakupan Kota Layanan',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  'Cek Cakupan Kota Layanan',
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          KeyedSubtree(
-            key: const ValueKey('city_coverage_dropdown'),
-            child: DropdownButtonFormField<String>(
-              key: ValueKey(selectedCity.code),
-              initialValue: selectedCity.code,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        KeyedSubtree(
+          key: const ValueKey('city_coverage_dropdown'),
+          child: DropdownButtonFormField<String>(
+            key: ValueKey(selectedCity.code),
+            initialValue: selectedCity.code,
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Pilih Kota Layanan',
@@ -116,88 +114,101 @@ class ServiceCityCoverageBox extends StatelessWidget {
               }
             },
           ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: statusBg,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: statusBorder),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: statusBg,
-              borderRadius: AppRadius.inputAll,
-              border: Border.all(color: statusBorder),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  isCovered
-                      ? PhosphorIconsFill.checkCircle
-                      : PhosphorIconsFill.warningCircle,
-                  size: 18,
-                  color: statusFg,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isCovered
-                            ? 'Tersedia di ${selectedCity.label}'
-                            : 'Belum tersedia di kota ini',
-                        style: textTheme.bodyPrimary.copyWith(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isCovered
+                    ? PhosphorIconsFill.checkCircle
+                    : PhosphorIconsFill.warningCircle,
+                size: 18,
+                color: statusFg,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isCovered
+                          ? 'Tersedia di ${selectedCity.label}'
+                          : 'Belum tersedia di kota ini',
+                      style: textTheme.bodyPrimary.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        isCovered
-                            ? 'Mitra ${service.providerName} siap melayani wilayah ${selectedCity.label}.'
-                            : 'Cakupan layanan saat ini: ${_supportedCitiesSummary()}.',
-                        style: textTheme.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isCovered
+                          ? 'Mitra ${service.providerName} siap melayani wilayah ${selectedCity.label}.'
+                          : 'Cakupan layanan saat ini: ${_supportedCitiesSummary()}.',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textSecondary,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                StatusBadge(
-                  label: isCovered ? 'Tersedia' : 'Di Luar Area',
-                  tone: isCovered
-                      ? StatusBadgeTone.success
-                      : StatusBadgeTone.warning,
-                  compact: true,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              StatusBadge(
+                label: isCovered ? 'Tersedia' : 'Di Luar Area',
+                tone: isCovered
+                    ? StatusBadgeTone.success
+                    : StatusBadgeTone.warning,
+                compact: true,
+              ),
+            ],
           ),
-          if (onApplyToActiveLocation != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: () => onApplyToActiveLocation!(selectedCity),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                ),
-                icon: Icon(
-                  PhosphorIconsRegular.crosshair,
-                  size: 16,
+        ),
+        if (onApplyToActiveLocation != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => onApplyToActiveLocation!(selectedCity),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+              ),
+              icon: Icon(
+                PhosphorIconsRegular.crosshair,
+                size: 16,
+                color: colors.primaryBright,
+              ),
+              label: Text(
+                'Jadikan ${selectedCity.label} lokasi aktif',
+                style: textTheme.caption.copyWith(
                   color: colors.primaryBright,
-                ),
-                label: Text(
-                  'Jadikan ${selectedCity.label} lokasi aktif',
-                  style: textTheme.caption.copyWith(
-                    color: colors.primaryBright,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-          ],
+          ),
         ],
-      ),
+      ],
+    );
+
+    if (embeddedInUnifiedCard) {
+      return Padding(
+        padding: AppSpacing.cardPadding,
+        child: body,
+      );
+    }
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: body,
     );
   }
 }

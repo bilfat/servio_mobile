@@ -461,6 +461,29 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Tersedia di Jakarta Selatan'), findsOneWidget);
 
+        // Verify ReviewsDistributionSection sits strictly above bottom 1|1 Jasa Serupa & Sparepart Terkait
+        final bodyColumn = tester.widget<Column>(
+          find
+              .descendant(
+                of: find.byType(SingleChildScrollView).first,
+                matching: find.byType(Column),
+              )
+              .first,
+        );
+        final reviewsIdx = bodyColumn.children.indexWhere(
+          (w) =>
+              w is KeyedSubtree && w.child is ReviewsDistributionSection,
+        );
+        final similarHeaderIdx = bodyColumn.children.indexWhere(
+          (w) => w is Text && w.data == 'Jasa Serupa Lainnya',
+        );
+        final sparepartHeaderIdx = bodyColumn.children.indexWhere(
+          (w) => w is Text && w.data == 'Sparepart Terkait',
+        );
+        expect(reviewsIdx, greaterThan(-1));
+        expect(similarHeaderIdx, greaterThan(reviewsIdx));
+        expect(sparepartHeaderIdx, greaterThan(similarHeaderIdx));
+
         // Scroll to SOP & Garansi
         await tester.scrollUntilVisible(
           find.text('SOP Pengerjaan'),
@@ -471,6 +494,15 @@ void main() {
         expect(find.text('SOP Pengerjaan'), findsOneWidget);
         expect(find.text('Garansi Dingin & Bebas Bocor 30 Hari'), findsOneWidget);
 
+        // Tap warranty row to inspect warranty sheet
+        final warrantyRow = find.byKey(const ValueKey('service_detail_warranty_row'));
+        await tester.ensureVisible(warrantyRow);
+        await tester.tap(warrantyRow);
+        await tester.pumpAndSettle();
+        expect(find.text('Detail Garansi Layanan'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
+
         // Scroll to ReviewsDistributionSection
         await tester.scrollUntilVisible(
           find.byType(ReviewsDistributionSection),
@@ -480,6 +512,37 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ReviewsDistributionSection), findsOneWidget);
         expect(find.text('Dian Pramesti'), findsOneWidget);
+
+        // Related Jasa Serupa Lainnya & Sparepart Terkait sit BELOW ReviewsDistributionSection in 1|1 grids
+        await tester.scrollUntilVisible(
+          find.text('Jasa Serupa Lainnya'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Jasa Serupa Lainnya'), findsOneWidget);
+        expect(find.byType(ServiceCard), findsWidgets);
+
+        await tester.scrollUntilVisible(
+          find.text('Sparepart Terkait'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sparepart Terkait'), findsOneWidget);
+        expect(find.byType(ProductCard), findsWidgets);
+        expect(
+          find.byWidgetPredicate((w) => w is DiscoveryTwoColumnGrid),
+          findsWidgets,
+        );
+
+        // Scroll back up to filter ReviewsDistributionSection -> proves Reviews are strictly above related grids
+        await tester.scrollUntilVisible(
+          find.byType(ReviewsDistributionSection),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
 
         // Filter to 1★ -> empty reviews for 1 star
         final oneStarPill = find.text('1★').last;
@@ -494,6 +557,10 @@ void main() {
         await tester.tap(allReviewsPill);
         await tester.pumpAndSettle();
         expect(find.text('Dian Pramesti'), findsOneWidget);
+
+        // Sticky bar shows Toko + Chat + Pesan Jasa Sekarang
+        expect(find.byKey(const ValueKey('service_detail_store_btn')), findsOneWidget);
+        expect(find.byKey(const ValueKey('service_detail_chat_btn')), findsOneWidget);
 
         // Authenticated Customer taps Pesan Jasa Sekarang -> navigates to /bookings/new with query params
         await tester.tap(find.text('Pesan Jasa Sekarang'));

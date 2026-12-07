@@ -17,14 +17,16 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
+import '../widgets/discovery_cart_action_button.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
 import '../widgets/reviews_distribution_section.dart';
-import '../widgets/service_city_coverage_box.dart';
+import '../widgets/service_card.dart';
 import '../widgets/service_detail_sections.dart';
 import '../widgets/service_media_carousel.dart';
 import '../widgets/service_sop_warranty_card.dart';
 
-/// Complete Service Detail screen (`CUST-05`) with coverage selector, SOP/Warranty, reviews, & Guest booking gate.
+/// Complete Service Detail screen (`CUST-05`) in TikTok Shop / Shopee vertical layout.
 class ServiceDetailScreen extends StatefulWidget {
   const ServiceDetailScreen({
     super.key,
@@ -46,6 +48,8 @@ class ServiceDetailScreen extends StatefulWidget {
 }
 
 class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
+  final GlobalKey _cartActionKey = GlobalKey();
+  final GlobalKey _reviewsKey = GlobalKey();
   AppSessionController? _ownedSession;
   LocationController? _ownedLocation;
   CartController? _ownedCart;
@@ -147,9 +151,23 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     );
   }
 
+  List<ServiceItemModel> _similarServices(ServiceItemModel service) {
+    final sameDomain = MockServices.byDomain(service.domainId)
+        .where((s) => s.id != service.id)
+        .toList(growable: false);
+    if (sameDomain.isNotEmpty) {
+      return sameDomain.take(4).toList(growable: false);
+    }
+    return MockServices.all
+        .where((s) => s.id != service.id)
+        .take(4)
+        .toList(growable: false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
+    final textTheme = context.servioText;
     final service = MockServices.findById(widget.serviceId);
 
     if (service == null) {
@@ -165,144 +183,191 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     }
 
     final provider = MockProvidersMerchants.findProviderById(service.providerId);
+    final similarServices = _similarServices(service);
     final relatedProducts = MockProducts.relatedToService(service);
     final reviews = MockProvidersMerchants.reviewsForService(service.id);
     final summary = MockProvidersMerchants.ratingSummaryForService(service.id);
     final isCovered = service.supportsCity(_selectedCityCode);
 
-    return FocusedPageScaffold(
-      title: 'Detail Layanan',
-      subtitle: service.providerName,
-      actions: [
-        IconButton(
-          onPressed: () {
-            setState(() => _isFavorite = !_isFavorite);
-            FloatingToast.show(
-              context,
-              message: _isFavorite
-                  ? 'Disimpan ke Favorit'
-                  : 'Dihapus dari Favorit',
-            );
-          },
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          tooltip: 'Favorit',
-          icon: Icon(
-            _isFavorite
-                ? PhosphorIconsFill.heart
-                : PhosphorIconsRegular.heart,
-            size: 20,
-            color: _isFavorite ? colors.secondary : colors.textPrimary,
-          ),
-        ),
-        IconButton(
-          onPressed: () => FloatingToast.show(
-            context,
-            message: 'Tautan layanan disalin',
-          ),
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          tooltip: 'Bagikan',
-          icon: Icon(
-            PhosphorIconsRegular.shareNetwork,
-            size: 20,
-            color: colors.textPrimary,
-          ),
-        ),
-      ],
-      bottomBar: ServiceStickyActionBar(
-        isCovered: isCovered,
-        onChatTap: () => _handleChatPressed(service),
-        onBookTap: isCovered ? () => _handleBookPressed(service) : null,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          ServiceMediaCarousel(service: service),
-          const SizedBox(height: AppSpacing.lg),
-          ServiceSummaryCard(service: service),
-          const SizedBox(height: AppSpacing.md),
-          ServiceCityCoverageBox(
-            service: service,
-            selectedCityCode: _selectedCityCode,
-            onCityChanged: (city) =>
-                setState(() => _selectedCityCode = city.code),
-            onApplyToActiveLocation: (city) {
-              _location.selectCityCode(city.code, city.label);
-              setState(() => _selectedCityCode = city.code);
-              FloatingToast.show(
-                context,
-                message: 'Lokasi aktif diubah ke ${city.label}',
-                type: ToastType.success,
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (provider != null) ...[
-            ServiceProviderMiniCard(
-              provider: provider,
-              onTap: () => Navigator.of(context).pushNamed(
-                RouteNames.providerStorefront(provider.id),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          ServiceSopWarrantyCard(service: service),
-          if (relatedProducts.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Sparepart Terkait',
-              style: context.servioText.h2.copyWith(color: colors.textPrimary),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AnimatedBuilder(
-              animation: _location,
-              builder: (context, _) {
-                final active = _location.activeLocation;
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < relatedProducts.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpacing.md),
-                        SizedBox(
-                          width: 210,
-                          child: ProductCard(
-                            product: relatedProducts[i],
-                            distanceKm: DistanceCalculator.calculateKm(
-                              active.latitude,
-                              active.longitude,
-                              relatedProducts[i].latitude,
-                              relatedProducts[i].longitude,
-                            ),
-                            onTap: () => Navigator.of(context).pushNamed(
-                              RouteNames.productDetail(relatedProducts[i].id),
-                            ),
-                            onAddToCart: () =>
-                                _addRelatedProduct(relatedProducts[i]),
-                            onMerchantTap: () => Navigator.of(context).pushNamed(
-                              RouteNames.merchantStorefront(
-                                relatedProducts[i].merchantId,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+    return AnimatedBuilder(
+      animation: Listenable.merge([_location, _cart]),
+      builder: (context, _) {
+        final active = _location.activeLocation;
+
+        return FocusedPageScaffold(
+          title: 'Detail Layanan',
+          subtitle: service.providerName,
+          actions: [
+            IconButton(
+              onPressed: () {
+                setState(() => _isFavorite = !_isFavorite);
+                FloatingToast.show(
+                  context,
+                  message: _isFavorite
+                      ? 'Disimpan ke Favorit'
+                      : 'Dihapus dari Favorit',
                 );
               },
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Favorit',
+              icon: Icon(
+                _isFavorite
+                    ? PhosphorIconsFill.heart
+                    : PhosphorIconsRegular.heart,
+                size: 20,
+                color: _isFavorite ? colors.secondary : colors.textPrimary,
+              ),
+            ),
+            DiscoveryCartActionButton(
+              cartKey: _cartActionKey,
+              count: _cart.totalItemCount,
+              onPressed: () => Navigator.of(context).pushNamed(RouteNames.cart),
+            ),
+            IconButton(
+              onPressed: () => FloatingToast.show(
+                context,
+                message: 'Tautan layanan disalin',
+              ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              tooltip: 'Bagikan',
+              icon: Icon(
+                PhosphorIconsRegular.shareNetwork,
+                size: 20,
+                color: colors.textPrimary,
+              ),
             ),
           ],
-          const SizedBox(height: AppSpacing.lg),
-          ReviewsDistributionSection(
-            summary: summary,
-            reviews: reviews,
-            selectedRatingFilter: _selectedRatingFilter,
-            onRatingFilterChanged: (star) =>
-                setState(() => _selectedRatingFilter = star),
+          bottomBar: ServiceStickyActionBar(
+            isCovered: isCovered,
+            onStoreTap: provider != null
+                ? () => Navigator.of(context).pushNamed(
+                      RouteNames.providerStorefront(provider.id),
+                    )
+                : null,
+            onChatTap: () => _handleChatPressed(service),
+            onBookTap: isCovered ? () => _handleBookPressed(service) : null,
           ),
-        ],
-      ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ServiceMediaCarousel(service: service),
+                const SizedBox(height: AppSpacing.lg),
+                ServiceSummaryCard(
+                  service: service,
+                  onReviewsTap: () {
+                    final ctx = _reviewsKey.currentContext;
+                    if (ctx != null) {
+                      Scrollable.ensureVisible(
+                        ctx,
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ServiceUnifiedInfoCard(
+                  service: service,
+                  selectedCityCode: _selectedCityCode,
+                  onCityChanged: (city) =>
+                      setState(() => _selectedCityCode = city.code),
+                  onApplyToActiveLocation: (city) {
+                    _location.selectCityCode(city.code, city.label);
+                    setState(() => _selectedCityCode = city.code);
+                    FloatingToast.show(
+                      context,
+                      message: 'Lokasi aktif diubah ke ${city.label}',
+                      type: ToastType.success,
+                    );
+                  },
+                ),
+                if (provider != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  ServiceProviderMiniCard(
+                    provider: provider,
+                    onTap: () => Navigator.of(context).pushNamed(
+                      RouteNames.providerStorefront(provider.id),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                ServiceSopWarrantyCard(
+                  service: service,
+                  showWarrantyCard: false,
+                  showDescription: true,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                KeyedSubtree(
+                  key: _reviewsKey,
+                  child: ReviewsDistributionSection(
+                    summary: summary,
+                    reviews: reviews,
+                    selectedRatingFilter: _selectedRatingFilter,
+                    onRatingFilterChanged: (star) =>
+                        setState(() => _selectedRatingFilter = star),
+                  ),
+                ),
+                if (similarServices.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Jasa Serupa Lainnya',
+                    style: textTheme.h2.copyWith(color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DiscoveryTwoColumnGrid<ServiceItemModel>(
+                    entries: similarServices,
+                    itemBuilder: (item) => ServiceCard(
+                      service: item,
+                      distanceKm: DistanceCalculator.calculateKm(
+                        active.latitude,
+                        active.longitude,
+                        item.latitude,
+                        item.longitude,
+                      ),
+                      onTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.serviceDetail(item.id),
+                      ),
+                      onProviderTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.providerStorefront(item.providerId),
+                      ),
+                    ),
+                  ),
+                ],
+                if (relatedProducts.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Sparepart Terkait',
+                    style: textTheme.h2.copyWith(color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DiscoveryTwoColumnGrid<ProductItemModel>(
+                    entries: relatedProducts,
+                    itemBuilder: (product) => ProductCard(
+                      product: product,
+                      distanceKm: DistanceCalculator.calculateKm(
+                        active.latitude,
+                        active.longitude,
+                        product.latitude,
+                        product.longitude,
+                      ),
+                      cartTargetKey: _cartActionKey,
+                      onTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.productDetail(product.id),
+                      ),
+                      onAddToCart: () => _addRelatedProduct(product),
+                      onMerchantTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.merchantStorefront(product.merchantId),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

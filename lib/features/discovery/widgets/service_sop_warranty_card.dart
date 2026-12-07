@@ -8,20 +8,33 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_model.dart';
+import 'discovery_two_column_grid.dart';
 
-/// Displays numbered SOP Pengerjaan steps, scope lists, and Warranty protection card (`CUST-05`).
-class ServiceSopWarrantyCard extends StatelessWidget {
+/// Displays numbered 2x2 SOP Pengerjaan steps, scope lists, and optional Warranty card (`CUST-05`).
+class ServiceSopWarrantyCard extends StatefulWidget {
   const ServiceSopWarrantyCard({
     super.key,
     required this.service,
+    this.showWarrantyCard = true,
+    this.showDescription = false,
   });
 
   final ServiceItemModel service;
+  final bool showWarrantyCard;
+  final bool showDescription;
+
+  @override
+  State<ServiceSopWarrantyCard> createState() => _ServiceSopWarrantyCardState();
+}
+
+class _ServiceSopWarrantyCardState extends State<ServiceSopWarrantyCard> {
+  bool _expandedDescription = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final service = widget.service;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -34,6 +47,46 @@ class ServiceSopWarrantyCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.showDescription) ...[
+                Text(
+                  'Deskripsi Layanan',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  service.description,
+                  maxLines: _expandedDescription ? null : 3,
+                  overflow: _expandedDescription
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                if (service.description.length > 90)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => setState(
+                        () => _expandedDescription = !_expandedDescription,
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        minimumSize: const Size(48, 36),
+                      ),
+                      child: Text(
+                        _expandedDescription
+                            ? 'Tampilkan Ringkas'
+                            : 'Baca Selengkapnya',
+                        style: textTheme.caption.copyWith(
+                          color: colors.primaryBright,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                const Divider(height: AppSpacing.lg),
+              ],
               Row(
                 children: [
                   Icon(
@@ -51,40 +104,52 @@ class ServiceSopWarrantyCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              for (var i = 0; i < service.sopSteps.length; i++) ...[
-                if (i > 0) const SizedBox(height: AppSpacing.sm),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: colors.sky,
-                        borderRadius: AppRadius.pillAll,
-                      ),
-                      child: Text(
-                        '${i + 1}',
-                        style: AppTypography.tabularStyle(
-                          textTheme.microLabel.copyWith(
-                            color: colors.primaryBright,
+              DiscoveryTwoColumnGrid<({int index, String step})>(
+                spacing: AppSpacing.sm,
+                entries: [
+                  for (var i = 0; i < service.sopSteps.length; i++)
+                    (index: i + 1, step: service.sopSteps[i]),
+                ],
+                itemBuilder: (item) => Container(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceSubtle,
+                    borderRadius: AppRadius.inputAll,
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: colors.sky,
+                          borderRadius: AppRadius.pillAll,
+                        ),
+                        child: Text(
+                          '${item.index}',
+                          style: AppTypography.tabularStyle(
+                            textTheme.microLabel.copyWith(
+                              color: colors.primaryBright,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        service.sopSteps[i],
-                        style: textTheme.bodySecondary.copyWith(
+                      const SizedBox(height: 6),
+                      Text(
+                        item.step,
+                        style: textTheme.caption.copyWith(
                           color: colors.textPrimary,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
+              ),
               if (service.includedItems.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.lg),
                 _ScopeListBlock(
@@ -115,51 +180,67 @@ class ServiceSopWarrantyCard extends StatelessWidget {
             ],
           ),
         ),
-        if (service.hasWarranty) ...[
+        if (widget.showWarrantyCard && service.hasWarranty) ...[
           const SizedBox(height: AppSpacing.md),
           GlassContainer(
             tier: GlassTier.solid,
             borderRadius: AppRadius.cardAll,
             padding: AppSpacing.cardPadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    StatusBadge(
-                      label: 'GARANSI AKTIF (${service.warrantyDays} HARI)',
-                      tone: StatusBadgeTone.success,
-                      icon: PhosphorIconsFill.shieldCheck,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  service.warrantyName,
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _WarrantyDetailLine(
-                  label: 'Cakupan',
-                  value: service.warrantyCoverage,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _WarrantyDetailLine(
-                  label: 'Pengecualian',
-                  value: service.warrantyExclusions,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                _WarrantyDetailLine(
-                  label: 'Syarat Klaim',
-                  value: service.warrantyTerms,
-                ),
-              ],
-            ),
+            child: ServiceWarrantyDetailContent(service: service),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Reusable detailed Warranty body shared between inline card & Warranty BottomSheet.
+class ServiceWarrantyDetailContent extends StatelessWidget {
+  const ServiceWarrantyDetailContent({super.key, required this.service});
+
+  final ServiceItemModel service;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            StatusBadge(
+              label: 'GARANSI AKTIF (${service.warrantyDays} HARI)',
+              tone: StatusBadgeTone.success,
+              icon: PhosphorIconsFill.shieldCheck,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          service.warrantyName,
+          style: textTheme.h3.copyWith(color: colors.textPrimary),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        _WarrantyDetailLine(
+          label: 'Cakupan',
+          value: service.warrantyCoverage,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _WarrantyDetailLine(
+          label: 'Pengecualian',
+          value: service.warrantyExclusions,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _WarrantyDetailLine(
+          label: 'Syarat Klaim',
+          value: service.warrantyTerms,
+        ),
       ],
     );
   }
