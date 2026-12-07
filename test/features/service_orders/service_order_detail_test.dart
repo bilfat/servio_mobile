@@ -8,13 +8,18 @@ import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
-import 'package:servio_mobile/features/service_orders/widgets/current_order_status_panel.dart';
 import 'package:servio_mobile/features/service_orders/widgets/follow_up_booking_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_action_sheets.dart';
+import 'package:servio_mobile/features/service_orders/widgets/order_status_hero_config.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_info_cards.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_timeline_address_section.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_selected_detail_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
+import 'package:servio_mobile/shared/widgets/shopee_order_detail_cards.dart';
 
 void main() {
   setUp(() {
@@ -83,34 +88,52 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(ServiceStageBanner), findsOneWidget);
+        // Unified Card 1 shows active stage label; tapping > opens Full Timeline sheet
+        expect(find.byType(OrderTimelineAddressCard), findsOneWidget);
         expect(find.textContaining('Tahap 4 dari 14'), findsOneWidget);
-        expect(find.text('Lihat Semua 14 Tahap'), findsOneWidget);
-
-        // Expand 14-stage stepper
-        await tester.tap(find.text('Lihat Semua 14 Tahap'));
+        await tester.tap(find.byKey(const Key('order_timeline_expand_tap')));
         await tester.pumpAndSettle();
 
+        expect(find.byType(ServiceStageBanner), findsOneWidget);
         expect(find.text('Tutup 14 Tahap'), findsOneWidget);
         expect(find.text('Order'), findsOneWidget);
         expect(find.text('OTW'), findsOneWidget);
+
+        // Collapse and re-expand 14-stage stepper inside sheet
+        await tester.tap(find.text('Tutup 14 Tahap'));
+        await tester.pumpAndSettle();
+        expect(find.text('Lihat Semua 14 Tahap'), findsOneWidget);
+        await tester.tap(find.text('Lihat Semua 14 Tahap'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tutup 14 Tahap'), findsOneWidget);
+
         final horizontalStepper = find.descendant(
           of: find.byType(ServiceStageBanner),
           matching: find.byType(Scrollable),
         );
+        final selesaiInBanner = find.descendant(
+          of: find.byType(ServiceStageBanner),
+          matching: find.text('Selesai'),
+        );
         await tester.scrollUntilVisible(
-          find.text('Selesai'),
+          selesaiInBanner,
           200,
           scrollable: horizontalStepper,
         );
-        expect(find.text('Selesai'), findsOneWidget);
+        expect(selesaiInBanner, findsOneWidget);
 
-        // Scroll down to 8-step timeline
+        // Scroll inside bottom sheet to 8-step timeline
+        final sheetScroll = find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         final timelineFinder = find.byType(ServiceTimelineCard);
         await tester.scrollUntilVisible(
           timelineFinder,
-          300,
-          scrollable: find.byType(Scrollable).first,
+          200,
+          scrollable: sheetScroll,
         );
         await tester.pumpAndSettle();
         expect(timelineFinder, findsOneWidget);
@@ -120,11 +143,20 @@ void main() {
 
         final auditToggle = find.textContaining('Log Aktivitas');
         await tester.ensureVisible(auditToggle);
+        expect(find.text('Teknisi Sedang Menuju Lokasi'), findsOneWidget);
+        // Toggle collapse & re-expand audit log
+        await tester.tap(auditToggle);
+        await tester.pumpAndSettle();
         await tester.tap(auditToggle);
         await tester.pumpAndSettle();
         expect(find.text('Teknisi Sedang Menuju Lokasi'), findsOneWidget);
 
         final fullHistoryBtn = find.text('Lihat Riwayat Lengkap');
+        await tester.scrollUntilVisible(
+          fullHistoryBtn,
+          150,
+          scrollable: sheetScroll,
+        );
         await tester.ensureVisible(fullHistoryBtn);
         await tester.tap(fullHistoryBtn);
         await tester.pumpAndSettle();
@@ -150,13 +182,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CurrentOrderStatusPanel), findsOneWidget);
+      expect(find.byType(OrderTimelineAddressCard), findsOneWidget);
+      expect(find.byType(ServiceOrderAddressSection), findsOneWidget);
+      expect(find.byType(ServiceOrderStickyBar), findsOneWidget);
       expect(find.text('Menunggu Bayar Survei'), findsAtLeastNWidgets(1));
-      expect(find.text('Customer'), findsOneWidget);
       expect(find.byType(CountdownTimerPill), findsOneWidget);
-      expect(find.text('Bayar Sekarang'), findsOneWidget);
+      final stickyPayBtn = find.descendant(
+        of: find.byType(ServiceOrderStickyBar),
+        matching: find.text('Bayar Sekarang'),
+      );
+      expect(stickyPayBtn, findsOneWidget);
 
-      await tester.tap(find.text('Bayar Sekarang'));
+      await tester.tap(stickyPayBtn);
       await tester.pumpAndSettle();
       expect(find.byType(ServicePaymentSheet), findsOneWidget);
 
@@ -179,7 +216,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Teknisi Terjadwal'), findsAtLeastNWidgets(1));
-      expect(find.text('Teknisi'), findsOneWidget);
+      expect(find.byType(AssignedWorkerCard), findsOneWidget);
+      expect(find.text('Teknisi Bertugas'), findsOneWidget);
+      expect(find.text('Terkonfirmasi'), findsOneWidget);
       expect(find.text('Tim Rina Kusuma (2 Cleaner)'), findsAtLeastNWidgets(1));
       expect(find.text('Chat'), findsOneWidget);
       expect(find.text('Telepon'), findsOneWidget);
@@ -228,18 +267,32 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Menunggu Persetujuan Biaya'), findsAtLeastNWidgets(1));
-        expect(find.text('Tinjau & Setujui Diagnosa'), findsOneWidget);
-        expect(find.text('Ubah Sumber Sparepart'), findsOneWidget);
+        final stickyDiagnosisBtn = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Tinjau Diagnosa'),
+        );
+        final stickySparepartBtn = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Ubah Sparepart'),
+        );
+        expect(stickyDiagnosisBtn, findsOneWidget);
+        expect(stickySparepartBtn, findsOneWidget);
 
-        await tester.tap(find.text('Tinjau & Setujui Diagnosa'));
+        await tester.tap(stickyDiagnosisBtn);
         await tester.pumpAndSettle();
         expect(diagnosisOpened, isTrue);
 
-        await tester.tap(find.text('Ubah Sumber Sparepart'));
+        await tester.tap(stickySparepartBtn);
         await tester.pumpAndSettle();
         expect(sparepartOpened, isTrue);
 
-        // Scroll to DiagnosisSummaryCard
+        // Card 3 is ServiceSelectedDetailCard and Card 4 is DiagnosisSummaryCard
+        await tester.scrollUntilVisible(
+          find.byType(ServiceSelectedDetailCard),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.byType(ServiceSelectedDetailCard), findsOneWidget);
         await tester.scrollUntilVisible(
           find.textContaining('Modul PCB Digital Kulkas'),
           300,
@@ -273,10 +326,18 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Menunggu Konfirmasi Anda'), findsAtLeastNWidgets(1));
-        expect(find.text('Konfirmasi Pekerjaan Selesai'), findsOneWidget);
-        expect(find.text('Lihat Bukti'), findsOneWidget);
+        final stickyConfirmBtn = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Pekerjaan Telah Selesai'),
+        );
+        final stickyProofBtn = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Lihat Bukti'),
+        );
+        expect(stickyConfirmBtn, findsOneWidget);
+        expect(stickyProofBtn, findsOneWidget);
 
-        await tester.tap(find.text('Konfirmasi Pekerjaan Selesai'));
+        await tester.tap(stickyConfirmBtn);
         await tester.pumpAndSettle();
         expect(confirmOpened, isTrue);
 
@@ -310,8 +371,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Selesai'), findsAtLeastNWidgets(1));
-      expect(find.text('Beri Ulasan'), findsOneWidget);
-      expect(find.text('Ajukan Garansi'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Beri Ulasan'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Ajukan Klaim Garansi'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -331,10 +404,22 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Batal: Sparepart Kosong'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('Dihentikan pada Tahap 7'), findsOneWidget);
-        expect(find.text('Pesan Ulang Bebas Survei'), findsOneWidget);
+        expect(find.text('Jaminan S-Pay 100% Refund'), findsOneWidget);
 
-        await tester.tap(find.text('Pesan Ulang Bebas Survei'));
+        // Verify Dihentikan pada Tahap 7 inside Full Timeline sheet (>)
+        await tester.tap(find.byKey(const Key('order_timeline_expand_tap')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Dihentikan pada Tahap 7'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
+
+        final stickyFollowUp = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Lanjutkan Perbaikan'),
+        );
+        expect(stickyFollowUp, findsOneWidget);
+
+        await tester.tap(stickyFollowUp);
         await tester.pumpAndSettle();
         expect(find.byType(FollowUpBookingSheet), findsOneWidget);
         expect(find.textContaining('Rp 0'), findsWidgets);
@@ -414,8 +499,12 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
-          // Expand 14-stage banner
-          await tester.tap(find.text('Lihat Semua 14 Tahap'));
+          // Open Full Timeline sheet (>) and verify 14-stage banner with zero overflow
+          await tester.tap(find.byKey(const Key('order_timeline_expand_tap')));
+          await tester.pumpAndSettle();
+          expect(find.byType(ServiceStageBanner), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byTooltip('Tutup'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 

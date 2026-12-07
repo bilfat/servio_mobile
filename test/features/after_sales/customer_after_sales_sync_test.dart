@@ -17,6 +17,7 @@ import 'package:servio_mobile/features/after_sales/screens/warranty_detail_scree
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_actions_section.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_after_sales_sheets.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_return_sheet.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
@@ -25,6 +26,7 @@ import 'package:servio_mobile/features/service_orders/screens/service_completion
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_review_warranty_sheets.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -125,7 +127,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await _scrollToAndTap(tester, find.text('Ajukan Retur'));
+        await _scrollToAndTap(tester, find.text('Ajukan Retur Barang'));
         await tester.pumpAndSettle();
         expect(find.byType(ProductReturnModal), findsOneWidget);
 
@@ -205,7 +207,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await _scrollToAndTap(tester, find.text('Klaim Garansi'));
+        await _scrollToAndTap(
+          tester,
+          find.descendant(
+            of: find.byType(ProductOrderActionsSection),
+            matching: find.text('Ajukan Klaim Garansi'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(WarrantyClaimModal), findsOneWidget);
 
@@ -213,7 +221,13 @@ void main() {
           find.byType(TextFormField).last,
           'Pompa ban digital mati mendadak saat pemakaian pertama.',
         );
-        await _tapInSheet(tester, find.text('Ajukan Klaim Garansi'));
+        await _tapInSheet(
+          tester,
+          find.descendant(
+            of: find.byType(WarrantyClaimModal),
+            matching: find.text('Ajukan Klaim Garansi'),
+          ),
+        );
         await tester.pumpAndSettle();
         FloatingToast.dismiss();
 
@@ -249,7 +263,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Ajukan Garansi'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServiceOrderStickyBar),
+            matching: find.text('Ajukan Klaim Garansi'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(WarrantyClaimQuickSheet), findsOneWidget);
 
@@ -257,7 +276,12 @@ void main() {
           find.byType(TextFormField).first,
           'Pipa pembuangan wastafel kembali merembes setelah 3 hari.',
         );
-        await tester.tap(find.text('Ajukan Klaim Garansi'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(WarrantyClaimQuickSheet),
+            matching: find.text('Ajukan Klaim Garansi'),
+          ),
+        );
         await tester.pumpAndSettle();
         FloatingToast.dismiss();
 
@@ -379,7 +403,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await _scrollToAndTap(tester, find.text('Buka Mediasi'));
+        await _scrollToAndTap(tester, find.text('Buka Kasus Mediasi'));
         await tester.pumpAndSettle();
         expect(pushedRoutes.last, RouteNames.complaintDetail('disp-901'));
         await tester.pageBack();
@@ -441,7 +465,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await _scrollToAndTap(tester, find.text('Ulasan Lengkap'));
+        await _scrollToAndTap(tester, find.text('Lihat Halaman Ulasan Lengkap'));
         await tester.pumpAndSettle();
         expect(pushedRoutes.last, RouteNames.orderReview('ord-102'));
 

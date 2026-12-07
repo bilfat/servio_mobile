@@ -14,6 +14,7 @@ import 'package:servio_mobile/features/service_orders/widgets/confirm_completion
 import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/follow_up_booking_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_action_sheets.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
 import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
 
 void main() {
@@ -561,7 +562,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Tinjau & Setujui Diagnosa'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServiceOrderStickyBar),
+            matching: find.text('Tinjau Diagnosa'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(DiagnosisReviewSheet), findsOneWidget);
       },

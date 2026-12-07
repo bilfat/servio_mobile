@@ -387,11 +387,13 @@ class _CancelledRefundAlertBox extends StatelessWidget {
                           color: colors.success,
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          'Jaminan S-Pay 100% Refund',
-                          style: textTheme.caption.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'Jaminan S-Pay 100% Refund',
+                            style: textTheme.caption.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -436,13 +438,15 @@ class _CancelledRefundAlertBox extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'Cek Saldo Dompet S-Pay',
-                              style: textTheme.caption.copyWith(
-                                color: colors.success,
-                                fontWeight: FontWeight.w700,
-                                decoration: TextDecoration.underline,
-                                decorationColor: colors.success,
+                            Flexible(
+                              child: Text(
+                                'Cek Saldo Dompet S-Pay',
+                                style: textTheme.caption.copyWith(
+                                  color: colors.success,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: colors.success,
+                                ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
@@ -511,11 +515,13 @@ class _InlineRescheduleNotice extends StatelessWidget {
                     color: colors.warning,
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Usulan Jadwal Baru',
-                    style: textTheme.caption.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      'Usulan Jadwal Baru',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

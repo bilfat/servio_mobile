@@ -172,11 +172,13 @@ class ProductOrderAddressSection extends StatelessWidget {
                   color: colors.secondary,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'Alamat Pengiriman',
-                  style: textTheme.caption.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    'Alamat Pengiriman',
+                    style: textTheme.caption.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -597,11 +599,13 @@ class _CancelledRefundExtraBox extends StatelessWidget {
                           color: colors.success,
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          'Refund Finance 06',
-                          style: textTheme.caption.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            'Refund Finance 06',
+                            style: textTheme.caption.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -649,13 +653,15 @@ class _CancelledRefundExtraBox extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              'Cek Saldo S-Pay',
-                              style: textTheme.caption.copyWith(
-                                color: colors.success,
-                                fontWeight: FontWeight.w700,
-                                decoration: TextDecoration.underline,
-                                decorationColor: colors.success,
+                            Flexible(
+                              child: Text(
+                                'Cek Saldo S-Pay',
+                                style: textTheme.caption.copyWith(
+                                  color: colors.success,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: colors.success,
+                                ),
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),

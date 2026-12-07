@@ -61,6 +61,9 @@ import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
 import 'package:servio_mobile/features/product_orders/screens/shipment_tracking_screen.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_info_sections.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_status_stepper.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
 import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
 import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
@@ -69,9 +72,16 @@ import 'package:servio_mobile/features/service_orders/screens/service_completion
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_sheet.dart';
+import 'package:servio_mobile/features/service_orders/widgets/payment_breakdown_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_card.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_selected_detail_card.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
 import 'package:servio_mobile/features/spay/screens/spay_wallet_screen.dart';
+import 'package:servio_mobile/shared/widgets/shopee_order_detail_cards.dart';
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_dashboard_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_guide_screen.dart';
@@ -494,7 +504,12 @@ void main() {
       expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
       expect(find.text('#SRV-2026-108'), findsOneWidget);
 
-      await tester.tap(find.text('Ubah Sumber Sparepart'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Ubah Sparepart'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(SparepartSourceSheet), findsOneWidget);
       await tester.tap(find.text('Milik Pelanggan Sendiri (Rp 0)').first);
@@ -510,8 +525,12 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Tinjau & Setujui Diagnosa'));
-      await tester.tap(find.text('Tinjau & Setujui Diagnosa'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Tinjau Diagnosa'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(DiagnosisReviewSheet), findsOneWidget);
       await tester.scrollUntilVisible(
@@ -705,13 +724,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProductOrderDetailScreen), findsOneWidget);
 
-      // 5. Cancel CONFIRMED order -> 100% refund credits SPayWalletController
-      await tester.scrollUntilVisible(
-        find.text('Batalkan Pesanan (Refund 100%)'),
-        250,
-        scrollable: find.byType(Scrollable).first,
+      // 5. Cancel CONFIRMED order via sticky bar -> 100% refund credits SPayWalletController
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ProductOrderStickyBar),
+          matching: find.text('Batalkan Pesanan'),
+        ),
       );
-      await tester.tap(find.text('Batalkan Pesanan (Refund 100%)'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Konfirmasi Pembatalan'),
@@ -724,12 +743,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open SPayWalletScreen directly from 05A refunded state -> withdraw 50rb
-      await tester.scrollUntilVisible(
-        find.text('Buka Dompet Refund S-Pay'),
-        250,
-        scrollable: find.byType(Scrollable).first,
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ProductOrderStickyBar),
+          matching: find.text('Cek Saldo S-Pay'),
+        ),
       );
-      await tester.tap(find.text('Buka Dompet Refund S-Pay'));
       await tester.pumpAndSettle();
       expect(find.byType(SPayWalletScreen), findsOneWidget);
       // 285.000 initial + refunded order total (> 285.000)
@@ -1492,6 +1511,117 @@ void main() {
       expect(find.byType(ProfileDetailScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('profile_avatar_btn')), findsOneWidget);
       expect(find.byKey(const Key('profile_row_birthdate')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Phase 10 Shopee Order Detail E2E: OrdersHubTab -> 05B Jasa & 05A Barang Shopee vertical layout, > Full Timeline sheets, flush-right pricing & sticky bottom bars',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final themeController = ThemeController();
+      final sessionController = AppSessionController();
+      await sessionController.loginDemoRole(ServioRole.customer);
+      addTearDown(() {
+        themeController.dispose();
+        sessionController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ServioApp(
+          themeController: themeController,
+          sessionController: sessionController,
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      // Navigate via Profil -> Lihat Semua -> OrdersHubTab
+      await tester.tap(find.text('Profil').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lihat Semua'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OrdersHubTab), findsOneWidget);
+
+      // 1. 05B Jasa journey: Berlangsung tab -> tap ServiceOrderCard -> ServiceOrderDetailScreen
+      final berlangsungTab = find.text('Berlangsung');
+      await tester.ensureVisible(berlangsungTab);
+      await tester.pumpAndSettle();
+      await tester.tap(berlangsungTab);
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceOrderCard), findsWidgets);
+      await tester.tap(find.byType(ServiceOrderCard).first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ServiceOrderDetailScreen), findsOneWidget);
+      expect(find.byType(OrderTimelineAddressCard), findsOneWidget);
+      expect(find.byType(ServiceOrderStickyBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Tap > to open Full 14-Stage & 8-Step Timeline sheet
+      await tester.tap(find.byKey(const Key('order_timeline_expand_tap')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceStageBanner), findsOneWidget);
+      expect(find.byType(ServiceTimelineCard), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byType(ServiceSelectedDetailCard),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ServiceSelectedDetailCard), findsOneWidget);
+
+      // Scroll to PaymentBreakdownCard & return to OrdersHubTab
+      await tester.scrollUntilVisible(
+        find.byType(PaymentBreakdownCard),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(PaymentBreakdownCard), findsOneWidget);
+      await tester.tap(find.byTooltip('Kembali'));
+      await tester.pumpAndSettle();
+
+      // 2. 05A Barang journey: Pesanan Barang -> Selesai -> tap ProductOrderCard -> ProductOrderDetailScreen
+      await tester.tap(find.byKey(const Key('orders_domain_product')));
+      await tester.pumpAndSettle();
+      final selesaiTab = find.text('Selesai').last;
+      await tester.ensureVisible(selesaiTab);
+      await tester.tap(selesaiTab);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductOrderCard), findsWidgets);
+
+      await tester.tap(find.byType(ProductOrderCard).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductOrderDetailScreen), findsOneWidget);
+      expect(find.byType(OrderTimelineAddressCard), findsOneWidget);
+      expect(find.byType(ProductOrderStickyBar), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Tap > to open Full 05A Stepper + Manifest sheet
+      await tester.tap(find.byKey(const Key('order_timeline_expand_tap')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductOrderStatusStepper), findsOneWidget);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byType(ProductOrderItemsCard),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ProductOrderItemsCard), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byType(ProductOrderFeeBreakdownCard),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.byType(ProductOrderFeeBreakdownCard), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -15,6 +15,7 @@ import 'package:servio_mobile/features/product_orders/controllers/product_order_
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
 import 'package:servio_mobile/features/product_orders/screens/shipment_tracking_screen.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
@@ -26,6 +27,7 @@ import 'package:servio_mobile/features/service_orders/widgets/complete_summary_s
 import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.dart';
 import 'package:servio_mobile/features/service_orders/widgets/reschedule_proposal_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_legacy_sheets.dart';
+import 'package:servio_mobile/features/service_orders/widgets/service_order_timeline_address_section.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
 
@@ -471,7 +473,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(RescheduleProposalCard), findsOneWidget);
+        expect(find.byType(ServiceOrderStatusExtras), findsOneWidget);
+        expect(find.text('Usulan Jadwal Baru'), findsOneWidget);
         await tester.tap(find.text('Tanggapi Usulan Jadwal'));
         await tester.pumpAndSettle();
 
@@ -647,7 +650,12 @@ void main() {
         );
         expect(find.textContaining('Sen–Sab 09:00–17:00'), findsOneWidget);
 
-        await scrollToAndTap(tester, find.text('Chat Toko'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ProductOrderStickyBar),
+            matching: find.text('Chat Toko'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(pushedRoutes, contains(RouteNames.chat));
         Navigator.of(
@@ -671,11 +679,11 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
-          find.text('Lihat Detail Retur'),
+          find.text('Pantau Retur'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Lihat Detail Retur'), findsOneWidget);
+        expect(find.text('Pantau Retur'), findsOneWidget);
         expect(find.text('Buka Kasus Mediasi'), findsOneWidget);
       },
     );

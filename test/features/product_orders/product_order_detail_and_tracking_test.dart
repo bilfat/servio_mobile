@@ -16,6 +16,7 @@ import 'package:servio_mobile/features/product_orders/screens/shipment_tracking_
 import 'package:servio_mobile/features/product_orders/widgets/pod_gallery_card.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_action_sheets.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_actions_section.dart';
+import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
 import 'package:servio_mobile/features/product_orders/widgets/shipment_manifest_timeline.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
@@ -375,7 +376,7 @@ void main() {
           tester,
           find.descendant(
             of: find.byType(ProductOrderActionsSection),
-            matching: find.text('Lacak Pengiriman'),
+            matching: find.text('Lacak Manifest'),
           ),
         );
         await tester.pumpAndSettle();
@@ -474,15 +475,20 @@ void main() {
         await tester.pump();
 
         // ReceiptModal
-        await scrollToAndTap(tester, find.text('Lihat Kwitansi'));
+        await scrollToAndTap(tester, find.text('Lihat Struk Digital'));
         await tester.pumpAndSettle();
         expect(find.byType(ReceiptModal), findsOneWidget);
         expect(find.text('STATUS: LUNAS'), findsOneWidget);
         await tapInSheet(tester, find.text('Tutup'));
         await tester.pumpAndSettle();
 
-        // OrderReviewModal (48dp star touch target)
-        await scrollToAndTap(tester, find.text('Beri Ulasan'));
+        // OrderReviewModal (48dp star touch target) via Sticky Bar
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ProductOrderStickyBar),
+            matching: find.text('Beri Ulasan'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(OrderReviewModal), findsOneWidget);
         final star4 = find.byTooltip('Bintang 4');
@@ -498,7 +504,13 @@ void main() {
         await tester.pumpAndSettle();
 
         // WarrantyClaimModal
-        await scrollToAndTap(tester, find.text('Klaim Garansi'));
+        await scrollToAndTap(
+          tester,
+          find.descendant(
+            of: find.byType(ProductOrderActionsSection),
+            matching: find.text('Ajukan Klaim Garansi'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(WarrantyClaimModal), findsOneWidget);
 
@@ -507,9 +519,13 @@ void main() {
           'Pompa ban tiba-tiba tidak menyala setelah 2 kali pakai.',
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Ajukan Klaim Garansi'));
+        final submitWarrantyBtn = find.descendant(
+          of: find.byType(WarrantyClaimModal),
+          matching: find.text('Ajukan Klaim Garansi'),
+        );
+        await tester.ensureVisible(submitWarrantyBtn);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Ajukan Klaim Garansi'));
+        await tester.tap(submitWarrantyBtn);
         await tester.pumpAndSettle();
 
         expect(
@@ -545,7 +561,7 @@ void main() {
         );
         await tester.pump();
 
-        await scrollToAndTap(tester, find.text('Ajukan Retur'));
+        await scrollToAndTap(tester, find.text('Ajukan Retur Barang'));
         await tester.pumpAndSettle();
         expect(find.byType(ProductReturnModal), findsOneWidget);
 
@@ -680,7 +696,7 @@ void main() {
         await tester.tap(find.byTooltip('Tutup Lightbox'));
         await tester.pumpAndSettle();
 
-        await scrollToAndTap(tester, find.text('Ajukan Retur'));
+        await scrollToAndTap(tester, find.text('Ajukan Retur Barang'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tapInSheet(tester, find.byTooltip('Tutup'));
