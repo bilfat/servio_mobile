@@ -191,6 +191,37 @@ class RouteNames {
     ).toString();
   }
 
+  /// Builds `/chat` deep-link URL with partner & optional order/room context.
+  static String chatWith({
+    String? roomId,
+    String? partnerId,
+    String? partnerName,
+    String? partnerRole,
+    String? organizationId,
+    String? orderId,
+    String? target,
+  }) {
+    final params = <String, String>{};
+    void put(String key, String? value) {
+      final t = value?.trim();
+      if (t != null && t.isNotEmpty) {
+        params[key] = t;
+      }
+    }
+
+    put('roomId', roomId);
+    put('partnerId', partnerId);
+    put('partnerName', partnerName);
+    put('partnerRole', partnerRole);
+    put('organizationId', organizationId);
+    put('orderId', orderId);
+    put('target', target);
+    if (params.isEmpty) {
+      return chat;
+    }
+    return Uri(path: chat, queryParameters: params).toString();
+  }
+
   // Worker Shell & Sub-pages
   /// Dedicated route constant for entering the Worker Shell from Auth flows.
   static const String workerShell = '/worker';

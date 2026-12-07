@@ -11,6 +11,8 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
+import '../../after_sales/models/after_sales_enums.dart';
 import '../controllers/product_order_controller.dart';
 import '../models/product_order_models.dart';
 
@@ -126,7 +128,7 @@ class _ProductReturnModalState extends State<ProductReturnModal> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_selectedProductIds.isEmpty) {
       setState(() => _formError = 'Pilih minimal 1 produk untuk diretur.');
       return;
@@ -141,6 +143,53 @@ class _ProductReturnModalState extends State<ProductReturnModal> {
 
     final clampedQty = _returnQuantity.clamp(1, _maxReturnQty);
     AppMotion.mediumHaptic();
+
+    final afterSales = widget.controller.afterSalesController;
+    if (afterSales != null && afterSales.hasRemoteSupport) {
+      final selectedItem = widget.order.items.firstWhere(
+        (item) => _selectedProductIds.contains(item.productId),
+        orElse: () => widget.order.items.first,
+      );
+      final orderItemId = selectedItem.orderItemId ?? selectedItem.productId;
+      final created = await afterSales.submitReturnCaseRemote(
+        orderId: widget.order.id,
+        orderItemId: orderItemId,
+        quantity: clampedQty,
+        chosenSolution: _chosenSolution == 'REPLACEMENT'
+            ? ClaimSolutionType.replacement
+            : ClaimSolutionType.refund,
+        reasonCode: _selectedReason,
+        description: description,
+        evidencePhotos: List<String>.unmodifiable(_photoLabels),
+      );
+      if (!mounted) return;
+      if (created == null) {
+        setState(
+          () => _formError =
+              afterSales.syncError ??
+              'Pengajuan retur gagal. Pastikan status order memenuhi syarat.',
+        );
+        return;
+      }
+      widget.controller.submitProductReturn(
+        widget.order.id,
+        itemProductIds: _selectedProductIds.toList(growable: false),
+        returnQuantity: clampedQty,
+        chosenSolution: _chosenSolution,
+        reason: _selectedReason,
+        description: description,
+        photoLabels: List<String>.unmodifiable(_photoLabels),
+      );
+      if (!mounted) return;
+      FloatingToast.show(
+        context,
+        message: 'Retur ${created.caseNumber} berhasil dikirim ke toko.',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+
     final updated = widget.controller.submitProductReturn(
       widget.order.id,
       itemProductIds: _selectedProductIds.toList(growable: false),

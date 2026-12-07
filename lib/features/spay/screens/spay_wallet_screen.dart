@@ -7,6 +7,8 @@ import '../../../core/router/route_names.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
+import '../../product_orders/controllers/product_order_controller.dart';
+import '../../service_orders/controllers/service_order_controller.dart';
 import '../controllers/spay_wallet_controller.dart';
 import '../models/spay_models.dart';
 import '../widgets/add_bank_account_sheet.dart';
@@ -17,9 +19,16 @@ import '../widgets/spay_withdraw_sheet.dart';
 
 /// Full-focus refund-only S-Pay wallet screen (`/spay`, `CUST-21`).
 class SPayWalletScreen extends StatefulWidget {
-  const SPayWalletScreen({super.key, this.controller});
+  const SPayWalletScreen({
+    super.key,
+    this.controller,
+    this.productOrderController,
+    this.serviceOrderController,
+  });
 
   final SPayWalletController? controller;
+  final ProductOrderController? productOrderController;
+  final ServiceOrderController? serviceOrderController;
 
   @override
   State<SPayWalletScreen> createState() => _SPayWalletScreenState();
@@ -84,7 +93,15 @@ class _SPayWalletScreenState extends State<SPayWalletScreen> {
           Navigator.of(context).pushNamed(RouteNames.customerOrders);
           return;
         }
-        final target = orderId.startsWith('prd-')
+        final isKnownProduct =
+            widget.productOrderController?.findOrderById(orderId) != null;
+        final isKnownService =
+            widget.serviceOrderController?.findOrderById(orderId) != null;
+        final isProduct = isKnownProduct ||
+            (!isKnownService &&
+                (refund.source == SPayRefundSource.orderCancellation ||
+                    orderId.startsWith('prd-')));
+        final target = isProduct
             ? RouteNames.productOrderDetail(orderId)
             : RouteNames.orderDetail(orderId);
         Navigator.of(context).pushNamed(target);

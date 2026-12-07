@@ -260,10 +260,12 @@ class _ServioAppState extends State<ServioApp> {
       ),
       RouteNames.spay: (_, _) => SPayWalletScreen(
         controller: _reg.spayWalletController,
+        productOrderController: _reg.productOrderController,
+        serviceOrderController: _reg.serviceOrderController,
       ),
       RouteNames.chat: (_, args) => ChatInboxScreen(
         controller: _reg.chatController,
-        initialQueryParams: args.queryParameters,
+        initialQueryParams: _mergeChatQueryParams(args),
       ),
       RouteNames.warranties: (_, args) {
         final initialTab = switch (args.queryParameters['tab']) {
@@ -380,6 +382,8 @@ class _ServioAppState extends State<ServioApp> {
         builder: (_, args) => OrderReviewScreen(
           orderId: args.pathParameters['id'] ?? '',
           controller: _reg.afterSalesController,
+          productOrderController: _reg.productOrderController,
+          serviceOrderController: _reg.serviceOrderController,
         ),
       ),
       ServioPatternRoute(
@@ -549,6 +553,30 @@ class _ServioAppState extends State<ServioApp> {
     ];
   }
 
+  Map<String, String> _mergeChatQueryParams(RouteArguments args) {
+    final merged = Map<String, String>.from(args.queryParameters);
+    final extra = args.extra;
+    if (extra is String && extra.trim().isNotEmpty) {
+      merged.putIfAbsent('partnerId', () => extra.trim());
+    } else if (extra is Map) {
+      for (final entry in extra.entries) {
+        final key = entry.key.toString().trim();
+        final value = entry.value?.toString().trim();
+        if (key.isNotEmpty && value != null && value.isNotEmpty) {
+          merged.putIfAbsent(key, () => value);
+        }
+      }
+    }
+    if (!merged.containsKey('partnerId') &&
+        merged.containsKey('organizationId')) {
+      merged['partnerId'] = merged['organizationId']!;
+    }
+    if (!merged.containsKey('partnerName') && merged.containsKey('target')) {
+      merged['partnerName'] = merged['target']!;
+    }
+    return merged;
+  }
+
   void _pushLoginWithReturn(BuildContext context, String returnUrl) {
     Navigator.of(context).pushNamed(
       Uri(
@@ -566,6 +594,7 @@ class _ServioAppState extends State<ServioApp> {
     return BookingWizardScreen(
       serviceOrderController: _reg.serviceOrderController,
       locationController: _reg.locationController,
+      catalogController: _reg.discoveryController,
       serviceId: seed.serviceId,
       providerId: seed.providerId,
       cityCode: seed.cityCode,

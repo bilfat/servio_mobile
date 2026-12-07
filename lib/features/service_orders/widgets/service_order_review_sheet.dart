@@ -11,6 +11,7 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../after_sales/widgets/review_shared_widgets.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_models.dart';
@@ -20,6 +21,7 @@ Future<bool?> showOrderReviewSheet(
   BuildContext context, {
   required ServiceOrderController controller,
   required String orderId,
+  AfterSalesController? afterSalesController,
 }) {
   final order = controller.findOrderById(orderId);
   final isReviewed = order?.isReviewed ?? false;
@@ -41,6 +43,7 @@ Future<bool?> showOrderReviewSheet(
       key: sheetKey,
       controller: controller,
       orderId: orderId,
+      afterSalesController: afterSalesController,
     ),
   );
 }
@@ -51,10 +54,12 @@ class OrderReviewSheet extends StatefulWidget {
     super.key,
     required this.controller,
     required this.orderId,
+    this.afterSalesController,
   });
 
   final ServiceOrderController controller;
   final String orderId;
+  final AfterSalesController? afterSalesController;
 
   @override
   State<OrderReviewSheet> createState() => OrderReviewSheetState();
@@ -90,9 +95,56 @@ class OrderReviewSheetState extends State<OrderReviewSheet> {
   /// Submits the form when triggered from the sticky bottom sheet CTA.
   void submitFromFooter() => _submit(widget.controller.findOrderById(widget.orderId));
 
-  void _submit(ServiceOrderModel? order) {
+  Future<void> _submit(ServiceOrderModel? order) async {
     AppMotion.mediumHaptic();
     final hasWorker = order?.workerName != null && order!.workerName!.isNotEmpty;
+    final afterSales = widget.afterSalesController;
+    if (afterSales != null && afterSales.hasRemoteSupport && order != null) {
+      final saved = await afterSales.submitOrderReviewRemote(
+        orderId: order.id,
+        isService: true,
+        sourceItemId: order.serviceId,
+        partnerId: order.providerId,
+        workerId: order.workerId,
+        itemRating: _serviceRating,
+        partnerRating: _providerRating,
+        technicianRating:
+            hasWorker && (order.workerId?.trim().isNotEmpty ?? false)
+            ? _workerRating
+            : 0,
+        tags: _selectedTags.toList(growable: false),
+        comment: _commentController.text,
+        photoLabels: _photoLabels,
+      );
+      if (!mounted) return;
+      if (saved == null) {
+        FloatingToast.show(
+          context,
+          message: afterSales.syncError ?? 'Gagal mengirim ulasan layanan.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      widget.controller.submitOrderReview(
+        widget.orderId,
+        rating: _serviceRating,
+        review: _commentController.text,
+        providerRating: _providerRating,
+        workerRating: hasWorker ? _workerRating : null,
+        providerReview: _providerCommentController.text.trim(),
+        workerReview: hasWorker ? _workerCommentController.text.trim() : null,
+        tags: _selectedTags.toList(growable: false),
+        photoLabels: _photoLabels,
+      );
+      FloatingToast.show(
+        context,
+        message: 'Terima kasih! Ulasan $_serviceRating★ berhasil dikirim.',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+
     final updated = widget.controller.submitOrderReview(
       widget.orderId,
       rating: _serviceRating,

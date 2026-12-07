@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/indonesia_regions_mock.dart';
@@ -5,6 +7,7 @@ import '../../../core/router/route_names.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
+import '../../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../../features/discovery/models/service_model.dart';
 import '../../../features/location/models/saved_address.dart';
 import '../../../features/service_orders/controllers/service_order_controller.dart';
@@ -24,6 +27,7 @@ class BookingWizardScreen extends StatefulWidget {
     super.key,
     this.serviceOrderController,
     this.locationController,
+    this.catalogController,
     this.serviceId,
     this.providerId,
     this.cityCode,
@@ -32,6 +36,7 @@ class BookingWizardScreen extends StatefulWidget {
 
   final ServiceOrderController? serviceOrderController;
   final LocationController? locationController;
+  final DiscoveryCatalogController? catalogController;
   final String? serviceId;
   final String? providerId;
   final String? cityCode;
@@ -70,6 +75,7 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     _state = BookingWizardPrefill.build(
       orderController: _orderController,
       locationController: _locationController,
+      catalogController: widget.catalogController,
       serviceId: widget.serviceId,
       providerId: widget.providerId,
       cityCode: widget.cityCode,
@@ -80,6 +86,56 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     _streetController = TextEditingController(text: _state.street);
     _notesController = TextEditingController(text: _state.notes);
     _scrollController = ScrollController();
+    final catalog = widget.catalogController;
+    if (catalog != null && catalog.useRemoteApi) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_hydrateRemoteCatalog(catalog));
+      });
+    }
+  }
+
+  Future<void> _hydrateRemoteCatalog(
+    DiscoveryCatalogController catalog,
+  ) async {
+    final targetServiceId = _state.selectedServiceId ?? widget.serviceId;
+    if (targetServiceId != null &&
+        targetServiceId.trim().isNotEmpty &&
+        _state.selectedService == null) {
+      final active = _locationController.activeLocation;
+      await catalog.loadServiceDetail(
+        targetServiceId,
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+    } else if (!catalog.hasLoadedInitial || catalog.services.isEmpty) {
+      final active = _locationController.activeLocation;
+      await catalog.loadInitialCatalog(
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      var nextServiceId = _state.selectedServiceId;
+      var nextProviderId = _state.selectedProviderId;
+      if (nextServiceId == null && nextProviderId != null) {
+        for (final item in catalog.services) {
+          if (item.providerId == nextProviderId) {
+            nextServiceId = item.id;
+            break;
+          }
+        }
+      }
+      _state = _state.copyWith(
+        selectedServiceId: nextServiceId,
+        selectedProviderId: nextProviderId,
+        catalogServices: catalog.services,
+        catalogProviders: catalog.providers,
+      );
+    });
   }
 
   @override
@@ -141,7 +197,8 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     if (service == null) return;
     final provider =
         _state.selectedProvider ??
-        MockProvidersMerchants.findProviderById(service.providerId);
+        (widget.catalogController?.findProviderById(service.providerId) ??
+            MockProvidersMerchants.findProviderById(service.providerId));
 
     if (_orderController.hasRemoteSupport) {
       final addressId =

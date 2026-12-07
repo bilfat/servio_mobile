@@ -120,12 +120,17 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
 
   void _openChat(ServiceOrderModel order) {
     AppMotion.lightHaptic();
+    final hasWorker = order.workerId?.trim().isNotEmpty ?? false;
+    final targetLabel = order.workerName ?? order.providerName;
     Navigator.of(context).pushNamed(
-      RouteNames.chat,
-      arguments: {
-        'orderId': order.id,
-        'target': order.workerName ?? order.providerName,
-      },
+      RouteNames.chatWith(
+        orderId: order.id,
+        target: targetLabel,
+        partnerId: hasWorker ? order.workerId : order.providerId,
+        partnerName: targetLabel,
+        partnerRole: hasWorker ? 'technician' : 'provider',
+        organizationId: order.providerId,
+      ),
     );
   }
 

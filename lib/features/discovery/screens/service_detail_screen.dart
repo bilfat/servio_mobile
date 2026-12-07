@@ -149,8 +149,12 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       return;
     }
     Navigator.of(context).pushNamed(
-      RouteNames.chat,
-      arguments: service.providerId,
+      RouteNames.chatWith(
+        partnerId: service.providerId,
+        partnerName: service.providerName,
+        partnerRole: 'provider',
+        organizationId: service.providerId,
+      ),
     );
   }
 

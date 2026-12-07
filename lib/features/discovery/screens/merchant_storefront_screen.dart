@@ -161,8 +161,12 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
           return;
         }
         Navigator.of(context).pushNamed(
-          RouteNames.chat,
-          arguments: merchant.id,
+          RouteNames.chatWith(
+            partnerId: merchant.id,
+            partnerName: merchant.name,
+            partnerRole: 'merchant',
+            organizationId: merchant.id,
+          ),
         );
       },
     );

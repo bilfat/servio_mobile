@@ -60,14 +60,52 @@ class _WarrantyClaimQuickSheetState extends State<WarrantyClaimQuickSheet> {
     super.dispose();
   }
 
-  void _submitClaim() {
+  Future<void> _submitClaim() async {
     final issue = _issueController.text.trim();
     if (issue.length < 5) {
       setState(() => _errorText = 'Keluhan garansi minimal 5 karakter.');
       return;
     }
     AppMotion.mediumHaptic();
-    widget.afterSalesController?.registerOrderWarrantyClaim(
+    final afterSales = widget.afterSalesController;
+    if (afterSales != null && afterSales.hasRemoteSupport) {
+      String? entitlementId;
+      for (final w in afterSales.allWarranties) {
+        if (w.orderId == widget.order.id) {
+          entitlementId = w.id;
+          break;
+        }
+      }
+      final created = await afterSales.submitDirectWarrantyCaseRemote(
+        orderId: widget.order.id,
+        isService: true,
+        title: widget.order.serviceTitle,
+        partnerId: widget.order.providerId,
+        reasonCode: 'SERVICE_ISSUE',
+        description: issue,
+        chosenSolution: ClaimSolutionType.rework,
+        entitlementId: entitlementId,
+        claimedQuantity: 1,
+      );
+      if (!mounted) return;
+      if (created == null) {
+        setState(
+          () => _errorText =
+              afterSales.syncError ?? 'Gagal mengajukan klaim garansi layanan.',
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message:
+            'Klaim garansi untuk ${widget.order.orderNumber} berhasil diajukan.',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+
+    afterSales?.registerOrderWarrantyClaim(
       claimId: 'wrm-srv-${widget.order.id}',
       orderId: widget.order.id,
       orderNumber: widget.order.orderNumber,

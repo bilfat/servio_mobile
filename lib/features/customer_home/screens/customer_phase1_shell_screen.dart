@@ -225,6 +225,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
             spayWalletController: _spayWalletController,
             accountHubController: _accountHubController,
             catalogController: widget.catalogController,
+            afterSalesController: _afterSalesController,
             cartTargetKey: _cartHeaderKey,
             onOpenAiTab: () => setState(() => _currentIndex = 2),
             onOpenAiWithQuery: (query) => setState(() {

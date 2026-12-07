@@ -15,20 +15,23 @@ class ServicePickerSheetContent extends StatelessWidget {
     super.key,
     required this.selectedServiceId,
     required this.onPicked,
+    this.availableServices,
   });
 
   final String? selectedServiceId;
   final ValueChanged<ServiceItemModel> onPicked;
+  final List<ServiceItemModel>? availableServices;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final services = availableServices ?? MockServices.all;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final item in MockServices.all) ...[
+        for (final item in services) ...[
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: InkWell(

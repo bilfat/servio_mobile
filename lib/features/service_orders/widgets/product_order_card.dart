@@ -241,12 +241,14 @@ class ProductOrderCard extends StatelessWidget {
                             onTap: () {
                               AppMotion.lightHaptic();
                               Navigator.of(context).pushNamed(
-                                RouteNames.chat,
-                                arguments: {
-                                  'orderId': order.id,
-                                  'target': order.merchantName,
-                                  'partnerId': order.merchantId,
-                                },
+                                RouteNames.chatWith(
+                                  orderId: order.id,
+                                  target: order.merchantName,
+                                  partnerId: order.merchantId,
+                                  partnerName: order.merchantName,
+                                  partnerRole: 'merchant',
+                                  organizationId: order.merchantId,
+                                ),
                               );
                             },
                           ),

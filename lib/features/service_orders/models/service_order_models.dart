@@ -133,6 +133,7 @@ class ServiceOrderModel {
     required this.serviceTitle,
     required this.providerId,
     required this.providerName,
+    this.workerId,
     this.workerName,
     this.workerPhone,
     this.workerRating,
@@ -211,6 +212,7 @@ class ServiceOrderModel {
   final String serviceTitle;
   final String providerId;
   final String providerName;
+  final String? workerId;
   final String? workerName;
   final String? workerPhone;
   final double? workerRating;
@@ -311,6 +313,7 @@ class ServiceOrderModel {
     ServiceOrderSubStatus? subStatus,
     String? scheduledDateLabel,
     String? scheduledTimeLabel,
+    String? workerId,
     String? workerName,
     String? workerPhone,
     double? workerRating,
@@ -376,6 +379,7 @@ class ServiceOrderModel {
       serviceTitle: serviceTitle,
       providerId: providerId,
       providerName: providerName,
+      workerId: workerId ?? this.workerId,
       workerName: workerName ?? this.workerName,
       workerPhone: workerPhone ?? this.workerPhone,
       workerRating: workerRating ?? this.workerRating,

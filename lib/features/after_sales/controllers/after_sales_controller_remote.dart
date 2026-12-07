@@ -270,9 +270,71 @@ extension AfterSalesRemoteSync on AfterSalesController {
     }
   }
 
+  /// Submits a warranty claim directly by order metadata when cached card lookup isn't required.
+  Future<WarrantyClaimCaseModel?> submitDirectWarrantyCaseRemote({
+    required String orderId,
+    required bool isService,
+    required String title,
+    required String partnerId,
+    required String reasonCode,
+    required String description,
+    required ClaimSolutionType chosenSolution,
+    String? entitlementId,
+    String? orderItemId,
+    int claimedQuantity = 1,
+    List<String> evidencePhotos = const <String>[],
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return null;
+    try {
+      final created = await api.submitCase(
+        sourceOrderKind: isService ? 'SERVICE' : 'GOODS',
+        sourceOrderId: orderId,
+        caseType: isService ? 'SERVICE_WARRANTY' : 'GOODS_WARRANTY',
+        initialSolution: chosenSolution.code,
+        reasonCode: reasonCode,
+        description: description.trim(),
+        entitlementId: (entitlementId != null && entitlementId.trim().isNotEmpty)
+            ? entitlementId.trim()
+            : null,
+        ownerOrgId: partnerId.trim().isEmpty ? null : partnerId.trim(),
+        ownerOrgType: isService ? 'PROVIDER' : 'MERCHANT',
+        items: <Map<String, dynamic>>[
+          <String, dynamic>{
+            if (orderItemId != null && orderItemId.trim().isNotEmpty)
+              'order_item_id': orderItemId.trim(),
+            'quantity': claimedQuantity < 1 ? 1 : claimedQuantity,
+            'catalog_snapshot': <String, dynamic>{'title': title},
+          },
+        ],
+        evidenceData: evidencePhotos
+            .take(4)
+            .map(
+              (p) => <String, dynamic>{
+                'media_ref': p,
+                'content_type': 'image/jpeg',
+                'size_bytes': 1024,
+              },
+            )
+            .toList(growable: false),
+      );
+      _upsertRemoteCase(created);
+      await syncFromRemote();
+      return created;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
   /// Submits a permanent 1x multi-target review via `:8008` `POST /reviews`.
   Future<OrderReviewRecordModel?> submitOrderReviewRemote({
     required String orderId,
+    bool? isService,
+    String? sourceItemId,
+    String? partnerId,
+    String? workerId,
     required int itemRating,
     required int partnerRating,
     int technicianRating = 0,
@@ -292,30 +354,41 @@ extension AfterSalesRemoteSync on AfterSalesController {
         photoLabels: photoLabels,
       );
     }
-    final isService = !orderId.startsWith('prd-');
+    final resolvedIsService = isService ?? !orderId.startsWith('prd-');
+    final resolvedItemId =
+        (sourceItemId != null && sourceItemId.trim().isNotEmpty)
+        ? sourceItemId.trim()
+        : orderId;
+    final resolvedPartnerId =
+        (partnerId != null && partnerId.trim().isNotEmpty)
+        ? partnerId.trim()
+        : orderId;
+    final resolvedWorkerId = workerId?.trim() ?? '';
     try {
       final ratings = <Map<String, dynamic>>[
         <String, dynamic>{
-          'target_type': isService ? 'SERVICE' : 'PRODUCT',
-          'target_id': orderId,
+          'target_type': resolvedIsService ? 'SERVICE' : 'PRODUCT',
+          'target_id': resolvedItemId,
           'rating': itemRating.clamp(1, 5),
           if (comment.trim().isNotEmpty) 'text': comment.trim(),
           if (photoLabels.isNotEmpty) 'media_refs': photoLabels.take(3).toList(),
         },
         <String, dynamic>{
-          'target_type': isService ? 'PROVIDER' : 'MERCHANT',
-          'target_id': orderId,
+          'target_type': resolvedIsService ? 'PROVIDER' : 'MERCHANT',
+          'target_id': resolvedPartnerId,
           'rating': partnerRating.clamp(1, 5),
         },
-        if (isService && technicianRating > 0)
+        if (resolvedIsService &&
+            resolvedWorkerId.isNotEmpty &&
+            technicianRating > 0)
           <String, dynamic>{
             'target_type': 'WORKER',
-            'target_id': orderId,
+            'target_id': resolvedWorkerId,
             'rating': technicianRating.clamp(1, 5),
           },
       ];
       final submitted = await api.submitReview(
-        sourceKind: isService ? 'SERVICE' : 'GOODS',
+        sourceKind: resolvedIsService ? 'SERVICE' : 'GOODS',
         sourceOrderId: orderId,
         ratings: ratings,
       );

@@ -11,6 +11,7 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
 import '../../after_sales/widgets/review_shared_widgets.dart';
 import '../../service_orders/models/product_order_summary_model.dart';
 import '../controllers/product_order_controller.dart';
@@ -98,7 +99,7 @@ class _OrderReviewModalState extends State<OrderReviewModal> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     AppMotion.mediumHaptic();
     final ratingsSum = _itemRatings.values.fold<int>(0, (a, b) => a + b);
     final avgItemRating =
@@ -113,13 +114,61 @@ class _OrderReviewModalState extends State<OrderReviewModal> {
         ? _itemCommentControllers[_itemKey(_distinctItems.first)]?.text.trim() ??
               ''
         : _itemCommentControllers['default-item']?.text.trim() ?? '';
+    final fullComment = primaryComment.isNotEmpty
+        ? primaryComment
+        : itemReviews.values.join('\n');
+
+    final afterSales = widget.controller.afterSalesController;
+    if (afterSales != null && afterSales.hasRemoteSupport) {
+      final primaryItemId = _distinctItems.isNotEmpty
+          ? (_distinctItems.first.productId.trim().isNotEmpty
+                ? _distinctItems.first.productId.trim()
+                : _distinctItems.first.orderItemId)
+          : null;
+      final saved = await afterSales.submitOrderReviewRemote(
+        orderId: widget.order.id,
+        isService: false,
+        sourceItemId: primaryItemId,
+        partnerId: widget.order.merchantId,
+        itemRating: avgItemRating,
+        partnerRating: _merchantRating,
+        tags: _selectedTags.toList(growable: false),
+        comment: fullComment,
+        photoLabels: _photoLabels,
+      );
+      if (!mounted) return;
+      if (saved == null) {
+        FloatingToast.show(
+          context,
+          message: afterSales.syncError ?? 'Gagal mengirim ulasan produk.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      widget.controller.submitOrderReview(
+        widget.order.id,
+        rating: avgItemRating,
+        comment: fullComment,
+        merchantRating: _merchantRating,
+        merchantReview: _merchantCommentController.text.trim(),
+        itemRatings: _itemRatings,
+        itemReviews: itemReviews,
+        tags: _selectedTags.toList(growable: false),
+        photoLabels: _photoLabels,
+      );
+      FloatingToast.show(
+        context,
+        message: 'Terima kasih! Ulasan $avgItemRating★ berhasil dikirim.',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
 
     final updated = widget.controller.submitOrderReview(
       widget.order.id,
       rating: avgItemRating,
-      comment: primaryComment.isNotEmpty
-          ? primaryComment
-          : itemReviews.values.join('\n'),
+      comment: fullComment,
       merchantRating: _merchantRating,
       merchantReview: _merchantCommentController.text.trim(),
       itemRatings: _itemRatings,

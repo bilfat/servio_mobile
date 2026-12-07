@@ -37,6 +37,7 @@ class ProductOrderLineSummary {
     required this.variantName,
     required this.quantity,
     required this.unitPrice,
+    this.orderItemId,
   });
 
   final String productId;
@@ -44,6 +45,7 @@ class ProductOrderLineSummary {
   final String variantName;
   final int quantity;
   final int unitPrice;
+  final String? orderItemId;
 
   int get lineTotal => quantity * unitPrice;
 }

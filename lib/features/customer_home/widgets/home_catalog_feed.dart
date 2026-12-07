@@ -215,12 +215,34 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
             onTap: () => widget.onServiceTap(entry.item),
             onProviderTap: () => widget.onProviderTap(
               catalog?.findProviderById(entry.item.providerId) ??
-                  MockProvidersMerchants.findProviderById(
-                    entry.item.providerId,
-                  ) ??
-                  (catalog != null && catalog.providers.isNotEmpty
-                      ? catalog.providers.first
-                      : MockProvidersMerchants.providers.first),
+                  (catalog != null && catalog.useRemoteApi
+                      ? ProviderStorefrontModel(
+                          id: entry.item.providerId,
+                          name: entry.item.providerName,
+                          avatarInitials: entry.item.providerName.isNotEmpty
+                              ? entry.item.providerName[0].toUpperCase()
+                              : 'M',
+                          cityCode: entry.item.supportedCities.isNotEmpty
+                              ? entry.item.supportedCities.first
+                              : loc.cityCode,
+                          city: entry.item.providerCity,
+                          address: entry.item.providerCity,
+                          operatingHours: '08:00 - 17:00 WIB',
+                          rating: entry.item.rating,
+                          reviewCount: entry.item.completedJobs,
+                          completedJobs: entry.item.completedJobs,
+                          workRadiusKm: 25,
+                          latitude: entry.item.latitude,
+                          longitude: entry.item.longitude,
+                          specialties: <String>[entry.item.domainId],
+                          phoneDisplay: '-',
+                          description: entry.item.description,
+                          domainIds: <String>[entry.item.domainId],
+                        )
+                      : MockProvidersMerchants.findProviderById(
+                            entry.item.providerId,
+                          ) ??
+                          MockProvidersMerchants.providers.first),
             ),
           ),
         );

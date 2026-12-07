@@ -12,6 +12,8 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
+import '../../after_sales/models/after_sales_enums.dart';
 import '../../checkout/widgets/payment_receipt_sheet.dart';
 import '../controllers/product_order_controller.dart';
 import '../models/product_order_models.dart';
@@ -316,13 +318,57 @@ class _WarrantyClaimModalState extends State<WarrantyClaimModal> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final reason = _reasonController.text.trim();
     if (reason.length < 5) {
       setState(() => _errorText = 'Keluhan garansi minimal 5 karakter.');
       return;
     }
     AppMotion.mediumHaptic();
+    final afterSales = widget.controller.afterSalesController;
+    if (afterSales != null && afterSales.hasRemoteSupport) {
+      String? entitlementId;
+      for (final w in afterSales.allWarranties) {
+        if (w.orderId == widget.order.id) {
+          entitlementId = w.id;
+          break;
+        }
+      }
+      final firstItem = widget.order.items.isNotEmpty
+          ? widget.order.items.first
+          : null;
+      final created = await afterSales.submitDirectWarrantyCaseRemote(
+        orderId: widget.order.id,
+        isService: false,
+        title: firstItem?.title ?? 'Produk ${widget.order.orderNumber}',
+        partnerId: widget.order.merchantId,
+        reasonCode: 'PRODUCT_DEFECT',
+        description: reason,
+        chosenSolution: ClaimSolutionType.replacement,
+        entitlementId: entitlementId,
+        orderItemId: firstItem?.orderItemId ?? firstItem?.productId,
+        claimedQuantity: firstItem?.quantity ?? 1,
+      );
+      if (!mounted) return;
+      if (created == null) {
+        FloatingToast.show(
+          context,
+          message:
+              afterSales.syncError ??
+              'Klaim garansi tidak dapat diajukan untuk pesanan ini.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Klaim garansi ${created.caseNumber} berhasil diajukan.',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+
     final updated = widget.controller.submitWarrantyClaim(
       widget.order.id,
       reason: reason,

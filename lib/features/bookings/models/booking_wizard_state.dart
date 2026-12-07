@@ -15,6 +15,8 @@ class BookingWizardState {
   const BookingWizardState({
     this.selectedServiceId,
     this.selectedProviderId,
+    this.catalogServices,
+    this.catalogProviders,
     this.brand = '',
     this.issueDetails = '',
     this.attachments = const <BookingAttachment>[],
@@ -79,6 +81,8 @@ class BookingWizardState {
 
   final String? selectedServiceId;
   final String? selectedProviderId;
+  final List<ServiceItemModel>? catalogServices;
+  final List<ProviderStorefrontModel>? catalogProviders;
   final String brand;
   final String issueDetails;
   final List<BookingAttachment> attachments;
@@ -100,6 +104,8 @@ class BookingWizardState {
   factory BookingWizardState.initial({
     String? serviceId,
     String? providerId,
+    List<ServiceItemModel>? catalogServices,
+    List<ProviderStorefrontModel>? catalogProviders,
     String? selectedAddressId,
     String street = '',
     String notes = '',
@@ -112,12 +118,15 @@ class BookingWizardState {
   }) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final service = serviceId != null ? MockServices.findById(serviceId) : null;
-    final resolvedProviderId =
-        providerId ?? service?.providerId;
+    final service = serviceId != null
+        ? _resolveService(serviceId, catalogServices)
+        : null;
+    final resolvedProviderId = providerId ?? service?.providerId;
     return BookingWizardState(
       selectedServiceId: service?.id ?? serviceId,
       selectedProviderId: resolvedProviderId,
+      catalogServices: catalogServices,
+      catalogProviders: catalogProviders,
       brand: brand,
       issueDetails: issueDetails,
       selectedAddressId: selectedAddressId,
@@ -131,17 +140,39 @@ class BookingWizardState {
     );
   }
 
+  static ServiceItemModel? _resolveService(
+    String id,
+    List<ServiceItemModel>? catalogServices,
+  ) {
+    final normalized = id.trim();
+    if (normalized.isEmpty) return null;
+    if (catalogServices != null) {
+      for (final item in catalogServices) {
+        if (item.id == normalized) return item;
+      }
+      return null;
+    }
+    return MockServices.findById(normalized);
+  }
+
   ServiceItemModel? get selectedService {
     if (selectedServiceId == null || selectedServiceId!.trim().isEmpty) {
       return null;
     }
-    return MockServices.findById(selectedServiceId!);
+    return _resolveService(selectedServiceId!, catalogServices);
   }
 
   ProviderStorefrontModel? get selectedProvider {
     final pid = selectedProviderId ?? selectedService?.providerId;
     if (pid == null || pid.trim().isEmpty) return null;
-    return MockProvidersMerchants.findProviderById(pid);
+    final normalized = pid.trim();
+    if (catalogProviders != null) {
+      for (final p in catalogProviders!) {
+        if (p.id == normalized) return p;
+      }
+      return null;
+    }
+    return MockProvidersMerchants.findProviderById(normalized);
   }
 
   /// Survey/diagnosis fee (`Rp 0` when gratis, else `service.surveyFee` or fallback `50000`).
@@ -332,6 +363,8 @@ class BookingWizardState {
   BookingWizardState copyWith({
     String? selectedServiceId,
     String? selectedProviderId,
+    List<ServiceItemModel>? catalogServices,
+    List<ProviderStorefrontModel>? catalogProviders,
     String? brand,
     String? issueDetails,
     List<BookingAttachment>? attachments,
@@ -355,6 +388,8 @@ class BookingWizardState {
     return BookingWizardState(
       selectedServiceId: selectedServiceId ?? this.selectedServiceId,
       selectedProviderId: selectedProviderId ?? this.selectedProviderId,
+      catalogServices: catalogServices ?? this.catalogServices,
+      catalogProviders: catalogProviders ?? this.catalogProviders,
       brand: brand ?? this.brand,
       issueDetails: issueDetails ?? this.issueDetails,
       attachments: attachments ?? this.attachments,

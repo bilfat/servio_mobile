@@ -122,6 +122,7 @@ class WizardStep1Issue extends StatelessWidget {
       subtitle: 'Tentukan layanan teknisi yang Anda butuhkan',
       child: ServicePickerSheetContent(
         selectedServiceId: state.selectedServiceId,
+        availableServices: state.catalogServices,
         onPicked: (item) => Navigator.of(context).pop(item),
       ),
     );

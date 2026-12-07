@@ -23,12 +23,14 @@ class ProductOrderStickyBar extends StatelessWidget {
 
   void _openChat(BuildContext context) {
     Navigator.of(context).pushNamed(
-      RouteNames.chat,
-      arguments: {
-        'orderId': order.id,
-        'target': order.merchantName,
-        'partnerId': order.merchantId,
-      },
+      RouteNames.chatWith(
+        orderId: order.id,
+        target: order.merchantName,
+        partnerId: order.merchantId,
+        partnerName: order.merchantName,
+        partnerRole: 'merchant',
+        organizationId: order.merchantId,
+      ),
     );
   }
 

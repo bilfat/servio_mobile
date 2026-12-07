@@ -13,6 +13,8 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../product_orders/controllers/product_order_controller.dart';
+import '../../service_orders/controllers/service_order_controller.dart';
 import '../controllers/after_sales_controller.dart';
 import '../models/after_sales_models.dart';
 import '../widgets/review_shared_widgets.dart';
@@ -24,10 +26,14 @@ class OrderReviewScreen extends StatefulWidget {
     super.key,
     required this.orderId,
     this.controller,
+    this.productOrderController,
+    this.serviceOrderController,
   });
 
   final String orderId;
   final AfterSalesController? controller;
+  final ProductOrderController? productOrderController;
+  final ServiceOrderController? serviceOrderController;
 
   @override
   State<OrderReviewScreen> createState() => _OrderReviewScreenState();
@@ -69,13 +75,78 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
     });
   }
 
+  ({
+    bool isService,
+    String? sourceItemId,
+    String? partnerId,
+    String? workerId,
+    String? technicianName,
+    String? orderNumber,
+    String? partnerName,
+    String? title,
+  })
+  _resolveOrderContext() {
+    final serviceOrder = widget.serviceOrderController?.findOrderById(
+      widget.orderId,
+    );
+    if (serviceOrder != null) {
+      return (
+        isService: true,
+        sourceItemId: serviceOrder.serviceId,
+        partnerId: serviceOrder.providerId,
+        workerId: serviceOrder.workerId,
+        technicianName: serviceOrder.workerName,
+        orderNumber: serviceOrder.orderNumber,
+        partnerName: serviceOrder.providerName,
+        title: serviceOrder.serviceTitle,
+      );
+    }
+    final productOrder = widget.productOrderController?.findOrderById(
+      widget.orderId,
+    );
+    if (productOrder != null) {
+      final firstItem = productOrder.items.isNotEmpty
+          ? productOrder.items.first
+          : null;
+      return (
+        isService: false,
+        sourceItemId: firstItem?.productId ?? firstItem?.orderItemId,
+        partnerId: productOrder.merchantId,
+        workerId: null,
+        technicianName: null,
+        orderNumber: productOrder.orderNumber,
+        partnerName: productOrder.merchantName,
+        title: firstItem?.title ?? 'Pembelian Produk',
+      );
+    }
+    return (
+      isService: !widget.orderId.startsWith('prd-'),
+      sourceItemId: null,
+      partnerId: null,
+      workerId: null,
+      technicianName: null,
+      orderNumber: null,
+      partnerName: null,
+      title: null,
+    );
+  }
+
   Future<void> _submit(OrderReviewRecordModel record) async {
+    final ctx = _resolveOrderContext();
     if (_controller.hasRemoteSupport) {
       final saved = await _controller.submitOrderReviewRemote(
         orderId: record.orderId,
+        isService: ctx.isService,
+        sourceItemId: ctx.sourceItemId,
+        partnerId: ctx.partnerId,
+        workerId: ctx.workerId,
         itemRating: _itemRating,
         partnerRating: _partnerRating,
-        technicianRating: record.technicianName != null ? _techRating : 0,
+        technicianRating:
+            (record.technicianName ?? ctx.technicianName) != null &&
+                (ctx.workerId?.isNotEmpty ?? false)
+            ? _techRating
+            : 0,
         tags: _selectedTags.toList(growable: false),
         comment: _commentController.text,
         photoLabels: _photoLabels,
@@ -119,7 +190,27 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final record = _controller.findOrCreateReview(widget.orderId);
+        final rawRecord = _controller.findOrCreateReview(widget.orderId);
+        final ctx = _resolveOrderContext();
+        final record = (!rawRecord.isSubmitted && ctx.orderNumber != null)
+            ? OrderReviewRecordModel(
+                orderId: rawRecord.orderId,
+                orderNumber: ctx.orderNumber!,
+                title: ctx.title ?? rawRecord.title,
+                partnerName: ctx.partnerName ?? rawRecord.partnerName,
+                isServiceOrder: ctx.isService,
+                orderedAtLabel: rawRecord.orderedAtLabel,
+                technicianName: ctx.technicianName ?? rawRecord.technicianName,
+                itemRating: rawRecord.itemRating,
+                partnerRating: rawRecord.partnerRating,
+                technicianRating: rawRecord.technicianRating,
+                selectedTags: rawRecord.selectedTags,
+                comment: rawRecord.comment,
+                photoLabels: rawRecord.photoLabels,
+                submittedAtLabel: rawRecord.submittedAtLabel,
+                partnerReply: rawRecord.partnerReply,
+              )
+            : rawRecord;
         final colors = context.servioColors;
         final textTheme = context.servioText;
 

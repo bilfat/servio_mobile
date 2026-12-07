@@ -145,8 +145,12 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
           return;
         }
         Navigator.of(context).pushNamed(
-          RouteNames.chat,
-          arguments: provider.id,
+          RouteNames.chatWith(
+            partnerId: provider.id,
+            partnerName: provider.name,
+            partnerRole: 'provider',
+            organizationId: provider.id,
+          ),
         );
       },
     );

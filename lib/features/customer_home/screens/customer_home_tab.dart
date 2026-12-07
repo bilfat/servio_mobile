@@ -14,6 +14,8 @@ import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../account/controllers/account_hub_controller.dart';
+import '../../after_sales/controllers/after_sales_controller.dart';
+import '../../after_sales/models/after_sales_models.dart';
 import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../../discovery/widgets/service_detail_sections.dart';
 import '../../service_orders/controllers/service_order_controller.dart';
@@ -41,6 +43,7 @@ class CustomerHomeTab extends StatefulWidget {
     this.spayWalletController,
     this.accountHubController,
     this.catalogController,
+    this.afterSalesController,
     this.onActiveOrderTap,
     this.isFeedLoading = false,
     this.cartTargetKey,
@@ -57,6 +60,7 @@ class CustomerHomeTab extends StatefulWidget {
   final SPayWalletController? spayWalletController;
   final AccountHubController? accountHubController;
   final DiscoveryCatalogController? catalogController;
+  final AfterSalesController? afterSalesController;
   final ValueChanged<ServiceOrderModel>? onActiveOrderTap;
   final bool isFeedLoading;
   final GlobalKey? cartTargetKey;
@@ -222,12 +226,18 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
             else
               HomeWalletLoyaltyStrip(
                 user: user,
+                spayBalance:
+                    widget.spayWalletController?.availableBalance ??
+                    (widget.session.isLiveAuth ? 0 : 125000),
+                loyaltyPoints:
+                    widget.accountHubController?.loyaltyWallet.coins ?? 4250,
                 onSpayTap: () => _pushNamed(RouteNames.spay),
                 onLoyaltyTap: () => _pushNamed(RouteNames.loyalty),
                 onWarrantiesTap: () => _pushNamed(RouteNames.warranties),
               ),
             const SizedBox(height: AppSpacing.md),
             _HomeWarrantyAndAssetsStrip(
+              afterSalesController: widget.afterSalesController,
               onOpenWarranties: () => _pushNamed(RouteNames.warranties),
               onOpenMyAssets: () => _pushNamed(RouteNames.maintenance),
             ),
@@ -290,10 +300,12 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
 
 class _HomeWarrantyAndAssetsStrip extends StatelessWidget {
   const _HomeWarrantyAndAssetsStrip({
+    this.afterSalesController,
     required this.onOpenWarranties,
     required this.onOpenMyAssets,
   });
 
+  final AfterSalesController? afterSalesController;
   final VoidCallback onOpenWarranties;
   final VoidCallback onOpenMyAssets;
 
@@ -301,8 +313,11 @@ class _HomeWarrantyAndAssetsStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final activeList = MockAfterSales.createInitialWarranties()
-        .where((w) => w.isActive && !w.needsActivation)
+    final source =
+        afterSalesController?.allWarranties ??
+        MockAfterSales.createInitialWarranties();
+    final activeList = source
+        .where((WarrantyCardModel w) => w.isActive && !w.needsActivation)
         .toList(growable: false);
     final lead = activeList.isNotEmpty ? activeList.first : null;
 

@@ -343,6 +343,12 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
 
   final subStatus = parseServiceSubStatus(raw['status']?.toString());
   final mainStatus = resolveMainStatus(subStatus, raw['status']?.toString());
+  final workerId =
+      (workerMap['worker_id'] ??
+              workerMap['user_id'] ??
+              workerMap['id'] ??
+              raw['worker_id'])
+          ?.toString();
   final workerName = (workerMembership['name'] ?? workerMap['name'] ?? raw['worker_name'])
       ?.toString();
 
@@ -380,6 +386,7 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
             .toString(),
     providerId: (raw['provider_org_id'] ?? raw['provider_id'] ?? '').toString(),
     providerName: (raw['provider_name'] ?? 'Mitra Penyedia SERVIO').toString(),
+    workerId: workerId,
     workerName: workerName,
     workerPhone: workerMap['phone']?.toString(),
     brand: (symptomsMap['brand'] ?? raw['brand'] ?? 'Unit Pelanggan').toString(),

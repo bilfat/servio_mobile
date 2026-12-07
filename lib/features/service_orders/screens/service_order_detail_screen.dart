@@ -126,9 +126,21 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
   }
 
   void _openChat(BuildContext context, {required String targetLabel}) {
+    final order = _resolveOrder();
+    final hasWorker = order != null &&
+        _hasAssignedWorker(order) &&
+        (order.workerId?.trim().isNotEmpty ?? false);
+    final partnerId = hasWorker ? order.workerId! : (order?.providerId ?? '');
+    final partnerRole = hasWorker ? 'technician' : 'provider';
     Navigator.of(context).pushNamed(
-      RouteNames.chat,
-      arguments: {'orderId': widget.orderId, 'target': targetLabel},
+      RouteNames.chatWith(
+        orderId: widget.orderId,
+        target: targetLabel,
+        partnerId: partnerId.isNotEmpty ? partnerId : null,
+        partnerName: targetLabel,
+        partnerRole: partnerRole,
+        organizationId: order?.providerId,
+      ),
     );
   }
 
@@ -251,6 +263,7 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
             context,
             controller: _controller,
             orderId: order.id,
+            afterSalesController: widget.afterSalesController,
           ),
         );
       case OrderStatusActionType.cancelOrder:

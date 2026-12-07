@@ -275,12 +275,14 @@ ProductOrderModel mapProductOrder(Map<String, dynamic> raw) {
   final createdAt = asDateTime(raw['created_at']) ?? DateTime.now();
 
   final items = asJsonMapList(raw['items']).map((item) {
+    final itemId = item['id']?.toString().trim();
     return ProductOrderLineSummary(
       productId: (item['product_id'] ?? '').toString(),
       title: (item['product_title'] ?? item['title'] ?? 'Produk').toString(),
       variantName: (item['variant_name'] ?? 'Default').toString(),
       quantity: asInt(item['quantity'], 1),
       unitPrice: asInt(item['unit_price_idr'] ?? item['unit_price']),
+      orderItemId: (itemId != null && itemId.isNotEmpty) ? itemId : null,
     );
   }).toList(growable: false);
 
