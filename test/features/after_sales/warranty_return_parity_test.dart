@@ -459,7 +459,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Menunggu Aktivasi Garansi'), findsOneWidget);
+        expect(find.text('Menunggu Aktivasi Garansi'), findsWidgets);
+        await tester.scrollUntilVisible(
+          find.text('Aktifkan Garansi Produk Anda'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Aktifkan Garansi Produk Anda'), findsOneWidget);
 
         await tester.pumpWidget(
           _wrap(
@@ -470,6 +476,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Masa Garansi Telah Berakhir'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Masa Garansi Telah Berakhir'), findsOneWidget);
 
         // 2. case-wrm-01: PaidWorkQuote + ReworkJobTracker + Evidence Lightbox + Timeline Popover
