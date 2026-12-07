@@ -11,13 +11,14 @@ import '../../../data/mock/mock_services.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
 import 'discovery_filter_pill.dart';
+import 'discovery_two_column_grid.dart';
 import 'product_card.dart';
 import 'service_card.dart';
 
 enum _RelatedTab { services, products }
 enum _MerchantScope { all, sameMerchant, otherMerchants }
 
-/// Related `Jasa Terkait` & `Produk Serupa` tabbed section for [ProductDetailScreen] (`CUST-07`).
+/// Related 1|1 `Jasa Terkait` & `Produk Serupa` tabbed section at bottom of [ProductDetailScreen] (`CUST-07`).
 class ProductRelatedSection extends StatefulWidget {
   const ProductRelatedSection({
     super.key,
@@ -43,7 +44,7 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
   List<ServiceItemModel> get _relatedServices {
     final matching = MockServices.byDomain(widget.product.domainId);
     return (matching.isNotEmpty ? matching : MockServices.all)
-        .take(3)
+        .take(4)
         .toList(growable: false);
   }
 
@@ -62,7 +63,7 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
     }.toList(growable: false);
     if (scoped.isNotEmpty) return scoped.take(4).toList(growable: false);
     if (_merchantScope == _MerchantScope.all) {
-      return base.take(3).toList(growable: false);
+      return base.take(4).toList(growable: false);
     }
     return const [];
   }
@@ -103,24 +104,24 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
         ),
         const SizedBox(height: AppSpacing.md),
         if (_tab == _RelatedTab.services)
-          for (var i = 0; i < services.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.md),
-            ServiceCard(
-              service: services[i],
+          DiscoveryTwoColumnGrid<ServiceItemModel>(
+            entries: services,
+            itemBuilder: (service) => ServiceCard(
+              service: service,
               distanceKm: DistanceCalculator.calculateKm(
                 active.latitude,
                 active.longitude,
-                services[i].latitude,
-                services[i].longitude,
+                service.latitude,
+                service.longitude,
               ),
               onTap: () => Navigator.of(context).pushNamed(
-                RouteNames.serviceDetail(services[i].id),
+                RouteNames.serviceDetail(service.id),
               ),
               onProviderTap: () => Navigator.of(context).pushNamed(
-                RouteNames.providerStorefront(services[i].providerId),
+                RouteNames.providerStorefront(service.providerId),
               ),
             ),
-          ]
+          )
         else ...[
           Wrap(
             spacing: AppSpacing.xs,
@@ -156,26 +157,26 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
               style: textTheme.caption.copyWith(color: colors.textSecondary),
             )
           else
-            for (var i = 0; i < products.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.md),
-              ProductCard(
-                product: products[i],
+            DiscoveryTwoColumnGrid<ProductItemModel>(
+              entries: products,
+              itemBuilder: (item) => ProductCard(
+                product: item,
                 distanceKm: DistanceCalculator.calculateKm(
                   active.latitude,
                   active.longitude,
-                  products[i].latitude,
-                  products[i].longitude,
+                  item.latitude,
+                  item.longitude,
                 ),
                 cartTargetKey: widget.cartTargetKey,
                 onTap: () => Navigator.of(context).pushNamed(
-                  RouteNames.productDetail(products[i].id),
+                  RouteNames.productDetail(item.id),
                 ),
-                onAddToCart: () => widget.onAddRelatedProduct(products[i]),
+                onAddToCart: () => widget.onAddRelatedProduct(item),
                 onMerchantTap: () => Navigator.of(context).pushNamed(
-                  RouteNames.merchantStorefront(products[i].merchantId),
+                  RouteNames.merchantStorefront(item.merchantId),
                 ),
               ),
-            ],
+            ),
         ],
       ],
     );

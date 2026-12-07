@@ -16,6 +16,7 @@ import 'package:servio_mobile/features/discovery/widgets/discovery_two_column_gr
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_delivery_status_box.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_filter_sheet.dart';
+import 'package:servio_mobile/features/discovery/widgets/product_related_section.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_variant_carousel.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_variant_picker_sheet.dart';
 import 'package:servio_mobile/features/discovery/widgets/reviews_distribution_section.dart';
@@ -287,7 +288,33 @@ void main() {
         expect(find.text('SKU: CHM-R32-800'), findsOneWidget);
         expect(find.text('AC Split R32 0.5 PK - 2 PK'), findsOneWidget);
 
-        // Verify warranty, related tabs, and reviews are rendered.
+        // Verify reviews appear strictly above bottom 1|1 related section.
+        final bodyColumn = tester.widget<Column>(
+          find
+              .descendant(
+                of: find.byType(SingleChildScrollView).first,
+                matching: find.byType(Column),
+              )
+              .first,
+        );
+        final reviewsIdx = bodyColumn.children.indexWhere(
+          (w) =>
+              w is KeyedSubtree && w.child is ReviewsDistributionSection,
+        );
+        final relatedIdx = bodyColumn.children.indexWhere(
+          (w) => w is ProductRelatedSection,
+        );
+        expect(reviewsIdx, greaterThan(-1));
+        expect(relatedIdx, greaterThan(reviewsIdx));
+
+        await tester.scrollUntilVisible(
+          find.byType(ReviewsDistributionSection),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Yoga Pratama'), findsOneWidget);
+
         await tester.scrollUntilVisible(
           find.text('Produk Serupa'),
           300,
@@ -297,14 +324,36 @@ void main() {
         await tester.tap(find.text('Produk Serupa'));
         await tester.pumpAndSettle();
         expect(find.byType(ProductCard), findsWidgets);
+        expect(
+          find.descendant(
+            of: find.byType(ProductRelatedSection),
+            matching: find.byWidgetPredicate((w) => w is DiscoveryTwoColumnGrid),
+          ),
+          findsOneWidget,
+        );
 
+        // Verify TikTok Shop/Shopee unified warranty row + sticky Toko & Chat buttons
+        expect(
+          find.byKey(const ValueKey('product_detail_store_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('product_detail_chat_btn')),
+          findsOneWidget,
+        );
         await tester.scrollUntilVisible(
-          find.byType(ReviewsDistributionSection),
-          300,
+          find.byKey(const ValueKey('product_detail_warranty_row')),
+          -300,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        expect(find.text('Yoga Pratama'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('product_detail_warranty_row')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Detail Garansi Produk'), findsOneWidget);
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
 
         // 3) Tap + Keranjang on sticky bar -> opens ProductVariantPickerSheet, increment qty to 2, confirm.
         await tester.tap(find.text('+ Keranjang').last);

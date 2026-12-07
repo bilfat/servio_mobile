@@ -23,11 +23,13 @@ class ProductDeliveryStatusBox extends StatelessWidget {
     required this.product,
     required this.locationController,
     this.isCustomer = false,
+    this.embeddedInUnifiedCard = false,
   });
 
   final ProductItemModel product;
   final LocationController locationController;
   final bool isCustomer;
+  final bool embeddedInUnifiedCard;
 
   /// Effective delivery radius clamped by platform [AppConstants.maxCoverageRadiusKm].
   static double effectiveRadiusKm(ProductItemModel product) =>
@@ -70,103 +72,116 @@ class ProductDeliveryStatusBox extends StatelessWidget {
         final eligible = distanceKm <= maxRadius;
         final maxRadiusLabel = maxRadius.round();
 
-        return GlassContainer(
-          tier: GlassTier.solid,
-          borderRadius: AppRadius.cardAll,
-          padding: AppSpacing.cardPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+        final body = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  PhosphorIconsRegular.truck,
+                  size: 18,
+                  color: colors.primaryBright,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Pengiriman & Lokasi',
+                    style: textTheme.h3.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                StatusBadge(
+                  label: DistanceCalculator.formatDistance(distanceKm),
+                  tone: eligible
+                      ? StatusBadgeTone.info
+                      : StatusBadgeTone.error,
+                  compact: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: eligible ? colors.successSubtle : colors.errorSubtle,
+                borderRadius: AppRadius.inputAll,
+                border: Border.all(
+                  color: (eligible ? colors.success : colors.error)
+                      .withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    PhosphorIconsRegular.truck,
+                    eligible
+                        ? PhosphorIconsFill.checkCircle
+                        : PhosphorIconsFill.warningCircle,
                     size: 18,
-                    color: colors.primaryBright,
+                    color: eligible ? colors.success : colors.error,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Text(
-                      'Cek Ketersediaan Pengiriman',
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          eligible
+                              ? 'Tersedia untuk pengiriman'
+                              : 'Di luar jangkauan pengiriman (> $maxRadiusLabel km)',
+                          style: AppTypography.tabularStyle(
+                            textTheme.bodySecondary.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          eligible
+                              ? 'Dikirim dari ${product.merchantCity} ke ${active.label} (maks $maxRadiusLabel km).'
+                              : 'Jarak toko ${DistanceCalculator.formatDistance(distanceKm)} dari ${active.label} melebihi batas pengiriman $maxRadiusLabel km.',
+                          style: AppTypography.tabularStyle(
+                            textTheme.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  StatusBadge(
-                    label: DistanceCalculator.formatDistance(distanceKm),
-                    tone: eligible
-                        ? StatusBadgeTone.info
-                        : StatusBadgeTone.error,
-                    compact: true,
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: eligible ? colors.successSubtle : colors.errorSubtle,
-                  borderRadius: AppRadius.inputAll,
-                  border: Border.all(
-                    color: (eligible ? colors.success : colors.error)
-                        .withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      eligible
-                          ? PhosphorIconsFill.checkCircle
-                          : PhosphorIconsFill.warningCircle,
-                      size: 18,
-                      color: eligible ? colors.success : colors.error,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            eligible
-                                ? 'Tersedia untuk pengiriman'
-                                : 'Di luar jangkauan pengiriman (> $maxRadiusLabel km)',
-                            style: AppTypography.tabularStyle(
-                              textTheme.bodySecondary.copyWith(
-                                color: colors.textPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            eligible
-                                ? 'Dikirim dari ${product.merchantCity} ke ${active.label} (maks $maxRadiusLabel km).'
-                                : 'Jarak toko ${DistanceCalculator.formatDistance(distanceKm)} dari ${active.label} melebihi batas pengiriman $maxRadiusLabel km.',
-                            style: AppTypography.tabularStyle(
-                              textTheme.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ServioButton.outline(
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: ServioButton.outline(
                 label: 'Ubah Lokasi Pengiriman',
                 icon: PhosphorIconsRegular.mapPin,
+                isExpanded: !embeddedInUnifiedCard,
                 onPressed: () => LocationPickerSheet.show(
                   context,
                   locationController: locationController,
                   isCustomer: isCustomer,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        );
+
+        if (embeddedInUnifiedCard) {
+          return Padding(
+            padding: AppSpacing.cardPadding,
+            child: body,
+          );
+        }
+
+        return GlassContainer(
+          tier: GlassTier.solid,
+          borderRadius: AppRadius.cardAll,
+          padding: AppSpacing.cardPadding,
+          child: body,
         );
       },
     );

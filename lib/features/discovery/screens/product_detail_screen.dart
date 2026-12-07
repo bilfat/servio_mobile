@@ -46,6 +46,7 @@ class ProductDetailScreen extends StatefulWidget {
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final GlobalKey _cartActionKey = GlobalKey();
   final GlobalKey _addToCartBtnKey = GlobalKey();
+  final GlobalKey _reviewsKey = GlobalKey();
   AppSessionController? _ownedSession;
   LocationController? _ownedLocation;
   CartController? _ownedCart;
@@ -284,6 +285,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             maxStock: selectedVariant?.stock ?? 1,
             onQuantityChanged: (q) => setState(() => _selectedQuantity = q),
+            onStoreTap: merchant != null
+                ? () => Navigator.of(context).pushNamed(
+                      RouteNames.merchantStorefront(merchant.id),
+                    )
+                : null,
             onChatMerchant: () => _handleChatMerchant(product),
             onAddToCart: () => _openVariantPicker(
               product,
@@ -301,62 +307,80 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-              ProductVariantCarousel(
-                product: product,
-                selectedVariantIndex: safeVariantIdx,
-                syncVersion: _carouselSyncVersion,
-                onVariantSelected: _selectVariantFromCarousel,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ProductSummaryCard(
-                product: product,
-                selectedVariant: selectedVariant,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ProductVariantsAndSpecsCard(
-                product: product,
-                selectedVariantIndex: safeVariantIdx,
-                onVariantSelected: _selectVariantFromChip,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ProductDeliveryStatusBox(
-                product: product,
-                locationController: _location,
-                isCustomer: !_session.isGuest,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ProductWarrantyCard(product: product),
-              if (merchant != null) ...[
+                ProductVariantCarousel(
+                  product: product,
+                  selectedVariantIndex: safeVariantIdx,
+                  syncVersion: _carouselSyncVersion,
+                  onVariantSelected: _selectVariantFromCarousel,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                ProductSummaryCard(
+                  product: product,
+                  selectedVariant: selectedVariant,
+                  onReviewsTap: () {
+                    final ctx = _reviewsKey.currentContext;
+                    if (ctx != null) {
+                      Scrollable.ensureVisible(
+                        ctx,
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                ),
                 const SizedBox(height: AppSpacing.md),
-                ProductMerchantMiniCard(
-                  merchant: merchant,
-                  distanceKm: DistanceCalculator.calculateKm(
-                    active.latitude,
-                    active.longitude,
-                    merchant.latitude,
-                    merchant.longitude,
+                ProductUnifiedTransactionCard(
+                  product: product,
+                  selectedVariantIndex: safeVariantIdx,
+                  onVariantSelected: _selectVariantFromChip,
+                  onOpenVariantPicker: () => _openVariantPicker(
+                    product,
+                    isBuyNow: false,
+                    isEligible: isEligible,
                   ),
-                  onTap: () => Navigator.of(context).pushNamed(
-                    RouteNames.merchantStorefront(merchant.id),
+                  locationController: _location,
+                  isCustomer: !_session.isGuest,
+                ),
+                if (merchant != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  ProductMerchantMiniCard(
+                    merchant: merchant,
+                    distanceKm: DistanceCalculator.calculateKm(
+                      active.latitude,
+                      active.longitude,
+                      merchant.latitude,
+                      merchant.longitude,
+                    ),
+                    onTap: () => Navigator.of(context).pushNamed(
+                      RouteNames.merchantStorefront(merchant.id),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                ProductVariantsAndSpecsCard(
+                  product: product,
+                  selectedVariantIndex: safeVariantIdx,
+                  onVariantSelected: _selectVariantFromChip,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                KeyedSubtree(
+                  key: _reviewsKey,
+                  child: ReviewsDistributionSection(
+                    summary: summary,
+                    reviews: reviews,
+                    selectedRatingFilter: _selectedRatingFilter,
+                    onRatingFilterChanged: (star) =>
+                        setState(() => _selectedRatingFilter = star),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                ProductRelatedSection(
+                  product: product,
+                  locationController: _location,
+                  onAddRelatedProduct: _addRelatedProduct,
+                  cartTargetKey: _cartActionKey,
+                ),
               ],
-              const SizedBox(height: AppSpacing.lg),
-              ProductRelatedSection(
-                product: product,
-                locationController: _location,
-                onAddRelatedProduct: _addRelatedProduct,
-                cartTargetKey: _cartActionKey,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ReviewsDistributionSection(
-                summary: summary,
-                reviews: reviews,
-                selectedRatingFilter: _selectedRatingFilter,
-                onRatingFilterChanged: (star) =>
-                    setState(() => _selectedRatingFilter = star),
-              ),
-            ],
             ),
           ),
         );

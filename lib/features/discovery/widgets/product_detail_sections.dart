@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -8,22 +9,26 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
 import 'discovery_filter_pill.dart';
+import 'product_delivery_status_box.dart';
 
-/// Header summary card for [ProductDetailScreen] showing dynamic variant price, SKU, & stock.
+/// TikTok Shop / Shopee price + title + trust anchor header card for [ProductDetailScreen] (`CUST-07`).
 class ProductSummaryCard extends StatelessWidget {
   const ProductSummaryCard({
     super.key,
     required this.product,
     required this.selectedVariant,
+    this.onReviewsTap,
   });
 
   final ProductItemModel product;
   final ProductVariantModel? selectedVariant;
+  final VoidCallback? onReviewsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +47,43 @@ class ProductSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  priceText,
+                  style: AppTypography.tabularStyle(
+                    textTheme.h1.copyWith(
+                      color: colors.primaryBright,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              const StatusBadge(
+                label: 'Escrow S-Pay',
+                tone: StatusBadgeTone.success,
+                icon: PhosphorIconsFill.shieldCheck,
+                compact: true,
+              ),
+            ],
+          ),
+          if (selectedVariant != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'SKU: ${selectedVariant!.sku}',
+              style: AppTypography.tabularStyle(
+                textTheme.caption.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            product.title,
+            style: textTheme.h2.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Wrap(
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
@@ -63,59 +105,44 @@ class ProductSummaryCard extends StatelessWidget {
                       : StatusBadgeTone.success,
                   compact: true,
                 ),
-              if (product.hasWarranty)
-                StatusBadge(
-                  label: 'Garansi ${product.warrantyDays} Hari',
-                  tone: StatusBadgeTone.info,
-                  compact: true,
-                ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            product.title,
-            style: textTheme.h2.copyWith(color: colors.textPrimary),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Icon(PhosphorIconsFill.star, size: 15, color: colors.warning),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.tabularStyle(
-                    textTheme.caption.copyWith(
-                      color: colors.textSecondary,
-                      fontWeight: FontWeight.w600,
+          InkWell(
+            onTap: onReviewsTap,
+            borderRadius: AppRadius.xsAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    PhosphorIconsFill.star,
+                    size: 15,
+                    color: colors.warning,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.tabularStyle(
+                        textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            priceText,
-            style: AppTypography.tabularStyle(
-              textTheme.h2.copyWith(color: colors.primaryBright),
-            ),
-          ),
-          if (selectedVariant != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              'SKU: ${selectedVariant!.sku}',
-              style: AppTypography.tabularStyle(
-                textTheme.caption.copyWith(color: colors.textSecondary),
+                  if (onReviewsTap != null)
+                    Icon(
+                      PhosphorIconsBold.caretRight,
+                      size: 13,
+                      color: colors.textMuted,
+                    ),
+                ],
               ),
             ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            product.description,
-            style: textTheme.bodySecondary.copyWith(color: colors.textSecondary),
           ),
         ],
       ),
@@ -123,25 +150,214 @@ class ProductSummaryCard extends StatelessWidget {
   }
 }
 
-/// Interactive variant selector + compatibility chips + technical specs card (`CUST-07`).
-class ProductVariantsAndSpecsCard extends StatelessWidget {
-  const ProductVariantsAndSpecsCard({
+/// Unified 1px-divided transaction card combining Variant Selector, Delivery Check, & Warranty row.
+class ProductUnifiedTransactionCard extends StatelessWidget {
+  const ProductUnifiedTransactionCard({
     super.key,
     required this.product,
     required this.selectedVariantIndex,
     required this.onVariantSelected,
+    required this.onOpenVariantPicker,
+    required this.locationController,
+    required this.isCustomer,
   });
 
   final ProductItemModel product;
   final int selectedVariantIndex;
   final ValueChanged<int> onVariantSelected;
+  final VoidCallback onOpenVariantPicker;
+  final LocationController locationController;
+  final bool isCustomer;
+
+  void _openWarrantySheet(BuildContext context) {
+    ServioBottomSheet.show<void>(
+      context,
+      title: 'Detail Garansi Produk',
+      subtitle: product.title,
+      child: ProductWarrantyCard(product: product, embeddedInSheet: true),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (product.variants.isNotEmpty) ...[
+            Padding(
+              padding: AppSpacing.cardPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Pilih Varian (${product.variants.length})',
+                          style: textTheme.h3.copyWith(color: colors.textPrimary),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: onOpenVariantPicker,
+                        borderRadius: AppRadius.xsAll,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Atur Jumlah',
+                                style: textTheme.caption.copyWith(
+                                  color: colors.primaryBright,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                PhosphorIconsBold.caretRight,
+                                size: 12,
+                                color: colors.primaryBright,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (var i = 0; i < product.variants.length; i++)
+                        DiscoveryFilterPill(
+                          label: product.variants[i].inStock
+                              ? product.variants[i].name
+                              : '${product.variants[i].name} (Habis)',
+                          selected: i == selectedVariantIndex,
+                          onTap: () => onVariantSelected(i),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: colors.border),
+          ],
+          ProductDeliveryStatusBox(
+            product: product,
+            locationController: locationController,
+            isCustomer: isCustomer,
+            embeddedInUnifiedCard: true,
+          ),
+          Divider(height: 1, thickness: 1, color: colors.border),
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('product_detail_warranty_row'),
+              onTap: () => _openWarrantySheet(context),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(AppRadius.card),
+              ),
+              child: Padding(
+                padding: AppSpacing.cardPadding,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colors.successSubtle,
+                        borderRadius: AppRadius.inputAll,
+                      ),
+                      child: Icon(
+                        PhosphorIconsFill.shieldCheck,
+                        size: 18,
+                        color: colors.success,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            product.hasWarranty
+                                ? 'Garansi ${product.warrantyDays} Hari & Retur 7 Hari'
+                                : 'Proteksi Retur Platform Servio',
+                            style: textTheme.bodySecondary.copyWith(
+                              color: colors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            product.warrantySummary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      PhosphorIconsBold.caretRight,
+                      size: 16,
+                      color: colors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Technical specifications, variant compatibility, and expandable product description (`CUST-07`).
+class ProductVariantsAndSpecsCard extends StatefulWidget {
+  const ProductVariantsAndSpecsCard({
+    super.key,
+    required this.product,
+    required this.selectedVariantIndex,
+    required this.onVariantSelected,
+    this.showVariantChips = false,
+  });
+
+  final ProductItemModel product;
+  final int selectedVariantIndex;
+  final ValueChanged<int> onVariantSelected;
+  final bool showVariantChips;
+
+  @override
+  State<ProductVariantsAndSpecsCard> createState() =>
+      _ProductVariantsAndSpecsCardState();
+}
+
+class _ProductVariantsAndSpecsCardState
+    extends State<ProductVariantsAndSpecsCard> {
+  bool _expandedDescription = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final product = widget.product;
     final selectedVariant = product.variants.isNotEmpty
-        ? product.variants[selectedVariantIndex.clamp(
+        ? product.variants[widget.selectedVariantIndex.clamp(
             0,
             product.variants.length - 1,
           )]
@@ -154,7 +370,7 @@ class ProductVariantsAndSpecsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (product.variants.isNotEmpty) ...[
+          if (widget.showVariantChips && product.variants.isNotEmpty) ...[
             Text(
               'Pilih Varian (${product.variants.length})',
               style: textTheme.h3.copyWith(color: colors.textPrimary),
@@ -169,8 +385,8 @@ class ProductVariantsAndSpecsCard extends StatelessWidget {
                     label: product.variants[i].inStock
                         ? product.variants[i].name
                         : '${product.variants[i].name} (Habis)',
-                    selected: i == selectedVariantIndex,
-                    onTap: () => onVariantSelected(i),
+                    selected: i == widget.selectedVariantIndex,
+                    onTap: () => widget.onVariantSelected(i),
                   ),
               ],
             ),
@@ -234,84 +450,127 @@ class ProductVariantsAndSpecsCard extends StatelessWidget {
                   ],
                 ),
               ),
+            const SizedBox(height: AppSpacing.md),
           ],
+          Text(
+            'Deskripsi Produk',
+            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            product.description,
+            maxLines: _expandedDescription ? null : 3,
+            overflow: _expandedDescription
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
+            style: textTheme.bodySecondary.copyWith(color: colors.textSecondary),
+          ),
+          if (product.description.length > 90)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => setState(
+                  () => _expandedDescription = !_expandedDescription,
+                ),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  minimumSize: const Size(48, 36),
+                ),
+                child: Text(
+                  _expandedDescription ? 'Tampilkan Ringkas' : 'Baca Selengkapnya',
+                  style: textTheme.caption.copyWith(
+                    color: colors.primaryBright,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Warranty info card for [ProductDetailScreen] (`CUST-07`).
+/// Warranty info card for [ProductDetailScreen] & Warranty detail BottomSheet (`CUST-07`).
 class ProductWarrantyCard extends StatelessWidget {
-  const ProductWarrantyCard({super.key, required this.product});
+  const ProductWarrantyCard({
+    super.key,
+    required this.product,
+    this.embeddedInSheet = false,
+  });
 
   final ProductItemModel product;
+  final bool embeddedInSheet;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
+    final inner = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: colors.successSubtle,
+            borderRadius: AppRadius.inputAll,
+          ),
+          child: Icon(
+            PhosphorIconsFill.shieldCheck,
+            size: 20,
+            color: colors.success,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                product.hasWarranty
+                    ? 'Garansi ${product.warrantyDays} Hari & Proteksi Escrow'
+                    : 'Proteksi Retur Platform Servio',
+                style: textTheme.h3.copyWith(color: colors.textPrimary),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                product.warrantySummary,
+                style: textTheme.bodySecondary.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  StatusBadge(
+                    label: 'Durasi ${product.warrantyDays} Hari',
+                    tone: StatusBadgeTone.info,
+                    compact: true,
+                  ),
+                  const StatusBadge(
+                    label: 'Retur Mudah 7 Hari',
+                    tone: StatusBadgeTone.success,
+                    compact: true,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (embeddedInSheet) return inner;
+
     return GlassContainer(
       tier: GlassTier.solid,
       borderRadius: AppRadius.cardAll,
       padding: AppSpacing.cardPadding,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.successSubtle,
-              borderRadius: AppRadius.inputAll,
-            ),
-            child: Icon(
-              PhosphorIconsFill.shieldCheck,
-              size: 20,
-              color: colors.success,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  product.hasWarranty
-                      ? 'Garansi ${product.warrantyDays} Hari & Proteksi Escrow'
-                      : 'Proteksi Retur Platform Servio',
-                  style: textTheme.h3.copyWith(color: colors.textPrimary),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  product.warrantySummary,
-                  style: textTheme.bodySecondary.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    StatusBadge(
-                      label: 'Durasi ${product.warrantyDays} Hari',
-                      tone: StatusBadgeTone.info,
-                      compact: true,
-                    ),
-                    const StatusBadge(
-                      label: 'Retur Mudah 7 Hari',
-                      tone: StatusBadgeTone.success,
-                      compact: true,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: inner,
     );
   }
 }
@@ -399,7 +658,7 @@ class ProductMerchantMiniCard extends StatelessWidget {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  'Lihat Toko',
+                  'Kunjungi Toko',
                   style: textTheme.caption.copyWith(
                     color: colors.primaryBright,
                     fontWeight: FontWeight.w700,
@@ -414,7 +673,7 @@ class ProductMerchantMiniCard extends StatelessWidget {
   }
 }
 
-/// Sticky bottom bar for [ProductDetailScreen] with qty stepper, `Chat Toko`, `+ Keranjang` & `Beli Sekarang`.
+/// TikTok Shop / Shopee sticky bottom bar with `Toko`, `Chat`, compact qty, `+ Keranjang` & `Beli Sekarang`.
 class ProductStickyActionBar extends StatelessWidget {
   const ProductStickyActionBar({
     super.key,
@@ -422,6 +681,7 @@ class ProductStickyActionBar extends StatelessWidget {
     required this.inStock,
     required this.onAddToCart,
     required this.onBuyNow,
+    this.onStoreTap,
     this.onChatMerchant,
     this.addToCartButtonKey,
     this.quantity = 1,
@@ -433,6 +693,7 @@ class ProductStickyActionBar extends StatelessWidget {
   final bool inStock;
   final VoidCallback? onAddToCart;
   final VoidCallback? onBuyNow;
+  final VoidCallback? onStoreTap;
   final VoidCallback? onChatMerchant;
   final Key? addToCartButtonKey;
   final int quantity;
@@ -447,10 +708,10 @@ class ProductStickyActionBar extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
         AppSpacing.md,
-        AppSpacing.lg,
+        AppSpacing.sm,
         AppSpacing.md,
+        AppSpacing.sm,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -491,8 +752,8 @@ class ProductStickyActionBar extends StatelessWidget {
                           ? () => onQuantityChanged!(quantity - 1)
                           : null,
                       constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                        minWidth: 36,
+                        minHeight: 36,
                       ),
                       icon: const Icon(PhosphorIconsRegular.minus, size: 16),
                     ),
@@ -512,8 +773,8 @@ class ProductStickyActionBar extends StatelessWidget {
                           ? () => onQuantityChanged!(quantity + 1)
                           : null,
                       constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
+                        minWidth: 36,
+                        minHeight: 36,
                       ),
                       icon: const Icon(PhosphorIconsRegular.plus, size: 16),
                     ),
@@ -521,27 +782,35 @@ class ProductStickyActionBar extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
           ],
           LayoutBuilder(
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(1.0);
               final useCompactStack =
-                  onChatMerchant != null &&
-                  (constraints.maxWidth < 395 || textScale > 1.15);
-              final chatButton = ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: 48,
-                  minHeight: 48,
-                ),
-                child: ServioButton.outline(
-                  key: const ValueKey('product_detail_chat_btn'),
-                  label: 'Chat Toko',
-                  icon: PhosphorIconsRegular.chatCircleDots,
-                  isExpanded: useCompactStack,
-                  onPressed: onChatMerchant,
-                ),
+                  constraints.maxWidth < 330 || textScale > 1.25;
+              final actionIcons = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onStoreTap != null)
+                    _StickyBarIconAction(
+                      key: const ValueKey('product_detail_store_btn'),
+                      icon: PhosphorIconsRegular.storefront,
+                      label: 'Toko',
+                      onTap: onStoreTap!,
+                    ),
+                  if (onChatMerchant != null) ...[
+                    if (onStoreTap != null) const SizedBox(width: 4),
+                    _StickyBarIconAction(
+                      key: const ValueKey('product_detail_chat_btn'),
+                      icon: PhosphorIconsRegular.chatCircleDots,
+                      label: 'Chat',
+                      onTap: onChatMerchant!,
+                    ),
+                  ],
+                ],
               );
+
               final orderRow = Row(
                 children: [
                   Expanded(
@@ -553,7 +822,7 @@ class ProductStickyActionBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: ServioButton.primary(
                       label: 'Beli Sekarang',
@@ -563,21 +832,26 @@ class ProductStickyActionBar extends StatelessWidget {
                   ),
                 ],
               );
+
               if (useCompactStack) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    chatButton,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [actionIcons],
+                    ),
                     const SizedBox(height: AppSpacing.xs),
                     orderRow,
                   ],
                 );
               }
+
               return Row(
                 children: [
-                  if (onChatMerchant != null) ...[
-                    chatButton,
-                    const SizedBox(width: AppSpacing.sm),
+                  if (onStoreTap != null || onChatMerchant != null) ...[
+                    actionIcons,
+                    const SizedBox(width: AppSpacing.xs),
                   ],
                   Expanded(child: orderRow),
                 ],
@@ -585,6 +859,60 @@ class ProductStickyActionBar extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _StickyBarIconAction extends StatelessWidget {
+  const _StickyBarIconAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+
+    return Tooltip(
+      message: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: AppRadius.inputAll,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.inputAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 19, color: colors.textPrimary),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.microLabel.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
