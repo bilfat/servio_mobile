@@ -1,0 +1,121 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+
+/// Runtime base URL configuration for SERVIO microservices.
+///
+/// Uses `10.0.2.2` on Android emulators and `127.0.0.1` on Web/Desktop by
+/// default, with `--dart-define=SERVIO_HOST=...` and per-service URL overrides.
+class ApiConfig {
+  const ApiConfig._();
+
+  static const String _envHost = String.fromEnvironment(
+    'SERVIO_HOST',
+    defaultValue: '',
+  );
+
+  static const String _envIdentityUrl = String.fromEnvironment(
+    'SERVIO_IDENTITY_URL',
+    defaultValue: '',
+  );
+  static const String _envCategoryUrl = String.fromEnvironment(
+    'SERVIO_CATEGORY_URL',
+    defaultValue: '',
+  );
+  static const String _envProductUrl = String.fromEnvironment(
+    'SERVIO_PRODUCT_URL',
+    defaultValue: '',
+  );
+  static const String _envServiceUrl = String.fromEnvironment(
+    'SERVIO_SERVICE_URL',
+    defaultValue: '',
+  );
+  static const String _envOrderBarangUrl = String.fromEnvironment(
+    'SERVIO_ORDER_BARANG_URL',
+    defaultValue: '',
+  );
+  static const String _envFinanceUrl = String.fromEnvironment(
+    'SERVIO_FINANCE_URL',
+    defaultValue: '',
+  );
+  static const String _envOrderJasaUrl = String.fromEnvironment(
+    'SERVIO_ORDER_JASA_URL',
+    defaultValue: '',
+  );
+  static const String _envAfterSalesUrl = String.fromEnvironment(
+    'SERVIO_AFTER_SALES_URL',
+    defaultValue: '',
+  );
+  static const String _envChatUrl = String.fromEnvironment(
+    'SERVIO_CHAT_URL',
+    defaultValue: '',
+  );
+
+  /// Default host resolved for the active runtime platform.
+  static String get defaultHost => resolveHost(
+    isWeb: kIsWeb,
+    isAndroid: !kIsWeb && Platform.isAndroid,
+    hostOverride: _envHost,
+  );
+
+  /// Resolves the backend host from platform flags and optional override.
+  static String resolveHost({
+    required bool isWeb,
+    required bool isAndroid,
+    String hostOverride = '',
+  }) {
+    final trimmedOverride = hostOverride.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride;
+    }
+    if (isWeb) {
+      return '127.0.0.1';
+    }
+    if (isAndroid) {
+      return '10.0.2.2';
+    }
+    return '127.0.0.1';
+  }
+
+  /// Builds a versioned `/api/v1` base URL for a service port.
+  static String buildBaseUrl(
+    int port, {
+    String? host,
+    String overrideUrl = '',
+  }) {
+    final trimmedOverride = overrideUrl.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride.replaceFirst(RegExp(r'/+$'), '');
+    }
+    final resolvedHost = (host != null && host.trim().isNotEmpty)
+        ? host.trim()
+        : defaultHost;
+    return 'http://$resolvedHost:$port/api/v1';
+  }
+
+  static String get identityBaseUrl =>
+      buildBaseUrl(8001, overrideUrl: _envIdentityUrl);
+
+  static String get categoryBaseUrl =>
+      buildBaseUrl(8002, overrideUrl: _envCategoryUrl);
+
+  static String get productBaseUrl =>
+      buildBaseUrl(8003, overrideUrl: _envProductUrl);
+
+  static String get serviceBaseUrl =>
+      buildBaseUrl(8004, overrideUrl: _envServiceUrl);
+
+  static String get orderBarangBaseUrl =>
+      buildBaseUrl(8005, overrideUrl: _envOrderBarangUrl);
+
+  static String get financeBaseUrl =>
+      buildBaseUrl(8006, overrideUrl: _envFinanceUrl);
+
+  static String get orderJasaBaseUrl =>
+      buildBaseUrl(8007, overrideUrl: _envOrderJasaUrl);
+
+  static String get afterSalesBaseUrl =>
+      buildBaseUrl(8008, overrideUrl: _envAfterSalesUrl);
+
+  static String get chatBaseUrl => buildBaseUrl(8009, overrideUrl: _envChatUrl);
+}
