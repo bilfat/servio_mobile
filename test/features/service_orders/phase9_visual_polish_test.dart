@@ -356,7 +356,7 @@ void main() {
     );
 
     testWidgets(
-      'WarrantiesHubScreen displays Proteksi Escrow & Garansi anchor strip below tabs',
+      'WarrantiesHubScreen displays Barang/Jasa top tabs & conditional Butuh Respon banner',
       (tester) async {
         final spay = SPayWalletController();
         final controller = AfterSalesController(spayWalletController: spay);
@@ -373,25 +373,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final stripFinder = find.byKey(
-          const ValueKey('warranty_protection_anchor_strip'),
-        );
-        expect(stripFinder, findsOneWidget);
         expect(
-          find.textContaining('Proteksi Escrow & Garansi'),
+          find.byKey(const ValueKey('warranty_top_tab_product')),
           findsOneWidget,
         );
-        expect(find.text('SLA 72 Jam'), findsOneWidget);
-
-        final stripContainer = tester.widget<Container>(stripFinder);
-        final stripDec = stripContainer.decoration as BoxDecoration;
         expect(
-          stripDec.color,
-          ServioDomainPalette.resolve(
-            ServioColorTokens.light,
-            'cleaning',
-          ).background,
+          find.byKey(const ValueKey('warranty_top_tab_service')),
+          findsOneWidget,
         );
+        final bannerFinder = find.byKey(
+          const ValueKey('warranty_needs_action_banner'),
+        );
+        expect(bannerFinder, findsOneWidget);
+        expect(find.text('Butuh Respon Anda'), findsOneWidget);
       },
     );
   });

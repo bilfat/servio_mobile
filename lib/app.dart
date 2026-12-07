@@ -284,7 +284,8 @@ class _ServioAppState extends State<ServioApp> {
           RouteNames.warranties: (_, args) {
             final initialTab = switch (args.queryParameters['tab']) {
               'submissions' => 1,
-              'history' => 2,
+              'refund' => 2,
+              'history' => 3,
               _ => 0,
             };
             return WarrantiesHubScreen(
@@ -294,7 +295,7 @@ class _ServioAppState extends State<ServioApp> {
           },
           RouteNames.returns: (_, _) => WarrantiesHubScreen(
             controller: _afterSalesController,
-            initialTab: 1,
+            initialTab: 2,
           ),
           RouteNames.returnsNew: (_, args) => ReturnEligibilityScreen(
             controller: _afterSalesController,

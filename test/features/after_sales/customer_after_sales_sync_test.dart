@@ -150,13 +150,13 @@ void main() {
           isTrue,
         );
 
-        // Verify appears in WarrantiesHubScreen Tab 2 (Sedang Diajukan)
+        // Verify appears in WarrantiesHubScreen Refund Dana tab
         await tester.pumpWidget(
           _buildHarness(
             tester,
             home: WarrantiesHubScreen(
               controller: afterSales,
-              initialTab: 1,
+              initialTab: 2,
             ),
           ),
         );
@@ -311,7 +311,7 @@ void main() {
             pushedRoutes: pushedRoutes,
             home: WarrantiesHubScreen(
               controller: afterSales,
-              initialTab: 1,
+              initialTab: 2,
             ),
           ),
         );

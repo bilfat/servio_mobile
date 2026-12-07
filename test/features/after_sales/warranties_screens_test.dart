@@ -42,7 +42,7 @@ void main() {
 
   group('WarrantiesHubScreen & WarrantyClaimSheet (CUST-24)', () {
     testWidgets(
-      'displays 4 clickable KPIs, 3 tabs, category filter, and submits WarrantyClaimSheet moving item out of Active',
+      'displays Barang/Jasa top tabs, 4 sub-tabs, conditional Butuh Respon banner, and submits WarrantyClaimSheet moving item out of Active',
       (tester) async {
         final spay = SPayWalletController();
         final controller = AfterSalesController(spayWalletController: spay);
@@ -56,13 +56,32 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Pusat Garansi & Klaim'), findsOneWidget);
-        expect(find.text('Garansi Aktif'), findsWidgets);
-        expect(find.text('Pengajuan Berjalan'), findsOneWidget);
+        expect(find.text('Garansi & Pengembalian'), findsOneWidget);
+        expect(find.byKey(const ValueKey('warranty_top_tab_product')), findsOneWidget);
+        expect(find.byKey(const ValueKey('warranty_top_tab_service')), findsOneWidget);
+        expect(find.byKey(const ValueKey('warranty_subtab_active')), findsOneWidget);
+        expect(find.text('Retur & Tukar'), findsOneWidget);
+        expect(find.text('Refund Dana'), findsOneWidget);
+        expect(find.text('Riwayat'), findsOneWidget);
+        expect(find.byKey(const ValueKey('warranty_needs_action_banner')), findsOneWidget);
         expect(find.text('Butuh Respon Anda'), findsOneWidget);
-        expect(find.text('Riwayat Garansi'), findsWidgets);
 
-        // Open WarrantyClaimSheet on wrm-02 (qty 2)
+        // Switch to Jasa top tab and verify sub-tab adapts to Perbaikan Ulang
+        await tester.tap(find.byKey(const ValueKey('warranty_top_tab_service')));
+        await tester.pumpAndSettle();
+        expect(find.text('Perbaikan Ulang'), findsOneWidget);
+        expect(find.text('Perbaikan Kebocoran & Isi Freon AC Split 1 PK'), findsOneWidget);
+
+        // Switch back to Barang top tab & tap Butuh Respon Anda banner -> jumps to actionable subtab
+        await tester.tap(find.byKey(const ValueKey('warranty_top_tab_product')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('warranty_needs_action_banner')));
+        await tester.pumpAndSettle();
+        expect(find.text('#CLM-2026-02 · #PRD-2026-205'), findsOneWidget);
+
+        // Return to Garansi Aktif sub-tab and open WarrantyClaimSheet on wrm-02 (qty 2)
+        await tester.tap(find.byKey(const ValueKey('warranty_subtab_active')));
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.text('Modul PCB Kulkas Inverter Original'),
           200,
@@ -109,24 +128,20 @@ void main() {
         // One-Claim-Per-Transaction moved wrm-02 out of Active warranties
         expect(controller.activeWarranties.length, 1);
 
-        // Switch to Sedang Diajukan & Riwayat Garansi tabs
+        // Switch to Retur & Tukar and Riwayat tabs
         await tester.scrollUntilVisible(
-          find.text('Sedang Diajukan'),
+          find.byKey(const ValueKey('warranty_subtab_solution')),
           -200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.ensureVisible(find.text('Sedang Diajukan'));
-        await tester.tap(find.text('Sedang Diajukan'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('warranty_subtab_solution')),
+        );
+        await tester.tap(find.byKey(const ValueKey('warranty_subtab_solution')));
         await tester.pumpAndSettle();
         expect(find.textContaining('#CLM-2026-'), findsWidgets);
 
-        await tester.scrollUntilVisible(
-          find.text('Riwayat Garansi').first,
-          -200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.ensureVisible(find.text('Riwayat Garansi').first);
-        await tester.tap(find.text('Riwayat Garansi').first);
+        await tester.tap(find.byKey(const ValueKey('warranty_subtab_history')));
         await tester.pumpAndSettle();
         expect(find.text('Selesai Diklaim'), findsOneWidget);
       },

@@ -121,7 +121,7 @@ void main() {
 
   group('Phase 7 Task 2: WarrantiesHubScreen, Certificate & ClaimSheet', () {
     testWidgets(
-      'supports PERLU_DIAKTIFKAN activation, WarrantyCertificateSheet, header claim CTA, inline Tab 2 actions & Tab 3 mixed history',
+      'supports Menunggu Konfirmasi activation, WarrantyCertificateSheet, Garansi Jasa/Barang tabs, subtab actions & Riwayat filter',
       (tester) async {
         final controller = AfterSalesController();
         addTearDown(controller.dispose);
@@ -135,8 +135,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // PERLU_DIAKTIFKAN card + activation
-        expect(find.text('PERLU_DIAKTIFKAN'), findsOneWidget);
+        // Pending activation card + activation
+        expect(find.text('Menunggu Konfirmasi'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text('Aktifkan Garansi Produk'),
           200,
@@ -147,12 +147,19 @@ void main() {
         FloatingToast.dismiss();
         expect(controller.pendingActivationWarranties, isEmpty);
 
-        // Open WarrantyCertificateSheet
+        // Open WarrantyCertificateSheet from Garansi Jasa tab
         await tester.scrollUntilVisible(
-          find.text('Lihat Sertifikat').first,
-          -200,
+          find.byKey(const ValueKey('warranty_top_tab_service')),
+          -300,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('warranty_top_tab_service')),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const ValueKey('warranty_top_tab_service')));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Lihat Sertifikat').first);
         await tester.pumpAndSettle();
         expect(find.byType(WarrantyCertificateSheet), findsOneWidget);
@@ -172,33 +179,25 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // Header "Ajukan Klaim / Retur Baru" opens WarrantyClaimSheet filtered by category
-        await tester.scrollUntilVisible(
-          find.text('Ajukan Klaim / Retur Baru'),
-          -300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.ensureVisible(find.text('Ajukan Klaim / Retur Baru'));
-        await tester.tap(find.text('Ajukan Klaim / Retur Baru'));
+        // Service card "Ajukan Klaim Garansi" shows Rework & Refund, NOT Replacement
+        await tester.tap(find.text('Ajukan Klaim Garansi').first);
         await tester.pumpAndSettle();
         expect(find.byType(WarrantyClaimSheet), findsOneWidget);
-        // Service warranty (wrm-01): shows Rework & Refund, NOT Replacement
-        expect(find.text('Perbaikan Ulang (Rework)'), findsOneWidget);
+        expect(find.text('Perbaikan Ulang Teknisi'), findsOneWidget);
         expect(find.text('Refund ke S-Pay'), findsOneWidget);
         expect(find.text('Tukar Unit Baru'), findsNothing);
         await tester.tap(find.byTooltip('Tutup'));
         await tester.pumpAndSettle();
 
-        // Tab 2: Sedang Diajukan inline actions (Terima Solusi, Konfirmasi Unit Diterima)
-        await tester.scrollUntilVisible(
-          find.text('Sedang Diajukan'),
-          -200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('Sedang Diajukan'));
+        // Service Perbaikan Ulang sub-tab: inline solution decision
+        await tester.tap(find.byKey(const ValueKey('warranty_subtab_solution')));
         await tester.pumpAndSettle();
         expect(find.text('Terima Solusi'), findsOneWidget);
         expect(find.text('Tolak'), findsOneWidget);
+
+        // Switch to Barang -> Retur & Tukar sub-tab -> Konfirmasi Unit Diterima
+        await tester.tap(find.byKey(const ValueKey('warranty_top_tab_product')));
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.text('Konfirmasi Unit Diterima'),
           200,
@@ -217,16 +216,28 @@ void main() {
           AfterSalesMainStatus.completed,
         );
 
-        // Tab 3: Riwayat Garansi shows BOTH resolved cases & expired warranties
+        // Barang Riwayat shows resolved product case & Jasa Riwayat shows expired service warranty
         await tester.scrollUntilVisible(
-          find.text('Riwayat Garansi'),
+          find.byKey(const ValueKey('warranty_subtab_history')),
           -300,
           scrollable: find.byType(Scrollable).first,
         );
-        await tester.ensureVisible(find.text('Riwayat Garansi').first);
-        await tester.tap(find.text('Riwayat Garansi').first);
+        await tester.tap(find.byKey(const ValueKey('warranty_subtab_history')));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('#CLM-2026-04 · #PRD-2026-202'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('#CLM-2026-04 · #PRD-2026-202'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('warranty_top_tab_service')),
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.byKey(const ValueKey('warranty_top_tab_service')));
+        await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
           find.text('Cuci AC Split Rutin & Drainase'),
           250,
@@ -261,7 +272,7 @@ void main() {
 
         expect(find.text('Tukar Unit Baru'), findsOneWidget);
         expect(find.text('Refund ke S-Pay'), findsOneWidget);
-        expect(find.text('Perbaikan Ulang (Rework)'), findsNothing);
+        expect(find.text('Perbaikan Ulang Teknisi'), findsNothing);
         expect(find.text('Order & Masa Aktif'), findsOneWidget);
         expect(find.text('Cakupan Garansi'), findsOneWidget);
       },
@@ -585,6 +596,12 @@ void main() {
           WarrantiesHubScreen(controller: controller, initialTab: 0),
           WarrantiesHubScreen(controller: controller, initialTab: 1),
           WarrantiesHubScreen(controller: controller, initialTab: 2),
+          WarrantiesHubScreen(controller: controller, initialTab: 3),
+          WarrantiesHubScreen(
+            controller: controller,
+            initialTab: 1,
+            initialCategory: AfterSalesCategory.service,
+          ),
           WarrantyDetailScreen(warrantyId: 'wrm-01', controller: controller),
           WarrantyDetailScreen(
             warrantyId: 'case-wrm-01',
