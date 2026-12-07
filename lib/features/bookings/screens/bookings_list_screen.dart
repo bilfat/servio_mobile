@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -68,6 +70,11 @@ class _BookingsListScreenState extends State<BookingsListScreen> {
   void initState() {
     super.initState();
     _activeFilter = widget.initialFilter;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncOrdersFromRemote());
+      }
+    });
   }
 
   @override

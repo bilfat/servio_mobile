@@ -91,8 +91,34 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
     };
   }
 
-  void _acceptQuotation(QuotationModel quotation) {
+  Future<void> _acceptQuotation(QuotationModel quotation) async {
     AppMotion.mediumHaptic();
+    if (_controller.hasRemoteSupport) {
+      final updated = await _controller.submitConsentRemote(
+        orderId: quotation.orderId,
+        decision: 'APPROVED',
+      );
+      if (!mounted) return;
+      if (updated == null) {
+        FloatingToast.show(
+          context,
+          message:
+              _controller.syncError ?? 'Kuotasi tidak dapat disetujui saat ini.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Kuotasi disetujui! Melanjutkan ke pembayaran jasa.',
+        type: ToastType.success,
+      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(RouteNames.servicePayment(quotation.orderId));
+      return;
+    }
+
     final updated = _controller.acceptQuotation(quotation.id);
     if (!mounted) return;
     if (updated == null) {
@@ -149,6 +175,29 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
       child: const RejectQuotationSheet(),
     );
     if (!mounted || reason == null) return;
+
+    if (_controller.hasRemoteSupport) {
+      final updated = await _controller.submitConsentRemote(
+        orderId: quotation.orderId,
+        decision: 'REJECTED',
+      );
+      if (!mounted) return;
+      if (updated == null) {
+        FloatingToast.show(
+          context,
+          message:
+              _controller.syncError ?? 'Kuotasi tidak dapat ditolak saat ini.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Kuotasi telah ditolak.',
+        type: ToastType.warning,
+      );
+      return;
+    }
 
     final updated = _controller.rejectQuotation(quotation.id, reason: reason);
     if (!mounted) return;

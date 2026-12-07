@@ -81,8 +81,31 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
     super.dispose();
   }
 
-  void _confirmCompletion(ServiceOrderModel order) {
+  Future<void> _confirmCompletion(ServiceOrderModel order) async {
     AppMotion.mediumHaptic();
+    if (_controller.hasRemoteSupport) {
+      final updated = await _controller.completeOrderRemote(order.id);
+      if (!mounted) return;
+      if (updated == null) {
+        FloatingToast.show(
+          context,
+          message:
+              _controller.syncError ??
+              'Konfirmasi selesai tidak tersedia untuk status saat ini.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      _countdownTimer?.cancel();
+      FloatingToast.show(
+        context,
+        message:
+            'Pekerjaan selesai! Dana Escrow dilepas ke ${updated.providerName}.',
+        type: ToastType.success,
+      );
+      return;
+    }
+
     final updated = _controller.confirmCompletion(order.id);
     if (!mounted) return;
     if (updated == null) {

@@ -51,6 +51,16 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
       (_ownedController ??= ServiceOrderController());
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncOrderTimelineRemote(widget.orderId));
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _autoRefreshTimer?.cancel();
     _ownedController?.dispose();
@@ -65,14 +75,20 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
     if (enabled) {
       _autoRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
         if (!mounted) return;
-        _controller.refreshTrackingTelemetry(widget.orderId);
+        if (_controller.hasRemoteSupport) {
+          unawaited(_controller.syncOrderTimelineRemote(widget.orderId));
+        } else {
+          _controller.refreshTrackingTelemetry(widget.orderId);
+        }
       });
     }
   }
 
-  void _manualRefresh() {
+  Future<void> _manualRefresh() async {
     AppMotion.lightHaptic();
-    final updated = _controller.refreshTrackingTelemetry(widget.orderId);
+    final updated = _controller.hasRemoteSupport
+        ? await _controller.syncOrderTimelineRemote(widget.orderId)
+        : _controller.refreshTrackingTelemetry(widget.orderId);
     if (!mounted || updated == null) return;
     FloatingToast.show(
       context,

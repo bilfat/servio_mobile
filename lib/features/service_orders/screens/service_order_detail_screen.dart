@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -77,6 +79,16 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
   ServiceOrderController get _controller =>
       widget.serviceOrderController ??
       (_ownedController ??= ServiceOrderController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncOrderDetailRemote(widget.orderId));
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -342,8 +354,12 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
             onOpenWarrantyCenter: () =>
                 Navigator.of(context).pushNamed(RouteNames.warranties),
           ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(
+          body: RefreshIndicator(
+            onRefresh: _controller.hasRemoteSupport
+                ? () => _controller.syncOrderDetailRemote(widget.orderId)
+                : () async {},
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.md,
               AppSpacing.lg,
@@ -469,6 +485,7 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
               // Card 6: Payment Breakdown
               PaymentBreakdownCard(order: order),
             ],
+          ),
           ),
         );
       },

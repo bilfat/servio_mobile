@@ -792,10 +792,10 @@ class ProductOrderController extends ChangeNotifier {
   /// Restores seeded mock state on customer logout.
   void resetForLogout() {
     _paymentIntents.clear();
-    _hasSyncedRemote = false;
     _isSyncing = false;
     _syncError = null;
-    if (_apiService != null) {
+    if (_hasSyncedRemote) {
+      _hasSyncedRemote = false;
       _orders = <ProductOrderModel>[];
       _checkouts = <CheckoutGroupModel>[];
     } else {

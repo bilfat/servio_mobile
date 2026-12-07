@@ -71,6 +71,16 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     _domain = widget.initialDomain;
     _activeServiceTab = widget.initialServiceTab;
     _activeProductTab = widget.initialProductTab;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.session.isGuest) return;
+      if (_controller.hasRemoteSupport) {
+        unawaited(_controller.syncOrdersFromRemote());
+      }
+      final productCtrl = widget.productOrderController;
+      if (productCtrl != null && productCtrl.hasRemoteSupport) {
+        unawaited(productCtrl.syncOrdersFromRemote());
+      }
+    });
   }
 
   @override
@@ -81,9 +91,26 @@ class _OrdersHubTabState extends State<OrdersHubTab> {
     super.dispose();
   }
 
-  void _triggerRefresh() {
+  Future<void> _triggerRefresh() async {
     if (_isRefreshing) return;
     AppMotion.lightHaptic();
+    if (_controller.hasRemoteSupport ||
+        (widget.productOrderController?.hasRemoteSupport ?? false)) {
+      setState(() => _isRefreshing = true);
+      await Future.wait([
+        if (_controller.hasRemoteSupport) _controller.syncOrdersFromRemote(),
+        if (widget.productOrderController?.hasRemoteSupport ?? false)
+          widget.productOrderController!.syncOrdersFromRemote(),
+      ]);
+      if (!mounted) return;
+      setState(() => _isRefreshing = false);
+      FloatingToast.show(
+        context,
+        message: 'Data pesanan berhasil dimuat ulang.',
+        type: ToastType.success,
+      );
+      return;
+    }
     setState(() => _isRefreshing = true);
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 350), () {

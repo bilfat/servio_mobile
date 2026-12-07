@@ -65,8 +65,33 @@ class _ProofReviewScreenState extends State<ProofReviewScreen> {
     };
   }
 
-  void _approveProof(ProofReviewModel review) {
+  Future<void> _approveProof(ProofReviewModel review) async {
     AppMotion.mediumHaptic();
+    if (_controller.hasRemoteSupport) {
+      final updated = await _controller.completeOrderRemote(review.orderId);
+      if (!mounted) return;
+      if (updated == null) {
+        FloatingToast.show(
+          context,
+          message:
+              _controller.syncError ??
+              'Bukti pekerjaan tidak dapat disetujui saat ini.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message:
+            'Bukti pekerjaan disetujui! Melanjutkan ke konfirmasi selesai.',
+        type: ToastType.success,
+      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(RouteNames.serviceCompletion(review.orderId));
+      return;
+    }
+
     final updated = _controller.approveProof(review.orderId);
     if (!mounted) return;
     if (updated == null) {
@@ -98,6 +123,23 @@ class _ProofReviewScreenState extends State<ProofReviewScreen> {
       ),
     );
     if (!mounted || notes == null) return;
+
+    if (_controller.hasRemoteSupport) {
+      final raised = await _controller.raiseIssueRemote(
+        orderId: review.orderId,
+        issueKind: 'REWORK_REQUEST',
+        description: notes,
+      );
+      if (!mounted) return;
+      FloatingToast.show(
+        context,
+        message: raised
+            ? 'Permintaan revisi dikirim ke ${review.workerName}.'
+            : (_controller.syncError ?? 'Permintaan revisi gagal dikirim.'),
+        type: raised ? ToastType.warning : ToastType.error,
+      );
+      return;
+    }
 
     final updated = _controller.requestProofRevision(
       review.orderId,

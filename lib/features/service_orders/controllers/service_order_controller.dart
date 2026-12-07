@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -10,28 +11,61 @@ import 'package:servio_mobile/features/service_orders/controllers/service_order_
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
+import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
 
 /// Deterministic frontend state manager for `05B` Service Orders, Quotations, Proofs, and Product Summaries.
 class ServiceOrderController extends ChangeNotifier {
-  ServiceOrderController()
-    : _orders = List<ServiceOrderModel>.of(
-        MockServiceOrders.createInitialOrders(),
-      ),
-      _quotations = List<QuotationModel>.of(
-        MockServiceCycleDocs.createInitialQuotations(),
-      ),
-      _proofReviews = List<ProofReviewModel>.of(
-        MockServiceCycleDocs.createInitialProofReviews(),
-      ),
-      _productOrders = List<ProductOrderSummaryModel>.of(
-        MockServiceCycleDocs.createInitialProductOrders(),
-      );
+  ServiceOrderController({
+    OrderJasaApiService? apiService,
+    FinanceApiService? financeApiService,
+    bool Function()? canUseRemote,
+    List<ServiceOrderModel>? initialOrders,
+  }) : _apiService = apiService,
+       _financeApiService = financeApiService,
+       _canUseRemote = canUseRemote,
+       _orders = List<ServiceOrderModel>.of(
+         initialOrders ?? MockServiceOrders.createInitialOrders(),
+       ),
+       _quotations = List<QuotationModel>.of(
+         MockServiceCycleDocs.createInitialQuotations(),
+       ),
+       _proofReviews = List<ProofReviewModel>.of(
+         MockServiceCycleDocs.createInitialProofReviews(),
+       ),
+       _productOrders = List<ProductOrderSummaryModel>.of(
+         MockServiceCycleDocs.createInitialProductOrders(),
+       );
 
+  final OrderJasaApiService? _apiService;
+  final FinanceApiService? _financeApiService;
+  final bool Function()? _canUseRemote;
   List<ServiceOrderModel> _orders;
   List<QuotationModel> _quotations;
   List<ProofReviewModel> _proofReviews;
   List<ProductOrderSummaryModel> _productOrders;
   int _nextSequence = 110;
+  bool _isSyncing = false;
+  String? _syncError;
+  bool _hasSyncedRemote = false;
+  bool _disposed = false;
+
+  bool get hasRemoteSupport =>
+      _apiService != null && (_canUseRemote?.call() ?? true);
+  bool get isSyncing => _isSyncing;
+  String? get syncError => _syncError;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   List<ServiceOrderModel> get orders => UnmodifiableListView(_orders);
   List<QuotationModel> get quotations => UnmodifiableListView(_quotations);
@@ -473,22 +507,271 @@ class ServiceOrderController extends ChangeNotifier {
     );
   });
 
+  /// Syncs customer `05B` service orders from `:8007` `GET /orders`.
+  Future<void> syncOrdersFromRemote() async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return;
+    _isSyncing = true;
+    _syncError = null;
+    _safeNotify();
+    try {
+      final fetched = await api.fetchOrders();
+      _orders = List<ServiceOrderModel>.of(fetched);
+      _hasSyncedRemote = true;
+    } catch (error) {
+      _syncError = error.toString();
+    } finally {
+      _isSyncing = false;
+      _safeNotify();
+    }
+  }
+
+  /// Refreshes a single `05B` order detail from `:8007` `GET /orders/{id}`.
+  Future<ServiceOrderModel?> syncOrderDetailRemote(String orderId) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return findOrderById(orderId);
+    try {
+      final detail = await api.fetchOrderDetail(orderId);
+      _upsertOrder(detail);
+      _syncError = null;
+      _safeNotify();
+      return detail;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return findOrderById(orderId);
+    }
+  }
+
+  /// Refreshes tracking status & timeline from `:8007` `GET /orders/{id}/timeline`.
+  Future<ServiceOrderModel?> syncOrderTimelineRemote(String orderId) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return refreshTrackingTelemetry(orderId);
+    try {
+      final tl = await api.fetchOrderTimeline(orderId);
+      final idx = _indexOfOrder(orderId);
+      final updatedAtLabel = DateFormatter.formatTimeWib(DateTime.now());
+      if (idx >= 0) {
+        final next = _orders[idx].copyWith(
+          trackingStatus: tl.trackingStatus,
+          trackingActive:
+              tl.trackingStatus != TrackingStatus.inactive,
+          trackingLastUpdatedLabel: updatedAtLabel,
+          timeline: tl.events,
+        );
+        _orders[idx] = next;
+        _syncError = null;
+        _safeNotify();
+        return next;
+      }
+      final detail = await syncOrderDetailRemote(orderId);
+      return detail?.copyWith(
+        trackingStatus: tl.trackingStatus,
+        trackingLastUpdatedLabel: updatedAtLabel,
+        timeline: tl.events,
+      );
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return findOrderById(orderId);
+    }
+  }
+
+  /// Syncs payment status for an order via `:8007 /payments` & `:8006 /sync-status`.
+  Future<ServiceOrderModel?> syncOrderPaymentRemote(
+    String orderId, {
+    ServicePaymentMethod? method,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) {
+      return method == null ? findOrderById(orderId) : payOrder(orderId, method: method);
+    }
+    try {
+      final obligations = await api.fetchOrderPayments(orderId);
+      Map<String, dynamic>? pendingObligation;
+      for (final obl in obligations) {
+        if ((obl['status'] ?? '').toString().toUpperCase() != 'PAID') {
+          pendingObligation = obl;
+          break;
+        }
+      }
+      if (pendingObligation != null && method != null) {
+        final currentMethod = (pendingObligation['payment_method'] ?? '')
+            .toString()
+            .toUpperCase();
+        if (currentMethod != method.code &&
+            pendingObligation['id'] != null) {
+          pendingObligation = await api.switchPaymentMethod(
+            orderId: orderId,
+            obligationId: pendingObligation['id'].toString(),
+            paymentMethod: method.code,
+          );
+        }
+      }
+      final financeId = pendingObligation?['finance_payment_id']?.toString();
+      if (_financeApiService != null &&
+          financeId != null &&
+          financeId.isNotEmpty) {
+        await _financeApiService.syncPaymentStatus(financeId);
+      }
+      return await syncOrderDetailRemote(orderId);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Creates a booking on `:8007` `POST /orders`.
+  Future<ServiceOrderModel?> createBookingRemote({
+    required String serviceOfferingId,
+    required String addressId,
+    required DateTime scheduledStartAt,
+    DateTime? scheduledEndAt,
+    required String complaintText,
+    Map<String, dynamic>? symptomsJson,
+    List<String>? customerMediaRefs,
+    ServicePaymentMethod? paymentMethod,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return null;
+    try {
+      final created = await api.createBooking(
+        serviceOfferingId: serviceOfferingId,
+        addressId: addressId,
+        scheduledStartAt: scheduledStartAt,
+        scheduledEndAt: scheduledEndAt,
+        complaintText: complaintText,
+        symptomsJson: symptomsJson,
+        customerMediaRefs: customerMediaRefs,
+        paymentMethod: paymentMethod?.code,
+      );
+      _upsertOrder(created);
+      _syncError = null;
+      _safeNotify();
+      return created;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Submits diagnosis/quotation consent (`APPROVED` or `REJECTED`) to `:8007`.
+  Future<ServiceOrderModel?> submitConsentRemote({
+    required String orderId,
+    required String decision,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return null;
+    try {
+      await api.submitConsent(orderId: orderId, decision: decision);
+      return await syncOrderDetailRemote(orderId);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Completes work and releases escrow via `:8007` `POST /orders/{id}/complete`.
+  Future<ServiceOrderModel?> completeOrderRemote(String orderId) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return confirmCompletion(orderId);
+    try {
+      await api.completeOrder(orderId);
+      return await syncOrderDetailRemote(orderId);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Cancels an active service order via `:8007` `POST /orders/{id}/cancel`.
+  Future<ServiceOrderModel?> cancelOrderRemote(
+    String orderId, {
+    required String reason,
+    String reasonCode = 'CUSTOMER_REQUESTED',
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) {
+      return cancelOrder(orderId, reason: reason);
+    }
+    try {
+      await api.cancelOrder(
+        orderId,
+        reasonCode: reasonCode,
+        reasonText: reason,
+      );
+      return await syncOrderDetailRemote(orderId);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Raises a post-visit issue/rework request via `:8007` `POST /orders/{id}/issues`.
+  Future<bool> raiseIssueRemote({
+    required String orderId,
+    required String issueKind,
+    required String description,
+    List<String>? evidenceRefs,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return false;
+    try {
+      await api.raiseIssue(
+        orderId: orderId,
+        issueKind: issueKind,
+        description: description,
+        evidenceRefs: evidenceRefs,
+      );
+      await syncOrderDetailRemote(orderId);
+      return true;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return false;
+    }
+  }
+
+  void _upsertOrder(ServiceOrderModel order) {
+    final idx = _indexOfOrder(order.id);
+    if (idx >= 0) {
+      _orders[idx] = order;
+    } else {
+      _orders.insert(0, order);
+    }
+  }
+
   /// Restores seeded mock state when the user logs out.
   void resetForLogout() {
-    _orders = List<ServiceOrderModel>.of(
-      MockServiceOrders.createInitialOrders(),
-    );
-    _quotations = List<QuotationModel>.of(
-      MockServiceCycleDocs.createInitialQuotations(),
-    );
-    _proofReviews = List<ProofReviewModel>.of(
-      MockServiceCycleDocs.createInitialProofReviews(),
-    );
-    _productOrders = List<ProductOrderSummaryModel>.of(
-      MockServiceCycleDocs.createInitialProductOrders(),
-    );
+    _isSyncing = false;
+    _syncError = null;
+    if (_hasSyncedRemote) {
+      _hasSyncedRemote = false;
+      _orders = <ServiceOrderModel>[];
+      _quotations = <QuotationModel>[];
+      _proofReviews = <ProofReviewModel>[];
+      _productOrders = <ProductOrderSummaryModel>[];
+    } else {
+      _orders = List<ServiceOrderModel>.of(
+        MockServiceOrders.createInitialOrders(),
+      );
+      _quotations = List<QuotationModel>.of(
+        MockServiceCycleDocs.createInitialQuotations(),
+      );
+      _proofReviews = List<ProofReviewModel>.of(
+        MockServiceCycleDocs.createInitialProofReviews(),
+      );
+      _productOrders = List<ProductOrderSummaryModel>.of(
+        MockServiceCycleDocs.createInitialProductOrders(),
+      );
+    }
     _nextSequence = 110;
-    notifyListeners();
+    _safeNotify();
   }
 
   ServiceOrderModel? _mutateOrder(

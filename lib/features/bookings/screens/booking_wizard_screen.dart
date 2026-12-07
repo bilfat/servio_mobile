@@ -136,12 +136,71 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     Navigator.of(context).maybePop();
   }
 
-  void _submitBooking() {
+  Future<void> _submitBooking() async {
     final service = _state.selectedService;
     if (service == null) return;
     final provider =
         _state.selectedProvider ??
         MockProvidersMerchants.findProviderById(service.providerId);
+
+    if (_orderController.hasRemoteSupport) {
+      final addressId =
+          _locationController.activeLocation.selectedAddressId ??
+          (_locationController.savedAddresses.isNotEmpty
+              ? _locationController.savedAddresses.first.id
+              : null);
+      if (addressId == null || addressId.isEmpty) {
+        FloatingToast.show(
+          context,
+          message: 'Pilih atau simpan alamat lokasi servis terlebih dahulu.',
+          type: ToastType.warning,
+        );
+        return;
+      }
+      final hour = int.tryParse(_state.customHour) ?? 9;
+      final minute = int.tryParse(_state.customMinute) ?? 0;
+      final startAt = DateTime(
+        _state.scheduledDate.year,
+        _state.scheduledDate.month,
+        _state.scheduledDate.day,
+        hour,
+        minute,
+      );
+      final created = await _orderController.createBookingRemote(
+        serviceOfferingId: service.id,
+        addressId: addressId,
+        scheduledStartAt: startAt,
+        complaintText: _state.issueDetails.trim(),
+        symptomsJson: <String, dynamic>{
+          'brand': _state.brand.trim(),
+          'schedule_mode': _state.scheduleMode,
+          'service_mode': _state.serviceMode,
+        },
+        customerMediaRefs: _state.attachments
+            .map((a) => a.fileName)
+            .toList(growable: false),
+        paymentMethod: _state.diagnosisFee > 0 ? _state.paymentMethod : null,
+      );
+      if (!mounted) return;
+      if (created == null) {
+        FloatingToast.show(
+          context,
+          message: _orderController.syncError ?? 'Booking gagal dibuat.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Pesanan ${created.orderNumber} berhasil dibuat',
+        type: ToastType.success,
+      );
+      final nextRoute = _state.diagnosisFee > 0
+          ? RouteNames.servicePayment(created.id)
+          : RouteNames.orderDetail(created.id);
+      Navigator.of(context).pushReplacementNamed(nextRoute);
+      return;
+    }
 
     final created = _orderController.createBooking(
       serviceId: service.id,

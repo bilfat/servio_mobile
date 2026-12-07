@@ -55,6 +55,7 @@ class SPayWalletController extends ChangeNotifier {
   int _nextSequence = 200;
   bool _isSyncing = false;
   String? _syncError;
+  bool _hasSyncedRemote = false;
   bool _disposed = false;
 
   bool get hasRemoteSupport =>
@@ -255,6 +256,7 @@ class SPayWalletController extends ChangeNotifier {
       _refunds = List<SPayRefundItem>.of(refunds);
       _banks = List<BankDestinationModel>.of(banks);
       _withdrawals = List<WithdrawalRequestModel>.of(withdrawals);
+      _hasSyncedRemote = true;
     } catch (error) {
       _syncError = error.toString();
     } finally {
@@ -441,7 +443,8 @@ class SPayWalletController extends ChangeNotifier {
   void resetForLogout() {
     _isSyncing = false;
     _syncError = null;
-    if (_apiService != null) {
+    if (_hasSyncedRemote) {
+      _hasSyncedRemote = false;
       _availableBalance = 0;
       _withdrawalLocked = 0;
       _refunds = <SPayRefundItem>[];

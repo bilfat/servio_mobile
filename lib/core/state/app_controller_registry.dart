@@ -14,8 +14,11 @@ import '../../features/discovery/services/discovery_api_service.dart';
 import '../../features/location/services/address_api_service.dart';
 import '../../features/notifications/controllers/customer_notification_controller.dart';
 import '../../features/product_orders/controllers/product_order_controller.dart';
+import '../../features/product_orders/services/order_barang_api_service.dart';
 import '../../features/service_orders/controllers/service_order_controller.dart';
+import '../../features/service_orders/services/order_jasa_api_service.dart';
 import '../../features/spay/controllers/spay_wallet_controller.dart';
+import '../../features/spay/services/finance_api_service.dart';
 import '../../features/worker_portal/controllers/worker_notification_controller.dart';
 import '../../features/worker_portal/controllers/worker_portal_controller.dart';
 import '../network/api_client.dart';
@@ -60,6 +63,9 @@ class AppControllerRegistry {
     favoritesService =
         injectedFavoritesService ?? FavoritesApiService(client: apiClient);
     aiService = injectedAiService ?? AiApiService(tokenStorage: tokenStorage);
+    orderBarangService = OrderBarangApiService(client: apiClient);
+    financeService = FinanceApiService(client: apiClient);
+    orderJasaService = OrderJasaApiService(client: apiClient);
     discoveryController =
         injectedDiscoveryController ??
         DiscoveryCatalogController(
@@ -74,20 +80,33 @@ class AppControllerRegistry {
       ),
       canUseRemote: () => hasLiveSession,
     );
-    cartController = CartController();
+    cartController = CartController(
+      apiService: orderBarangService,
+      canUseRemote: () => hasLiveSession,
+    );
     aiController = AiDiagnosisController(
       aiService: aiService,
       canUseRemote: () => hasLiveSession,
       customerIdProvider: () => sessionController.currentUser?.id,
     );
-    serviceOrderController = ServiceOrderController();
-    spayWalletController = SPayWalletController();
+    serviceOrderController = ServiceOrderController(
+      apiService: orderJasaService,
+      financeApiService: financeService,
+      canUseRemote: () => hasLiveSession,
+    );
+    spayWalletController = SPayWalletController(
+      apiService: financeService,
+      canUseRemote: () => hasLiveSession,
+    );
     afterSalesController = AfterSalesController(
       spayWalletController: spayWalletController,
     );
     productOrderController = ProductOrderController(
       spayWalletController: spayWalletController,
       afterSalesController: afterSalesController,
+      apiService: orderBarangService,
+      financeApiService: financeService,
+      canUseRemote: () => hasLiveSession,
     );
     notificationController = CustomerNotificationController();
     chatController = ChatController();
@@ -95,6 +114,7 @@ class AppControllerRegistry {
       authService: sessionController.authService,
       aiService: aiService,
       favoritesService: favoritesService,
+      orderJasaApiService: orderJasaService,
       canUseRemote: () => hasLiveSession,
     );
     workerPortalController = WorkerPortalController();
@@ -114,6 +134,9 @@ class AppControllerRegistry {
   late final DiscoveryCatalogController discoveryController;
   late final FavoritesApiService favoritesService;
   late final AiApiService aiService;
+  late final OrderBarangApiService orderBarangService;
+  late final FinanceApiService financeService;
+  late final OrderJasaApiService orderJasaService;
   late final LocationController locationController;
   late final CartController cartController;
   late final AiDiagnosisController aiController;
@@ -182,9 +205,14 @@ class AppControllerRegistry {
       final activeCity = locationController.activeLocation.label;
       await Future.wait([
         locationController.syncAddressesFromBackend(),
+        cartController.syncFromRemote(),
+        productOrderController.syncOrdersFromRemote(),
+        serviceOrderController.syncOrdersFromRemote(),
+        spayWalletController.refreshWalletRemote(),
         accountHubController.loadDeviceSessions(),
         accountHubController.loadFavorites(),
         accountHubController.loadRecommendations(city: activeCity),
+        accountHubController.loadLogbook(),
       ]);
     }
   }
@@ -252,7 +280,7 @@ class AppControllerRegistry {
   void resetForLogout() {
     hasLiveSession = false;
     _syncedUserId = null;
-    cartController.clear();
+    cartController.resetForLogout();
     locationController.resetToSeeded();
     serviceOrderController.resetForLogout();
     productOrderController.resetForLogout();

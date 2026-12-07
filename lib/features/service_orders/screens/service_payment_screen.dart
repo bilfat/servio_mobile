@@ -132,9 +132,44 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
     );
   }
 
-  void _verifyPayment(ServiceOrderModel order) {
+  Future<void> _verifyPayment(ServiceOrderModel order) async {
     if (_isVerifying) return;
     AppMotion.mediumHaptic();
+    if (_controller.hasRemoteSupport) {
+      setState(() => _isVerifying = true);
+      final updated = await _controller.syncOrderPaymentRemote(
+        order.id,
+        method: _selectedMethod,
+      );
+      if (!mounted) return;
+      setState(() => _isVerifying = false);
+      if (updated == null || _isPayable(updated)) {
+        FloatingToast.show(
+          context,
+          message:
+              _controller.syncError ??
+              'Pembayaran masih menunggu konfirmasi gerbang pembayaran.',
+          type: ToastType.info,
+        );
+        return;
+      }
+      _countdownTimer?.cancel();
+      FloatingToast.show(
+        context,
+        message:
+            'Pembayaran ${updated.orderNumber} via ${_selectedMethod.code} berhasil!',
+        type: ToastType.success,
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(RouteNames.orderDetail(updated.id));
+      }
+      return;
+    }
+
     setState(() => _isVerifying = true);
     _verificationTimer?.cancel();
     _verificationTimer = Timer(const Duration(milliseconds: 1200), () {
