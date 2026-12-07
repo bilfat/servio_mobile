@@ -6,7 +6,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -16,7 +15,7 @@ import '../models/product_order_enums.dart';
 import '../models/product_order_models.dart';
 import 'product_order_action_sheets.dart';
 
-/// Contextual `05A` action buttons and after-sales summary section (`CUST-19`).
+/// Card 4 (`05A`): Secondary after-sales & digital document actions (`Aktivitas & Layanan Purnajual`).
 class ProductOrderActionsSection extends StatelessWidget {
   const ProductOrderActionsSection({
     super.key,
@@ -31,26 +30,39 @@ class ProductOrderActionsSection extends StatelessWidget {
   final CheckoutGroupModel? checkout;
   final AfterSalesController? afterSalesController;
 
-  bool get _isUnpaidExpired {
-    if (!order.canonicalStatus.isUnpaid || order.paymentDeadline == null) {
-      return false;
-    }
-    return !order.paymentDeadline!.isAfter(DateTime.now());
+  /// Returns `true` when there is at least one active record or secondary action to render.
+  static bool hasContent(
+    ProductOrderModel order, {
+    AfterSalesController? afterSalesController,
+  }) {
+    final status = order.canonicalStatus;
+    final linkedDispute = afterSalesController?.findDisputeByOrderId(order.id);
+    final hasRecords =
+        order.isReviewed ||
+        order.returnRecord != null ||
+        order.warrantyClaimId != null ||
+        linkedDispute != null;
+    final hasSecondaryActions =
+        order.paymentStatus == CheckoutPaymentStatus.paid ||
+        (status != CanonicalOrderStatus.cancelled && !status.isUnpaid) ||
+        status == CanonicalOrderStatus.delivered ||
+        status == CanonicalOrderStatus.completed;
+    return hasRecords || hasSecondaryActions;
   }
 
   @override
   Widget build(BuildContext context) {
+    final resolvedAfterSales =
+        afterSalesController ?? controller.afterSalesController;
+    if (!hasContent(order, afterSalesController: resolvedAfterSales)) {
+      return const SizedBox.shrink();
+    }
+
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final status = order.canonicalStatus;
-    final isCancelClosed =
-        status == CanonicalOrderStatus.packed ||
-        status == CanonicalOrderStatus.delivering;
-    final slaDeadline = DateFormatter.addOperatingHours(order.createdAt, 12);
-    final slaDeadlineLabel = DateFormatter.formatDateTimeWib(slaDeadline);
-    final resolvedAfterSales =
-        afterSalesController ?? controller.afterSalesController;
     final linkedDispute = resolvedAfterSales?.findDisputeByOrderId(order.id);
+    final buttons = _buildSecondaryButtons(context, status);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -59,40 +71,32 @@ class ProductOrderActionsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Aksi Pesanan',
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
+          Row(
+            children: [
+              Icon(
+                PhosphorIconsFill.lifebuoy,
+                size: 20,
+                color: colors.primaryBright,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Aktivitas & Layanan Purnajual',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
-          if (status == CanonicalOrderStatus.processing &&
-              order.cancellationRequestPending) ...[
-            _AfterSalesNoteBox(
-              icon: PhosphorIconsFill.clockCountdown,
-              tone: StatusBadgeTone.warning,
-              title: 'Pengajuan Pembatalan Ditinjau Toko',
-              subtitle:
-                  'Batas respon toko (12 jam operasional Sen–Sab 09:00–17:00): $slaDeadlineLabel',
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (isCancelClosed) ...[
-            _AfterSalesNoteBox(
-              icon: PhosphorIconsFill.lockKey,
-              tone: StatusBadgeTone.neutral,
-              title: 'Pembatalan ditutup',
-              subtitle:
-                  'Paket sudah dikemas atau dalam pengiriman sehingga tidak dapat dibatalkan.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
           if (order.isReviewed) ...[
             _AfterSalesNoteBox(
               icon: PhosphorIconsFill.star,
               tone: StatusBadgeTone.warning,
               title: 'Ulasan Anda: ${order.customerRating}/5 ★',
-              subtitle: order.customerReview ?? 'Terima kasih atas ulasan Anda.',
+              subtitle:
+                  order.customerReview ?? 'Terima kasih atas ulasan Anda.',
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
           ],
           if (order.returnRecord != null) ...[
             _AfterSalesNoteBox(
@@ -102,12 +106,12 @@ class ProductOrderActionsSection extends StatelessWidget {
                   'Retur Diajukan (${order.returnRecord!.chosenSolution}) · ${order.returnRecord!.id}',
               subtitle:
                   '${order.returnRecord!.returnQuantity} barang · ${order.returnRecord!.reason}',
-              actionLabel: 'Lihat Detail Retur',
+              actionLabel: 'Pantau Retur',
               onActionTap: () => Navigator.of(
                 context,
               ).pushNamed(RouteNames.returnDetail(order.returnRecord!.id)),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.sm),
           ],
           if (linkedDispute != null ||
               order.warrantyClaimId != null ||
@@ -128,198 +132,31 @@ class ProductOrderActionsSection extends StatelessWidget {
                 RouteNames.complaintDetail(linkedDispute?.id ?? 'disp-901'),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            if (buttons.isNotEmpty) const SizedBox(height: AppSpacing.sm),
           ],
-          ..._buildButtons(context, status),
+          ...buttons,
         ],
       ),
     );
   }
 
-  List<Widget> _buildButtons(
+  List<Widget> _buildSecondaryButtons(
     BuildContext context,
     CanonicalOrderStatus status,
   ) {
     final actions = <Widget>[];
 
-    void addSpacer() {
+    void addAction(Widget button) {
       if (actions.isNotEmpty) {
         actions.add(const SizedBox(height: AppSpacing.sm));
       }
-    }
-
-    if (status.isUnpaid && !_isUnpaidExpired) {
-      actions.add(
-        ServioButton.primary(
-          label: 'Bayar Sekarang',
-          icon: PhosphorIconsRegular.creditCard,
-          onPressed: () => Navigator.of(
-            context,
-          ).pushNamed(RouteNames.productPayment(order.checkoutGroupId)),
-        ),
-      );
-      addSpacer();
-      actions.add(
-        ServioButton.secondary(
-          label: 'Batalkan Checkout',
-          icon: PhosphorIconsRegular.xCircle,
-          onPressed: () => showCancelUnpaidCheckoutModal(
-            context,
-            controller: controller,
-            order: order,
-          ),
-        ),
-      );
-      return actions;
-    }
-
-    if (status == CanonicalOrderStatus.confirmed) {
-      actions.add(
-        ServioButton.secondary(
-          label: 'Batalkan Pesanan (Refund 100%)',
-          icon: PhosphorIconsRegular.xCircle,
-          onPressed: () => showCancelConfirmedModal(
-            context,
-            controller: controller,
-            order: order,
-          ),
-        ),
-      );
-    }
-
-    if (status == CanonicalOrderStatus.processing &&
-        !order.cancellationRequestPending) {
-      addSpacer();
-      actions.add(
-        ServioButton.secondary(
-          label: 'Ajukan Pembatalan',
-          icon: PhosphorIconsRegular.clockCountdown,
-          onPressed: () => showRequestCancellationModal(
-            context,
-            controller: controller,
-            order: order,
-          ),
-        ),
-      );
-    }
-
-    if (status == CanonicalOrderStatus.delivered) {
-      addSpacer();
-      actions.add(
-        ServioButton.primary(
-          label: 'Konfirmasi Pesanan Diterima',
-          icon: PhosphorIconsRegular.checkCircle,
-          onPressed: () => showConfirmDeliveredModal(
-            context,
-            controller: controller,
-            order: order,
-          ),
-        ),
-      );
-    }
-
-    if (status == CanonicalOrderStatus.completed) {
-      addSpacer();
-      actions.add(
-        ServioButton.primary(
-          label: order.isReviewed ? 'Lihat Ulasan Saya' : 'Beri Ulasan',
-          icon: PhosphorIconsRegular.star,
-          onPressed: () => showOrderReviewModal(
-            context,
-            controller: controller,
-            order: order,
-          ),
-        ),
-      );
-      addSpacer();
-      actions.add(
-        ServioButton.outline(
-          label: 'Halaman Ulasan Lengkap',
-          icon: PhosphorIconsRegular.starHalf,
-          onPressed: () => Navigator.of(
-            context,
-          ).pushNamed(RouteNames.orderReview(order.id)),
-        ),
-      );
-    }
-
-    if (order.returnRecord != null) {
-      addSpacer();
-      actions.add(
-        ServioButton.primary(
-          label: 'Pantau Retur',
-          icon: PhosphorIconsRegular.package,
-          onPressed: () => Navigator.of(
-            context,
-          ).pushNamed(RouteNames.returnDetail(order.returnRecord!.id)),
-        ),
-      );
-    }
-
-    if (order.returnRecord != null || order.warrantyClaimId != null) {
-      final resolvedAfterSales =
-          afterSalesController ?? controller.afterSalesController;
-      final disputeId =
-          resolvedAfterSales?.findDisputeByOrderId(order.id)?.id ?? 'disp-901';
-      addSpacer();
-      actions.add(
-        ServioButton.outline(
-          label: 'Buka Mediasi',
-          icon: PhosphorIconsRegular.scales,
-          onPressed: () => Navigator.of(
-            context,
-          ).pushNamed(RouteNames.complaintDetail(disputeId)),
-        ),
-      );
-    }
-
-    if (status == CanonicalOrderStatus.delivered ||
-        status == CanonicalOrderStatus.completed) {
-      if (order.returnRecord == null) {
-        addSpacer();
-        actions.add(
-          ServioButton.outline(
-            label: 'Ajukan Retur',
-            icon: PhosphorIconsRegular.arrowCounterClockwise,
-            onPressed: () => showProductReturnModal(
-              context,
-              controller: controller,
-              order: order,
-            ),
-          ),
-        );
-      }
-      if (order.warrantyClaimId == null) {
-        addSpacer();
-        actions.add(
-          ServioButton.outline(
-            label: 'Klaim Garansi',
-            icon: PhosphorIconsRegular.shieldCheck,
-            onPressed: () => showWarrantyClaimModal(
-              context,
-              controller: controller,
-              order: order,
-            ),
-          ),
-        );
-      }
-      addSpacer();
-      actions.add(
-        ServioButton.outline(
-          label: 'Cek Kelayakan Retur / Garansi',
-          icon: PhosphorIconsRegular.clipboardText,
-          onPressed: () => Navigator.of(
-            context,
-          ).pushNamed('${RouteNames.returnsNew}?orderId=${order.id}'),
-        ),
-      );
+      actions.add(button);
     }
 
     if (order.paymentStatus == CheckoutPaymentStatus.paid) {
-      addSpacer();
-      actions.add(
+      addAction(
         ServioButton.outline(
-          label: 'Lihat Kwitansi',
+          label: 'Lihat Struk Digital',
           icon: PhosphorIconsRegular.receipt,
           onPressed: () => showReceiptModal(
             context,
@@ -331,43 +168,73 @@ class ProductOrderActionsSection extends StatelessWidget {
     }
 
     if (status != CanonicalOrderStatus.cancelled && !status.isUnpaid) {
-      addSpacer();
-      actions.add(
+      addAction(
         ServioButton.outline(
-          label: 'Lacak Pengiriman',
+          label: 'Lacak Manifest',
           icon: PhosphorIconsRegular.truck,
           onPressed: () => showTrackingModal(context, order: order),
         ),
       );
     }
 
-    if (status == CanonicalOrderStatus.cancelled &&
-        order.refundStatus != null) {
-      addSpacer();
-      actions.add(
-        ServioButton.primary(
-          label: 'Buka Dompet Refund S-Pay',
-          icon: PhosphorIconsRegular.wallet,
-          onPressed: () => Navigator.of(context).pushNamed(RouteNames.spay),
+    if (status == CanonicalOrderStatus.completed) {
+      addAction(
+        ServioButton.outline(
+          label: 'Halaman Ulasan Lengkap',
+          icon: PhosphorIconsRegular.starHalf,
+          onPressed: () =>
+              Navigator.of(context).pushNamed(RouteNames.orderReview(order.id)),
         ),
       );
     }
 
-    addSpacer();
-    actions.add(
-      ServioButton.outline(
-        label: 'Chat Toko',
-        icon: PhosphorIconsRegular.chatDots,
-        onPressed: () => Navigator.of(context).pushNamed(
-          RouteNames.chat,
-          arguments: {
-            'orderId': order.id,
-            'target': order.merchantName,
-            'partnerId': order.merchantId,
-          },
+    if (status == CanonicalOrderStatus.delivered ||
+        status == CanonicalOrderStatus.completed) {
+      if (order.returnRecord == null) {
+        addAction(
+          ServioButton.outline(
+            label: 'Ajukan Retur Barang',
+            icon: PhosphorIconsRegular.arrowCounterClockwise,
+            onPressed: () => showProductReturnModal(
+              context,
+              controller: controller,
+              order: order,
+            ),
+          ),
+        );
+      }
+      if (order.warrantyClaimId == null) {
+        addAction(
+          ServioButton.outline(
+            label: 'Ajukan Klaim Garansi',
+            icon: PhosphorIconsRegular.shieldCheck,
+            onPressed: () => showWarrantyClaimModal(
+              context,
+              controller: controller,
+              order: order,
+            ),
+          ),
+        );
+      } else {
+        addAction(
+          ServioButton.outline(
+            label: 'Pusat Garansi',
+            icon: PhosphorIconsRegular.shieldCheck,
+            onPressed: () =>
+                Navigator.of(context).pushNamed(RouteNames.warranties),
+          ),
+        );
+      }
+      addAction(
+        ServioButton.outline(
+          label: 'Cek Kelayakan Retur / Garansi',
+          icon: PhosphorIconsRegular.clipboardText,
+          onPressed: () => Navigator.of(
+            context,
+          ).pushNamed('${RouteNames.returnsNew}?orderId=${order.id}'),
         ),
-      ),
-    );
+      );
+    }
 
     return actions;
   }
@@ -418,7 +285,7 @@ class _AfterSalesNoteBox extends StatelessWidget {
                     Text(
                       title,
                       style: textTheme.bodySecondary.copyWith(
-                        color: palette.foreground,
+                        color: colors.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -426,7 +293,7 @@ class _AfterSalesNoteBox extends StatelessWidget {
                     Text(
                       subtitle,
                       style: textTheme.caption.copyWith(
-                        color: colors.textPrimary,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],

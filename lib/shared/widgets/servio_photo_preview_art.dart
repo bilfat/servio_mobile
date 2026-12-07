@@ -10,6 +10,7 @@ import 'status_badge.dart';
 /// Semantic scene variant for [ServioPhotoPreviewArt].
 enum ServioPhotoArtKind {
   pod,
+  product,
   before,
   after,
   damage,
@@ -39,6 +40,7 @@ class ServioPhotoPreviewArt extends StatelessWidget {
     final textTheme = context.servioText;
     final tone = switch (kind) {
       ServioPhotoArtKind.pod => StatusBadgeTone.success,
+      ServioPhotoArtKind.product => StatusBadgeTone.primary,
       ServioPhotoArtKind.after => StatusBadgeTone.success,
       ServioPhotoArtKind.before => StatusBadgeTone.warning,
       ServioPhotoArtKind.damage => StatusBadgeTone.error,
@@ -150,6 +152,7 @@ class ServioPhotoPreviewArt extends StatelessWidget {
 
   static IconData _iconForKind(ServioPhotoArtKind kind) => switch (kind) {
     ServioPhotoArtKind.pod => PhosphorIconsFill.package,
+    ServioPhotoArtKind.product => PhosphorIconsFill.package,
     ServioPhotoArtKind.before => PhosphorIconsFill.wrench,
     ServioPhotoArtKind.after => PhosphorIconsFill.sparkle,
     ServioPhotoArtKind.damage => PhosphorIconsFill.warningCircle,
@@ -222,7 +225,7 @@ class _PhotoScenePainter extends CustomPainter {
         ..strokeWidth = 1.5,
     );
 
-    if (kind == ServioPhotoArtKind.pod) {
+    if (kind == ServioPhotoArtKind.pod || kind == ServioPhotoArtKind.product) {
       // Package tape & seal ribbon
       canvas.drawLine(
         Offset(cx - boxW * 0.45, cy - boxH * 0.08),

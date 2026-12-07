@@ -267,7 +267,7 @@ class _StepNode extends StatelessWidget {
         ? colors.primary
         : colors.surfaceSoft;
     final nodeFg = (isDone || isActive)
-        ? colors.background
+        ? colors.contrastOn(nodeBg)
         : colors.textMuted;
 
     return Row(
@@ -418,7 +418,7 @@ class _InfoCalloutBanner extends StatelessWidget {
                 Text(
                   title,
                   style: textTheme.bodySecondary.copyWith(
-                    color: palette.foreground,
+                    color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
