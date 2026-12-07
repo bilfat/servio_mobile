@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -45,6 +47,16 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
 
   AfterSalesController get _controller =>
       widget.controller ?? (_ownedController ??= AfterSalesController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncFromRemote());
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -422,9 +434,11 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
         actionContent = ServioButton.primary(
           label: 'Konfirmasi Unit Diterima',
           icon: PhosphorIconsBold.checkCircle,
-          onPressed: () {
-            final done = _controller.confirmReplacementReceived(claimCase.id);
-            if (done == null) return;
+          onPressed: () async {
+            final done = _controller.hasRemoteSupport
+                ? await _controller.confirmCaseCompletionRemote(claimCase.id)
+                : _controller.confirmReplacementReceived(claimCase.id);
+            if (!mounted || done == null) return;
             FloatingToast.show(
               context,
               message: 'Unit pengganti ${done.caseNumber} dikonfirmasi diterima.',
@@ -436,9 +450,11 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
         actionContent = ServioButton.primary(
           label: 'Konfirmasi Selesai',
           icon: PhosphorIconsBold.checkCircle,
-          onPressed: () {
-            final done = _controller.confirmCaseCompletion(claimCase.id);
-            if (done == null) return;
+          onPressed: () async {
+            final done = _controller.hasRemoteSupport
+                ? await _controller.confirmCaseCompletionRemote(claimCase.id)
+                : _controller.confirmCaseCompletion(claimCase.id);
+            if (!mounted || done == null) return;
             FloatingToast.show(
               context,
               message: done.chosenSolution == ClaimSolutionType.refund

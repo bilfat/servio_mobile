@@ -83,25 +83,37 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final desc = _descController.text.trim();
     if (desc.length < 10) {
       setState(() => _descError = 'Deskripsi kendala minimal 10 karakter');
       return;
     }
 
-    final created = widget.controller.submitWarrantyClaim(
-      warrantyId: widget.warranty.id,
-      claimedQuantity: _claimedQty,
-      selectedReason: _selectedReason,
-      description: desc,
-      chosenSolution: _selectedSolution,
-      evidencePhotos: _evidencePhotos,
-    );
+    final created = widget.controller.hasRemoteSupport
+        ? await widget.controller.submitWarrantyClaimRemote(
+            warrantyId: widget.warranty.id,
+            claimedQuantity: _claimedQty,
+            selectedReason: _selectedReason,
+            description: desc,
+            chosenSolution: _selectedSolution,
+            evidencePhotos: _evidencePhotos,
+          )
+        : widget.controller.submitWarrantyClaim(
+            warrantyId: widget.warranty.id,
+            claimedQuantity: _claimedQty,
+            selectedReason: _selectedReason,
+            description: desc,
+            chosenSolution: _selectedSolution,
+            evidencePhotos: _evidencePhotos,
+          );
+    if (!mounted) return;
     if (created == null) {
       FloatingToast.show(
         context,
-        message: 'Klaim garansi tidak dapat diajukan ulang untuk order ini.',
+        message:
+            widget.controller.syncError ??
+            'Klaim garansi tidak dapat diajukan ulang untuk order ini.',
         type: ToastType.error,
       );
       return;

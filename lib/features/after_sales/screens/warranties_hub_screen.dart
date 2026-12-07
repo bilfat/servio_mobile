@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -56,6 +58,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
     super.initState();
     _selectedCategory = widget.initialCategory;
     _activeTab = widget.initialTab.clamp(0, 3);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncFromRemote());
+      }
+    });
   }
 
   @override
@@ -433,7 +440,7 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
               context,
             ).pushNamed(RouteNames.returnDetail(linkedReturn.id))
           : null,
-      onEscalate: () {
+      onEscalate: () async {
         if (c.status == AfterSalesMainStatus.rejected) {
           WarrantyDecisionSheets.showReportIssue(
             context,
@@ -442,15 +449,28 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
           );
           return;
         }
-        _controller.escalateOverdueClaim(c.id);
+        if (_controller.hasRemoteSupport) {
+          await _controller.escalateOrReportRejectedClaimRemote(
+            c.id,
+            reason: 'Keterlambatan respon mitra melewati 72 jam.',
+          );
+          if (!mounted) return;
+        } else {
+          _controller.escalateOverdueClaim(c.id);
+        }
         FloatingToast.show(
           context,
           message: 'Klaim ${c.caseNumber} dilaporkan ke Dukungan Servio.',
           type: ToastType.warning,
         );
       },
-      onAcceptProposal: () {
-        _controller.decideSolutionProposal(c.id, accept: true);
+      onAcceptProposal: () async {
+        if (_controller.hasRemoteSupport) {
+          await _controller.decideSolutionProposalRemote(c.id, accept: true);
+          if (!mounted) return;
+        } else {
+          _controller.decideSolutionProposal(c.id, accept: true);
+        }
         FloatingToast.show(
           context,
           message: 'Solusi alternatif ${c.caseNumber} disetujui.',
@@ -467,9 +487,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
         controller: _controller,
         claimCase: c,
       ),
-      onConfirmReplacement: () {
-        final done = _controller.confirmReplacementReceived(c.id);
-        if (done == null) return;
+      onConfirmReplacement: () async {
+        final done = _controller.hasRemoteSupport
+            ? await _controller.confirmCaseCompletionRemote(c.id)
+            : _controller.confirmReplacementReceived(c.id);
+        if (!mounted || done == null) return;
         FloatingToast.show(
           context,
           message: 'Unit pengganti ${done.caseNumber} dikonfirmasi diterima.',

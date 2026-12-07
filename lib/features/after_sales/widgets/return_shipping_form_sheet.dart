@@ -63,7 +63,7 @@ class _ReturnShippingFormSheetState extends State<ReturnShippingFormSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final courier = _courierController.text.trim();
     setState(() {
       _courierError = courier.isEmpty ? 'Nama kurir wajib diisi' : null;
@@ -71,16 +71,26 @@ class _ReturnShippingFormSheetState extends State<ReturnShippingFormSheet> {
     if (_courierError != null) return;
 
     final fee = int.tryParse(_feeController.text.trim()) ?? 0;
-    final updated = widget.controller.submitReturnShipping(
-      widget.claimCase.id,
-      courierName: courier,
-      trackingNumber: _trackingController.text.trim(),
-      claimedFee: fee,
-      shippingReceiptRef: _receiptRefController.text,
-      feeProofRef: _feeProofRefController.text,
-      customerNotes: _notesController.text,
-    );
-    if (updated == null) return;
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.submitReturnShippingRemote(
+            widget.claimCase.id,
+            courierName: courier,
+            trackingNumber: _trackingController.text.trim(),
+            claimedFee: fee,
+            shippingReceiptRef: _receiptRefController.text,
+            feeProofRef: _feeProofRefController.text,
+            customerNotes: _notesController.text,
+          )
+        : widget.controller.submitReturnShipping(
+            widget.claimCase.id,
+            courierName: courier,
+            trackingNumber: _trackingController.text.trim(),
+            claimedFee: fee,
+            shippingReceiptRef: _receiptRefController.text,
+            feeProofRef: _feeProofRefController.text,
+            customerNotes: _notesController.text,
+          );
+    if (!mounted || updated == null) return;
 
     FloatingToast.show(
       context,

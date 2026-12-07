@@ -91,7 +91,7 @@ class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
     });
   }
 
-  void _proceedToSubmitReturn() {
+  Future<void> _proceedToSubmitReturn() async {
     final res = _result;
     if (res == null || !res.canReturn) return;
     final orderId = _orderIdController.text.trim().isEmpty
@@ -100,13 +100,43 @@ class _ReturnEligibilityScreenState extends State<ReturnEligibilityScreen> {
     final itemId = _orderItemIdController.text.trim().isEmpty
         ? 'item-01'
         : _orderItemIdController.text.trim();
-    final returnId = 'ret-elig-${orderId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
     final solution = _resolutionType == 'EXCHANGE' ? 'REPLACEMENT' : 'REFUND';
     final desc = _reason == ReturnReasonCode.other &&
             _customReasonController.text.trim().length >= 10
         ? _customReasonController.text.trim()
         : 'Pengajuan retur item $itemId dengan alasan ${_reason.labelId} (${_condition.labelId}).';
 
+    if (_controller.hasRemoteSupport) {
+      final created = await _controller.submitReturnCaseRemote(
+        orderId: orderId,
+        orderItemId: itemId,
+        quantity: res.eligibleQuota > 0 ? res.eligibleQuota : _quantity,
+        chosenSolution: _resolutionType == 'EXCHANGE'
+            ? ClaimSolutionType.replacement
+            : ClaimSolutionType.refund,
+        reasonCode: _reason.name.toUpperCase(),
+        description: desc,
+        evidencePhotos: _photos,
+      );
+      if (!mounted) return;
+      if (created == null) {
+        FloatingToast.show(
+          context,
+          message: _controller.syncError ?? 'Pengajuan retur gagal dikirim.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Pengajuan retur ${created.caseNumber} berhasil dibuat ($solution).',
+        type: ToastType.success,
+      );
+      Navigator.of(context).pushNamed(RouteNames.returnDetail(created.id));
+      return;
+    }
+
+    final returnId = 'ret-elig-${orderId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}';
     _controller.registerProductReturn(
       returnId: returnId,
       orderId: orderId,

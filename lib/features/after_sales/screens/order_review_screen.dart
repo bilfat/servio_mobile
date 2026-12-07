@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -44,6 +46,16 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
       widget.controller ?? (_ownedController ??= AfterSalesController());
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncFromRemote());
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _commentController.dispose();
     _ownedController?.dispose();
@@ -57,7 +69,34 @@ class _OrderReviewScreenState extends State<OrderReviewScreen> {
     });
   }
 
-  void _submit(OrderReviewRecordModel record) {
+  Future<void> _submit(OrderReviewRecordModel record) async {
+    if (_controller.hasRemoteSupport) {
+      final saved = await _controller.submitOrderReviewRemote(
+        orderId: record.orderId,
+        itemRating: _itemRating,
+        partnerRating: _partnerRating,
+        technicianRating: record.technicianName != null ? _techRating : 0,
+        tags: _selectedTags.toList(growable: false),
+        comment: _commentController.text,
+        photoLabels: _photoLabels,
+      );
+      if (!mounted) return;
+      if (saved == null) {
+        FloatingToast.show(
+          context,
+          message: _controller.syncError ?? 'Gagal menyimpan ulasan.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Terima kasih! Ulasan terverifikasi Anda telah tersimpan permanen.',
+        type: ToastType.success,
+      );
+      return;
+    }
+
     final saved = _controller.submitOrderReview(
       orderId: record.orderId,
       itemRating: _itemRating,

@@ -152,14 +152,29 @@ class _AdditionalEvidenceSheetBodyState
         ServioButton.primary(
           label: 'Kirim Bukti',
           icon: PhosphorIconsBold.paperPlaneRight,
-          onPressed: () {
-            final res = widget.controller.addAdditionalEvidence(
-              widget.claimCase.id,
-              note: _textController.text,
-              photoLabel: _includePhoto ? 'bukti_tambahan.jpg' : null,
-            );
-            if (res == null) {
+          onPressed: () async {
+            if (_textController.text.trim().isEmpty) {
               setState(() => _error = 'Keterangan tambahan wajib diisi.');
+              return;
+            }
+            final res = widget.controller.hasRemoteSupport
+                ? await widget.controller.addAdditionalEvidenceRemote(
+                    widget.claimCase.id,
+                    note: _textController.text,
+                    photoLabel: _includePhoto ? 'bukti_tambahan.jpg' : null,
+                  )
+                : widget.controller.addAdditionalEvidence(
+                    widget.claimCase.id,
+                    note: _textController.text,
+                    photoLabel: _includePhoto ? 'bukti_tambahan.jpg' : null,
+                  );
+            if (!context.mounted) return;
+            if (res == null) {
+              setState(
+                () => _error =
+                    widget.controller.syncError ??
+                    'Keterangan tambahan wajib diisi.',
+              );
               return;
             }
             FloatingToast.show(
@@ -256,25 +271,41 @@ class _SolutionDecisionSheetBodyState
         ServioButton.primary(
           label: 'Setujui Tawaran Solusi',
           icon: PhosphorIconsBold.checkCircle,
-          onPressed: () {
-            widget.controller.decideSolutionProposal(
-              widget.claimCase.id,
-              accept: true,
-              reason: _reasonController.text,
-            );
-            Navigator.of(context).pop();
+          onPressed: () async {
+            if (widget.controller.hasRemoteSupport) {
+              await widget.controller.decideSolutionProposalRemote(
+                widget.claimCase.id,
+                accept: true,
+                reason: _reasonController.text,
+              );
+            } else {
+              widget.controller.decideSolutionProposal(
+                widget.claimCase.id,
+                accept: true,
+                reason: _reasonController.text,
+              );
+            }
+            if (context.mounted) Navigator.of(context).pop();
           },
         ),
         const SizedBox(height: AppSpacing.sm),
         ServioButton.outline(
           label: 'Tolak Tawaran',
-          onPressed: () {
-            widget.controller.decideSolutionProposal(
-              widget.claimCase.id,
-              accept: false,
-              reason: _reasonController.text,
-            );
-            Navigator.of(context).pop();
+          onPressed: () async {
+            if (widget.controller.hasRemoteSupport) {
+              await widget.controller.decideSolutionProposalRemote(
+                widget.claimCase.id,
+                accept: false,
+                reason: _reasonController.text,
+              );
+            } else {
+              widget.controller.decideSolutionProposal(
+                widget.claimCase.id,
+                accept: false,
+                reason: _reasonController.text,
+              );
+            }
+            if (context.mounted) Navigator.of(context).pop();
           },
         ),
       ],
@@ -305,17 +336,22 @@ class _ReportIssueSheetBodyState extends State<_ReportIssueSheetBody> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final text = _reasonController.text.trim();
     if (text.length < 5) {
       setState(() => _error = 'Tuliskan alasan laporan minimal 5 karakter.');
       return;
     }
-    final updated = widget.controller.escalateOrReportRejectedClaim(
-      widget.claimCase.id,
-      reason: text,
-    );
-    if (updated == null) return;
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.escalateOrReportRejectedClaimRemote(
+            widget.claimCase.id,
+            reason: text,
+          )
+        : widget.controller.escalateOrReportRejectedClaim(
+            widget.claimCase.id,
+            reason: text,
+          );
+    if (!mounted || updated == null) return;
     FloatingToast.show(
       context,
       message: 'Laporan ${updated.caseNumber} diteruskan ke CS Servio.',

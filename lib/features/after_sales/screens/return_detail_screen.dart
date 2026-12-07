@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -48,6 +50,16 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
       widget.controller ?? (_ownedController ??= AfterSalesController());
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasRemoteSupport) {
+        unawaited(_controller.syncFromRemote());
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _courierController.dispose();
     _trackingController.dispose();
@@ -68,7 +80,7 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
     );
   }
 
-  void _submitTracking(ReturnShipmentModel item) {
+  Future<void> _submitTracking(ReturnShipmentModel item) async {
     final courier = _courierController.text.trim();
     setState(() {
       _courierErr = courier.isEmpty ? 'Nama kurir wajib diisi' : null;
@@ -76,6 +88,33 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
     if (_courierErr != null) return;
 
     final fee = int.tryParse(_feeController.text.trim()) ?? 0;
+    if (_controller.hasRemoteSupport) {
+      final remoteCase = await _controller.submitReturnShippingRemote(
+        item.id,
+        courierName: courier,
+        trackingNumber: _trackingController.text.trim(),
+        claimedFee: fee,
+        shippingReceiptRef: _receiptRefController.text,
+        feeProofRef: _feeProofRefController.text,
+        customerNotes: _notesController.text,
+      );
+      if (!mounted) return;
+      if (remoteCase == null) {
+        FloatingToast.show(
+          context,
+          message: _controller.syncError ?? 'Gagal menyimpan resi retur.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      FloatingToast.show(
+        context,
+        message: 'Resi pengiriman retur ${remoteCase.returnTrackingNumber ?? "-"} tercatat.',
+        type: ToastType.success,
+      );
+      return;
+    }
+
     final updated = _controller.submitReturnTracking(
       item.id,
       courierName: courier,
