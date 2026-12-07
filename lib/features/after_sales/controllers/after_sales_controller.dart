@@ -4,15 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/data/mock/mock_after_sales.dart';
 import 'package:servio_mobile/features/after_sales/controllers/after_sales_helpers.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
+import 'package:servio_mobile/features/after_sales/services/after_sales_api_service.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/models/spay_models.dart';
+
+part 'after_sales_controller_remote.dart';
 
 /// State manager for Warranties (`07`), Returns (`CUST-25`), Mediation & Reviews (`CUST-26`).
 class AfterSalesController extends ChangeNotifier {
   AfterSalesController({
     SPayWalletController? spayWalletController,
+    AfterSalesApiService? apiService,
+    bool Function()? canUseRemote,
     List<WarrantyClaimCaseModel>? initialCases,
   }) : _spayWalletController = spayWalletController,
+       _apiService = apiService,
+       _canUseRemote = canUseRemote,
        _warranties = List<WarrantyCardModel>.of(
          MockAfterSales.createInitialWarranties(),
        ),
@@ -30,6 +37,8 @@ class AfterSalesController extends ChangeNotifier {
       );
 
   final SPayWalletController? _spayWalletController;
+  final AfterSalesApiService? _apiService;
+  final bool Function()? _canUseRemote;
   List<WarrantyCardModel> _warranties;
   List<WarrantyClaimCaseModel> _cases;
   List<ReturnShipmentModel> _returns;
@@ -37,6 +46,27 @@ class AfterSalesController extends ChangeNotifier {
   List<OrderReviewRecordModel> _reviews;
   final Set<String> _refundedReferenceIds = <String>{};
   int _nextSeq = 500;
+  bool _isSyncing = false;
+  String? _syncError;
+  bool _hasSyncedRemote = false;
+  bool _disposed = false;
+
+  bool get hasRemoteSupport =>
+      _apiService != null && (_canUseRemote?.call() ?? true);
+  bool get isSyncing => _isSyncing;
+  String? get syncError => _syncError;
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   List<WarrantyCardModel> get allWarranties => UnmodifiableListView(_warranties);
   List<WarrantyCardModel> get pendingActivationWarranties =>
@@ -921,23 +951,33 @@ class AfterSalesController extends ChangeNotifier {
 
   /// Restores seeded state on customer logout.
   void resetForLogout() {
-    _warranties = List<WarrantyCardModel>.of(
-      MockAfterSales.createInitialWarranties(),
-    );
-    _cases = List<WarrantyClaimCaseModel>.of(
-      MockAfterSales.createInitialCases(),
-    );
-    _returns = List<ReturnShipmentModel>.of(
-      MockAfterSales.createInitialReturns(),
-    );
+    _isSyncing = false;
+    _syncError = null;
+    if (_hasSyncedRemote) {
+      _hasSyncedRemote = false;
+      _warranties = <WarrantyCardModel>[];
+      _cases = <WarrantyClaimCaseModel>[];
+      _returns = <ReturnShipmentModel>[];
+      _reviews = <OrderReviewRecordModel>[];
+    } else {
+      _warranties = List<WarrantyCardModel>.of(
+        MockAfterSales.createInitialWarranties(),
+      );
+      _cases = List<WarrantyClaimCaseModel>.of(
+        MockAfterSales.createInitialCases(),
+      );
+      _returns = List<ReturnShipmentModel>.of(
+        MockAfterSales.createInitialReturns(),
+      );
+      _reviews = List<OrderReviewRecordModel>.of(
+        MockAfterSales.createInitialReviews(),
+      );
+    }
     _disputes = List<DisputeCaseModel>.of(
       MockAfterSales.createInitialDisputes(),
     );
-    _reviews = List<OrderReviewRecordModel>.of(
-      MockAfterSales.createInitialReviews(),
-    );
     _refundedReferenceIds.clear();
     _nextSeq = 500;
-    notifyListeners();
+    _safeNotify();
   }
 }
