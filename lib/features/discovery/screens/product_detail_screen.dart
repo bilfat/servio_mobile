@@ -99,6 +99,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final catalog = widget.catalogController;
     if (catalog == null || !catalog.useRemoteApi) return;
     final loaded = await catalog.loadProductDetail(widget.productId);
+    if (!mounted) return;
     final merchantId =
         loaded?.merchantId ??
         catalog.findProductById(widget.productId)?.merchantId;

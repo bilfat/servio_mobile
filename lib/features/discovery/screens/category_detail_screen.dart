@@ -54,6 +54,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   CartController? _ownedCartController;
   String? _selectedSubcategoryId;
   late String _activeTab;
+  bool _hasUserSelectedTab = false;
 
   LocationController get _location =>
       widget.locationController ??
@@ -76,19 +77,42 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     final cat = _category;
     _activeTab = cat != null && cat.masterCode == 'PRODUK' ? 'PRODUK' : 'JASA';
     final catalog = widget.catalogController;
+    catalog?.addListener(_onCatalogUpdated);
     if (catalog != null &&
         catalog.useRemoteApi &&
         !catalog.hasLoadedInitial &&
         !catalog.isLoading) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(catalog.loadInitialCatalog());
+        unawaited(_loadRemoteCatalogAndSyncTab(catalog));
       });
+    }
+  }
+
+  Future<void> _loadRemoteCatalogAndSyncTab(
+    DiscoveryCatalogController catalog,
+  ) async {
+    await catalog.loadInitialCatalog();
+    if (!mounted) return;
+    _syncTabWithLoadedCategory();
+  }
+
+  void _onCatalogUpdated() {
+    if (!mounted) return;
+    _syncTabWithLoadedCategory();
+  }
+
+  void _syncTabWithLoadedCategory() {
+    if (!_hasUserSelectedTab &&
+        _category?.masterCode == 'PRODUK' &&
+        _activeTab != 'PRODUK') {
+      setState(() => _activeTab = 'PRODUK');
     }
   }
 
   @override
   void dispose() {
+    widget.catalogController?.removeListener(_onCatalogUpdated);
     _ownedLocationController?.dispose();
     _ownedCartController?.dispose();
     super.dispose();
@@ -262,14 +286,20 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                     icon: PhosphorIconsRegular.wrench,
                     trailingBadge: '${services.length}',
                     selected: isServicesTab,
-                    onTap: () => setState(() => _activeTab = 'JASA'),
+                    onTap: () => setState(() {
+                      _hasUserSelectedTab = true;
+                      _activeTab = 'JASA';
+                    }),
                   ),
                   DiscoveryFilterPill(
                     label: 'Produk',
                     icon: PhosphorIconsRegular.package,
                     trailingBadge: '${products.length}',
                     selected: !isServicesTab,
-                    onTap: () => setState(() => _activeTab = 'PRODUK'),
+                    onTap: () => setState(() {
+                      _hasUserSelectedTab = true;
+                      _activeTab = 'PRODUK';
+                    }),
                   ),
                 ],
               ),
@@ -310,6 +340,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   icon: PhosphorIconsRegular.package,
                   actionLabel: 'Lihat Jasa',
                   onAction: () => setState(() {
+                    _hasUserSelectedTab = true;
                     _selectedSubcategoryId = null;
                     _activeTab = 'JASA';
                   }),

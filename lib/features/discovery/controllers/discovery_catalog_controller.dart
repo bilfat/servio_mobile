@@ -34,6 +34,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
   bool _isLoading = false;
   bool _isLoadingDetail = false;
   bool _hasLoadedInitial = false;
+  bool _disposed = false;
   String? _errorMessage;
 
   int _catalogReqId = 0;
@@ -75,8 +76,15 @@ class DiscoveryCatalogController extends ChangeNotifier {
   List<ProviderStorefrontModel> get providers => _providers;
   List<MerchantStorefrontModel> get merchants => _merchants;
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _ownedService?.close();
     super.dispose();
   }
@@ -87,6 +95,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     double? lng,
     String? cityCode,
   }) async {
+    if (_disposed) return;
     if (!useRemoteApi) {
       _errorMessage = null;
       return;
@@ -95,7 +104,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     final reqId = ++_catalogReqId;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     String? firstError;
     List<ServiceCategoryModel>? nextCategories;
@@ -122,7 +131,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }),
     ]);
 
-    if (reqId != _catalogReqId) return;
+    if (_disposed || reqId != _catalogReqId) return;
 
     if (nextCategories != null && nextCategories!.isNotEmpty) {
       _categories = nextCategories!;
@@ -141,7 +150,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
         : firstError;
     _hasLoadedInitial = true;
     _isLoading = false;
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Alias for pull-to-refresh catalog reload.
@@ -181,10 +190,11 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }).toList(growable: false);
     }
 
+    if (_disposed) return _services;
     final reqId = ++_servicesReqId;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final items = await _service.fetchServices(
@@ -192,17 +202,17 @@ class DiscoveryCatalogController extends ChangeNotifier {
         priceModel: priceModel, minPrice: minPrice, maxPrice: maxPrice,
         lat: lat, lng: lng, cityCode: cityCode, sort: sort, limit: limit,
       );
-      if (reqId != _servicesReqId) return _services;
+      if (_disposed || reqId != _servicesReqId) return _services;
       _services = items;
       _syncProvidersFromServices(items);
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
       return items;
     } catch (err) {
-      if (reqId == _servicesReqId) {
+      if (!_disposed && reqId == _servicesReqId) {
         _errorMessage = _extractErrorMessage(err);
         _isLoading = false;
-        notifyListeners();
+        _safeNotify();
       }
       return _services;
     }
@@ -232,10 +242,11 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }).toList(growable: false);
     }
 
+    if (_disposed) return _products;
     final reqId = ++_productsReqId;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final items = await _service.fetchProducts(
@@ -243,17 +254,17 @@ class DiscoveryCatalogController extends ChangeNotifier {
         brands: brands, priceMin: priceMin, priceMax: priceMax,
         merchantId: merchantId, availability: availability, sort: sort, limit: limit,
       );
-      if (reqId != _productsReqId) return _products;
+      if (_disposed || reqId != _productsReqId) return _products;
       _products = items;
       _syncMerchantsFromProducts(items);
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
       return items;
     } catch (err) {
-      if (reqId == _productsReqId) {
+      if (!_disposed && reqId == _productsReqId) {
         _errorMessage = _extractErrorMessage(err);
         _isLoading = false;
-        notifyListeners();
+        _safeNotify();
       }
       return _products;
     }
@@ -334,22 +345,23 @@ class DiscoveryCatalogController extends ChangeNotifier {
     required T Function(R result) apply,
     required T? Function() fallback,
   }) async {
+    if (_disposed) return null;
     if (!useRemoteApi) return fallback();
     final reqId = ++_detailReqId;
     _isLoadingDetail = true;
-    notifyListeners();
+    _safeNotify();
     try {
       final fetched = await fetch();
-      if (reqId != _detailReqId) return fallback();
+      if (_disposed || reqId != _detailReqId) return fallback();
       final applied = apply(fetched);
       _isLoadingDetail = false;
-      notifyListeners();
+      _safeNotify();
       return applied;
     } catch (err) {
-      if (reqId == _detailReqId) {
+      if (!_disposed && reqId == _detailReqId) {
         _errorMessage = _extractErrorMessage(err);
         _isLoadingDetail = false;
-        notifyListeners();
+        _safeNotify();
       }
       return fallback();
     }
@@ -370,8 +382,9 @@ class DiscoveryCatalogController extends ChangeNotifier {
           destLng: destLng,
           destCity: destCity,
         );
+        if (_disposed) return result;
         _deliveryChecksByMerchant[merchantOrgId] = result;
-        notifyListeners();
+        _safeNotify();
         return result;
       } catch (_) {
         // Fall through to deterministic Haversine fallback when offline.

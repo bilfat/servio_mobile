@@ -160,9 +160,13 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       categories: widget.catalogController?.serviceCategories,
     );
     if (next != null && mounted) {
-      setState(() => _criteria = next);
-      unawaited(_triggerRemoteServices());
+      _updateCriteriaAndRefresh(next);
     }
+  }
+
+  void _updateCriteriaAndRefresh(ServiceFilterCriteria next) {
+    setState(() => _criteria = next);
+    unawaited(_triggerRemoteServices());
   }
 
   void _resetAll() {
@@ -181,10 +185,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: _criteria.sortBy.label,
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(
-              sortBy: ServiceSortOption.relevant,
-            ),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(sortBy: ServiceSortOption.relevant),
           ),
         ),
       );
@@ -197,8 +199,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
         items.add(
           _ActiveFilterBadge(
             label: cat.name,
-            onRemove: () => setState(
-              () => _criteria = _criteria.withoutCategory(
+            onRemove: () => _updateCriteriaAndRefresh(
+              _criteria.withoutCategory(
                 catId,
                 cat.subcategories.map((s) => s.id),
               ),
@@ -218,8 +220,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
             onRemove: () {
               final nextSubs = Set<String>.from(_criteria.subcategoryIds)
                 ..remove(subId);
-              setState(
-                () => _criteria = _criteria.copyWith(subcategoryIds: nextSubs),
+              _updateCriteriaAndRefresh(
+                _criteria.copyWith(subcategoryIds: nextSubs),
               );
             },
           ),
@@ -230,8 +232,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: ServiceExecutionModes.labelOf(_criteria.executionMode!),
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(clearExecutionMode: true),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(clearExecutionMode: true),
           ),
         ),
       );
@@ -240,8 +242,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: _criteria.surveyRequirement!.badgeLabel,
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(clearSurveyRequirement: true),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(clearSurveyRequirement: true),
           ),
         ),
       );
@@ -250,8 +252,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: 'Maks ${CurrencyFormatter.formatIdr(_criteria.maxPrice)}',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(
               maxPrice: ServiceFilterCriteria.defaultMaxPrice,
             ),
           ),
@@ -262,8 +264,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: '${_criteria.minRating.toStringAsFixed(1)}★+',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(minRating: 0.0),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(minRating: 0.0),
           ),
         ),
       );
@@ -272,8 +274,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       items.add(
         _ActiveFilterBadge(
           label: 'Radius 80 km',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(withinRadiusOnly: false),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(withinRadiusOnly: false),
           ),
         ),
       );

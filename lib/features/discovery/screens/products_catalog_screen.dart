@@ -224,16 +224,19 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     );
   }
 
+  void _updateCriteriaAndRefresh(ProductFilterCriteria next) {
+    setState(() => _criteria = next);
+    unawaited(_triggerRemoteProducts());
+  }
+
   List<_ProductBadge> get _activeBadges {
     final items = <_ProductBadge>[];
     if (_criteria.sortBy != ProductSortOption.nearest) {
       items.add(
         _ProductBadge(
           label: _criteria.sortBy.label,
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(
-              sortBy: ProductSortOption.nearest,
-            ),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(sortBy: ProductSortOption.nearest),
           ),
         ),
       );
@@ -248,8 +251,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
             label: cat.name,
             onRemove: () {
               final childSubs = cat.subcategories.map((s) => s.id);
-              setState(
-                () => _criteria = _criteria.withoutCategory(catId, childSubs),
+              _updateCriteriaAndRefresh(
+                _criteria.withoutCategory(catId, childSubs),
               );
             },
           ),
@@ -267,8 +270,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
             onRemove: () {
               final nextSubs = Set<String>.from(_criteria.subcategoryIds)
                 ..remove(subId);
-              setState(
-                () => _criteria = _criteria.copyWith(subcategoryIds: nextSubs),
+              _updateCriteriaAndRefresh(
+                _criteria.copyWith(subcategoryIds: nextSubs),
               );
             },
           ),
@@ -281,7 +284,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
           label: brand,
           onRemove: () {
             final next = Set<String>.from(_criteria.brands)..remove(brand);
-            setState(() => _criteria = _criteria.copyWith(brands: next));
+            _updateCriteriaAndRefresh(_criteria.copyWith(brands: next));
           },
         ),
       );
@@ -290,10 +293,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       items.add(
         _ProductBadge(
           label: 'Maks ${CurrencyFormatter.formatIdr(_criteria.maxPrice)}',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(
-              maxPrice: ProductFilterCriteria.defaultMaxPrice,
-            ),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(maxPrice: ProductFilterCriteria.defaultMaxPrice),
           ),
         ),
       );
@@ -302,8 +303,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       items.add(
         _ProductBadge(
           label: 'Stok Ready',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(readyStockOnly: false),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(readyStockOnly: false),
           ),
         ),
       );
@@ -312,8 +313,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       items.add(
         _ProductBadge(
           label: 'Semua Jarak',
-          onRemove: () => setState(
-            () => _criteria = _criteria.copyWith(withinRadiusOnly: true),
+          onRemove: () => _updateCriteriaAndRefresh(
+            _criteria.copyWith(withinRadiusOnly: true),
           ),
         ),
       );
@@ -505,10 +506,13 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                               selectedMerchant.latitude,
                               selectedMerchant.longitude,
                             ),
-                            onClear: () => setState(() {
-                              _selectedMerchantId = null;
-                              _criteria = ProductFilterCriteria.empty;
-                            }),
+                            onClear: () {
+                              setState(() {
+                                _selectedMerchantId = null;
+                                _criteria = ProductFilterCriteria.empty;
+                              });
+                              unawaited(_triggerRemoteProducts());
+                            },
                             onOpenStorefront: () => Navigator.of(context)
                                 .pushNamed(
                               RouteNames.merchantStorefront(

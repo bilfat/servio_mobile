@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:servio_mobile/core/network/api_client.dart';
 import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
+import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/features/account/screens/favorites_screen.dart';
 import 'package:servio_mobile/features/account/screens/recommendations_screen.dart';
@@ -21,7 +23,10 @@ import 'package:servio_mobile/features/auth/screens/login_screen.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
 import 'package:servio_mobile/features/discovery/controllers/discovery_catalog_controller.dart';
+import 'package:servio_mobile/features/discovery/models/discovery_filter_models.dart';
+import 'package:servio_mobile/features/discovery/models/product_filter_models.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
+import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/merchant_storefront_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/products_catalog_screen.dart';
@@ -61,7 +66,7 @@ class _LiveBackendHarness {
   bool isFavoritedService = false;
   int catalogFetchCount = 0;
 
-  MockClient buildClient() {
+  MockClient buildClient({Completer<http.Response>? categoryTreeGate}) {
     return MockClient((request) async {
       requests.add(request);
       final path = request.url.path;
@@ -146,6 +151,9 @@ class _LiveBackendHarness {
 
       // :8002 Category Tree
       if (path.endsWith('/categories/tree')) {
+        if (categoryTreeGate != null) {
+          return categoryTreeGate.future;
+        }
         return _json({
           'success': true,
           'data': [
@@ -719,6 +727,145 @@ void main() {
             .skip(reqCountBefore)
             .where((r) => r.url.path.contains('/me/favorites'));
         expect(favCalls, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'Removing active filter chips and clearing SelectedMerchantBanner re-fetch remote catalog',
+      (tester) async {
+        final harness = _LiveBackendHarness();
+        final client = harness.buildClient();
+        final catalog = DiscoveryCatalogController(
+          apiService: DiscoveryApiService(httpClient: client),
+          useRemoteApi: true,
+        );
+        addTearDown(catalog.dispose);
+
+        await catalog.loadInitialCatalog();
+
+        // ServicesCatalogScreen: tap active badge '4.5★+ ×' -> triggers GET /services
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ServicesCatalogScreen(
+              catalogController: catalog,
+              initialCriteria: const ServiceFilterCriteria(minRating: 4.5),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final svcCallsBefore = harness.requests
+            .where((r) => r.url.path.endsWith('/services'))
+            .length;
+        await tester.tap(find.text('4.5★+ ×'));
+        await tester.pumpAndSettle();
+        final svcCallsAfter = harness.requests
+            .where((r) => r.url.path.endsWith('/services'))
+            .length;
+        expect(svcCallsAfter, greaterThan(svcCallsBefore));
+
+        // ProductsCatalogScreen: tap 'Stok Ready ×' then clear merchant banner -> triggers GET /products
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ProductsCatalogScreen(
+              catalogController: catalog,
+              initialMerchantId: 'live-mrc-1',
+              initialCriteria: const ProductFilterCriteria(
+                readyStockOnly: true,
+                withinRadiusOnly: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final prdCallsBeforeChip = harness.requests
+            .where((r) => r.url.path.endsWith('/products'))
+            .length;
+        await tester.tap(find.text('Stok Ready ×'));
+        await tester.pumpAndSettle();
+        final prdCallsAfterChip = harness.requests
+            .where((r) => r.url.path.endsWith('/products'))
+            .length;
+        expect(prdCallsAfterChip, greaterThan(prdCallsBeforeChip));
+
+        await tester.tap(find.byKey(const ValueKey('clear_merchant_filter')));
+        await tester.pumpAndSettle();
+        final prdCallsAfterClearMerchant = harness.requests
+            .where((r) => r.url.path.endsWith('/products'))
+            .length;
+        expect(prdCallsAfterClearMerchant, greaterThan(prdCallsAfterChip));
+      },
+    );
+
+    testWidgets(
+      'CategoryDetailScreen switches active tab to PRODUK when live PRODUK category loads asynchronously',
+      (tester) async {
+        final harness = _LiveBackendHarness();
+        final treeCompleter = Completer<http.Response>();
+        final client = harness.buildClient(categoryTreeGate: treeCompleter);
+
+        final catalog = DiscoveryCatalogController(
+          apiService: DiscoveryApiService(httpClient: client),
+          useRemoteApi: true,
+        );
+        addTearDown(catalog.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: CategoryDetailScreen(
+              categoryId: 'live-cat-part',
+              catalogController: catalog,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        treeCompleter.complete(
+          _json({
+            'success': true,
+            'data': [
+              {
+                'code': 'PRODUK',
+                'categories': [
+                  {
+                    'id': 'live-cat-part',
+                    'name': 'Live Suku Cadang HVAC',
+                    'description': 'Komponen resmi live backend',
+                    'domain_id': 'sparepart',
+                    'icon_name': 'package',
+                    'subcategories': [],
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Live Suku Cadang HVAC'), findsWidgets);
+        expect(find.text('Live Kapasitor 35uF Premium'), findsOneWidget);
+      },
+    );
+
+    test(
+      'Disposing DiscoveryCatalogController mid-flight during loadInitialCatalog does not throw',
+      () async {
+        final gate = Completer<http.Response>();
+        final client = MockClient((_) => gate.future);
+        final controller = DiscoveryCatalogController(
+          apiService: DiscoveryApiService(httpClient: client),
+          useRemoteApi: true,
+        );
+
+        final loadFuture = controller.loadInitialCatalog();
+        controller.dispose();
+        gate.complete(_json({'success': true, 'data': []}));
+        await loadFuture;
+        expect(controller.hasLoadedInitial, isFalse);
       },
     );
   });
