@@ -19,7 +19,16 @@ import '../widgets/sop_step_accordion_card.dart';
 
 /// Four-Tab Worker SOP Pocket Book & Authority Limits (`/worker/guide`, `WORK-05`).
 class WorkerGuideScreen extends StatefulWidget {
-  const WorkerGuideScreen({super.key});
+  const WorkerGuideScreen({
+    super.key,
+    this.showBackButton = true,
+    this.onOpenJobsTab,
+    this.onOpenDashboardTab,
+  });
+
+  final bool showBackButton;
+  final VoidCallback? onOpenJobsTab;
+  final VoidCallback? onOpenDashboardTab;
 
   @override
   State<WorkerGuideScreen> createState() => _WorkerGuideScreenState();
@@ -41,17 +50,14 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
-    return FocusedPageScaffold(
-      title: 'Buku Saku Panduan SOP',
-      subtitle: 'v2.6 Locked Flow · Standar Layanan Teknisi',
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.lg,
-          AppSpacing.xxl,
-        ),
-        children: [
+    final listContent = ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xxl,
+      ),
+      children: [
           GlassContainer(
             tier: GlassTier.solid,
             borderRadius: AppRadius.cardAll,
@@ -159,17 +165,19 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
                     ServioButton.outline(
                       label: 'Daftar Pekerjaan',
                       isExpanded: false,
-                      onPressed: () => Navigator.of(context).pushNamed(
-                        RouteNames.workerJobs,
-                      ),
+                      onPressed: widget.onOpenJobsTab ??
+                          () => Navigator.of(context).pushNamed(
+                            RouteNames.workerJobs,
+                          ),
                     ),
                     ServioButton.workerHighContrast(
                       label: 'Buka Dashboard',
                       icon: PhosphorIconsRegular.arrowRight,
                       isExpanded: false,
-                      onPressed: () => Navigator.of(context).pushNamed(
-                        RouteNames.workerDashboard,
-                      ),
+                      onPressed: widget.onOpenDashboardTab ??
+                          () => Navigator.of(context).pushNamed(
+                            RouteNames.workerDashboard,
+                          ),
                     ),
                   ],
                 ),
@@ -177,7 +185,16 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (!widget.showBackButton) {
+      return listContent;
+    }
+
+    return FocusedPageScaffold(
+      title: 'Buku Saku Panduan SOP',
+      subtitle: 'Standar Layanan Teknisi Servio',
+      body: listContent,
     );
   }
 

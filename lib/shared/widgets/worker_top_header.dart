@@ -8,30 +8,25 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import 'servio_count_badge.dart';
 
-/// High-contrast Worker top header with identity, 1-tap readiness toggle, and notification bell.
+/// Clean 1-row Worker Topbar matching Web `Navbar`:
+/// 3-line sidebar menu toggle (`≡`), active page title, 1-tap readiness toggle, and notification bell.
 class WorkerTopHeader extends StatelessWidget {
   const WorkerTopHeader({
     super.key,
-    required this.workerName,
-    required this.orgName,
-    required this.employeeId,
+    this.pageTitle = 'Dashboard',
     required this.isOnline,
     required this.notifCount,
     required this.onToggleOnline,
     required this.onNotifTap,
-    this.avatarUrl,
-    this.avatarLabel,
+    this.onMenuTap,
   });
 
-  final String workerName;
-  final String orgName;
-  final String employeeId;
+  final String pageTitle;
   final bool isOnline;
   final int notifCount;
   final VoidCallback onToggleOnline;
   final VoidCallback onNotifTap;
-  final String? avatarUrl;
-  final String? avatarLabel;
+  final VoidCallback? onMenuTap;
 
   @override
   Widget build(BuildContext context) {
@@ -47,39 +42,37 @@ class WorkerTopHeader extends StatelessWidget {
           bottom: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
               AppSpacing.xs,
-              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
             ),
             child: Row(
               children: [
-                _WorkerAvatar(
-                  name: workerName,
-                  avatarUrl: avatarUrl,
-                  avatarLabel: avatarLabel,
-                  isOnline: isOnline,
+                IconButton(
+                  key: const ValueKey('worker_sidebar_menu_btn'),
+                  onPressed:
+                      onMenuTap ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  tooltip: 'Buka Menu Navigasi',
+                  icon: Icon(
+                    PhosphorIconsBold.list,
+                    size: 22,
+                    color: colors.textPrimary,
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        workerName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.servioText.h3.copyWith(color: colors.textPrimary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '$orgName · $employeeId',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.servioText.caption.copyWith(color: colors.textSecondary),
-                      ),
-                    ],
+                  child: Text(
+                    pageTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.servioText.h3.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -96,64 +89,6 @@ class WorkerTopHeader extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _WorkerAvatar extends StatelessWidget {
-  const _WorkerAvatar({
-    required this.name,
-    required this.isOnline,
-    this.avatarUrl,
-    this.avatarLabel,
-  });
-
-  final String name;
-  final bool isOnline;
-  final String? avatarUrl;
-  final String? avatarLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final trimmed = name.trim();
-    final hasCustomAvatar = avatarLabel != null && avatarLabel!.trim().isNotEmpty;
-    final initial = trimmed.isEmpty ? 'W' : trimmed[0].toUpperCase();
-    final dotColor = isOnline ? colors.success : colors.warning;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: hasCustomAvatar ? colors.successSubtle : colors.sky,
-          child: hasCustomAvatar
-              ? Icon(
-                  PhosphorIconsFill.userCircleCheck,
-                  color: colors.success,
-                  size: 22,
-                )
-              : Text(
-                  initial,
-                  style: context.servioText.h3.copyWith(
-                    color: colors.primaryBright,
-                  ),
-                ),
-        ),
-        Positioned(
-          right: -1,
-          bottom: -1,
-          child: Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.background, width: 1.5),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -199,7 +134,10 @@ class _ReadinessPill extends StatelessWidget {
                     Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: AppSpacing.xs + 2),
                     Text(

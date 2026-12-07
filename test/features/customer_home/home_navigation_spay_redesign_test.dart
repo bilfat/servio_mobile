@@ -23,6 +23,7 @@ import 'package:servio_mobile/features/discovery/screens/products_catalog_screen
 import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
 import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/shared/layouts/worker_shell_scaffold.dart';
+import 'package:servio_mobile/shared/widgets/worker_top_header.dart';
 import 'package:servio_mobile/shared/widgets/fly_to_cart_overlay.dart';
 import 'package:servio_mobile/shared/widgets/servio_count_badge.dart';
 import 'package:servio_mobile/shared/widgets/shopee_top_header.dart';
@@ -110,7 +111,7 @@ void main() {
     );
 
     testWidgets(
-      'WorkerShellScaffold keeps 4 tabs untouched with spotlightIndex null',
+      'WorkerShellScaffold uses Sidebar Drawer without TelegramBottomBar and renders all 5 menu items',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -118,21 +119,27 @@ void main() {
             home: WorkerShellScaffold(
               currentIndex: 0,
               onTabTap: (_) {},
+              topHeader: WorkerTopHeader(
+                pageTitle: 'Dashboard',
+                isOnline: true,
+                notifCount: 1,
+                onToggleOnline: () {},
+                onNotifTap: () {},
+              ),
               body: const SizedBox.shrink(),
             ),
           ),
         );
 
-        final workerBar = tester.widget<TelegramBottomBar>(
-          find.byType(TelegramBottomBar),
-        );
-        expect(workerBar.spotlightIndex, isNull);
-        expect(workerBar.items.map((e) => e.label).toList(), <String>[
-          'Dashboard',
-          'Pekerjaan',
-          'Chat',
-          'Profil',
-        ]);
+        expect(find.byType(TelegramBottomBar), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Dashboard'), findsWidgets);
+        expect(find.text('Pekerjaan Saya'), findsOneWidget);
+        expect(find.text('Chat Pelanggan'), findsOneWidget);
+        expect(find.text('Bantuan & SOP'), findsOneWidget);
+        expect(find.text('Profil & Portofolio'), findsOneWidget);
       },
     );
 

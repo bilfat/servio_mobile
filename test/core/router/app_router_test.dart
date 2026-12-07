@@ -16,11 +16,11 @@ void main() {
   });
 
   group('RouteNames', () {
-    test('showsBottomBar matches Customer & Worker shell routes only', () {
+    test('showsBottomBar matches Customer shell routes only (Worker uses Sidebar Drawer)', () {
       expect(RouteNames.showsBottomBar(RouteNames.customerHome), isTrue);
       expect(RouteNames.showsBottomBar(RouteNames.smartDiscovery), isTrue);
-      expect(RouteNames.showsBottomBar(RouteNames.workerDashboard), isTrue);
-      expect(RouteNames.showsBottomBar(RouteNames.workerProfile), isTrue);
+      expect(RouteNames.showsBottomBar(RouteNames.workerDashboard), isFalse);
+      expect(RouteNames.showsBottomBar(RouteNames.workerProfile), isFalse);
 
       expect(RouteNames.showsBottomBar(RouteNames.splash), isFalse);
       expect(RouteNames.showsBottomBar(RouteNames.onboarding), isFalse);

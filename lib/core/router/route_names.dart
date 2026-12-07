@@ -231,10 +231,10 @@ class RouteNames {
   };
 
   /// Returns `true` when the floating bottom bar should be visible for [routePath].
+  /// Worker portal uses the Website-aligned Sidebar Drawer instead of a bottom bar.
   static bool showsBottomBar(String routePath) {
     final normalized = extractPath(routePath);
-    return customerShellRoutes.contains(normalized) ||
-        workerShellRoutes.contains(normalized);
+    return customerShellRoutes.contains(normalized);
   }
 
   /// Extracts the normalized path portion from a raw route name (stripping query params).

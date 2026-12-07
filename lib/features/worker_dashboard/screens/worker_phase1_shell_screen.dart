@@ -12,10 +12,11 @@ import '../../worker_portal/controllers/worker_notification_controller.dart';
 import '../../worker_portal/controllers/worker_portal_controller.dart';
 import '../../worker_portal/models/worker_portal_enums.dart';
 import '../../worker_portal/screens/worker_dashboard_screen.dart';
+import '../../worker_portal/screens/worker_guide_screen.dart';
 import '../../worker_portal/screens/worker_jobs_screen.dart';
 import '../../worker_portal/screens/worker_profile_hub_screen.dart';
 
-/// Complete 4-Tab Worker Portal Shell (`WORK-01`–`WORK-06`).
+/// Canonical 5-Destination Worker Portal Shell (`Dashboard`, `Pekerjaan Saya`, `Chat Pelanggan`, `Bantuan & SOP`, `Profil & Portofolio`) matching Website `RoleSidebar`.
 class WorkerPhase1ShellScreen extends StatefulWidget {
   const WorkerPhase1ShellScreen({
     super.key,
@@ -69,7 +70,7 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTabIndex.clamp(0, 3);
+    _currentIndex = widget.initialTabIndex.clamp(0, 4);
     if (widget.session.isWorker) {
       _workerController.loadReadinessPreference();
     }
@@ -129,6 +130,25 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
         final user = widget.session.currentUser;
         final isOnline = _workerController.isOnline;
 
+        void handleToggleOnline() {
+          _workerController.toggleReadiness();
+          FloatingToast.show(
+            context,
+            message: _workerController.isOnline
+                ? 'Status diubah ke Siap Bertugas.'
+                : 'Status diubah ke Istirahat.',
+            type: ToastType.info,
+          );
+        }
+
+        final pageTitle = switch (_currentIndex) {
+          0 => 'Dashboard',
+          1 => 'Pekerjaan Saya',
+          2 => 'Chat Pelanggan',
+          3 => 'Bantuan & SOP',
+          _ => 'Profil & Portofolio',
+        };
+
         final body = switch (_currentIndex) {
           0 => WorkerDashboardScreen(
             controller: _workerController,
@@ -145,6 +165,11 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
             showBackButton: false,
             initialQueryParams: widget.initialChatParams,
           ),
+          3 => WorkerGuideScreen(
+            showBackButton: false,
+            onOpenDashboardTab: () => setState(() => _currentIndex = 0),
+            onOpenJobsTab: () => setState(() => _currentIndex = 1),
+          ),
           _ => WorkerProfileHubScreen(
             session: widget.session,
             themeController: _themeController,
@@ -156,27 +181,22 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
         return WorkerShellScaffold(
           currentIndex: _currentIndex,
           onTabTap: (index) => setState(() => _currentIndex = index),
-          navItems: WorkerShellScaffold.defaultNavItems(
+          workerName: user?.name ?? 'Ahmad Teknisi',
+          orgName: user?.organizationName ?? 'PT Servio Mandiri Teknik',
+          employeeId: user?.employeeId ?? 'WRK-001',
+          isOnline: isOnline,
+          avatarLabel: _workerController.avatarLabel ?? user?.avatarLabel,
+          onToggleOnline: handleToggleOnline,
+          onLogout: _logout,
+          navItems: WorkerShellScaffold.defaultDrawerItems(
             jobsBadgeCount: _workerController.pendingBadgeCount,
             unreadChatCount: _chatController.totalUnreadCount,
           ),
           topHeader: WorkerTopHeader(
-            workerName: user?.name ?? 'Ahmad Teknisi',
-            orgName: user?.organizationName ?? 'PT Servio Mandiri Teknik',
-            employeeId: user?.employeeId ?? 'WRK-001',
+            pageTitle: pageTitle,
             isOnline: isOnline,
-            avatarLabel: _workerController.avatarLabel ?? user?.avatarLabel,
             notifCount: _notifController.unreadCount,
-            onToggleOnline: () {
-              _workerController.toggleReadiness();
-              FloatingToast.show(
-                context,
-                message: _workerController.isOnline
-                    ? 'Status diubah ke Siap Bertugas.'
-                    : 'Status diubah ke Istirahat.',
-                type: ToastType.info,
-              );
-            },
+            onToggleOnline: handleToggleOnline,
             onNotifTap: () => Navigator.of(
               context,
             ).pushNamed(RouteNames.workerNotifications),

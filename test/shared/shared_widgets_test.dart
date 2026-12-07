@@ -222,9 +222,7 @@ void main() {
                   onLocationTap: () {},
                 ),
                 WorkerTopHeader(
-                  workerName: 'Ahmad Teknisi Lapangan Senior',
-                  orgName: 'PT Servio Mandiri Teknik Nusantara',
-                  employeeId: 'WRK-001',
+                  pageTitle: 'Pekerjaan Saya',
                   isOnline: true,
                   notifCount: 2,
                   onToggleOnline: () {},
@@ -312,7 +310,7 @@ void main() {
         ),
       );
       expect(find.text('Worker Body'), findsOneWidget);
-      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.byType(TelegramBottomBar), findsNothing);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -405,7 +403,7 @@ void main() {
   );
 
   testWidgets(
-    'CustomerShellScaffold and WorkerShellScaffold clear FAB above TelegramBottomBar',
+    'CustomerShellScaffold clears FAB above TelegramBottomBar & WorkerShellScaffold supports FAB cleanly',
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -441,9 +439,8 @@ void main() {
         ),
       );
 
-      final workerFabRect = tester.getRect(find.byType(FloatingActionButton));
-      final workerBarRect = tester.getRect(find.byType(TelegramBottomBar));
-      expect(workerFabRect.bottom, lessThanOrEqualTo(workerBarRect.top));
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(TelegramBottomBar), findsNothing);
     },
   );
 }

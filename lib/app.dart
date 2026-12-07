@@ -234,7 +234,7 @@ class _ServioAppState extends State<ServioApp> {
             tabIndex: 2,
             chatParams: args.queryParameters,
           ),
-          RouteNames.workerProfile: (_, _) => _buildWorkerShell(tabIndex: 3),
+          RouteNames.workerProfile: (_, _) => _buildWorkerShell(tabIndex: 4),
           RouteNames.workerGuide: (_, _) => const WorkerGuideScreen(),
           RouteNames.workerNotifications: (_, _) => WorkerNotificationsScreen(
             controller: _workerNotifController,

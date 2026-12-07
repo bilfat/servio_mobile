@@ -14,6 +14,7 @@ import 'package:servio_mobile/features/customer_home/screens/customer_phase1_she
 import 'package:servio_mobile/features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
 import 'package:servio_mobile/shared/widgets/glass_container.dart';
+import 'package:servio_mobile/shared/widgets/telegram_bottom_bar.dart';
 import 'package:servio_mobile/shared/widgets/theme_switcher_tile.dart';
 
 void main() {
@@ -85,7 +86,7 @@ void main() {
   );
 
   testWidgets(
-    'WorkerPhase1ShellScreen toggles readiness status and logs out from Profil',
+    'WorkerPhase1ShellScreen opens 5-item Sidebar Drawer, switches pages, toggles readiness, and logs out cleanly',
     (tester) async {
       final session = AppSessionController();
       await session.loginDemoRole(ServioRole.worker);
@@ -108,10 +109,8 @@ void main() {
         ),
       );
 
+      expect(find.byType(TelegramBottomBar), findsNothing);
       expect(find.text('Dashboard'), findsOneWidget);
-      expect(find.text('Pekerjaan'), findsOneWidget);
-      expect(find.text('Chat'), findsOneWidget);
-      expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Siap Bertugas'), findsOneWidget);
 
       await tester.tap(find.text('Siap Bertugas'));
@@ -121,7 +120,15 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Profil'));
+      // Open 3-line Sidebar Drawer & verify all 5 Website menu items
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Pekerjaan Saya'), findsOneWidget);
+      expect(find.text('Chat Pelanggan'), findsOneWidget);
+      expect(find.text('Bantuan & SOP'), findsOneWidget);
+      expect(find.text('Profil & Portofolio'), findsOneWidget);
+
+      await tester.tap(find.text('Profil & Portofolio'));
       await tester.pumpAndSettle();
 
       final profileScroll = find
@@ -217,7 +224,9 @@ void main() {
       expect(find.textContaining('10:00 WIB'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byKey(const ValueKey('worker_sidebar_menu_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Profil & Portofolio'));
       await tester.pumpAndSettle();
 
       expect(find.text('Akun Terverifikasi'), findsOneWidget);
