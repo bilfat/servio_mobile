@@ -20,6 +20,10 @@ class WorkerFinishWorkPayload {
     required this.workSummary,
     required this.testResults,
     this.notes = '',
+    this.voltage = '',
+    this.currentAmpere = '',
+    this.freonPsi = '',
+    this.outputTemp = '',
   });
 
   final List<String> beforePhotos;
@@ -27,6 +31,10 @@ class WorkerFinishWorkPayload {
   final String workSummary;
   final String testResults;
   final String notes;
+  final String voltage;
+  final String currentAmpere;
+  final String freonPsi;
+  final String outputTemp;
 }
 
 /// Modal collecting Before/After photos, work summary, and technical test results.
@@ -68,6 +76,10 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
   final TextEditingController _summaryController = TextEditingController();
   final TextEditingController _testResultsController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _voltageController = TextEditingController();
+  final TextEditingController _ampereController = TextEditingController();
+  final TextEditingController _freonController = TextEditingController();
+  final TextEditingController _tempController = TextEditingController();
   late final List<String> _selectedBefore;
   final List<String> _selectedAfter = <String>[];
 
@@ -86,6 +98,10 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
     _summaryController.dispose();
     _testResultsController.dispose();
     _notesController.dispose();
+    _voltageController.dispose();
+    _ampereController.dispose();
+    _freonController.dispose();
+    _tempController.dispose();
     super.dispose();
   }
 
@@ -125,6 +141,10 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
         workSummary: _summaryController.text.trim(),
         testResults: _testResultsController.text.trim(),
         notes: _notesController.text.trim(),
+        voltage: _voltageController.text.trim(),
+        currentAmpere: _ampereController.text.trim(),
+        freonPsi: _freonController.text.trim(),
+        outputTemp: _tempController.text.trim(),
       ),
     );
   }
@@ -182,6 +202,60 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
           key: const Key('worker_finish_test_results_field'),
           controller: _testResultsController,
           hint: 'Contoh: Suhu keluar 16.0 C, arus stabil 3.8 A...',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text('Bacaan Alat Uji Teknis (Opsional)', style: labelStyle),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: ServioTextField(
+                key: const Key('worker_finish_voltage_field'),
+                controller: _voltageController,
+                label: 'Tegangan (V)',
+                hint: '220',
+                keyboardType: TextInputType.number,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: ServioTextField(
+                key: const Key('worker_finish_ampere_field'),
+                controller: _ampereController,
+                label: 'Arus (A)',
+                hint: '3.8',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: ServioTextField(
+                key: const Key('worker_finish_freon_field'),
+                controller: _freonController,
+                label: 'Freon (PSI)',
+                hint: '140',
+                keyboardType: TextInputType.number,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: ServioTextField(
+                key: const Key('worker_finish_temp_field'),
+                controller: _tempController,
+                label: 'Suhu Output (°C)',
+                hint: '16.5',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Text('Catatan Tambahan (Opsional)', style: labelStyle),

@@ -184,23 +184,43 @@ class WorkerPhotoGalleryField extends StatelessWidget {
                           ),
                           if (!readOnly && onRemoveAt != null)
                             Positioned(
-                              top: AppSpacing.xs,
-                              right: AppSpacing.xs,
+                              top: 0,
+                              right: 0,
                               child: Tooltip(
                                 message: 'Hapus Foto',
-                                child: InkWell(
-                                  onTap: () => onRemoveAt!(index),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(AppSpacing.xs),
-                                    decoration: BoxDecoration(
-                                      color: colors.surfaceCard,
-                                      borderRadius: AppRadius.pillAll,
-                                      border: Border.all(color: colors.border),
-                                    ),
-                                    child: Icon(
-                                      PhosphorIconsRegular.trash,
-                                      size: 13,
-                                      color: colors.error,
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: InkWell(
+                                    onTap: () => onRemoveAt!(index),
+                                    borderRadius: AppRadius.pillAll,
+                                    child: SizedBox(
+                                      width: 48,
+                                      height: 48,
+                                      child: Align(
+                                        alignment: Alignment.topRight,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(
+                                            AppSpacing.xs,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(
+                                              AppSpacing.xs,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.surfaceCard,
+                                              borderRadius: AppRadius.pillAll,
+                                              border: Border.all(
+                                                color: colors.border,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              PhosphorIconsRegular.trash,
+                                              size: 13,
+                                              color: colors.error,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

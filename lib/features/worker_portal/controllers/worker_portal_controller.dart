@@ -14,9 +14,9 @@ import 'package:servio_mobile/features/worker_portal/models/worker_sparepart_mod
 
 /// Central Worker Portal state manager (`WORK-01`–`WORK-05`).
 class WorkerPortalController extends ChangeNotifier {
-  WorkerPortalController()
+  WorkerPortalController({List<ServiceOrderModel>? initialOrders})
     : _orders = List<ServiceOrderModel>.of(
-        MockWorkerPortal.createInitialWorkerOrders(),
+        initialOrders ?? MockWorkerPortal.createInitialWorkerOrders(),
       ),
       _reworks = List<WorkerWarrantyReworkModel>.of(
         MockWorkerPortal.createInitialReworkJobs(),
@@ -363,17 +363,47 @@ class WorkerPortalController extends ChangeNotifier {
     required String workSummary,
     required String testResults,
     String notes = '',
-  }) => _mutateOrder(
-    jobId,
-    (current) => WorkerOrderTransitions.finishExecution(
-      current,
-      beforePhotos: beforePhotos,
-      afterPhotos: afterPhotos,
-      workSummary: workSummary,
-      testResults: testResults,
-      notes: notes,
-    ),
-  );
+    String voltage = '',
+    String currentAmpere = '',
+    String freonPsi = '',
+    String outputTemp = '',
+  }) {
+    final updated = _mutateOrder(
+      jobId,
+      (current) => WorkerOrderTransitions.finishExecution(
+        current,
+        beforePhotos: beforePhotos,
+        afterPhotos: afterPhotos,
+        workSummary: workSummary,
+        testResults: testResults,
+        notes: notes,
+      ),
+    );
+    if (updated != null &&
+        (voltage.trim().isNotEmpty ||
+            currentAmpere.trim().isNotEmpty ||
+            freonPsi.trim().isNotEmpty ||
+            outputTemp.trim().isNotEmpty)) {
+      final cleanNotes = workSummary.trim().isNotEmpty
+          ? workSummary.trim()
+          : 'Pengerjaan selesai dan unit teruji normal.';
+      _proofByJob[updated.id] = WorkerProofReadings(
+        jobId: updated.id,
+        voltage: voltage.trim(),
+        currentAmpere: currentAmpere.trim(),
+        freonPsi: freonPsi.trim(),
+        outputTemp: outputTemp.trim(),
+        technicianNotes: cleanNotes,
+        confirmedAllChecks: true,
+        isSigned: true,
+        beforePhotos: List<String>.unmodifiable(beforePhotos),
+        afterPhotos: List<String>.unmodifiable(afterPhotos),
+        submittedAtLabel: 'Baru saja',
+      );
+      notifyListeners();
+    }
+    return updated;
+  }
 
   ServiceOrderModel? closeVisit(String jobId) =>
       _mutateOrder(jobId, WorkerOrderTransitions.closeVisit);

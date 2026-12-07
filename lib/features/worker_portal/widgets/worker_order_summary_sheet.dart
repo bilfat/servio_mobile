@@ -228,7 +228,7 @@ class _SummaryTabPill extends StatelessWidget {
     final textTheme = context.servioText;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 40),
+      constraints: const BoxConstraints(minHeight: 48),
       child: Material(
         type: MaterialType.transparency,
         borderRadius: AppRadius.pillAll,
@@ -248,13 +248,16 @@ class _SummaryTabPill extends StatelessWidget {
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.sm,
               ),
-              child: Text(
-                label,
-                style: textTheme.caption.copyWith(
-                  color: selected
-                      ? ServioColorTokens.onPrimary
-                      : colors.textPrimary,
-                  fontWeight: FontWeight.w700,
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: textTheme.caption.copyWith(
+                    color: selected
+                        ? ServioColorTokens.onPrimary
+                        : colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -499,7 +502,7 @@ class _WorkerSummarySectionCard extends StatelessWidget {
           value: order.cancelReason ?? 'Pesanan dibatalkan / ditolak.',
         ),
         _SummaryRow(
-          label: 'Jaminan S-Pay Section 50',
+          label: 'Jaminan Pengembalian S-Pay',
           value: 'Refund 100% (${CurrencyFormatter.formatIdr(refundAmount)})',
           isLast: true,
         ),

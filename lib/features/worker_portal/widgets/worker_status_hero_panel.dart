@@ -12,50 +12,37 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_order_transitions.dart';
 
-/// Thirteen-branch Dynamic Worker Status Hero Panel (`WORK-03`).
+/// Clean informational Status Hero Panel displaying current service stage and quick modals.
 class WorkerStatusHeroPanel extends StatelessWidget {
   const WorkerStatusHeroPanel({
     super.key,
     required this.order,
-    required this.onAccept,
-    required this.onReject,
-    required this.onStartTrip,
-    required this.onArrive,
-    required this.onOpenDiagnosis,
-    required this.onOpenInPersonConsent,
-    required this.onStartExecution,
-    required this.onOpenFinishWork,
-    required this.onCloseVisit,
-    required this.onReportIssue,
-    required this.onOpenMaterials,
-    required this.onOpenProof,
+    this.onOpenMaterials,
     this.onOpenSummaryModal,
     this.onOpenActivityHistoryModal,
     this.onOpenFollowUpDraft,
   });
 
   final ServiceOrderModel order;
-  final VoidCallback onAccept;
-  final VoidCallback onReject;
-  final VoidCallback onStartTrip;
-  final VoidCallback onArrive;
-  final VoidCallback onOpenDiagnosis;
-  final VoidCallback onOpenInPersonConsent;
-  final VoidCallback onStartExecution;
-  final VoidCallback onOpenFinishWork;
-  final VoidCallback onCloseVisit;
-  final VoidCallback onReportIssue;
-  final VoidCallback onOpenMaterials;
-  final VoidCallback onOpenProof;
+  final VoidCallback? onOpenMaterials;
   final VoidCallback? onOpenSummaryModal;
   final VoidCallback? onOpenActivityHistoryModal;
   final VoidCallback? onOpenFollowUpDraft;
+
+  static bool isActiveWorkStage(ServiceOrderModel order) =>
+      order.subStatus == ServiceOrderSubStatus.diagnosing ||
+      order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+      order.subStatus == ServiceOrderSubStatus.priceApproved ||
+      order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
+      order.subStatus == ServiceOrderSubStatus.executing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final spec = _resolveBranch(order);
+    final showMaterialsBtn =
+        onOpenMaterials != null && isActiveWorkStage(order);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -91,10 +78,8 @@ class WorkerStatusHeroPanel extends StatelessWidget {
             spec.description,
             style: textTheme.bodySecondary.copyWith(color: colors.textSecondary),
           ),
-          const SizedBox(height: AppSpacing.md),
-          ..._buildActions(context),
-          if (_hasQuickModalBar) ...[
-            const SizedBox(height: AppSpacing.sm),
+          if (_hasQuickModalBar || showMaterialsBtn) ...[
+            const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
@@ -112,6 +97,14 @@ class WorkerStatusHeroPanel extends StatelessWidget {
                     icon: PhosphorIconsRegular.clockClockwise,
                     isExpanded: false,
                     onPressed: onOpenActivityHistoryModal,
+                  ),
+                if (showMaterialsBtn)
+                  ServioButton.outline(
+                    key: const Key('worker_active_work_materials_btn'),
+                    label: 'Kelola Sparepart & Material',
+                    icon: PhosphorIconsRegular.package,
+                    isExpanded: false,
+                    onPressed: onOpenMaterials,
                   ),
                 if (order.followUpDraft != null &&
                     onOpenFollowUpDraft != null)
@@ -135,171 +128,25 @@ class WorkerStatusHeroPanel extends StatelessWidget {
       onOpenActivityHistoryModal != null ||
       (order.followUpDraft != null && onOpenFollowUpDraft != null);
 
-  List<Widget> _buildActions(BuildContext context) {
-    if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
-        order.mainStatus == ServiceOrderMainStatus.completed ||
-        order.subStatus == ServiceOrderSubStatus.visitClosed ||
-        order.subStatus == ServiceOrderSubStatus.awaitingCustomerConfirmation) {
-      return const [];
-    }
-
-    switch (order.subStatus) {
-      case ServiceOrderSubStatus.assignedPending:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Terima Tugas',
-            icon: PhosphorIconsBold.check,
-            workerTone: WorkerButtonTone.success,
-            onPressed: onAccept,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ServioButton.outline(
-            label: 'Tolak Tugas',
-            icon: PhosphorIconsRegular.x,
-            onPressed: onReject,
-          ),
-        ];
-      case ServiceOrderSubStatus.workerAccepted:
-      case ServiceOrderSubStatus.rescheduleProposed:
-        final isFuture = WorkerOrderTransitions.isFutureSchedule(order);
-        return [
-          ServioButton.workerHighContrast(
-            label: isFuture
-                ? 'Menunggu Jadwal Hari-H (${order.scheduledDateLabel})'
-                : 'Mulai Perjalanan (OTW)',
-            icon: PhosphorIconsBold.navigationArrow,
-            onPressed: isFuture ? null : onStartTrip,
-          ),
-        ];
-      case ServiceOrderSubStatus.workerOtw:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Saya Sudah Tiba di Lokasi',
-            icon: PhosphorIconsBold.mapPin,
-            workerTone: WorkerButtonTone.warning,
-            onPressed: onArrive,
-          ),
-        ];
-      case ServiceOrderSubStatus.workerArrived:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Mulai Pemeriksaan Unit',
-            icon: PhosphorIconsBold.stethoscope,
-            onPressed: onOpenDiagnosis,
-          ),
-        ];
-      case ServiceOrderSubStatus.diagnosing:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Buka Form Diagnosis & Harga',
-            icon: PhosphorIconsBold.clipboardText,
-            onPressed: onOpenDiagnosis,
-          ),
-        ];
-      case ServiceOrderSubStatus.waitingCustomerConsent:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Catat Persetujuan di Lokasi',
-            icon: PhosphorIconsBold.handshake,
-            workerTone: WorkerButtonTone.warning,
-            onPressed: onOpenInPersonConsent,
-          ),
-        ];
-      case ServiceOrderSubStatus.priceApproved:
-      case ServiceOrderSubStatus.inPersonConsentRecorded:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Mulai Pengerjaan Fisik',
-            icon: PhosphorIconsBold.wrench,
-            workerTone: WorkerButtonTone.success,
-            onPressed: onStartExecution,
-          ),
-        ];
-      case ServiceOrderSubStatus.executing:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Selesaikan Pengerjaan Fisik',
-            icon: PhosphorIconsBold.checkCircle,
-            workerTone: WorkerButtonTone.success,
-            onPressed: onOpenFinishWork,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [
-              ServioButton.outline(
-                label: 'Catat Material',
-                icon: PhosphorIconsRegular.package,
-                isExpanded: false,
-                onPressed: onOpenMaterials,
-              ),
-              ServioButton.outline(
-                label: 'Alat Uji & TTD',
-                icon: PhosphorIconsRegular.gauge,
-                isExpanded: false,
-                onPressed: onOpenProof,
-              ),
-            ],
-          ),
-        ];
-      case ServiceOrderSubStatus.waitingWorkerCloseVisit:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Akhiri Kunjungan (Tutup Kunjungan)',
-            icon: PhosphorIconsBold.doorOpen,
-            workerTone: WorkerButtonTone.success,
-            onPressed: onCloseVisit,
-          ),
-        ];
-      case ServiceOrderSubStatus.workFinished:
-        if (order.isExecutionPaid) {
-          return [
-            ServioButton.workerHighContrast(
-              label: 'Akhiri Kunjungan (Tutup Kunjungan)',
-              icon: PhosphorIconsBold.doorOpen,
-              workerTone: WorkerButtonTone.success,
-              onPressed: onCloseVisit,
-            ),
-          ];
-        }
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Laporkan Kendala Pembayaran',
-            icon: PhosphorIconsBold.warning,
-            workerTone: WorkerButtonTone.warning,
-            onPressed: onReportIssue,
-          ),
-        ];
-      case ServiceOrderSubStatus.executionPending:
-      case ServiceOrderSubStatus.paymentOverdue:
-        return [
-          ServioButton.workerHighContrast(
-            label: 'Laporkan Kendala Pembayaran',
-            icon: PhosphorIconsBold.warning,
-            workerTone: WorkerButtonTone.warning,
-            onPressed: onReportIssue,
-          ),
-        ];
-      default:
-        return const [];
-    }
-  }
-
-  ({String badge, String headline, String description, IconData icon, StatusBadgeTone tone})
-      _resolveBranch(ServiceOrderModel current) {
-    if (current.mainStatus == ServiceOrderMainStatus.cancelled) {
+  _HeroSpec _resolveBranch(ServiceOrderModel current) {
+    if (current.mainStatus == ServiceOrderMainStatus.cancelled ||
+        current.assignmentStatus == 'REJECTED') {
       return (
-        badge: 'DIBATALKAN / DITOLAK',
-        headline: 'Tugas Dibatalkan',
-        description: current.cancelReason ?? 'Order dibatalkan dan tidak dilanjutkan.',
+        badge: current.assignmentStatus == 'REJECTED'
+            ? 'PENUGASAN DITOLAK'
+            : 'ORDER DIBATALKAN',
+        headline: current.assignmentStatus == 'REJECTED'
+            ? 'Penugasan Dikembalikan ke Provider'
+            : 'Pesanan Tidak Dilanjutkan',
+        description: current.cancelReason ??
+            'Alokasi order ini sudah ditutup dengan perlindungan penuh.',
         icon: PhosphorIconsFill.xCircle,
         tone: StatusBadgeTone.error,
       );
     }
     if (current.mainStatus == ServiceOrderMainStatus.completed) {
       return (
-        badge: 'SELESAI & GARANSI AKTIF',
+        badge: 'GARANSI ${current.warrantyDays} HARI',
         headline: 'Pekerjaan Tuntas (${current.warrantyDays} Hari Garansi)',
         description: 'Dana diteruskan aman dan garansi layanan telah diterbitkan.',
         icon: PhosphorIconsFill.sealCheck,
@@ -307,27 +154,42 @@ class WorkerStatusHeroPanel extends StatelessWidget {
       );
     }
     return switch (current.subStatus) {
+      ServiceOrderSubStatus.unassigned => (
+        badge: 'MENUNGGU PENUGASAN',
+        headline: 'Menunggu Penugasan Admin Bengkel',
+        description: 'Order akan aktif setelah bengkel menunjuk teknisi bertugas.',
+        icon: PhosphorIconsFill.hourglassMedium,
+        tone: StatusBadgeTone.neutral,
+      ),
       ServiceOrderSubStatus.assignedPending => (
-        badge: 'SLA RESPON 30 MENIT',
+        badge: 'BATAS RESPON 30 MENIT',
         headline: 'Penugasan Baru Menunggu Konfirmasi',
         description: 'Tinjau alamat & keluhan sebelum menerima tugas ini.',
         icon: PhosphorIconsFill.clock,
         tone: StatusBadgeTone.warning,
       ),
-      ServiceOrderSubStatus.workerAccepted ||
       ServiceOrderSubStatus.rescheduleProposed => (
+        badge: 'USULAN JADWAL ULANG',
+        headline: 'Menunggu Konfirmasi Jadwal Baru',
+        description:
+            'Usulan jadwal kunjungan sedang ditinjau sebelum keberangkatan.',
+        icon: PhosphorIconsFill.calendarDots,
+        tone: StatusBadgeTone.warning,
+      ),
+      ServiceOrderSubStatus.workerAccepted => (
         badge: WorkerOrderTransitions.isFutureSchedule(current)
             ? 'TERJADWAL MENDATANG'
             : 'SIAP BERANGKAT HARI INI',
-        headline: 'Jadwal: ${current.scheduledDateLabel} · ${current.scheduledTimeLabel}',
+        headline:
+            'Jadwal: ${current.scheduledDateLabel} · ${current.scheduledTimeLabel}',
         description: WorkerOrderTransitions.isFutureSchedule(current)
-            ? 'Tombol OTW aktif saat memasuki hari jadwal kunjungan.'
-            : 'Pastikan K3 lengkap sebelum menekan Mulai Perjalanan (OTW).',
+            ? 'Tombol Mulai Perjalanan aktif saat memasuki hari jadwal kunjungan.'
+            : 'Pastikan perlengkapan lengkap sebelum memulai perjalanan.',
         icon: PhosphorIconsFill.calendarCheck,
         tone: StatusBadgeTone.info,
       ),
       ServiceOrderSubStatus.workerOtw => (
-        badge: 'SEDANG OTW',
+        badge: 'MENUJU LOKASI',
         headline: 'Menuju Lokasi Pelanggan',
         description: 'Tujuan: ${current.addressStreet}, ${current.cityLabel}.',
         icon: PhosphorIconsFill.navigationArrow,
@@ -336,7 +198,7 @@ class WorkerStatusHeroPanel extends StatelessWidget {
       ServiceOrderSubStatus.workerArrived => (
         badge: 'TIBA DI LOKASI',
         headline: 'Siap Memeriksa Unit',
-        description: 'Ambil foto BEFORE sebelum memulai pembongkaran unit.',
+        description: 'Ambil foto kondisi awal sebelum memulai pembongkaran unit.',
         icon: PhosphorIconsFill.mapPin,
         tone: StatusBadgeTone.warning,
       ),
@@ -350,7 +212,8 @@ class WorkerStatusHeroPanel extends StatelessWidget {
       ServiceOrderSubStatus.waitingCustomerConsent => (
         badge: 'MENUNGGU PERSETUJUAN',
         headline: 'Menunggu Persetujuan Biaya Pelanggan',
-        description: 'Jika pelanggan setuju secara lisan di lokasi, catat melalui tombol di bawah.',
+        description:
+            'Jika pelanggan setuju secara lisan di lokasi, catat melalui tombol di bawah.',
         icon: PhosphorIconsFill.hourglassMedium,
         tone: StatusBadgeTone.warning,
       ),
@@ -358,21 +221,24 @@ class WorkerStatusHeroPanel extends StatelessWidget {
       ServiceOrderSubStatus.inPersonConsentRecorded => (
         badge: 'BIAYA DISETUJUI',
         headline: 'Siap Memulai Pengerjaan Fisik',
-        description: 'Estimasi disetujui. Mulai eksekusi dan dokumentasi perbaikan.',
+        description:
+            'Estimasi disetujui. Mulai eksekusi dan dokumentasi perbaikan.',
         icon: PhosphorIconsFill.wrench,
         tone: StatusBadgeTone.success,
       ),
       ServiceOrderSubStatus.executing => (
         badge: 'SEDANG DIKERJAKAN',
         headline: 'Eksekusi Lapangan Berlangsung',
-        description: 'Catat material terpasang, bacaan alat uji, dan foto BEFORE–AFTER.',
+        description:
+            'Catat material terpasang dan lengkapi bukti selesai pekerjaan.',
         icon: PhosphorIconsFill.gearSix,
         tone: StatusBadgeTone.primary,
       ),
       ServiceOrderSubStatus.waitingWorkerCloseVisit => (
-        badge: 'PELUNASAN LUNAS (PAID)',
+        badge: 'PEMBAYARAN LUNAS',
         headline: 'Siap Tutup Kunjungan',
-        description: 'Pelanggan telah melunasi tagihan. Tekan Akhiri Kunjungan untuk serah terima.',
+        description:
+            'Pelanggan telah melunasi tagihan. Tekan Akhiri Kunjungan untuk serah terima.',
         icon: PhosphorIconsFill.checkCircle,
         tone: StatusBadgeTone.success,
       ),
@@ -390,9 +256,10 @@ class WorkerStatusHeroPanel extends StatelessWidget {
         tone: StatusBadgeTone.warning,
       ),
       _ => (
-        badge: 'SLA 72 JAM KONFIRMASI',
+        badge: 'BATAS KONFIRMASI 72 JAM',
         headline: 'Kunjungan Ditutup — Menunggu Konfirmasi Pelanggan',
-        description: 'Order otomatis selesai dalam 72 jam jika tidak ada kendala.',
+        description:
+            'Order otomatis selesai dalam 72 jam jika tidak ada kendala.',
         icon: PhosphorIconsFill.shieldCheck,
         tone: StatusBadgeTone.info,
       ),
@@ -400,3 +267,215 @@ class WorkerStatusHeroPanel extends StatelessWidget {
   }
 }
 
+/// Sticky bottom action footer inside [FocusedPageScaffold.bottomBar] matching Website stage actions.
+class WorkerJobStickyFooter extends StatelessWidget {
+  const WorkerJobStickyFooter({
+    super.key,
+    required this.order,
+    required this.onAccept,
+    required this.onReject,
+    required this.onStartTrip,
+    required this.onArrive,
+    required this.onOpenDiagnosis,
+    required this.onOpenInPersonConsent,
+    required this.onStartExecution,
+    required this.onOpenFinishWork,
+    required this.onCloseVisit,
+    required this.onReportIssue,
+    this.onOpenFollowUpDraft,
+  });
+
+  final ServiceOrderModel order;
+  final VoidCallback onAccept;
+  final VoidCallback onReject;
+  final VoidCallback onStartTrip;
+  final VoidCallback onArrive;
+  final VoidCallback onOpenDiagnosis;
+  final VoidCallback onOpenInPersonConsent;
+  final VoidCallback onStartExecution;
+  final VoidCallback onOpenFinishWork;
+  final VoidCallback onCloseVisit;
+  final VoidCallback onReportIssue;
+  final VoidCallback? onOpenFollowUpDraft;
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: const Key('worker_job_sticky_footer'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: _buildStageControl(context),
+      ),
+    );
+  }
+
+  Widget _buildStageControl(BuildContext context) {
+    if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
+        order.assignmentStatus == 'REJECTED') {
+      if (order.followUpDraft != null && onOpenFollowUpDraft != null) {
+        return ServioButton.workerHighContrast(
+          label: 'Ajukan Jadwal Lanjutan Rp 0',
+          icon: PhosphorIconsBold.arrowClockwise,
+          workerTone: WorkerButtonTone.warning,
+          onPressed: onOpenFollowUpDraft,
+        );
+      }
+      return const ServioButton.outline(
+        label: 'Penugasan Ditutup / Dibatalkan',
+        icon: PhosphorIconsRegular.xCircle,
+        onPressed: null,
+      );
+    }
+
+    if (order.mainStatus == ServiceOrderMainStatus.completed) {
+      return const ServioButton.outline(
+        label: 'Kunjungan & Layanan Selesai',
+        icon: PhosphorIconsRegular.sealCheck,
+        onPressed: null,
+      );
+    }
+
+    switch (order.subStatus) {
+      case ServiceOrderSubStatus.unassigned:
+        return const ServioButton.outline(
+          label: 'Menunggu Penugasan Admin',
+          icon: PhosphorIconsRegular.hourglassMedium,
+          onPressed: null,
+        );
+      case ServiceOrderSubStatus.assignedPending:
+        return Row(
+          children: [
+            Expanded(
+              child: ServioButton.outline(
+                label: 'Tolak Tugas',
+                icon: PhosphorIconsRegular.x,
+                onPressed: onReject,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 2,
+              child: ServioButton.workerHighContrast(
+                label: 'Terima Tugas',
+                icon: PhosphorIconsBold.check,
+                workerTone: WorkerButtonTone.success,
+                onPressed: onAccept,
+              ),
+            ),
+          ],
+        );
+      case ServiceOrderSubStatus.rescheduleProposed:
+        return const ServioButton.outline(
+          label: 'Menunggu Konfirmasi Jadwal',
+          icon: PhosphorIconsRegular.calendarDots,
+          onPressed: null,
+        );
+      case ServiceOrderSubStatus.workerAccepted:
+        final isFuture = WorkerOrderTransitions.isFutureSchedule(order);
+        return ServioButton.workerHighContrast(
+          label: isFuture
+              ? 'Menunggu Jadwal (${order.scheduledDateLabel})'
+              : 'Mulai Perjalanan',
+          icon: PhosphorIconsBold.navigationArrow,
+          onPressed: isFuture ? null : onStartTrip,
+        );
+      case ServiceOrderSubStatus.workerOtw:
+        return ServioButton.workerHighContrast(
+          label: 'Saya Sudah Tiba di Lokasi',
+          icon: PhosphorIconsBold.mapPin,
+          workerTone: WorkerButtonTone.warning,
+          onPressed: onArrive,
+        );
+      case ServiceOrderSubStatus.workerArrived:
+        return ServioButton.workerHighContrast(
+          label: 'Mulai Pemeriksaan Unit',
+          icon: PhosphorIconsBold.stethoscope,
+          onPressed: onOpenDiagnosis,
+        );
+      case ServiceOrderSubStatus.diagnosing:
+        return ServioButton.workerHighContrast(
+          label: 'Buka Form Diagnosis & Harga',
+          icon: PhosphorIconsBold.clipboardText,
+          onPressed: onOpenDiagnosis,
+        );
+      case ServiceOrderSubStatus.waitingCustomerConsent:
+        return ServioButton.workerHighContrast(
+          label: 'Catat Persetujuan di Lokasi',
+          icon: PhosphorIconsBold.handshake,
+          workerTone: WorkerButtonTone.warning,
+          onPressed: onOpenInPersonConsent,
+        );
+      case ServiceOrderSubStatus.priceApproved:
+      case ServiceOrderSubStatus.inPersonConsentRecorded:
+        return ServioButton.workerHighContrast(
+          label: 'Mulai Pengerjaan Fisik',
+          icon: PhosphorIconsBold.wrench,
+          workerTone: WorkerButtonTone.success,
+          onPressed: onStartExecution,
+        );
+      case ServiceOrderSubStatus.executing:
+        return ServioButton.workerHighContrast(
+          label: 'Selesaikan Pengerjaan Fisik',
+          icon: PhosphorIconsBold.checkCircle,
+          workerTone: WorkerButtonTone.success,
+          onPressed: onOpenFinishWork,
+        );
+      case ServiceOrderSubStatus.waitingWorkerCloseVisit:
+        return ServioButton.workerHighContrast(
+          label: 'Akhiri Kunjungan (Tutup Kunjungan)',
+          icon: PhosphorIconsBold.doorOpen,
+          workerTone: WorkerButtonTone.success,
+          onPressed: onCloseVisit,
+        );
+      case ServiceOrderSubStatus.workFinished:
+        if (order.isExecutionPaid) {
+          return ServioButton.workerHighContrast(
+            label: 'Akhiri Kunjungan (Tutup Kunjungan)',
+            icon: PhosphorIconsBold.doorOpen,
+            workerTone: WorkerButtonTone.success,
+            onPressed: onCloseVisit,
+          );
+        }
+        return ServioButton.workerHighContrast(
+          label: 'Laporkan Kendala Pembayaran',
+          icon: PhosphorIconsBold.warning,
+          workerTone: WorkerButtonTone.warning,
+          onPressed: onReportIssue,
+        );
+      case ServiceOrderSubStatus.executionPending:
+      case ServiceOrderSubStatus.paymentOverdue:
+        return ServioButton.workerHighContrast(
+          label: 'Laporkan Kendala Pembayaran',
+          icon: PhosphorIconsBold.warning,
+          workerTone: WorkerButtonTone.warning,
+          onPressed: onReportIssue,
+        );
+      case ServiceOrderSubStatus.visitClosed:
+      case ServiceOrderSubStatus.awaitingCustomerConfirmation:
+        return const ServioButton.outline(
+          label: 'Menunggu Konfirmasi Pelanggan',
+          icon: PhosphorIconsRegular.shieldCheck,
+          onPressed: null,
+        );
+      default:
+        return const ServioButton.outline(
+          label: 'Pantau Status Pesanan',
+          icon: PhosphorIconsRegular.clipboardText,
+          onPressed: null,
+        );
+    }
+  }
+}
+
+typedef _HeroSpec = ({
+  String badge,
+  String headline,
+  String description,
+  IconData icon,
+  StatusBadgeTone tone,
+});

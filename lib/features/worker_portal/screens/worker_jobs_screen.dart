@@ -16,7 +16,6 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_text_field.dart';
-import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_order_transitions.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
@@ -211,6 +210,10 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
       workSummary: payload.workSummary,
       testResults: payload.testResults,
       notes: payload.notes,
+      voltage: payload.voltage,
+      currentAmpere: payload.currentAmpere,
+      freonPsi: payload.freonPsi,
+      outputTemp: payload.outputTemp,
     );
     if (updated != null &&
         _controller.jobsForTab(WorkerJobTab.completed).any(

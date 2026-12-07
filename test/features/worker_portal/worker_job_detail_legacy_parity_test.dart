@@ -8,11 +8,10 @@ import 'package:servio_mobile/features/service_orders/widgets/service_stage_bann
 import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/simulated_route_map_card.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
-import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_activity_history_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_follow_up_draft_sheet.dart';
-import 'package:servio_mobile/features/worker_portal/widgets/worker_legacy_decision_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_order_summary_sheet.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
@@ -247,8 +246,7 @@ void main() {
 
         // S-Pay 100% refund pill on banner + rose card
         expect(find.textContaining('Refund 100% S-Pay'), findsWidgets);
-        final refundCardTitle =
-            find.text('Jaminan S-Pay 100% Refund (Section 50)');
+        final refundCardTitle = find.text('Jaminan S-Pay 100% Refund');
         await tester.scrollUntilVisible(
           refundCardTitle,
           250,
@@ -308,9 +306,9 @@ void main() {
     );
   });
 
-  group('Phase 8 Task 4 — Legacy Workspace (SRV-2026-001) & 360px Dark Mode', () {
+  group('Phase 13 Task 4 — Web-Parity Detail, Sticky Footer & Rework Detail', () {
     testWidgets(
-      'SRV-2026-001 renders 10-stage stepper, markJobReady, SOP checklist, AI context, Provider Auth > Rp 100.000, One Receipt & Delay modal',
+      'SRV-2026-001 hides dev legacy wall & duplicate buttons, scopes Kelola Sparepart to active work, and guards rescheduleProposed',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -324,196 +322,83 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('LEGACY WORKSPACE'), findsOneWidget);
-        final legacyHeading = find.text('Legacy Decision Workspace');
-        await tester.scrollUntilVisible(
-          legacyHeading,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(legacyHeading, findsOneWidget);
-
-        // Scroll to markJobReady & tap
-        final readyBtn = find.byKey(const Key('legacy_mark_ready_button'));
-        await tester.scrollUntilVisible(
-          readyBtn,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(
-          tester.element(readyBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(readyBtn);
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(controller.isJobReadyConfirmed('SRV-2026-001'), isTrue);
-
-        // AI Preparation Context & boundary disclaimer
+        expect(find.text('LEGACY WORKSPACE'), findsNothing);
+        expect(find.text('Legacy Decision Workspace'), findsNothing);
+        expect(find.text('Stasiun Material'), findsNothing);
+        expect(find.text('Alat Uji & TTD'), findsNothing);
+        expect(find.text('Kelola Sparepart & Material'), findsOneWidget);
         expect(
-          find.text('AI Service Analysis & Persiapan Pra-Servis'),
+          find.byKey(const Key('worker_job_sticky_footer')),
           findsOneWidget,
         );
         expect(
-          find.textContaining('Worker tetap Timeline Owner'),
-          findsOneWidget,
-        );
-
-        // Toggle SOP Step
-        final sopStep2 = find.byKey(const Key('legacy_sop_step_sop-2'));
-        await tester.scrollUntilVisible(
-          sopStep2,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(
-          tester.element(sopStep2),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Wajib Foto'), findsWidgets);
-        await tester.tap(sopStep2);
-        await tester.pumpAndSettle();
-        expect(find.text('1 / 4 SOP Selesai'), findsOneWidget);
-
-        // Delay modal +30 Menit -> increments trackingEtaMinutes & adds timeline event
-        final beforeEta = controller.findJobById('SRV-2026-001')!.trackingEtaMinutes;
-        final delayBtn = find.byKey(const Key('legacy_delay_info_button'));
-        await tester.scrollUntilVisible(
-          delayBtn,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(
-          tester.element(delayBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(delayBtn);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('+30 Menit'));
-        await tester.tap(find.text('Kirim Info Keterlambatan'));
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        final afterDelayJob = controller.findJobById('SRV-2026-001')!;
-        expect(afterDelayJob.trackingEtaMinutes, greaterThan(beforeEta));
-        expect(
-          afterDelayJob.timeline.any(
-            (e) => e.title == 'Keterlambatan Dilaporkan (+30 Menit)',
+          find.descendant(
+            of: find.byKey(const Key('worker_job_sticky_footer')),
+            matching: find.text('Selesaikan Pengerjaan Fisik'),
           ),
-          isTrue,
-        );
-        expect(find.textContaining('Rp 180.000'), findsWidgets);
-
-        // Open WorkerDiagnosisDecisionSheet
-        final decisionBtn = find.byKey(
-          const Key('legacy_open_decision_workspace_button'),
-        );
-        await tester.scrollUntilVisible(
-          decisionBtn,
-          -250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(
-          tester.element(decisionBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(decisionBtn);
-        await tester.pumpAndSettle();
-        expect(find.byType(WorkerDiagnosisDecisionSheet), findsOneWidget);
-
-        // Switch presence & add work > Rp 100.000 -> Provider Auth Gate
-        await tester.tap(find.text('Tidak Hadir (ABSENT)'));
-        final toggleAddBtn = find.byKey(
-          const Key('legacy_toggle_add_work_button'),
-        );
-        await Scrollable.ensureVisible(
-          tester.element(toggleAddBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(toggleAddBtn);
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const Key('legacy_add_work_title_field')),
-          'Pengelasan Kondensor',
-        );
-        await tester.enterText(
-          find.byKey(const Key('legacy_add_work_price_field')),
-          '150000',
-        );
-        final confirmAddBtn = find.byKey(
-          const Key('legacy_confirm_add_work_button'),
-        );
-        await Scrollable.ensureVisible(
-          tester.element(confirmAddBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(confirmAddBtn);
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-
-        final authBtn = find.byKey(const Key('legacy_provider_auth_button'));
-        await Scrollable.ensureVisible(
-          tester.element(authBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('AJUKAN OTORISASI KE PROVIDER'), findsOneWidget);
-        await tester.tap(authBtn);
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Otorisasi Biaya Tambahan (> Rp 100.000) Diajukan'),
           findsOneWidget,
         );
 
-        // Select Partner Store + Criticality + One Receipt -> Close & Re-open to verify persistence
-        final partnerOption = find.text('Cari dari Toko Partner');
-        await Scrollable.ensureVisible(
-          tester.element(partnerOption),
-          alignment: 0.5,
+        // Check rescheduleProposed job shows waiting schedule status (never Mulai Perjalanan)
+        final baseOrder = controller.findJobById('ord-w02')!;
+        final rescheduleController = WorkerPortalController(
+          initialOrders: [
+            baseOrder.copyWith(
+              subStatus: ServiceOrderSubStatus.rescheduleProposed,
+            ),
+          ],
+        );
+        addTearDown(rescheduleController.dispose);
+        await tester.pumpWidget(
+          buildHarness(jobId: 'ord-w02', controller: rescheduleController),
         );
         await tester.pumpAndSettle();
-        await tester.tap(partnerOption);
-        await tester.pumpAndSettle();
-        expect(find.text('Wajib (Mandatory)'), findsOneWidget);
+        expect(find.text('Mulai Perjalanan'), findsNothing);
+        expect(find.text('Mulai Perjalanan (OTW)'), findsNothing);
+        expect(find.text('Kelola Sparepart & Material'), findsNothing);
         expect(
-          find.text('4. One Receipt (Order Jasa + Order Produk)'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Selesai Tinjau Keputusan'));
-        await tester.pumpAndSettle();
-
-        final savedLegacy = controller.decisionSnapshotForJob('SRV-2026-001');
-        expect(savedLegacy.presenceMode, 'ABSENT');
-        expect(savedLegacy.providerAuthStatus, 'SUBMITTED');
-        expect(savedLegacy.sparepartChoice, LegacySparepartChoice.partnerStore);
-        expect(
-          controller.findJobById('SRV-2026-001')!.timeline.any(
-            (e) => e.title.contains('Otorisasi Biaya Tambahan'),
-          ),
-          isTrue,
-        );
-
-        await tester.tap(decisionBtn);
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Otorisasi Biaya Tambahan (> Rp 100.000) Diajukan'),
-          findsOneWidget,
+          find.textContaining('Menunggu Konfirmasi Jadwal'),
+          findsWidgets,
         );
       },
     );
 
     testWidgets(
-      '360px + 1.3x textScaler Dark Mode renders WorkerJobDetailScreen (SRV-2026-001 & ord-w12) & all modals with zero overflow',
+      'Warranty Rework jobId (rwk-01) renders dedicated Rework detail & sticky CTA progression',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final controller = WorkerPortalController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(jobId: 'rwk-01', controller: controller),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('#CLM-WRK-01'), findsWidgets);
+        expect(find.textContaining('Garansi Rp 0'), findsWidgets);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('worker_job_sticky_footer')),
+            matching: find.text('Terima Tugas Garansi'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Terima Tugas Garansi'));
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+        await tester.pumpAndSettle();
+        expect(controller.findReworkById('rwk-01')?.status, WorkerReworkStatus.accepted);
+        expect(find.text('Berangkat ke Lokasi'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '360px + 1.3x textScaler Dark Mode renders WorkerJobDetailScreen (SRV-2026-001, ord-w12, rwk-01) & modals with zero overflow',
       (tester) async {
         tester.view.physicalSize = const Size(360, 740);
         tester.view.devicePixelRatio = 1.0;
@@ -522,7 +407,7 @@ void main() {
         final controller = WorkerPortalController();
         addTearDown(controller.dispose);
 
-        for (final id in const ['SRV-2026-001', 'ord-w12']) {
+        for (final id in const ['rwk-01', 'SRV-2026-001', 'ord-w12']) {
           await tester.pumpWidget(
             buildHarness(
               jobId: id,
@@ -574,43 +459,11 @@ void main() {
         await tester.tap(followUpBtn);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Batal'));
+        final cancelFollowUpBtn = find.text('Batal');
+        await tester.ensureVisible(cancelFollowUpBtn);
         await tester.pumpAndSettle();
-
-        // Also verify WorkerDiagnosisDecisionSheet on SRV-2026-001 at 360px + 1.3x Dark Mode
-        await tester.pumpWidget(
-          MediaQuery(
-            data: const MediaQueryData(
-              size: Size(360, 740),
-              textScaler: TextScaler.linear(1.3),
-            ),
-            child: MaterialApp(
-              key: const ValueKey('dark-legacy-360'),
-              theme: AppTheme.dark(),
-              home: WorkerJobDetailScreen(
-                jobId: 'SRV-2026-001',
-                controller: controller,
-              ),
-            ),
-          ),
-        );
+        await tester.tap(cancelFollowUpBtn);
         await tester.pumpAndSettle();
-        final legacyDecisionBtn = find.byKey(
-          const Key('legacy_open_decision_workspace_button'),
-        );
-        await tester.scrollUntilVisible(
-          legacyDecisionBtn,
-          350,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await Scrollable.ensureVisible(
-          tester.element(legacyDecisionBtn),
-          alignment: 0.5,
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(legacyDecisionBtn);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
       },
     );
   });

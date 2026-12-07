@@ -16,9 +16,10 @@ import '../../../features/service_orders/widgets/service_timeline_card.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
-import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
+import '../models/worker_portal_models.dart';
+import '../widgets/complete_warranty_rework_sheet.dart';
 import '../widgets/reject_assignment_sheet.dart';
 import '../widgets/worker_activity_history_sheet.dart';
 import '../widgets/worker_diagnosis_sheet.dart';
@@ -27,9 +28,9 @@ import '../widgets/worker_follow_up_draft_sheet.dart';
 import '../widgets/worker_in_person_consent_sheet.dart';
 import '../widgets/worker_job_detail_cards.dart';
 import '../widgets/worker_job_execution_cards.dart';
-import '../widgets/worker_legacy_workspace_section.dart';
 import '../widgets/worker_order_summary_sheet.dart';
 import '../widgets/worker_report_issue_sheet.dart';
+import '../widgets/worker_rework_detail_view.dart';
 import '../widgets/worker_status_hero_panel.dart';
 
 /// Focused Worker Job Execution Detail Screen (`WORK-03`, `/worker/jobs/:jobId`).
@@ -78,12 +79,50 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     Navigator.of(context).pushNamed(RouteNames.workerJobMaterials(order.id));
   }
 
-  void _openProof(ServiceOrderModel order) {
-    if (widget.onNavigateProof != null) {
-      widget.onNavigateProof!(order.id);
-      return;
-    }
-    Navigator.of(context).pushNamed(RouteNames.workerJobProof(order.id));
+  void _openReworkChat(WorkerWarrantyReworkModel rework) {
+    final convId = _chat.openOrCreateConversation(
+      partnerId: 'cust-${rework.sourceOrderId}',
+      partnerName: rework.customerName,
+      partnerRole: ChatPartnerRole.customer,
+      organizationName: rework.cityLabel,
+      context: ChatContextPayload(
+        type: ChatContextType.orderJasa,
+        targetId: rework.id,
+        title: 'Garansi ${rework.caseNumber}',
+        subtitle: rework.serviceTitle,
+        targetRoute: RouteNames.workerJobDetail(rework.id),
+        statusLabel: rework.status.labelId,
+      ),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatRoomScreen(
+          conversationId: convId,
+          controller: _chat,
+          isWorkerMode: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleCompleteRework(WorkerWarrantyReworkModel rework) async {
+    final payload = await CompleteWarrantyReworkSheet.show(
+      context,
+      caseNumber: rework.caseNumber,
+      serviceTitle: rework.serviceTitle,
+      customerName: rework.customerName,
+    );
+    if (payload == null || !mounted) return;
+    _controller.completeRework(
+      rework.id,
+      completionPhoto: payload.photo,
+      completionNote: payload.note,
+    );
+    FloatingToast.show(
+      context,
+      message: 'Perbaikan garansi ${rework.caseNumber} selesai (Rp 0).',
+      type: ToastType.success,
+    );
   }
 
   void _openChat(ServiceOrderModel order, {required bool isProvider}) {
@@ -135,7 +174,8 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     if (order.subStatus == ServiceOrderSubStatus.workerArrived) {
       _controller.beginDiagnosis(order.id);
     }
-    final payload = await WorkerDiagnosisSheet.show(context, order: order);
+    final latestOrder = _controller.findJobById(order.id) ?? order;
+    final payload = await WorkerDiagnosisSheet.show(context, order: latestOrder);
     if (payload == null || !mounted) return;
     _controller.submitDiagnosis(
       order.id,
@@ -177,6 +217,10 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       workSummary: payload.workSummary,
       testResults: payload.testResults,
       notes: payload.notes,
+      voltage: payload.voltage,
+      currentAmpere: payload.currentAmpere,
+      freonPsi: payload.freonPsi,
+      outputTemp: payload.outputTemp,
     );
     FloatingToast.show(
       context,
@@ -244,6 +288,23 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       builder: (context, _) {
         final order = _controller.findJobById(widget.jobId);
         if (order == null) {
+          final rework = _controller.findReworkById(widget.jobId);
+          if (rework != null) {
+            return WorkerReworkDetailView(
+              rework: rework,
+              onAdvanceStatus: () {
+                final updated = _controller.advanceRework(rework.id);
+                if (updated == null) return;
+                FloatingToast.show(
+                  context,
+                  message: 'Status ${rework.caseNumber} diperbarui.',
+                  type: ToastType.success,
+                );
+              },
+              onOpenCompleteModal: () => _handleCompleteRework(rework),
+              onChatCustomer: () => _openReworkChat(rework),
+            );
+          }
           return FocusedPageScaffold(
             title: 'Detail Pekerjaan',
             body: Center(
@@ -257,14 +318,6 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
         }
 
         final colors = context.servioColors;
-        final cleanOrderNum = order.orderNumber.replaceFirst('#', '');
-        final isLegacyId = order.id.startsWith('SRV-') ||
-            order.id.startsWith('SC-') ||
-            order.id.startsWith('WRK-');
-        final isLegacyWorkspace = isLegacyId ||
-            cleanOrderNum.startsWith('SRV-') ||
-            cleanOrderNum.startsWith('SC-') ||
-            cleanOrderNum.startsWith('WRK-');
         final isCancelledOrRejected =
             order.mainStatus == ServiceOrderMainStatus.cancelled ||
             order.assignmentStatus == 'REJECTED';
@@ -277,6 +330,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
             IconButton(
               key: const Key('worker_header_report_issue_button'),
               onPressed: () => _handleReportIssue(order),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: 'Laporkan Kendala',
               icon: Icon(
                 PhosphorIconsRegular.warningCircle,
@@ -285,6 +339,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
             ),
             IconButton(
               onPressed: () => _openChat(order, isProvider: false),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: 'Chat Pelanggan',
               icon: Icon(
                 PhosphorIconsRegular.chatCircleText,
@@ -292,6 +347,56 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
               ),
             ),
           ],
+          bottomBar: WorkerJobStickyFooter(
+            order: order,
+            onAccept: () {
+              _controller.acceptAssignment(order.id);
+              FloatingToast.show(
+                context,
+                message: 'Penugasan diterima.',
+                type: ToastType.success,
+              );
+            },
+            onReject: () => _handleReject(order),
+            onStartTrip: () {
+              final started = _controller.startTrip(order.id);
+              if (started == null) return;
+              FloatingToast.show(
+                context,
+                message: 'Perjalanan ke lokasi dimulai.',
+                type: ToastType.success,
+              );
+            },
+            onArrive: () {
+              _controller.arriveAtLocation(order.id);
+              FloatingToast.show(
+                context,
+                message: 'Tiba di lokasi tercatat.',
+                type: ToastType.success,
+              );
+            },
+            onOpenDiagnosis: () => _handleDiagnosis(order),
+            onOpenInPersonConsent: () => _handleInPersonConsent(order),
+            onStartExecution: () {
+              _controller.startExecution(order.id);
+              FloatingToast.show(
+                context,
+                message: 'Pengerjaan fisik dimulai.',
+                type: ToastType.success,
+              );
+            },
+            onOpenFinishWork: () => _handleFinishWork(order),
+            onCloseVisit: () {
+              _controller.closeVisit(order.id);
+              FloatingToast.show(
+                context,
+                message: 'Kunjungan ditutup. Menunggu konfirmasi pelanggan.',
+                type: ToastType.success,
+              );
+            },
+            onReportIssue: () => _handleReportIssue(order),
+            onOpenFollowUpDraft: () => _handleFollowUpDraft(order),
+          ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
@@ -300,24 +405,12 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
               AppSpacing.xxl,
             ),
             children: [
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  if (isLegacyId)
-                    const StatusBadge(
-                      label: 'LEGACY WORKSPACE',
-                      tone: StatusBadgeTone.warning,
-                      compact: true,
-                    ),
-                  StatusBadge(
-                    label: order.subStatus.labelId,
-                    tone: isCancelledOrRejected
-                        ? StatusBadgeTone.error
-                        : StatusBadgeTone.primary,
-                    compact: true,
-                  ),
-                ],
+              StatusBadge(
+                label: order.subStatus.labelId,
+                tone: isCancelledOrRejected
+                    ? StatusBadgeTone.error
+                    : StatusBadgeTone.primary,
+                compact: true,
               ),
               const SizedBox(height: AppSpacing.sm),
               ServiceStageBanner(order: order, isWorkerMode: true),
@@ -346,53 +439,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
               const SizedBox(height: AppSpacing.md),
               WorkerStatusHeroPanel(
                 order: order,
-                onAccept: () {
-                  _controller.acceptAssignment(order.id);
-                  FloatingToast.show(
-                    context,
-                    message: 'Penugasan diterima.',
-                    type: ToastType.success,
-                  );
-                },
-                onReject: () => _handleReject(order),
-                onStartTrip: () {
-                  _controller.startTrip(order.id);
-                  FloatingToast.show(
-                    context,
-                    message: 'Status OTW aktif.',
-                    type: ToastType.success,
-                  );
-                },
-                onArrive: () {
-                  _controller.arriveAtLocation(order.id);
-                  FloatingToast.show(
-                    context,
-                    message: 'Tiba di lokasi tercatat.',
-                    type: ToastType.success,
-                  );
-                },
-                onOpenDiagnosis: () => _handleDiagnosis(order),
-                onOpenInPersonConsent: () => _handleInPersonConsent(order),
-                onStartExecution: () {
-                  _controller.startExecution(order.id);
-                  FloatingToast.show(
-                    context,
-                    message: 'Pengerjaan fisik dimulai.',
-                    type: ToastType.success,
-                  );
-                },
-                onOpenFinishWork: () => _handleFinishWork(order),
-                onCloseVisit: () {
-                  _controller.closeVisit(order.id);
-                  FloatingToast.show(
-                    context,
-                    message: 'Kunjungan ditutup. Menunggu konfirmasi pelanggan.',
-                    type: ToastType.success,
-                  );
-                },
-                onReportIssue: () => _handleReportIssue(order),
                 onOpenMaterials: () => _openMaterials(order),
-                onOpenProof: () => _openProof(order),
                 onOpenSummaryModal: () =>
                     WorkerOrderSummarySheet.show(context, order: order),
                 onOpenActivityHistoryModal: () =>
@@ -409,43 +456,6 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                   onOpenFollowUp: () => _handleFollowUpDraft(order),
                 ),
               ],
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  ServioButton.outline(
-                    label: 'Chat Pelanggan',
-                    icon: PhosphorIconsRegular.chatCircleText,
-                    isExpanded: false,
-                    onPressed: () => _openChat(order, isProvider: false),
-                  ),
-                  ServioButton.outline(
-                    label: 'Chat Provider',
-                    icon: PhosphorIconsRegular.buildings,
-                    isExpanded: false,
-                    onPressed: () => _openChat(order, isProvider: true),
-                  ),
-                  ServioButton.outline(
-                    label: 'Stasiun Material',
-                    icon: PhosphorIconsRegular.package,
-                    isExpanded: false,
-                    onPressed: () => _openMaterials(order),
-                  ),
-                  ServioButton.outline(
-                    label: 'Alat Uji & TTD',
-                    icon: PhosphorIconsRegular.gauge,
-                    isExpanded: false,
-                    onPressed: () => _openProof(order),
-                  ),
-                  ServioButton.outline(
-                    label: 'Laporkan Kendala',
-                    icon: PhosphorIconsRegular.warningCircle,
-                    isExpanded: false,
-                    onPressed: () => _handleReportIssue(order),
-                  ),
-                ],
-              ),
               if (order.workerName != null &&
                   order.workerName!.trim().isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -474,14 +484,6 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                 onOpenHistory: () =>
                     WorkerActivityHistorySheet.show(context, order: order),
               ),
-              if (isLegacyWorkspace) ...[
-                const SizedBox(height: AppSpacing.md),
-                WorkerLegacyWorkspaceSection(
-                  order: order,
-                  controller: _controller,
-                  initiallyExpanded: isLegacyId,
-                ),
-              ],
             ],
           ),
         );

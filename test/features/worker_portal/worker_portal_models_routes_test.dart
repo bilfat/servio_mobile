@@ -15,10 +15,11 @@ void main() {
     );
     expect(RouteNames.workerJobProof('ord-w04'), '/worker/jobs/ord-w04/proof');
 
-    expect(RouteNames.showsBottomBar(RouteNames.workerDashboard), isTrue);
-    expect(RouteNames.showsBottomBar(RouteNames.workerJobs), isTrue);
-    expect(RouteNames.showsBottomBar(RouteNames.workerChat), isTrue);
-    expect(RouteNames.showsBottomBar(RouteNames.workerProfile), isTrue);
+    expect(RouteNames.showsBottomBar(RouteNames.customerHome), isTrue);
+    expect(RouteNames.showsBottomBar(RouteNames.workerDashboard), isFalse);
+    expect(RouteNames.showsBottomBar(RouteNames.workerJobs), isFalse);
+    expect(RouteNames.showsBottomBar(RouteNames.workerChat), isFalse);
+    expect(RouteNames.showsBottomBar(RouteNames.workerProfile), isFalse);
 
     expect(RouteNames.showsBottomBar(RouteNames.workerGuide), isFalse);
     expect(RouteNames.showsBottomBar(RouteNames.workerNotifications), isFalse);

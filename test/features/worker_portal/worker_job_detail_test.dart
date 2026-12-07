@@ -95,7 +95,14 @@ void main() {
         controller.findJobById('ord-w05')?.diagnosis?.spareparts.first.effectiveUnitPrice,
         0,
       );
-      expect(find.text('Selesaikan Pengerjaan Fisik'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('worker_job_sticky_footer')),
+          matching: find.text('Selesaikan Pengerjaan Fisik'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Kelola Sparepart & Material'), findsOneWidget);
       // Summary card displays labor + parts without platform fee deduction labels
       final summaryHeading = find.textContaining('Ringkasan Pekerjaan Teknisi');
       await tester.scrollUntilVisible(
@@ -106,14 +113,11 @@ void main() {
       expect(summaryHeading, findsOneWidget);
       expect(find.textContaining('Potongan Platform'), findsNothing);
 
-      final finishBtn = find.text('Selesaikan Pengerjaan Fisik');
-      await tester.scrollUntilVisible(
-        finishBtn,
-        -250,
-        scrollable: find.byType(Scrollable).first,
+      // Sticky footer stays accessible even while scrolled down
+      final finishBtn = find.descendant(
+        of: find.byKey(const Key('worker_job_sticky_footer')),
+        matching: find.text('Selesaikan Pengerjaan Fisik'),
       );
-      await tester.ensureVisible(finishBtn);
-      await tester.pumpAndSettle();
       await tester.tap(finishBtn);
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -124,12 +128,30 @@ void main() {
         find.byKey(const Key('worker_finish_test_results_field')),
         'Tegangan stabil 222V',
       );
+      await tester.enterText(
+        find.byKey(const Key('worker_finish_voltage_field')),
+        '222',
+      );
+      await tester.enterText(
+        find.byKey(const Key('worker_finish_ampere_field')),
+        '3.8',
+      );
       final afterPhotoChip = find.text('after_unit_normal.jpg');
+      await tester.scrollUntilVisible(
+        afterPhotoChip,
+        -150,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.ensureVisible(afterPhotoChip);
       await tester.pumpAndSettle();
       await tester.tap(afterPhotoChip);
       await tester.pumpAndSettle();
       final submitFinish = find.text('Kirim Bukti Selesai Pengerjaan');
+      await tester.scrollUntilVisible(
+        submitFinish,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.ensureVisible(submitFinish);
       await tester.pumpAndSettle();
       await tester.tap(submitFinish);
@@ -137,9 +159,19 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      // Now unpaid -> Laporkan Kendala Pembayaran visible
-      expect(find.text('Laporkan Kendala Pembayaran'), findsOneWidget);
-      await tester.tap(find.text('Laporkan Kendala Pembayaran'));
+      // Unified optional readings persisted & sparepart station hidden after finishing work
+      final savedProof = controller.proofForJob('ord-w05');
+      expect(savedProof.voltage, '222');
+      expect(savedProof.currentAmpere, '3.8');
+      expect(find.text('Kelola Sparepart & Material'), findsNothing);
+
+      // Now unpaid -> Laporkan Kendala Pembayaran visible in sticky footer
+      final reportPayIssueBtn = find.descendant(
+        of: find.byKey(const Key('worker_job_sticky_footer')),
+        matching: find.text('Laporkan Kendala Pembayaran'),
+      );
+      expect(reportPayIssueBtn, findsOneWidget);
+      await tester.tap(reportPayIssueBtn);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('worker_issue_description_field')),
@@ -153,10 +185,15 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('Kunjungan Ditutup — Menunggu Konfirmasi Pelanggan'),
-        findsOneWidget,
+      final closedHeadline = find.textContaining(
+        'Kunjungan Ditutup — Menunggu Konfirmasi Pelanggan',
       );
+      await tester.scrollUntilVisible(
+        closedHeadline,
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(closedHeadline, findsOneWidget);
     },
   );
 
@@ -190,10 +227,15 @@ void main() {
       await tester.pumpAndSettle();
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Kunjungan Ditutup — Menunggu Konfirmasi Pelanggan'),
-        findsOneWidget,
+      final closedHeadline = find.textContaining(
+        'Kunjungan Ditutup — Menunggu Konfirmasi Pelanggan',
       );
+      await tester.scrollUntilVisible(
+        closedHeadline,
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(closedHeadline, findsOneWidget);
     },
   );
 }

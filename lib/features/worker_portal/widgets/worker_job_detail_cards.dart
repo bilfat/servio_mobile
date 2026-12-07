@@ -151,7 +151,7 @@ class WorkerCancelledRefundCard extends StatelessWidget {
                         const SizedBox(width: AppSpacing.xs),
                         Flexible(
                           child: Text(
-                            'Jaminan S-Pay 100% Refund (Section 50)',
+                            'Jaminan S-Pay 100% Refund',
                             style: textTheme.caption.copyWith(
                               color: colors.textPrimary,
                               fontWeight: FontWeight.w700,
