@@ -14,6 +14,7 @@ import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/fly_to_cart_overlay.dart';
+import '../../account/controllers/account_hub_controller.dart';
 import '../models/product_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/product_delivery_status_box.dart';
@@ -32,12 +33,18 @@ class ProductDetailScreen extends StatefulWidget {
     this.session,
     this.locationController,
     this.cartController,
+    this.accountController,
+    this.onRequireAuth,
+    this.isGuest,
   });
 
   final String productId;
   final AppSessionController? session;
   final LocationController? locationController;
   final CartController? cartController;
+  final AccountHubController? accountController;
+  final VoidCallback? onRequireAuth;
+  final bool? isGuest;
 
   @override
   State<ProductDetailScreen> createState() => _ProductDetailScreenState();
@@ -102,6 +109,66 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     Navigator.of(context).pushNamed(
       RouteNames.chat,
       arguments: product.merchantId,
+    );
+  }
+
+  bool get _isGuestFavoriteBlocked {
+    if (widget.isGuest != null) return widget.isGuest!;
+    if (widget.session != null &&
+        (widget.accountController != null || widget.onRequireAuth != null)) {
+      return !_session.isAuthenticated || _session.isGuest;
+    }
+    return false;
+  }
+
+  Future<void> _handleFavoriteTap(
+    ProductItemModel product,
+    ProductVariantModel? selectedVariant,
+  ) async {
+    if (_isGuestFavoriteBlocked) {
+      if (widget.onRequireAuth != null) {
+        widget.onRequireAuth!.call();
+      } else {
+        await showGuestBookingGateSheet(
+          context,
+          title: 'Masuk untuk Menyimpan Favorit',
+          subtitle: 'Produk: ${product.title}',
+        );
+      }
+      return;
+    }
+
+    final account = widget.accountController;
+    if (account == null) {
+      setState(() => _isFavorite = !_isFavorite);
+      FloatingToast.show(
+        context,
+        message: _isFavorite ? 'Disimpan ke Favorit' : 'Dihapus dari Favorit',
+      );
+      return;
+    }
+
+    final favorited = await account.toggleFavorite(
+      targetType: 'PRODUCT',
+      targetId: product.id,
+      title: product.title,
+      partnerName: product.merchantName,
+      priceIdr: selectedVariant?.price ?? product.minPrice,
+      rating: product.rating,
+      defaultMode: 'STORE_PICKUP',
+    );
+    if (!mounted) return;
+    if (account.favoritesError != null) {
+      FloatingToast.show(
+        context,
+        message: account.favoritesError!,
+        type: ToastType.error,
+      );
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: favorited ? 'Disimpan ke Favorit' : 'Dihapus dari Favorit',
     );
   }
 
@@ -221,7 +288,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final summary = MockProvidersMerchants.ratingSummaryForProduct(product.id);
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_location, _cart]),
+      animation: Listenable.merge([
+        _location,
+        _cart,
+        if (widget.accountController != null) widget.accountController!,
+      ]),
       builder: (context, _) {
         final active = _location.activeLocation;
         final isEligible = ProductDeliveryStatusBox.isEligible(
@@ -229,29 +300,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _location,
         );
         final inStock = selectedVariant?.inStock ?? product.hasStock;
+        final isFavorite = widget.accountController != null
+            ? widget.accountController!.isTargetFavorited(
+                product.id,
+                isService: false,
+              )
+            : _isFavorite;
 
         return FocusedPageScaffold(
           title: 'Detail Produk',
           subtitle: product.merchantName,
           actions: [
             IconButton(
-              onPressed: () {
-                setState(() => _isFavorite = !_isFavorite);
-                FloatingToast.show(
-                  context,
-                  message: _isFavorite
-                      ? 'Disimpan ke Favorit'
-                      : 'Dihapus dari Favorit',
-                );
-              },
+              onPressed: () => _handleFavoriteTap(product, selectedVariant),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: 'Favorit',
               icon: Icon(
-                _isFavorite
+                isFavorite
                     ? PhosphorIconsFill.heart
                     : PhosphorIconsRegular.heart,
                 size: 20,
-                color: _isFavorite ? colors.secondary : colors.textPrimary,
+                color: isFavorite ? colors.secondary : colors.textPrimary,
               ),
             ),
             DiscoveryCartActionButton(

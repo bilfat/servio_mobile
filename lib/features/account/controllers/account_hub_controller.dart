@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/network/api_exception.dart';
 import 'package:servio_mobile/data/mock/mock_account_features.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
+import 'package:servio_mobile/features/account/services/favorites_api_service.dart';
 import 'package:servio_mobile/features/ai_diagnosis/services/ai_api_service.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
 
@@ -13,9 +14,11 @@ class AccountHubController extends ChangeNotifier {
   AccountHubController({
     AuthApiService? authService,
     AiApiService? aiService,
+    FavoritesApiService? favoritesService,
     bool Function()? canUseRemote,
   }) : _authService = authService,
        _aiService = aiService,
+       _favoritesService = favoritesService,
        _canUseRemote = canUseRemote,
        _deviceSessions = List<DeviceSessionModel>.of(
          MockAccountFeatures.createInitialDeviceSessions(),
@@ -36,8 +39,10 @@ class AccountHubController extends ChangeNotifier {
 
   final AuthApiService? _authService;
   final AiApiService? _aiService;
+  final FavoritesApiService? _favoritesService;
   final bool Function()? _canUseRemote;
 
+  bool _disposed = false;
   List<DeviceSessionModel> _deviceSessions;
   bool _isLoadingSessions = false;
   bool _isMutatingSession = false;
@@ -46,6 +51,9 @@ class AccountHubController extends ChangeNotifier {
   LoyaltyWalletState _loyaltyWallet;
   List<ServiceLogbookEntry> _logbook;
   List<FavoriteItemModel> _favorites;
+  bool _isLoadingFavorites = false;
+  String? _favoritesError;
+  int _favReqId = 0;
   List<SmartRecommendationModel> _recommendations;
   bool _isLoadingRecommendations = false;
   String? _recommendationsError;
@@ -63,6 +71,10 @@ class AccountHubController extends ChangeNotifier {
       _authService != null && (_canUseRemote?.call() ?? true);
   bool get isAiRemoteEnabled =>
       _aiService != null && (_canUseRemote?.call() ?? true);
+  bool get isFavoritesRemoteEnabled =>
+      _favoritesService != null && (_canUseRemote?.call() ?? true);
+  bool get isLoadingFavorites => _isLoadingFavorites;
+  String? get favoritesError => _favoritesError;
   bool get isLoadingRecommendations => _isLoadingRecommendations;
   String? get recommendationsError => _recommendationsError;
   String? get recommendationProviderMode => _recommendationProviderMode;
@@ -78,22 +90,40 @@ class AccountHubController extends ChangeNotifier {
   List<SupportTicketModel> get submittedTickets =>
       UnmodifiableListView(_submittedTickets);
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   /// Loads active device sessions via `GET /auth/sessions` when remote mode is active.
   Future<void> loadDeviceSessions() async {
-    if (!isRemoteEnabled) return;
+    if (!isRemoteEnabled || _disposed) return;
     _isLoadingSessions = true;
     _sessionsError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      _deviceSessions = await _authService!.listSessions();
+      final sessions = await _authService!.listSessions();
+      if (_disposed) return;
+      _deviceSessions = sessions;
     } on ApiException catch (e) {
+      if (_disposed) return;
       _sessionsError = e.message;
     } catch (_) {
+      if (_disposed) return;
       _sessionsError = 'Gagal memuat daftar sesi perangkat.';
     } finally {
-      _isLoadingSessions = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isLoadingSessions = false;
+        _safeNotify();
+      }
     }
   }
 
@@ -102,26 +132,32 @@ class AccountHubController extends ChangeNotifier {
     if (!isRemoteEnabled) {
       return revokeDeviceSession(sessionId);
     }
+    if (_disposed) return false;
 
     _isMutatingSession = true;
     _sessionsError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       await _authService!.revokeSession(sessionId);
+      if (_disposed) return true;
       _deviceSessions = _deviceSessions
           .where((s) => s.id != sessionId)
           .toList();
       return true;
     } on ApiException catch (e) {
+      if (_disposed) return false;
       _sessionsError = e.message;
       return false;
     } catch (_) {
+      if (_disposed) return false;
       _sessionsError = 'Gagal mencabut sesi perangkat.';
       return false;
     } finally {
-      _isMutatingSession = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isMutatingSession = false;
+        _safeNotify();
+      }
     }
   }
 
@@ -136,13 +172,27 @@ class AccountHubController extends ChangeNotifier {
         message: 'Seluruh sesi perangkat lain dicabut.',
       );
     }
+    if (_disposed) {
+      return (
+        success: false,
+        requiresRelogin: false,
+        message: 'Controller telah ditutup.',
+      );
+    }
 
     _isMutatingSession = true;
     _sessionsError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       await _authService!.logoutAll();
+      if (_disposed) {
+        return (
+          success: true,
+          requiresRelogin: true,
+          message: 'Seluruh sesi perangkat dicabut. Silakan masuk kembali.',
+        );
+      }
       _deviceSessions = <DeviceSessionModel>[];
       return (
         success: true,
@@ -150,7 +200,9 @@ class AccountHubController extends ChangeNotifier {
         message: 'Seluruh sesi perangkat dicabut. Silakan masuk kembali.',
       );
     } on ApiException catch (e) {
-      _sessionsError = e.message;
+      if (!_disposed) {
+        _sessionsError = e.message;
+      }
       return (
         success: false,
         requiresRelogin: false,
@@ -158,15 +210,19 @@ class AccountHubController extends ChangeNotifier {
       );
     } catch (_) {
       const fallback = 'Gagal mencabut seluruh sesi perangkat.';
-      _sessionsError = fallback;
+      if (!_disposed) {
+        _sessionsError = fallback;
+      }
       return (
         success: false,
         requiresRelogin: false,
         message: fallback,
       );
     } finally {
-      _isMutatingSession = false;
-      notifyListeners();
+      if (!_disposed) {
+        _isMutatingSession = false;
+        _safeNotify();
+      }
     }
   }
 
@@ -175,7 +231,7 @@ class AccountHubController extends ChangeNotifier {
     final idx = _deviceSessions.indexWhere((s) => s.id == sessionId);
     if (idx < 0 || _deviceSessions[idx].isCurrent) return false;
     _deviceSessions.removeAt(idx);
-    notifyListeners();
+    _safeNotify();
     return true;
   }
 
@@ -186,7 +242,7 @@ class AccountHubController extends ChangeNotifier {
         .where((s) => s.isCurrent)
         .toList();
     if (_deviceSessions.length != before) {
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -205,7 +261,7 @@ class AccountHubController extends ChangeNotifier {
       status: MaintenanceStatus.snoozed,
       nextDueLabel: 'Ditunda $days hari',
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Updates reminder interval in months (`1 | 3 | 6 | 12`).
@@ -215,7 +271,7 @@ class AccountHubController extends ChangeNotifier {
     _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
       frequencyMonths: months,
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   void toggleMaintenanceNotification(String planId) {
@@ -224,7 +280,7 @@ class AccountHubController extends ChangeNotifier {
     _maintenancePlans[idx] = _maintenancePlans[idx].copyWith(
       notificationEnabled: !_maintenancePlans[idx].notificationEnabled,
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   void snoozeMaintenanceUntil(String planId, {required String untilLabel}) {
@@ -235,7 +291,7 @@ class AccountHubController extends ChangeNotifier {
       snoozeUntilLabel: untilLabel,
       nextDueLabel: 'Ditunda hingga $untilLabel',
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   void toggleMaintenanceChannel(String planId, {bool? whatsapp, bool? email}) {
@@ -245,7 +301,7 @@ class AccountHubController extends ChangeNotifier {
       whatsappReminderEnabled: whatsapp,
       emailReminderEnabled: email,
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   void completeSelfMaintenance(String planId) {
@@ -256,7 +312,7 @@ class AccountHubController extends ChangeNotifier {
       lastServiceLabel: 'Hari ini (Mandiri)',
       nextDueLabel: '${_maintenancePlans[idx].frequencyMonths} bulan lagi',
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Claims a promo code (auto-uppercased), prevents duplicates, and rewards coins + voucher.
@@ -277,7 +333,7 @@ class AccountHubController extends ChangeNotifier {
       coins: _loyaltyWallet.coins + 150,
       vouchers: [voucher, ..._loyaltyWallet.vouchers],
     );
-    notifyListeners();
+    _safeNotify();
     return true;
   }
 
@@ -299,41 +355,235 @@ class AccountHubController extends ChangeNotifier {
       coins: _loyaltyWallet.coins - costCoins,
       vouchers: [voucher, ..._loyaltyWallet.vouchers],
     );
-    notifyListeners();
+    _safeNotify();
     return true;
   }
 
+  /// Returns whether [targetId] is currently saved in favorites.
+  bool isTargetFavorited(
+    String targetId, {
+    bool? isService,
+    String? targetType,
+  }) {
+    final cleanId = targetId.trim();
+    if (cleanId.isEmpty) return false;
+    final normalizedType = targetType?.trim().toUpperCase();
+    return _favorites.any((f) {
+      if (f.targetId != cleanId) return false;
+      if (normalizedType != null && normalizedType.isNotEmpty) {
+        return f.targetType.toUpperCase() == normalizedType;
+      }
+      if (isService != null) {
+        return f.isService == isService;
+      }
+      return true;
+    });
+  }
+
+  /// Loads customer favorites from `:8001 GET /me/favorites` when remote mode is active.
+  Future<void> loadFavorites({String? targetType}) async {
+    if (!isFavoritesRemoteEnabled || _disposed) return;
+    final reqId = ++_favReqId;
+    _isLoadingFavorites = true;
+    _favoritesError = null;
+    _safeNotify();
+
+    try {
+      final items = await _favoritesService!.listFavorites(
+        targetType: targetType,
+      );
+      if (_disposed || reqId != _favReqId) return;
+      _favorites = List<FavoriteItemModel>.of(items);
+    } on ApiException catch (e) {
+      if (_disposed || reqId != _favReqId) return;
+      _favoritesError = e.message;
+    } catch (_) {
+      if (_disposed || reqId != _favReqId) return;
+      _favoritesError = 'Gagal memuat daftar favorit.';
+    } finally {
+      if (!_disposed && reqId == _favReqId) {
+        _isLoadingFavorites = false;
+        _safeNotify();
+      }
+    }
+  }
+
+  /// Toggles a favorite optimistically and syncs with `:8001 POST /me/favorites/toggle`.
+  Future<bool> toggleFavorite({
+    required String targetType,
+    required String targetId,
+    required String title,
+    String? partnerName,
+    int priceIdr = 0,
+    double? rating,
+    String? defaultMode,
+    String? technicianName,
+    String? lastBookedDate,
+  }) async {
+    if (_disposed) return false;
+    final normalizedType = targetType.trim().toUpperCase();
+    final cleanId = targetId.trim();
+    final isService = normalizedType == 'SERVICE';
+    final previous = List<FavoriteItemModel>.of(_favorites);
+
+    final existingIdx = _favorites.indexWhere(
+      (f) => f.targetId == cleanId && f.targetType.toUpperCase() == normalizedType,
+    );
+    final optimisticFavorited = existingIdx < 0;
+
+    if (existingIdx >= 0) {
+      _favorites.removeAt(existingIdx);
+    } else {
+      _favorites.insert(
+        0,
+        FavoriteItemModel(
+          id: 'local-$normalizedType-$cleanId',
+          targetId: cleanId,
+          isService: isService,
+          targetType: normalizedType,
+          title: title.trim(),
+          partnerName: (partnerName == null || partnerName.trim().isEmpty)
+              ? 'Mitra SERVIO'
+              : partnerName.trim(),
+          priceIdr: priceIdr < 0 ? 0 : priceIdr,
+          rating: rating ?? 0.0,
+          defaultMode: (defaultMode == null || defaultMode.trim().isEmpty)
+              ? (isService ? 'HOME_SERVICE' : 'STORE_PICKUP')
+              : defaultMode.trim(),
+          technicianName: technicianName,
+          lastBookedDate: lastBookedDate,
+        ),
+      );
+    }
+    _favoritesError = null;
+    _safeNotify();
+
+    if (!isFavoritesRemoteEnabled) {
+      return optimisticFavorited;
+    }
+
+    try {
+      final result = await _favoritesService!.toggleFavorite(
+        targetType: normalizedType,
+        targetId: cleanId,
+        title: title,
+        partnerName: partnerName,
+        priceIdr: priceIdr,
+        rating: rating,
+        defaultMode: defaultMode,
+        technicianName: technicianName,
+        lastBookedDate: lastBookedDate,
+      );
+      if (_disposed) return result.favorited;
+
+      _favorites.removeWhere(
+        (f) =>
+            f.targetId == cleanId && f.targetType.toUpperCase() == normalizedType,
+      );
+      if (result.favorited && result.favorite != null) {
+        _favorites.insert(0, result.favorite!);
+      } else if (result.favorited) {
+        _favorites = previous;
+      }
+      _safeNotify();
+      return result.favorited;
+    } on ApiException catch (e) {
+      if (_disposed) return !optimisticFavorited;
+      _favorites = previous;
+      _favoritesError = e.message;
+      _safeNotify();
+      return !optimisticFavorited;
+    } catch (_) {
+      if (_disposed) return !optimisticFavorited;
+      _favorites = previous;
+      _favoritesError = 'Gagal memperbarui status favorit.';
+      _safeNotify();
+      return !optimisticFavorited;
+    }
+  }
+
+  /// Removes a favorite locally and triggers remote deletion when live mode is active.
   void removeFavorite(String favoriteId) {
+    if (isFavoritesRemoteEnabled) {
+      unawaited(removeFavoriteRemote(favoriteId));
+      return;
+    }
     final before = _favorites.length;
-    _favorites.removeWhere((f) => f.id == favoriteId);
-    if (_favorites.length != before) notifyListeners();
+    _favorites.removeWhere((f) => f.id == favoriteId || f.targetId == favoriteId);
+    if (_favorites.length != before) {
+      _safeNotify();
+    }
+  }
+
+  /// Removes a favorite optimistically and deletes it on `:8001 DELETE /me/favorites/{id}` with rollback on error.
+  Future<bool> removeFavoriteRemote(String favoriteId) async {
+    if (_disposed) return false;
+    final idx = _favorites.indexWhere(
+      (f) => f.id == favoriteId || f.targetId == favoriteId,
+    );
+    if (idx < 0) return false;
+
+    final removed = _favorites[idx];
+    final previous = List<FavoriteItemModel>.of(_favorites);
+    _favorites.removeAt(idx);
+    _favoritesError = null;
+    _safeNotify();
+
+    if (!isFavoritesRemoteEnabled) {
+      return true;
+    }
+
+    try {
+      final remoteId =
+          removed.id.startsWith('local-') || removed.id.trim().isEmpty
+          ? removed.targetId
+          : removed.id;
+      await _favoritesService!.removeFavorite(
+        remoteId,
+        targetType: removed.targetType,
+      );
+      if (_disposed) return true;
+      return true;
+    } on ApiException catch (e) {
+      if (_disposed) return false;
+      _favorites = previous;
+      _favoritesError = e.message;
+      _safeNotify();
+      return false;
+    } catch (_) {
+      if (_disposed) return false;
+      _favorites = previous;
+      _favoritesError = 'Gagal menghapus item dari favorit.';
+      _safeNotify();
+      return false;
+    }
   }
 
   /// Loads personalized smart recommendations via `/api/ai/recommendations` when AI remote mode is active.
   Future<void> loadRecommendations({String? city}) async {
-    if (!isAiRemoteEnabled) return;
+    if (!isAiRemoteEnabled || _disposed) return;
     final reqId = ++_recReqId;
     _isLoadingRecommendations = true;
     _recommendationsError = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final result = await _aiService!.fetchRecommendationsResult(city: city);
-      if (reqId != _recReqId) return;
+      if (_disposed || reqId != _recReqId) return;
       if (result.items.isNotEmpty) {
         _recommendations = result.items;
       }
       _recommendationProviderMode = result.providerMode;
     } on ApiException catch (e) {
-      if (reqId != _recReqId) return;
+      if (_disposed || reqId != _recReqId) return;
       _recommendationsError = e.message;
     } catch (_) {
-      if (reqId != _recReqId) return;
+      if (_disposed || reqId != _recReqId) return;
       _recommendationsError = 'Gagal memuat rekomendasi pintar dari server AI.';
     } finally {
-      if (reqId == _recReqId) {
+      if (!_disposed && reqId == _recReqId) {
         _isLoadingRecommendations = false;
-        notifyListeners();
+        _safeNotify();
       }
     }
   }
@@ -342,7 +592,7 @@ class AccountHubController extends ChangeNotifier {
     final idx = _recommendations.indexWhere((r) => r.id == recId);
     if (idx < 0) return;
     _recommendations[idx] = _recommendations[idx].copyWith(feedback: isHelpful);
-    notifyListeners();
+    _safeNotify();
     if (isAiRemoteEnabled) {
       unawaited(_sendRecommendationFeedbackSafe(recId, isHelpful));
     }
@@ -356,7 +606,7 @@ class AccountHubController extends ChangeNotifier {
     final idx = _recommendations.indexWhere((r) => r.id == recId);
     if (idx < 0) return;
     _recommendations[idx] = _recommendations[idx].copyWith(feedback: isHelpful);
-    notifyListeners();
+    _safeNotify();
     if (!isAiRemoteEnabled) return;
     await _sendRecommendationFeedbackSafe(recId, isHelpful);
   }
@@ -397,16 +647,19 @@ class AccountHubController extends ChangeNotifier {
       createdAtLabel: 'Baru saja',
     );
     _submittedTickets.insert(0, ticket);
-    notifyListeners();
+    _safeNotify();
     return ticket;
   }
 
   /// Restores seeded state on customer logout.
   void resetForLogout() {
     _recReqId += 1;
+    _favReqId += 1;
     _isLoadingSessions = false;
     _isMutatingSession = false;
     _sessionsError = null;
+    _isLoadingFavorites = false;
+    _favoritesError = null;
     _isLoadingRecommendations = false;
     _recommendationsError = null;
     _recommendationProviderMode = null;
@@ -427,6 +680,6 @@ class AccountHubController extends ChangeNotifier {
       MockAccountFeatures.createInitialRecommendations(),
     );
     _submittedTickets.clear();
-    notifyListeners();
+    _safeNotify();
   }
 }

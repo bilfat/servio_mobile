@@ -204,14 +204,16 @@ class FavoriteItemModel {
     required this.partnerName,
     required this.priceIdr,
     required this.rating,
+    String? targetType,
     this.defaultMode = 'HOME_SERVICE',
     this.technicianName,
     this.lastBookedDate,
-  });
+  }) : targetType = targetType ?? (isService ? 'SERVICE' : 'PRODUCT');
 
   final String id;
   final String targetId;
   final bool isService;
+  final String targetType;
   final String title;
   final String partnerName;
   final int priceIdr;
@@ -219,6 +221,62 @@ class FavoriteItemModel {
   final String defaultMode;
   final String? technicianName;
   final String? lastBookedDate;
+
+  /// Parses a `:8001 /me/favorites` item payload defensively.
+  factory FavoriteItemModel.fromBackendJson(Map<String, dynamic> json) {
+    final rawTargetType =
+        (json['target_type'] ?? json['targetType'])
+            ?.toString()
+            .trim()
+            .toUpperCase() ??
+        '';
+    final rawIsService = json['is_service'] ?? json['isService'];
+    final resolvedTargetType = rawTargetType.isNotEmpty
+        ? rawTargetType
+        : (rawIsService == false ? 'PRODUCT' : 'SERVICE');
+    final isService = rawIsService is bool
+        ? rawIsService
+        : resolvedTargetType == 'SERVICE';
+
+    final rawPrice = json['price_idr'] ?? json['priceIdr'];
+    final parsedPrice = rawPrice is num
+        ? rawPrice.round()
+        : (int.tryParse(rawPrice?.toString().trim() ?? '') ?? 0);
+
+    final rawRating = json['rating'];
+    final parsedRating = rawRating is num
+        ? rawRating.toDouble()
+        : (double.tryParse(rawRating?.toString().trim() ?? '') ?? 0.0);
+
+    final rawTitle = json['title']?.toString().trim() ?? '';
+    final rawPartner =
+        (json['partner_name'] ?? json['partnerName'])?.toString().trim() ?? '';
+    final rawMode =
+        (json['default_mode'] ?? json['defaultMode'])?.toString().trim() ?? '';
+    final rawTech =
+        (json['technician_name'] ?? json['technicianName'])?.toString().trim();
+    final rawBooked =
+        (json['last_booked_date'] ?? json['lastBookedDate'])
+            ?.toString()
+            .trim();
+
+    return FavoriteItemModel(
+      id: json['id']?.toString().trim() ?? '',
+      targetId: (json['target_id'] ?? json['targetId'])?.toString().trim() ?? '',
+      isService: isService,
+      targetType: resolvedTargetType,
+      title: rawTitle.isEmpty ? 'Item Favorit' : rawTitle,
+      partnerName: rawPartner.isEmpty ? 'Mitra SERVIO' : rawPartner,
+      priceIdr: parsedPrice < 0 ? 0 : parsedPrice,
+      rating: parsedRating < 0 ? 0.0 : parsedRating,
+      defaultMode: rawMode.isEmpty
+          ? (isService ? 'HOME_SERVICE' : 'STORE_PICKUP')
+          : rawMode,
+      technicianName: (rawTech == null || rawTech.isEmpty) ? null : rawTech,
+      lastBookedDate:
+          (rawBooked == null || rawBooked.isEmpty) ? null : rawBooked,
+    );
+  }
 }
 
 class SmartRecommendationModel {
