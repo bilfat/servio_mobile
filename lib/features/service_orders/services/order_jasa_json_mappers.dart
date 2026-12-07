@@ -1,0 +1,443 @@
+import '../../account/models/account_feature_models.dart';
+import '../models/service_order_enums.dart';
+import '../models/service_order_models.dart';
+
+Map<String, dynamic> asJasaMap(dynamic raw) {
+  if (raw is Map<String, dynamic>) return raw;
+  if (raw is Map) return Map<String, dynamic>.from(raw);
+  return const <String, dynamic>{};
+}
+
+List<Map<String, dynamic>> asJasaList(dynamic raw) {
+  if (raw is! List) return const <Map<String, dynamic>>[];
+  return raw
+      .whereType<Map>()
+      .map((item) => Map<String, dynamic>.from(item))
+      .toList(growable: false);
+}
+
+int asJasaInt(dynamic raw, [int fallback = 0]) {
+  if (raw is int) return raw;
+  if (raw is num) return raw.round();
+  if (raw is String) return int.tryParse(raw.trim()) ?? fallback;
+  return fallback;
+}
+
+DateTime? asJasaDateTime(dynamic raw) {
+  if (raw is DateTime) return raw;
+  if (raw is String && raw.trim().isNotEmpty) {
+    return DateTime.tryParse(raw.trim());
+  }
+  return null;
+}
+
+String formatJasaDate(DateTime? dt) {
+  if (dt == null) return '-';
+  final local = dt.toLocal();
+  final d = local.day.toString().padLeft(2, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  return '$d/$m/${local.year}';
+}
+
+String formatJasaTime(DateTime? dt) {
+  if (dt == null) return '-';
+  final local = dt.toLocal();
+  final h = local.hour.toString().padLeft(2, '0');
+  final min = local.minute.toString().padLeft(2, '0');
+  return '$h:$min';
+}
+
+String formatJasaTimestamp(DateTime? dt) {
+  if (dt == null) return '-';
+  return '${formatJasaDate(dt)} ${formatJasaTime(dt)}';
+}
+
+ServiceOrderSubStatus parseServiceSubStatus(String? raw) {
+  switch ((raw ?? '').trim().toUpperCase()) {
+    case 'DIAGNOSIS_PAYMENT_PENDING':
+    case 'DIAGNOSIS_PENDING':
+      return ServiceOrderSubStatus.diagnosisPending;
+    case 'EXECUTION_PAYMENT_PENDING':
+    case 'EXECUTION_PENDING':
+      return ServiceOrderSubStatus.executionPending;
+    case 'PAYMENT_OVERDUE':
+      return ServiceOrderSubStatus.paymentOverdue;
+    case 'UNASSIGNED':
+      return ServiceOrderSubStatus.unassigned;
+    case 'ASSIGNED_PENDING':
+    case 'WORKER_ASSIGNED':
+      return ServiceOrderSubStatus.assignedPending;
+    case 'WORKER_ACCEPTED':
+      return ServiceOrderSubStatus.workerAccepted;
+    case 'RESCHEDULE_PROPOSED':
+      return ServiceOrderSubStatus.rescheduleProposed;
+    case 'WORKER_OTW':
+      return ServiceOrderSubStatus.workerOtw;
+    case 'WORKER_ARRIVED':
+      return ServiceOrderSubStatus.workerArrived;
+    case 'DIAGNOSING':
+      return ServiceOrderSubStatus.diagnosing;
+    case 'WAITING_CUSTOMER_CONSENT':
+      return ServiceOrderSubStatus.waitingCustomerConsent;
+    case 'IN_PERSON_CONSENT_RECORDED':
+      return ServiceOrderSubStatus.inPersonConsentRecorded;
+    case 'PRICE_APPROVED':
+      return ServiceOrderSubStatus.priceApproved;
+    case 'EXECUTING':
+      return ServiceOrderSubStatus.executing;
+    case 'WORK_FINISHED':
+      return ServiceOrderSubStatus.workFinished;
+    case 'WAITING_WORKER_CLOSE_VISIT':
+      return ServiceOrderSubStatus.waitingWorkerCloseVisit;
+    case 'VISIT_CLOSED':
+      return ServiceOrderSubStatus.visitClosed;
+    case 'AWAITING_CUSTOMER_CONFIRMATION':
+      return ServiceOrderSubStatus.awaitingCustomerConfirmation;
+    case 'AUTO_COMPLETED_72H':
+      return ServiceOrderSubStatus.autoCompleted72h;
+    case 'COMPLETED':
+    case 'COMPLETED_NORMAL':
+      return ServiceOrderSubStatus.completedNormal;
+    case 'CANCELLED_DIAGNOSIS_UNPAID':
+      return ServiceOrderSubStatus.cancelledDiagnosisUnpaid;
+    case 'CANCELLED_PRICE_REJECTED':
+      return ServiceOrderSubStatus.cancelledPriceRejected;
+    case 'CANCELLED_SPAREPART_UNAVAILABLE':
+      return ServiceOrderSubStatus.cancelledSparepartUnavailable;
+    case 'CANCELLED_REMOTE_TIMEOUT':
+      return ServiceOrderSubStatus.cancelledRemoteTimeout;
+    case 'CANCELLED_OPERATIONAL_FAILURE':
+      return ServiceOrderSubStatus.cancelledOperationalFailure;
+    case 'CANCELLED_PROVIDER_REJECTED':
+      return ServiceOrderSubStatus.cancelledProviderRejected;
+    case 'CANCELLED':
+    case 'CANCELLED_BEFORE_OTW':
+      return ServiceOrderSubStatus.cancelledBeforeOtw;
+    default:
+      return ServiceOrderSubStatus.unassigned;
+  }
+}
+
+ServiceOrderMainStatus resolveMainStatus(
+  ServiceOrderSubStatus sub,
+  String? rawStatus,
+) {
+  final upper = (rawStatus ?? '').trim().toUpperCase();
+  if (upper.startsWith('CANCELLED')) return ServiceOrderMainStatus.cancelled;
+  if (upper.startsWith('COMPLETED') || upper == 'AUTO_COMPLETED_72H') {
+    return ServiceOrderMainStatus.completed;
+  }
+  switch (sub) {
+    case ServiceOrderSubStatus.diagnosisPending:
+    case ServiceOrderSubStatus.executionPending:
+    case ServiceOrderSubStatus.paymentOverdue:
+      return ServiceOrderMainStatus.pendingPayment;
+    case ServiceOrderSubStatus.unassigned:
+    case ServiceOrderSubStatus.assignedPending:
+    case ServiceOrderSubStatus.workerAccepted:
+    case ServiceOrderSubStatus.rescheduleProposed:
+      return ServiceOrderMainStatus.scheduled;
+    case ServiceOrderSubStatus.completedNormal:
+    case ServiceOrderSubStatus.autoCompleted72h:
+      return ServiceOrderMainStatus.completed;
+    case ServiceOrderSubStatus.cancelledBeforeOtw:
+    case ServiceOrderSubStatus.cancelledDiagnosisUnpaid:
+    case ServiceOrderSubStatus.cancelledPriceRejected:
+    case ServiceOrderSubStatus.cancelledSparepartUnavailable:
+    case ServiceOrderSubStatus.cancelledRemoteTimeout:
+    case ServiceOrderSubStatus.cancelledOperationalFailure:
+    case ServiceOrderSubStatus.cancelledProviderRejected:
+      return ServiceOrderMainStatus.cancelled;
+    default:
+      return ServiceOrderMainStatus.inProgress;
+  }
+}
+
+TrackingStatus resolveTrackingStatus(String? rawStatus, String? rawTracking) {
+  switch ((rawTracking ?? '').trim().toUpperCase()) {
+    case 'DEPARTED':
+      return TrackingStatus.departed;
+    case 'NEARBY':
+      return TrackingStatus.nearby;
+    case 'ARRIVED':
+      return TrackingStatus.arrived;
+    case 'INACTIVE':
+      return TrackingStatus.inactive;
+  }
+  switch ((rawStatus ?? '').trim().toUpperCase()) {
+    case 'WORKER_OTW':
+      return TrackingStatus.departed;
+    case 'WORKER_ARRIVED':
+    case 'DIAGNOSING':
+    case 'EXECUTING':
+      return TrackingStatus.arrived;
+    default:
+      return TrackingStatus.inactive;
+  }
+}
+
+SparepartSource parseSparepartSource(String? raw) {
+  switch ((raw ?? '').trim().toUpperCase()) {
+    case 'MERCHANT_05A':
+      return SparepartSource.merchant05a;
+    case 'CUSTOMER':
+    case 'CUSTOMER_OWN':
+      return SparepartSource.customerOwn;
+    case 'PROVIDER':
+    default:
+      return SparepartSource.provider;
+  }
+}
+
+ServicePaymentMethod? parseServicePaymentMethod(String? raw) {
+  switch ((raw ?? '').trim().toUpperCase()) {
+    case 'QRIS':
+      return ServicePaymentMethod.qris;
+    case 'BCA_VA':
+    case 'VA_BCA':
+      return ServicePaymentMethod.bcaVa;
+    case 'MANDIRI_VA':
+    case 'VA_MANDIRI':
+      return ServicePaymentMethod.mandiriVa;
+    case 'BRI_VA':
+    case 'VA_BRI':
+      return ServicePaymentMethod.briVa;
+    case 'BNI_VA':
+    case 'VA_BNI':
+      return ServicePaymentMethod.bniVa;
+    case 'GOPAY':
+      return ServicePaymentMethod.gopay;
+    default:
+      return null;
+  }
+}
+
+ServiceOrderDiagnosis? mapDiagnosis(dynamic rawDiag, {String? workerName}) {
+  final diag = asJasaMap(rawDiag);
+  if (diag.isEmpty) return null;
+
+  final workItems = asJasaList(diag['work_items']).map((w) {
+    return ServiceOrderWorkItem(
+      id: (w['id'] ?? '').toString(),
+      title: (w['title'] ?? w['work_title'] ?? 'Pekerjaan Jasa').toString(),
+      description: (w['description'] ?? '').toString(),
+      price: asJasaInt(w['unit_price'] ?? w['unit_price_idr'] ?? w['price']),
+      estimatedMinutes: asJasaInt(w['estimated_minutes'], 30),
+      quantity: asJasaInt(w['qty'] ?? w['quantity'], 1),
+    );
+  }).toList(growable: false);
+
+  final spareparts = asJasaList(diag['spareparts'] ?? diag['part_items']).map((p) {
+    return ServiceOrderSparepartItem(
+      id: (p['id'] ?? '').toString(),
+      name: (p['name'] ?? p['part_name'] ?? 'Suku Cadang').toString(),
+      sku: (p['sku'] ?? p['part_sku'] ?? 'PART').toString(),
+      quantity: asJasaInt(p['qty'] ?? p['quantity'], 1),
+      baseUnitPrice: asJasaInt(p['unit_price'] ?? p['unit_price_idr'] ?? p['price']),
+      source: parseSparepartSource(p['source']?.toString()),
+      specification: p['specification']?.toString(),
+      linkedProductId: p['linked_product_id']?.toString(),
+      notes: p['notes']?.toString(),
+    );
+  }).toList(growable: false);
+
+  final recRaw = diag['recommended_actions'];
+  final List<String> recommendations;
+  if (recRaw is List) {
+    recommendations = recRaw.map((e) => e.toString()).toList(growable: false);
+  } else if (diag['recommended_action'] != null &&
+      diag['recommended_action'].toString().trim().isNotEmpty) {
+    recommendations = <String>[diag['recommended_action'].toString().trim()];
+  } else {
+    recommendations = const <String>[];
+  }
+
+  return ServiceOrderDiagnosis(
+    version: asJasaInt(diag['version_no'] ?? diag['version'], 1),
+    findings: (diag['findings_summary'] ?? diag['findings'] ?? '-').toString(),
+    rootCause: (diag['root_cause'] ?? '-').toString(),
+    recommendedActions: recommendations,
+    damagePhotoLabels: (diag['damage_photo_labels'] is List)
+        ? (diag['damage_photo_labels'] as List)
+            .map((e) => e.toString())
+            .toList(growable: false)
+        : const <String>[],
+    workItems: workItems,
+    spareparts: spareparts,
+    workerName: workerName,
+    rejectReason: diag['reject_reason']?.toString(),
+  );
+}
+
+ServiceOrderProof? mapExecutionProof(dynamic rawExec) {
+  final exec = asJasaMap(rawExec);
+  if (exec.isEmpty) return null;
+  final statusRaw = (exec['proof_review_status'] ?? exec['status'] ?? 'PENDING_REVIEW')
+      .toString()
+      .toUpperCase();
+  final ProofReviewStatus proofStatus;
+  if (statusRaw == 'VERIFIED' || statusRaw == 'APPROVED') {
+    proofStatus = ProofReviewStatus.verified;
+  } else if (statusRaw == 'REVISION_REQUESTED' || statusRaw == 'REJECTED') {
+    proofStatus = ProofReviewStatus.revisionRequested;
+  } else {
+    proofStatus = ProofReviewStatus.pendingReview;
+  }
+
+  final rawTested = asJasaList(exec['tested_parameters']);
+  final tested = rawTested.map((t) {
+    return ProofTestedParameter(
+      parameter: (t['parameter'] ?? t['label'] ?? 'Uji Fungsi').toString(),
+      value: (t['actual_value'] ?? t['value'] ?? t['actual'] ?? 'Normal').toString(),
+      standard: (t['expected_value'] ?? t['standard'] ?? t['expected'] ?? 'Normal').toString(),
+      passed: (t['passed'] as bool?) ?? (t['is_pass'] as bool?) ?? true,
+    );
+  }).toList(growable: false);
+
+  return ServiceOrderProof(
+    summary: (exec['summary'] ?? exec['completion_notes'] ?? 'Pekerjaan selesai').toString(),
+    testedParameters: tested,
+    beforeLabels: (exec['before_labels'] is List)
+        ? (exec['before_labels'] as List).map((e) => e.toString()).toList(growable: false)
+        : const <String>[],
+    afterLabels: (exec['after_labels'] is List)
+        ? (exec['after_labels'] as List).map((e) => e.toString()).toList(growable: false)
+        : const <String>[],
+    sopChecked: (exec['sop_checked'] is List)
+        ? (exec['sop_checked'] as List).map((e) => e.toString()).toList(growable: false)
+        : const <String>[],
+    status: proofStatus,
+    revisionNotes: exec['revision_notes']?.toString(),
+    customerSignedName: exec['customer_signed_name']?.toString(),
+  );
+}
+
+ServiceOrderTimelineEvent mapTimelineEvent(Map<String, dynamic> raw, int index) {
+  final occurredAt = asJasaDateTime(raw['occurred_at'] ?? raw['created_at']);
+  final toStatusRaw = raw['to_status']?.toString();
+  final sub = toStatusRaw != null && toStatusRaw.isNotEmpty
+      ? parseServiceSubStatus(toStatusRaw)
+      : null;
+  final eventType = (raw['event_type'] ?? toStatusRaw ?? 'PEMBARUAN').toString();
+
+  return ServiceOrderTimelineEvent(
+    id: (raw['id'] ?? raw['sequence_no'] ?? 'tl-$index').toString(),
+    title: (raw['title'] ?? sub?.labelId ?? eventType).toString(),
+    description: (raw['description'] ?? raw['notes'] ?? eventType).toString(),
+    timestampLabel: (raw['timestamp_label']?.toString().isNotEmpty == true)
+        ? raw['timestamp_label'].toString()
+        : formatJasaTimestamp(occurredAt),
+    actor: (raw['actor_role'] ?? raw['actor'] ?? 'Sistem').toString(),
+    subStatus: sub,
+    isCompleted: (raw['is_completed'] as bool?) ?? true,
+  );
+}
+
+ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
+  final serviceSnap = asJasaMap(raw['service_snapshot']);
+  final addrSnap = asJasaMap(raw['address_snapshot']);
+  final workerMap = asJasaMap(raw['assigned_worker']);
+  final workerMembership = asJasaMap(workerMap['membership_snapshot']);
+  final symptomsMap = asJasaMap(raw['symptoms_json']);
+  final obligations = asJasaList(raw['payment_obligations']);
+
+  final subStatus = parseServiceSubStatus(raw['status']?.toString());
+  final mainStatus = resolveMainStatus(subStatus, raw['status']?.toString());
+  final workerName = (workerMembership['name'] ?? workerMap['name'] ?? raw['worker_name'])
+      ?.toString();
+
+  final scheduledStart = asJasaDateTime(raw['scheduled_start_at']);
+  final surveyPaid = obligations.any(
+    (o) =>
+        o['purpose']?.toString().toUpperCase() == 'DIAGNOSIS_FEE' &&
+        o['status']?.toString().toUpperCase() == 'PAID',
+  ) || (subStatus != ServiceOrderSubStatus.diagnosisPending &&
+      subStatus != ServiceOrderSubStatus.paymentOverdue);
+  final execPaid = obligations.any(
+    (o) =>
+        o['purpose']?.toString().toUpperCase() == 'EXECUTION_FEE' &&
+        o['status']?.toString().toUpperCase() == 'PAID',
+  );
+
+  final activeMethod = obligations
+      .map((o) => o['payment_method']?.toString())
+      .firstWhere((m) => m != null && m.isNotEmpty, orElse: () => null);
+
+  final timelineRaw = asJasaList(raw['timeline']);
+  final timeline = <ServiceOrderTimelineEvent>[];
+  for (var i = 0; i < timelineRaw.length; i++) {
+    timeline.add(mapTimelineEvent(timelineRaw[i], i));
+  }
+
+  return ServiceOrderModel(
+    id: (raw['id'] ?? '').toString(),
+    orderNumber: (raw['order_no'] ?? raw['order_number'] ?? raw['id'] ?? '').toString(),
+    mainStatus: mainStatus,
+    subStatus: subStatus,
+    serviceId: (raw['service_offering_id'] ?? raw['service_id'] ?? '').toString(),
+    serviceTitle:
+        (serviceSnap['title'] ?? raw['service_title'] ?? 'Layanan Jasa SERVIO')
+            .toString(),
+    providerId: (raw['provider_org_id'] ?? raw['provider_id'] ?? '').toString(),
+    providerName: (raw['provider_name'] ?? 'Mitra Penyedia SERVIO').toString(),
+    workerName: workerName,
+    workerPhone: workerMap['phone']?.toString(),
+    brand: (symptomsMap['brand'] ?? raw['brand'] ?? 'Unit Pelanggan').toString(),
+    issueDetails: (raw['complaint_text'] ?? raw['issue_details'] ?? '-').toString(),
+    addressStreet:
+        (addrSnap['street_address'] ?? raw['address_street'] ?? 'Alamat Layanan')
+            .toString(),
+    addressNotes: (addrSnap['notes'] ?? '').toString(),
+    cityCode: (addrSnap['city_code'] ?? '').toString(),
+    cityLabel: (addrSnap['city'] ?? addrSnap['city_name'] ?? 'Indonesia').toString(),
+    scheduleMode: (raw['schedule_mode'] ?? 'SLOT').toString(),
+    scheduledDateLabel: (raw['scheduled_date_label']?.toString().isNotEmpty == true)
+        ? raw['scheduled_date_label'].toString()
+        : formatJasaDate(scheduledStart),
+    scheduledTimeLabel: (raw['scheduled_time_label']?.toString().isNotEmpty == true)
+        ? raw['scheduled_time_label'].toString()
+        : formatJasaTime(scheduledStart),
+    surveyFee: asJasaInt(raw['diagnosis_fee_idr'] ?? raw['survey_fee']),
+    platformFee: asJasaInt(raw['platform_fee_idr']),
+    paymentMethod: parseServicePaymentMethod(activeMethod),
+    isSurveyPaid: surveyPaid,
+    isExecutionPaid: execPaid,
+    trackingActive: subStatus == ServiceOrderSubStatus.workerOtw ||
+        subStatus == ServiceOrderSubStatus.workerArrived,
+    trackingStatus: resolveTrackingStatus(
+      raw['status']?.toString(),
+      raw['tracking_status']?.toString(),
+    ),
+    diagnosis: mapDiagnosis(raw['diagnosis'] ?? raw['latest_diagnosis'], workerName: workerName),
+    proof: mapExecutionProof(raw['execution']),
+    timeline: timeline,
+    categoryName: serviceSnap['category_name']?.toString(),
+    cancelReason: raw['cancel_reason']?.toString(),
+  );
+}
+
+ServiceLogbookEntry mapLogbookEntry(Map<String, dynamic> raw) {
+  final partsRaw = raw['parts_replaced'];
+  final parts = partsRaw is List
+      ? partsRaw.map((e) => e.toString()).toList(growable: false)
+      : const <String>[];
+  final orderId = (raw['order_id'] ?? raw['id'] ?? '').toString();
+  final serviceId =
+      (raw['linked_service_id'] ?? raw['service_offering_id'] ?? '').toString();
+
+  return ServiceLogbookEntry(
+    id: (raw['id'] ?? 'log-$orderId').toString(),
+    orderId: orderId,
+    dateLabel: (raw['completed_date_label'] ?? raw['date_label'] ?? '-').toString(),
+    title: (raw['service_title'] ?? raw['title'] ?? 'Layanan Jasa SERVIO').toString(),
+    assetName: (raw['asset_name'] ?? 'Unit Pelanggan').toString(),
+    providerId: (raw['provider_org_id'] ?? raw['provider_id'] ?? '').toString(),
+    providerName: (raw['provider_name'] ?? 'Mitra SERVIO').toString(),
+    technicianName: (raw['technician_name'] ?? 'Teknisi SERVIO').toString(),
+    linkedServiceId: serviceId,
+    costIdr: asJasaInt(raw['total_cost_idr'] ?? raw['cost_idr']),
+    partsReplaced: parts,
+    technicianNotes: (raw['technician_notes'] ?? '').toString(),
+    rebookOrderId: orderId,
+  );
+}
