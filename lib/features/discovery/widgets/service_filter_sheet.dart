@@ -299,7 +299,12 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
           ],
         ),
         Slider(
-          value: _criteria.maxPrice,
+          value: _criteria.maxPrice
+              .clamp(
+                ServiceFilterCriteria.minPriceBound,
+                ServiceFilterCriteria.defaultMaxPrice,
+              )
+              .toDouble(),
           min: ServiceFilterCriteria.minPriceBound,
           max: ServiceFilterCriteria.defaultMaxPrice,
           divisions: 19,

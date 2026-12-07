@@ -1,4 +1,5 @@
 import '../../../core/constants/app_constants.dart';
+import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import 'product_model.dart';
@@ -122,11 +123,19 @@ class ProductsCatalogEngine {
           distanceTo(product) > AppConstants.maxCoverageRadiusKm) {
         return false;
       }
-      if (criteria.categoryIds.isNotEmpty &&
-          !criteria.categoryIds.contains(product.categoryId)) {
-        return false;
-      }
-      if (criteria.subcategoryIds.isNotEmpty &&
+      if (criteria.categoryIds.isNotEmpty) {
+        if (!criteria.categoryIds.contains(product.categoryId)) {
+          return false;
+        }
+        final catSubIds = MockCategoriesDomains.subcategoriesForCategory(
+          product.categoryId,
+        ).map((s) => s.id).toSet();
+        final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);
+        if (pickedForCat.isNotEmpty &&
+            !pickedForCat.contains(product.subcategoryId)) {
+          return false;
+        }
+      } else if (criteria.subcategoryIds.isNotEmpty &&
           !criteria.subcategoryIds.contains(product.subcategoryId)) {
         return false;
       }

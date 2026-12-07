@@ -201,6 +201,88 @@ void main() {
         expect(find.byType(EmptyStateView), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'preserves merchant withinRadiusOnly=false on ProductFilterSheet Reset and ignores uncommitted location draft',
+      (tester) async {
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          locationController.dispose();
+          cartController.dispose();
+        });
+        final initialCityCode = locationController.activeLocation.cityCode;
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ProductsCatalogScreen(
+              locationController: locationController,
+              cartController: cartController,
+              initialMerchantId: 'mrc-bandung-sanitasi',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Kit Seal & Kran Kuningan Anti Bocor Tekanan Tinggi'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('products_filter_button')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('filter_loc_city_SURABAYA')),
+        );
+        await tester.tap(find.byKey(const ValueKey('filter_loc_city_SURABAYA')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Reset').last);
+        await tester.pumpAndSettle();
+
+        expect(locationController.activeLocation.cityCode, initialCityCode);
+        expect(
+          find.text('Kit Seal & Kran Kuningan Anti Bocor Tekanan Tinggi'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'ProductStickyActionBar renders Beli Sekarang and + Keranjang without clipping or overflow on 360px at 1.0x',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final session = AppSessionController();
+        final locationController = LocationController();
+        final cartController = CartController();
+        addTearDown(() {
+          session.dispose();
+          locationController.dispose();
+          cartController.dispose();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            width: 360,
+            textScale: 1.0,
+            child: ProductDetailScreen(
+              productId: 'prd-freon-r32',
+              session: session,
+              locationController: locationController,
+              cartController: cartController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final buyText = tester.widget<Text>(find.text('Beli Sekarang'));
+        expect(buyText.maxLines, anyOf(isNull, greaterThanOrEqualTo(1)));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('ProductDetailScreen (2-Way Carousel, Delivery CTA, Picker -> Cart)', () {

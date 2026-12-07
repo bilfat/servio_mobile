@@ -159,39 +159,42 @@ class ServiceSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          InkWell(
-            onTap: onReviewsTap,
-            borderRadius: AppRadius.xsAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    PhosphorIconsFill.star,
-                    size: 15,
-                    color: colors.warning,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      '${service.rating.toStringAsFixed(1)} · ${service.completedJobs} pekerjaan selesai',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.tabularStyle(
-                        textTheme.caption.copyWith(
-                          color: colors.textSecondary,
-                          fontWeight: FontWeight.w600,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: InkWell(
+              onTap: onReviewsTap,
+              borderRadius: AppRadius.xsAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      PhosphorIconsFill.star,
+                      size: 15,
+                      color: colors.warning,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        '${service.rating.toStringAsFixed(1)} · ${service.completedJobs} pekerjaan selesai',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.tabularStyle(
+                          textTheme.caption.copyWith(
+                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (onReviewsTap != null)
-                    Icon(
-                      PhosphorIconsBold.caretRight,
-                      size: 13,
-                      color: colors.textMuted,
-                    ),
-                ],
+                    if (onReviewsTap != null)
+                      Icon(
+                        PhosphorIconsBold.caretRight,
+                        size: 13,
+                        color: colors.textMuted,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -308,7 +308,7 @@ class _CompactCartIconButton extends StatelessWidget {
     return Tooltip(
       message: '+ Keranjang',
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         child: Material(
           type: MaterialType.transparency,
           borderRadius: AppRadius.inputAll,

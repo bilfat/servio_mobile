@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../data/mock/mock_categories_domains.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../data/mock/mock_services.dart';
@@ -316,11 +317,19 @@ class ServicesCatalogEngine {
             service.providerName.toLowerCase().contains(normalizedQuery);
         if (!matchesText) return false;
       }
-      if (criteria.categoryIds.isNotEmpty &&
-          !criteria.categoryIds.contains(service.categoryId)) {
-        return false;
-      }
-      if (criteria.subcategoryIds.isNotEmpty &&
+      if (criteria.categoryIds.isNotEmpty) {
+        if (!criteria.categoryIds.contains(service.categoryId)) {
+          return false;
+        }
+        final catSubIds = MockCategoriesDomains.subcategoriesForCategory(
+          service.categoryId,
+        ).map((s) => s.id).toSet();
+        final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);
+        if (pickedForCat.isNotEmpty &&
+            !pickedForCat.contains(service.subcategoryId)) {
+          return false;
+        }
+      } else if (criteria.subcategoryIds.isNotEmpty &&
           !criteria.subcategoryIds.contains(service.subcategoryId)) {
         return false;
       }

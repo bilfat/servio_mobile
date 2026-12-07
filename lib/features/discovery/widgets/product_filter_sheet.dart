@@ -38,6 +38,7 @@ class ProductFilterSheet extends StatefulWidget {
   static Future<ProductFilterCriteria?> show(
     BuildContext context, {
     required ProductFilterCriteria initialCriteria,
+    ProductFilterCriteria resetCriteria = ProductFilterCriteria.empty,
     LocationController? locationController,
   }) async {
     var working = initialCriteria;
@@ -55,8 +56,7 @@ class ProductFilterSheet extends StatefulWidget {
           Expanded(
             child: ServioButton.outline(
               label: 'Reset',
-              onPressed: () =>
-                  Navigator.of(context).pop(ProductFilterCriteria.empty),
+              onPressed: () => Navigator.of(context).pop(resetCriteria),
             ),
           ),
           const SizedBox(width: AppSpacing.md),

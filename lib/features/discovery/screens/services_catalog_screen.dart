@@ -47,7 +47,6 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   AppSessionController? _ownedSession;
   LocationController? _ownedLocationController;
   late ServiceFilterCriteria _criteria;
-  String? _selectedDomainId;
   String _query = '';
 
   AppSessionController get _session =>
@@ -82,15 +81,11 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
   }
 
   List<ServiceItemModel> get _filteredServices {
-    final base = ServicesCatalogEngine.filterServices(
+    return ServicesCatalogEngine.filterServices(
       query: _query,
       criteria: _criteria,
       distanceTo: _distanceTo,
     );
-    if (_selectedDomainId == null) return base;
-    return base
-        .where((s) => s.domainId == _selectedDomainId)
-        .toList(growable: false);
   }
 
   Future<void> _openFilterSheet() async {
@@ -108,24 +103,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     _searchController.clear();
     setState(() {
       _query = '';
-      _selectedDomainId = null;
       _criteria = ServiceFilterCriteria.empty;
     });
   }
 
   List<_ActiveFilterBadge> get _activeBadges {
     final items = <_ActiveFilterBadge>[];
-    if (_selectedDomainId != null) {
-      final dom = MockCategoriesDomains.findDomainById(_selectedDomainId!);
-      if (dom != null) {
-        items.add(
-          _ActiveFilterBadge(
-            label: dom.shortLabel,
-            onRemove: () => setState(() => _selectedDomainId = null),
-          ),
-        );
-      }
-    }
     if (_criteria.sortBy != ServiceSortOption.relevant) {
       items.add(
         _ActiveFilterBadge(

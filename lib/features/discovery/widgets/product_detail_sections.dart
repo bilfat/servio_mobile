@@ -108,39 +108,42 @@ class ProductSummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          InkWell(
-            onTap: onReviewsTap,
-            borderRadius: AppRadius.xsAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    PhosphorIconsFill.star,
-                    size: 15,
-                    color: colors.warning,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.tabularStyle(
-                        textTheme.caption.copyWith(
-                          color: colors.textSecondary,
-                          fontWeight: FontWeight.w600,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: InkWell(
+              onTap: onReviewsTap,
+              borderRadius: AppRadius.xsAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      PhosphorIconsFill.star,
+                      size: 15,
+                      color: colors.warning,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.tabularStyle(
+                          textTheme.caption.copyWith(
+                            color: colors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (onReviewsTap != null)
-                    Icon(
-                      PhosphorIconsBold.caretRight,
-                      size: 13,
-                      color: colors.textMuted,
-                    ),
-                ],
+                    if (onReviewsTap != null)
+                      Icon(
+                        PhosphorIconsBold.caretRight,
+                        size: 13,
+                        color: colors.textMuted,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -203,31 +206,37 @@ class ProductUnifiedTransactionCard extends StatelessWidget {
                           style: textTheme.h3.copyWith(color: colors.textPrimary),
                         ),
                       ),
-                      InkWell(
-                        onTap: onOpenVariantPicker,
-                        borderRadius: AppRadius.xsAll,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Atur Jumlah',
-                                style: textTheme.caption.copyWith(
-                                  color: colors.primaryBright,
-                                  fontWeight: FontWeight.w700,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: InkWell(
+                          onTap: onOpenVariantPicker,
+                          borderRadius: AppRadius.xsAll,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Atur Jumlah',
+                                  style: textTheme.caption.copyWith(
+                                    color: colors.primaryBright,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                PhosphorIconsBold.caretRight,
-                                size: 12,
-                                color: colors.primaryBright,
-                              ),
-                            ],
+                                const SizedBox(width: 2),
+                                Icon(
+                                  PhosphorIconsBold.caretRight,
+                                  size: 12,
+                                  color: colors.primaryBright,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -788,7 +797,7 @@ class ProductStickyActionBar extends StatelessWidget {
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(1.0);
               final useCompactStack =
-                  constraints.maxWidth < 330 || textScale > 1.25;
+                  constraints.maxWidth < 395 || textScale > 1.15;
               final actionIcons = Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

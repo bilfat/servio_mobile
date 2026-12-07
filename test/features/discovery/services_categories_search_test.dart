@@ -11,6 +11,7 @@ import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
 import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/discovery/models/discovery_filter_models.dart';
 import 'package:servio_mobile/features/discovery/models/review_model.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/category_detail_screen.dart';
@@ -352,6 +353,72 @@ void main() {
         await tester.tap(find.text('Terapkan'));
         await tester.pumpAndSettle();
         expect(locationController.activeLocation.cityCode, 'BANDUNG');
+      },
+    );
+
+    testWidgets(
+      'scopes subcategory filter per parent category and preserves selected category subcategories when previewing back',
+      (tester) async {
+        // 1) Engine check: cat-rep-ac (sub-ac-cuci only) + cat-rep-elektronik (no subs picked -> all items in cat-rep-elektronik included)
+        const scopedCriteria = ServiceFilterCriteria(
+          categoryIds: {'cat-rep-ac', 'cat-rep-elektronik'},
+          subcategoryIds: {'sub-ac-cuci'},
+        );
+        final results = ServicesCatalogEngine.filterServices(
+          query: '',
+          criteria: scopedCriteria,
+          distanceTo: (_) => 5.0,
+        );
+        expect(results.any((s) => s.subcategoryId == 'sub-ac-cuci'), isTrue);
+        expect(results.any((s) => s.categoryId == 'cat-rep-elektronik'), isTrue);
+        expect(results.any((s) => s.subcategoryId == 'sub-ac-isi-freon'), isFalse);
+
+        // 2) Two-pane UI check: select cat-rep-ac + sub-ac-cuci -> tap cat-rep-elektronik -> tap cat-rep-ac back -> cat-rep-ac stays selected with sub-ac-cuci!
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final locationController = LocationController();
+        addTearDown(locationController.dispose);
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ServicesCatalogScreen(
+              locationController: locationController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+
+        final catAc = find.byKey(const ValueKey('filter_cat_cat-rep-ac'));
+        await tester.ensureVisible(catAc);
+        await tester.tap(catAc);
+        await tester.pumpAndSettle();
+
+        final subCuci =
+            find.byKey(const ValueKey('service_filter_sub_sub-ac-cuci'));
+        await tester.ensureVisible(subCuci);
+        await tester.tap(subCuci);
+        await tester.pumpAndSettle();
+
+        final catElek =
+            find.byKey(const ValueKey('filter_cat_cat-rep-elektronik'));
+        await tester.ensureVisible(catElek);
+        await tester.tap(catElek);
+        await tester.pumpAndSettle();
+
+        // Tap already-selected non-previewed cat-rep-ac -> switches preview back without wiping sub-ac-cuci!
+        await tester.ensureVisible(catAc);
+        await tester.tap(catAc);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Servis & Instalasi AC ×'), findsOneWidget);
+        expect(find.text('Cuci AC Split & Inverter ×'), findsOneWidget);
+        expect(find.text('Elektronik Rumah Tangga ×'), findsOneWidget);
       },
     );
   });

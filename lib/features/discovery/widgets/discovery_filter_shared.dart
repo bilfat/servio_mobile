@@ -305,30 +305,43 @@ class _DiscoveryTwoPaneCategoryPickerState
                     ),
                     border: Border(right: BorderSide(color: colors.border)),
                   ),
-                  child: ListView(
+                  child: SingleChildScrollView(
                     padding: const EdgeInsets.all(6),
-                    children: [
-                      _CategoryPaneTile(
-                        label: 'Semua Kategori',
-                        icon: PhosphorIconsRegular.squaresFour,
-                        isSelected: !hasAnySelection,
-                        isPreviewed: false,
-                        onTap: widget.onClearAll,
-                      ),
-                      for (final cat in widget.categories)
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                         _CategoryPaneTile(
-                          key: ValueKey('filter_cat_${cat.id}'),
-                          label: cat.name,
-                          icon: CatalogHeroVisual.resolveIcon(cat.iconKey),
-                          isSelected:
-                              widget.selectedCategoryIds.contains(cat.id),
-                          isPreviewed: previewCat.id == cat.id,
-                          onTap: () {
-                            setState(() => _previewCategoryId = cat.id);
-                            widget.onToggleCategory(cat.id);
-                          },
+                          label: 'Semua Kategori',
+                          icon: PhosphorIconsRegular.squaresFour,
+                          isSelected: !hasAnySelection,
+                          isPreviewed: false,
+                          onTap: widget.onClearAll,
                         ),
-                    ],
+                        for (final cat in widget.categories)
+                          _CategoryPaneTile(
+                            key: ValueKey('filter_cat_${cat.id}'),
+                            checkKey: ValueKey('filter_cat_check_${cat.id}'),
+                            label: cat.name,
+                            icon: CatalogHeroVisual.resolveIcon(cat.iconKey),
+                            isSelected:
+                                widget.selectedCategoryIds.contains(cat.id),
+                            isPreviewed: previewCat.id == cat.id,
+                            onTap: () {
+                              final alreadySelected =
+                                  widget.selectedCategoryIds.contains(cat.id);
+                              final alreadyPreviewed = previewCat.id == cat.id;
+                              setState(() => _previewCategoryId = cat.id);
+                              // If switching back to an already-selected category, preview it without wiping its subcategories.
+                              if (alreadySelected && !alreadyPreviewed) return;
+                              widget.onToggleCategory(cat.id);
+                            },
+                            onCheckboxTap: () {
+                              setState(() => _previewCategoryId = cat.id);
+                              widget.onToggleCategory(cat.id);
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -354,24 +367,35 @@ class _DiscoveryTwoPaneCategoryPickerState
                             ),
                           ),
                           if (subs.isNotEmpty)
-                            InkWell(
-                              onTap: () => widget.onToggleAllSubcategories(
-                                previewCat.id,
-                                subs.map((s) => s.id).toList(growable: false),
-                                !allSubsSelected,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
                               ),
-                              borderRadius: AppRadius.xsAll,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 4,
+                              child: InkWell(
+                                onTap: () => widget.onToggleAllSubcategories(
+                                  previewCat.id,
+                                  subs
+                                      .map((s) => s.id)
+                                      .toList(growable: false),
+                                  !allSubsSelected,
                                 ),
-                                child: Text(
-                                  allSubsSelected ? 'Batal Semua' : 'Pilih Semua',
-                                  style: AppTypography.tabularStyle(
-                                    textTheme.microLabel.copyWith(
-                                      color: colors.primaryBright,
-                                      fontWeight: FontWeight.w700,
+                                borderRadius: AppRadius.xsAll,
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: Text(
+                                      allSubsSelected
+                                          ? 'Batal Semua'
+                                          : 'Pilih Semua',
+                                      style: AppTypography.tabularStyle(
+                                        textTheme.microLabel.copyWith(
+                                          color: colors.primaryBright,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -390,26 +414,28 @@ class _DiscoveryTwoPaneCategoryPickerState
                                   ),
                                 ),
                               )
-                            : ListView.separated(
-                                itemCount: subs.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 6),
-                                itemBuilder: (context, index) {
-                                  final sub = subs[index];
-                                  final checked = widget.selectedSubcategoryIds
-                                      .contains(sub.id);
-                                  return _SubcategoryCheckTile(
-                                    key: ValueKey(
-                                      '${widget.subKeyPrefix}_${sub.id}',
-                                    ),
-                                    label: sub.name,
-                                    checked: checked,
-                                    onTap: () => widget.onToggleSubcategory(
-                                      previewCat.id,
-                                      sub.id,
-                                    ),
-                                  );
-                                },
+                            : SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (var i = 0; i < subs.length; i++) ...[
+                                      if (i > 0) const SizedBox(height: 6),
+                                      _SubcategoryCheckTile(
+                                        key: ValueKey(
+                                          '${widget.subKeyPrefix}_${subs[i].id}',
+                                        ),
+                                        label: subs[i].name,
+                                        checked: widget.selectedSubcategoryIds
+                                            .contains(subs[i].id),
+                                        onTap: () => widget.onToggleSubcategory(
+                                          previewCat.id,
+                                          subs[i].id,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
                       ),
                     ],
@@ -427,18 +453,22 @@ class _DiscoveryTwoPaneCategoryPickerState
 class _CategoryPaneTile extends StatelessWidget {
   const _CategoryPaneTile({
     super.key,
+    this.checkKey,
     required this.label,
     required this.icon,
     required this.isSelected,
     required this.isPreviewed,
     required this.onTap,
+    this.onCheckboxTap,
   });
 
+  final Key? checkKey;
   final String label;
   final IconData icon;
   final bool isSelected;
   final bool isPreviewed;
   final VoidCallback onTap;
+  final VoidCallback? onCheckboxTap;
 
   @override
   Widget build(BuildContext context) {
@@ -455,7 +485,7 @@ class _CategoryPaneTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: AppRadius.inputAll,
           child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
+            constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: isSelected
@@ -487,17 +517,31 @@ class _CategoryPaneTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (isSelected)
+                if (onCheckboxTap != null)
+                  GestureDetector(
+                    key: checkKey,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onCheckboxTap,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Icon(
+                        isSelected
+                            ? PhosphorIconsFill.checkSquare
+                            : (isPreviewed
+                                  ? PhosphorIconsBold.caretRight
+                                  : PhosphorIconsRegular.square),
+                        size: isSelected ? 15 : 13,
+                        color: isSelected
+                            ? colors.primaryBright
+                            : colors.textMuted,
+                      ),
+                    ),
+                  )
+                else if (isSelected)
                   Icon(
                     PhosphorIconsBold.check,
                     size: 12,
                     color: colors.primaryBright,
-                  )
-                else if (isPreviewed)
-                  Icon(
-                    PhosphorIconsBold.caretRight,
-                    size: 12,
-                    color: colors.textMuted,
                   ),
               ],
             ),
@@ -532,7 +576,7 @@ class _SubcategoryCheckTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: AppRadius.inputAll,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 42),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: checked ? colors.skyLight : colors.surfaceCard,

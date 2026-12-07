@@ -62,7 +62,6 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   CartController? _ownedCartController;
   late ProductFilterCriteria _criteria;
   String? _selectedMerchantId;
-  String? _selectedDomainId;
   String _query = '';
 
   AppSessionController get _session =>
@@ -105,9 +104,13 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   }
 
   Future<void> _openFilterSheet() async {
+    final resetCriteria = _selectedMerchantId != null
+        ? const ProductFilterCriteria(withinRadiusOnly: false)
+        : ProductFilterCriteria.empty;
     final next = await ProductFilterSheet.show(
       context,
       initialCriteria: _criteria,
+      resetCriteria: resetCriteria,
       locationController: _location,
     );
     if (next != null && mounted) {
@@ -120,7 +123,6 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     setState(() {
       _query = '';
       _selectedMerchantId = null;
-      _selectedDomainId = null;
       _criteria = ProductFilterCriteria.empty;
     });
   }
@@ -151,17 +153,6 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
 
   List<_ProductBadge> get _activeBadges {
     final items = <_ProductBadge>[];
-    if (_selectedDomainId != null) {
-      final dom = MockCategoriesDomains.findDomainById(_selectedDomainId!);
-      if (dom != null) {
-        items.add(
-          _ProductBadge(
-            label: dom.shortLabel,
-            onRemove: () => setState(() => _selectedDomainId = null),
-          ),
-        );
-      }
-    }
     if (_criteria.sortBy != ProductSortOption.nearest) {
       items.add(
         _ProductBadge(
@@ -261,17 +252,12 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     return AnimatedBuilder(
       animation: Listenable.merge([_location, _cart]),
       builder: (context, _) {
-        final baseProducts = ProductsCatalogEngine.filterProducts(
+        final products = ProductsCatalogEngine.filterProducts(
           query: _query,
           merchantId: _selectedMerchantId,
           criteria: _criteria,
           distanceTo: (p) => _distanceToCoords(p.latitude, p.longitude),
         );
-        final products = _selectedDomainId == null
-            ? baseProducts
-            : baseProducts
-                .where((p) => p.domainId == _selectedDomainId)
-                .toList(growable: false);
         final effectiveCartTargetKey =
             widget.cartTargetKey ??
             (widget.embeddedInShell ? null : _standaloneCartKey);
