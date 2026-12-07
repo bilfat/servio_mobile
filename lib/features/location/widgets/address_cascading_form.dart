@@ -75,6 +75,11 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   bool _loadingDistricts = false;
   bool _loadingVillages = false;
   String? _apiError;
+  int _provincesReqId = 0;
+  int _regenciesReqId = 0;
+  int _districtsReqId = 0;
+  int _villagesReqId = 0;
+  bool _hasManualRegionSelection = false;
 
   static const List<String> _labelOptions = [
     'Rumah',
@@ -141,6 +146,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   Future<void> _loadProvinces() async {
+    final reqId = ++_provincesReqId;
     if (!mounted) return;
     setState(() {
       _loadingProvinces = true;
@@ -149,14 +155,16 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
 
     try {
       final list = await _regionService.getProvinces();
-      if (!mounted) return;
+      if (!mounted || reqId != _provincesReqId) return;
       setState(() {
         _provinces = list;
         _loadingProvinces = false;
       });
-      await _tryMatchInitialProvince(list);
+      if (!_hasManualRegionSelection) {
+        await _tryMatchInitialProvince(list, reqId);
+      }
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || reqId != _provincesReqId) return;
       final fallbackProvinces = widget.enableOfflineFallback
           ? IndonesiaRegionsMock.provinceNames
                 .map((name) => EmsifaRegionItem(id: 'mock:$name', name: name))
@@ -168,13 +176,17 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
         _apiError =
             'Gagal terhubung ke API Wilayah Indonesia. ${widget.enableOfflineFallback ? 'Menggunakan daftar wilayah offline.' : 'Silakan coba lagi.'}';
       });
-      if (fallbackProvinces.isNotEmpty) {
-        await _tryMatchInitialProvince(fallbackProvinces);
+      if (fallbackProvinces.isNotEmpty && !_hasManualRegionSelection) {
+        await _tryMatchInitialProvince(fallbackProvinces, reqId);
       }
     }
   }
 
-  Future<void> _tryMatchInitialProvince(List<EmsifaRegionItem> list) async {
+  Future<void> _tryMatchInitialProvince(
+    List<EmsifaRegionItem> list,
+    int provincesReqId,
+  ) async {
+    if (_hasManualRegionSelection || provincesReqId != _provincesReqId) return;
     final target = _selectedProvince;
     if (target == null || target.trim().isEmpty) return;
     final matched = _findBestMatch(list, target);
@@ -187,14 +199,18 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
     String provinceId, {
     bool preserveInitial = false,
   }) async {
+    final reqId = ++_regenciesReqId;
     if (provinceId.startsWith('mock:')) {
       final provName = provinceId.substring('mock:'.length);
       final cities = IndonesiaRegionsMock.citiesForProvince(provName)
           .map((c) => EmsifaRegionItem(id: 'mock_city:$provName:${c.name}', name: c.name))
           .toList(growable: false);
-      if (!mounted) return;
-      setState(() => _regencies = cities);
-      if (preserveInitial && _selectedCity != null) {
+      if (!mounted || reqId != _regenciesReqId) return;
+      setState(() {
+        _regencies = cities;
+        _loadingRegencies = false;
+      });
+      if (preserveInitial && !_hasManualRegionSelection && _selectedCity != null) {
         final matched = _findBestMatch(cities, _selectedCity!);
         if (matched != null) {
           setState(() => _selectedCity = matched.name);
@@ -212,12 +228,12 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
 
     try {
       final list = await _regionService.getRegencies(provinceId);
-      if (!mounted) return;
+      if (!mounted || reqId != _regenciesReqId) return;
       setState(() {
         _regencies = list;
         _loadingRegencies = false;
       });
-      if (preserveInitial && _selectedCity != null) {
+      if (preserveInitial && !_hasManualRegionSelection && _selectedCity != null) {
         final matched = _findBestMatch(list, _selectedCity!);
         if (matched != null) {
           setState(() => _selectedCity = matched.name);
@@ -225,7 +241,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
         }
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || reqId != _regenciesReqId) return;
       final provName = _selectedProvince ?? '';
       final fallbackCities = widget.enableOfflineFallback
           ? IndonesiaRegionsMock.citiesForProvince(provName)
@@ -244,6 +260,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
     String regencyId, {
     bool preserveInitial = false,
   }) async {
+    final reqId = ++_districtsReqId;
     if (regencyId.startsWith('mock_city:')) {
       final parts = regencyId.split(':');
       final provName = parts.length > 1 ? parts[1] : '';
@@ -256,9 +273,14 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
             ),
           )
           .toList(growable: false);
-      if (!mounted) return;
-      setState(() => _districts = districts);
-      if (preserveInitial && _selectedDistrict != null) {
+      if (!mounted || reqId != _districtsReqId) return;
+      setState(() {
+        _districts = districts;
+        _loadingDistricts = false;
+      });
+      if (preserveInitial &&
+          !_hasManualRegionSelection &&
+          _selectedDistrict != null) {
         final matched = _findBestMatch(districts, _selectedDistrict!);
         if (matched != null) {
           setState(() => _selectedDistrict = matched.name);
@@ -276,12 +298,14 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
 
     try {
       final list = await _regionService.getDistricts(regencyId);
-      if (!mounted) return;
+      if (!mounted || reqId != _districtsReqId) return;
       setState(() {
         _districts = list;
         _loadingDistricts = false;
       });
-      if (preserveInitial && _selectedDistrict != null) {
+      if (preserveInitial &&
+          !_hasManualRegionSelection &&
+          _selectedDistrict != null) {
         final matched = _findBestMatch(list, _selectedDistrict!);
         if (matched != null) {
           setState(() => _selectedDistrict = matched.name);
@@ -289,7 +313,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
         }
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || reqId != _districtsReqId) return;
       setState(() {
         _loadingDistricts = false;
         _apiError = 'Gagal memuat daftar Kecamatan. Silakan coba lagi.';
@@ -301,6 +325,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
     String districtId, {
     bool preserveInitial = false,
   }) async {
+    final reqId = ++_villagesReqId;
     if (districtId.startsWith('mock_dist:')) {
       final parts = districtId.split(':');
       final provName = parts.length > 1 ? parts[1] : '';
@@ -316,13 +341,16 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
                 ),
               )
               .toList(growable: false);
-      if (!mounted) return;
+      if (!mounted || reqId != _villagesReqId) return;
       setState(() {
         _villages = villages;
+        _loadingVillages = false;
         if (!preserveInitial && villages.isNotEmpty) {
           _selectedVillage = villages.first.name;
           _postalCodeController.text = villages.first.postalCode ?? '';
-        } else if (preserveInitial && _selectedVillage != null) {
+        } else if (preserveInitial &&
+            !_hasManualRegionSelection &&
+            _selectedVillage != null) {
           final matched = _findBestMatch(villages, _selectedVillage!);
           if (matched != null) _selectedVillage = matched.name;
         }
@@ -338,17 +366,19 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
 
     try {
       final list = await _regionService.getVillages(districtId);
-      if (!mounted) return;
+      if (!mounted || reqId != _villagesReqId) return;
       setState(() {
         _villages = list;
         _loadingVillages = false;
-        if (preserveInitial && _selectedVillage != null) {
+        if (preserveInitial &&
+            !_hasManualRegionSelection &&
+            _selectedVillage != null) {
           final matched = _findBestMatch(list, _selectedVillage!);
           if (matched != null) _selectedVillage = matched.name;
         }
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || reqId != _villagesReqId) return;
       setState(() {
         _loadingVillages = false;
         _apiError = 'Gagal memuat daftar Kelurahan/Desa. Silakan coba lagi.';
@@ -381,6 +411,11 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   void _onProvinceChanged(String? value) {
+    _hasManualRegionSelection = true;
+    _provincesReqId++;
+    _regenciesReqId++;
+    _districtsReqId++;
+    _villagesReqId++;
     setState(() {
       _selectedProvince = value;
       _selectedCity = null;
@@ -389,6 +424,9 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
       _regencies = const [];
       _districts = const [];
       _villages = const [];
+      _loadingRegencies = false;
+      _loadingDistricts = false;
+      _loadingVillages = false;
       _postalCodeController.clear();
     });
     if (value == null) return;
@@ -399,12 +437,18 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   void _onCityChanged(String? value) {
+    _hasManualRegionSelection = true;
+    _regenciesReqId++;
+    _districtsReqId++;
+    _villagesReqId++;
     setState(() {
       _selectedCity = value;
       _selectedDistrict = null;
       _selectedVillage = null;
       _districts = const [];
       _villages = const [];
+      _loadingDistricts = false;
+      _loadingVillages = false;
       _postalCodeController.clear();
       if (value != null) {
         final official = _resolveOfficialCity(value);
@@ -422,10 +466,14 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   void _onDistrictChanged(String? value) {
+    _hasManualRegionSelection = true;
+    _districtsReqId++;
+    _villagesReqId++;
     setState(() {
       _selectedDistrict = value;
       _selectedVillage = null;
       _villages = const [];
+      _loadingVillages = false;
       final estimated = EmsifaRegionService.estimatePostalCode(value);
       if (estimated != null) {
         _postalCodeController.text = estimated;
@@ -441,6 +489,8 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   void _onVillageChanged(String? value) {
+    _hasManualRegionSelection = true;
+    _villagesReqId++;
     setState(() {
       _selectedVillage = value;
       final match = _villages.where((v) => v.name == value).firstOrNull;
@@ -451,6 +501,7 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
   }
 
   void _retryFailedLoad() {
+    final preserveInitial = !_hasManualRegionSelection;
     if (_provinces.isEmpty || _provinces.first.id.startsWith('mock:')) {
       _loadProvinces();
       return;
@@ -458,22 +509,38 @@ class _AddressCascadingFormState extends State<AddressCascadingForm> {
     if (_selectedProvince != null &&
         (_regencies.isEmpty || _regencies.first.id.startsWith('mock_city:'))) {
       final prov = _provinces.where((p) => p.name == _selectedProvince).firstOrNull;
-      if (prov != null) _loadRegencies(prov.id);
+      if (prov != null) {
+        _loadRegencies(prov.id, preserveInitial: preserveInitial);
+      }
       return;
     }
     if (_selectedCity != null && _districts.isEmpty) {
       final city = _regencies.where((r) => r.name == _selectedCity).firstOrNull;
-      if (city != null) _loadDistricts(city.id);
+      if (city != null) {
+        _loadDistricts(city.id, preserveInitial: preserveInitial);
+      }
       return;
     }
     if (_selectedDistrict != null && _villages.isEmpty) {
       final dist = _districts.where((d) => d.name == _selectedDistrict).firstOrNull;
-      if (dist != null) _loadVillages(dist.id);
+      if (dist != null) {
+        _loadVillages(dist.id, preserveInitial: preserveInitial);
+      }
     }
   }
 
   void _applyGpsAutofill() {
+    _hasManualRegionSelection = true;
+    _provincesReqId++;
+    _regenciesReqId++;
+    _districtsReqId++;
+    _villagesReqId++;
     setState(() {
+      _loadingProvinces = false;
+      _loadingRegencies = false;
+      _loadingDistricts = false;
+      _loadingVillages = false;
+      _apiError = null;
       _selectedProvince = 'DKI Jakarta';
       _selectedCity = 'Jakarta Selatan';
       _selectedDistrict = 'Kebayoran Baru';

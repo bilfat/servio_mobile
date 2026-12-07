@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -405,6 +406,287 @@ void main() {
         expect(submitted!.village, 'DAGO');
         expect(submitted!.postalCode, '40135');
         expect(submitted!.resolvedCityCode, 'BANDUNG');
+      },
+    );
+
+    testWidgets(
+      'AddressCascadingForm normalizes mixed-case edit address with Emsifa without DropdownButton assertion',
+      (tester) async {
+        final regionClient = MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/provinces.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '31', 'name': 'DKI JAKARTA'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/regencies/31.json')) {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': '3174',
+                  'province_id': '31',
+                  'name': 'KOTA JAKARTA SELATAN',
+                },
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/districts/3174.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '317407', 'regency_id': '3174', 'name': 'KEBAYORAN BARU'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/villages/317407.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '3174071001', 'district_id': '317407', 'name': 'SENAYAN'},
+              ]),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final regionService = EmsifaRegionService(httpClient: regionClient);
+        addTearDown(regionService.close);
+
+        SavedAddress? submitted;
+        await tester.pumpWidget(
+          _wrapTest(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AddressCascadingForm(
+                  isCustomer: true,
+                  regionService: regionService,
+                  enableOfflineFallback: false,
+                  initialAddress: const SavedAddress(
+                    id: 'addr-edit-1',
+                    label: 'Rumah',
+                    recipientName: 'Rina',
+                    phone: '081234567890',
+                    province: 'DKI Jakarta',
+                    city: 'Jakarta Selatan',
+                    district: 'Kebayoran Baru',
+                    village: 'Senayan',
+                    postalCode: '12190',
+                    streetAddress: 'Jl. Senopati No. 12',
+                    latitude: -6.2442,
+                    longitude: 106.7988,
+                  ),
+                  onSubmit: (addr) => submitted = addr,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('address_province_dropdown')),
+            matching: find.text('DKI JAKARTA'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('address_city_dropdown')),
+            matching: find.text('KOTA JAKARTA SELATAN'),
+          ),
+          findsOneWidget,
+        );
+
+        final submitBtn = find.byKey(const ValueKey('address_submit_btn'));
+        await tester.ensureVisible(submitBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: submitBtn,
+            matching: find.text('Simpan & Gunakan Alamat'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(submitted, isNotNull);
+        expect(submitted!.province, 'DKI JAKARTA');
+        expect(submitted!.city, 'KOTA JAKARTA SELATAN');
+        expect(submitted!.district, 'KEBAYORAN BARU');
+        expect(submitted!.village, 'SENAYAN');
+      },
+    );
+
+    testWidgets(
+      'AddressCascadingForm GPS autofill updates Province dropdown value and submits cleanly',
+      (tester) async {
+        final regionClient = MockClient((request) async {
+          if (request.url.path.endsWith('/provinces.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '32', 'name': 'JAWA BARAT'},
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        });
+
+        final regionService = EmsifaRegionService(httpClient: regionClient);
+        addTearDown(regionService.close);
+
+        SavedAddress? submitted;
+        await tester.pumpWidget(
+          _wrapTest(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AddressCascadingForm(
+                  isCustomer: true,
+                  regionService: regionService,
+                  enableOfflineFallback: false,
+                  onSubmit: (addr) => submitted = addr,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final gpsBtn = find.byKey(const ValueKey('address_gps_autofill_btn'));
+        await tester.ensureVisible(gpsBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: gpsBtn,
+            matching: find.text('Gunakan GPS Saat Ini (Isi Wilayah Otomatis)'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('address_province_dropdown')),
+            matching: find.text('DKI Jakarta'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('address_city_dropdown')),
+            matching: find.text('Jakarta Selatan'),
+          ),
+          findsOneWidget,
+        );
+
+        final submitBtn = find.byKey(const ValueKey('address_submit_btn'));
+        await tester.ensureVisible(submitBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: submitBtn,
+            matching: find.text('Simpan & Gunakan Alamat'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(submitted, isNotNull);
+        expect(submitted!.province, 'DKI Jakarta');
+        expect(submitted!.city, 'Jakarta Selatan');
+        expect(submitted!.district, 'Kebayoran Baru');
+        expect(submitted!.village, 'Senayan');
+        expect(submitted!.postalCode, '12190');
+      },
+    );
+
+    testWidgets(
+      'AddressCascadingForm ignores stale out-of-order Emsifa response after switching Province',
+      (tester) async {
+        final slowProvinceARegencies = Completer<http.Response>();
+        final regionClient = MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/provinces.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '31', 'name': 'DKI JAKARTA'},
+                {'id': '32', 'name': 'JAWA BARAT'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/regencies/31.json')) {
+            return slowProvinceARegencies.future;
+          }
+          if (path.endsWith('/regencies/32.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '3273', 'province_id': '32', 'name': 'KOTA BANDUNG'},
+              ]),
+              200,
+            );
+          }
+          return http.Response('[]', 200);
+        });
+
+        final regionService = EmsifaRegionService(httpClient: regionClient);
+        addTearDown(regionService.close);
+
+        await tester.pumpWidget(
+          _wrapTest(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AddressCascadingForm(
+                  isCustomer: true,
+                  regionService: regionService,
+                  enableOfflineFallback: false,
+                  onSubmit: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Select Province A (regencies request stays in-flight).
+        await tester.tap(find.byKey(const ValueKey('address_province_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('DKI JAKARTA').last);
+        await tester.pump();
+
+        // Quickly switch to Province B before Province A regencies resolves.
+        await tester.tap(find.byKey(const ValueKey('address_province_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('JAWA BARAT').last);
+        await tester.pumpAndSettle();
+
+        // Now resolve stale Province A regencies response out of order.
+        slowProvinceARegencies.complete(
+          http.Response(
+            jsonEncode([
+              {
+                'id': '3174',
+                'province_id': '31',
+                'name': 'KOTA JAKARTA SELATAN',
+              },
+            ]),
+            200,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // City dropdown must still hold Province B's child list, not Province A's.
+        await tester.tap(find.byKey(const ValueKey('address_city_dropdown')));
+        await tester.pumpAndSettle();
+        expect(find.text('KOTA BANDUNG'), findsWidgets);
+        expect(find.text('KOTA JAKARTA SELATAN'), findsNothing);
       },
     );
 

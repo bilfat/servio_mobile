@@ -150,37 +150,42 @@ class RegionCascadeDropdowns extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
         ],
-        DropdownButtonFormField<String>(
-          key: const ValueKey('address_province_dropdown'),
-          initialValue: selectedProvince,
-          isExpanded: true,
-          decoration: InputDecoration(
-            label: _buildLabelWithSpinner(
-              context,
-              'Provinsi',
-              loadingProvinces,
+        KeyedSubtree(
+          key: ValueKey('province_scope_${selectedProvince ?? 'none'}'),
+          child: DropdownButtonFormField<String>(
+            key: const ValueKey('address_province_dropdown'),
+            initialValue: selectedProvince,
+            isExpanded: true,
+            decoration: InputDecoration(
+              label: _buildLabelWithSpinner(
+                context,
+                'Provinsi',
+                loadingProvinces,
+              ),
+              hintText: loadingProvinces ? 'Memuat provinsi...' : 'Pilih provinsi',
             ),
-            hintText: loadingProvinces ? 'Memuat provinsi...' : 'Pilih provinsi',
-          ),
-          items: provinceOptions
-              .map(
-                (item) => DropdownMenuItem<String>(
-                  value: item.name,
-                  child: Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            items: provinceOptions
+                .map(
+                  (item) => DropdownMenuItem<String>(
+                    value: item.name,
+                    child: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-              )
-              .toList(growable: false),
-          validator: (value) =>
-              FormValidators.validateRequired(value, 'Provinsi'),
-          onChanged: provinceOptions.isEmpty ? null : onProvinceChanged,
+                )
+                .toList(growable: false),
+            validator: (value) =>
+                FormValidators.validateRequired(value, 'Provinsi'),
+            onChanged: provinceOptions.isEmpty ? null : onProvinceChanged,
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         KeyedSubtree(
-          key: ValueKey('city_scope_${selectedProvince ?? 'none'}'),
+          key: ValueKey(
+            'city_scope_${selectedProvince ?? 'none'}_${selectedCity ?? 'none'}',
+          ),
           child: DropdownButtonFormField<String>(
             key: const ValueKey('address_city_dropdown'),
             initialValue: selectedCity,
@@ -214,7 +219,9 @@ class RegionCascadeDropdowns extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         KeyedSubtree(
-          key: ValueKey('district_scope_${selectedCity ?? 'none'}'),
+          key: ValueKey(
+            'district_scope_${selectedCity ?? 'none'}_${selectedDistrict ?? 'none'}',
+          ),
           child: DropdownButtonFormField<String>(
             key: const ValueKey('address_district_dropdown'),
             initialValue: selectedDistrict,
@@ -249,7 +256,9 @@ class RegionCascadeDropdowns extends StatelessWidget {
         if (villageOptions.isNotEmpty || loadingVillages) ...[
           const SizedBox(height: AppSpacing.md),
           KeyedSubtree(
-            key: ValueKey('village_scope_${selectedDistrict ?? 'none'}'),
+            key: ValueKey(
+              'village_scope_${selectedDistrict ?? 'none'}_${selectedVillage ?? 'none'}',
+            ),
             child: DropdownButtonFormField<String>(
               key: const ValueKey('address_village_dropdown'),
               initialValue: selectedVillage,
