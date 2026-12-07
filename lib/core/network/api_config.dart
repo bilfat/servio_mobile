@@ -48,6 +48,14 @@ class ApiConfig {
     'SERVIO_CHAT_URL',
     defaultValue: '',
   );
+  static const String _envWebUrl = String.fromEnvironment(
+    'SERVIO_WEB_URL',
+    defaultValue: '',
+  );
+  static const String _envAiUrl = String.fromEnvironment(
+    'SERVIO_AI_URL',
+    defaultValue: '',
+  );
 
   /// Default host resolved for the active runtime platform.
   static String get defaultHost => resolveHost(
@@ -119,4 +127,58 @@ class ApiConfig {
       buildBaseUrl(8008, overrideUrl: _envAfterSalesUrl);
 
   static String get chatBaseUrl => buildBaseUrl(8009, overrideUrl: _envChatUrl);
+
+  static String get webBaseUrl {
+    final trimmedOverride = _envWebUrl.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride.replaceFirst(RegExp(r'/+$'), '');
+    }
+    return 'http://$defaultHost:3000';
+  }
+
+  static String get aiBaseUrl {
+    final trimmedOverride = _envAiUrl.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride.replaceFirst(RegExp(r'/+$'), '');
+    }
+    return '$webBaseUrl/api/ai';
+  }
+
+  /// Extracts the `scheme://host[:port]` origin from [baseUrl].
+  static String resolveServiceOrigin(String baseUrl) {
+    final trimmed = baseUrl.trim();
+    if (trimmed.isEmpty) {
+      return '';
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return trimmed.replaceFirst(RegExp(r'/+$'), '');
+    }
+    final portSuffix = uri.hasPort ? ':${uri.port}' : '';
+    return '${uri.scheme}://${uri.host}$portSuffix';
+  }
+
+  /// Resolves relative `/api/...` or `/storage/...` paths against [baseUrl]'s origin
+  /// while leaving `http://`, `https://`, and non-path asset keys untouched.
+  static String? resolveMediaUrl(
+    String? rawUrl, {
+    required String baseUrl,
+  }) {
+    if (rawUrl == null) {
+      return null;
+    }
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      return trimmed;
+    }
+    if (trimmed.startsWith('/')) {
+      final origin = resolveServiceOrigin(baseUrl);
+      return origin.isEmpty ? trimmed : '$origin$trimmed';
+    }
+    return trimmed;
+  }
 }
