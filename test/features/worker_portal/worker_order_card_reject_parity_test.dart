@@ -135,8 +135,7 @@ void main() {
         expect(find.text('Bengkel / Workshop'), findsOneWidget);
         expect(find.text('Pelanggan: Bapak Hendra'), findsOneWidget);
         expect(find.text('+2'), findsOneWidget);
-        expect(find.text('Teknisi Bertugas'), findsOneWidget);
-        expect(find.text('Ahmad Teknisi'), findsOneWidget);
+        expect(find.text('Teknisi Bertugas'), findsNothing);
         expect(find.text('Gratis (Rp 0)'), findsOneWidget);
         expect(
           find.text(ServiceOrderSubStatus.workerAccepted.nextStepHint),
@@ -304,7 +303,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final jobScrollable = find.byType(Scrollable).last;
+
         // 1. Chat Pelanggan uses real customerName ('Ibu Rina Kartika' on ord-w04)
+        await tester.scrollUntilVisible(
+          find.text('Chat Pelanggan'),
+          250,
+          scrollable: jobScrollable,
+        );
         final chatCustomerBtn = find.text('Chat Pelanggan').first;
         await tester.ensureVisible(chatCustomerBtn);
         await tester.pumpAndSettle();
@@ -316,6 +322,11 @@ void main() {
 
         // 2. workerArrived (ord-w05) -> Mulai Pemeriksaan opens WorkerDiagnosisSheet
         final startDiagBtn = find.text('Mulai Pemeriksaan');
+        await tester.scrollUntilVisible(
+          startDiagBtn,
+          250,
+          scrollable: jobScrollable,
+        );
         await tester.ensureVisible(startDiagBtn);
         await tester.pumpAndSettle();
         await tester.tap(startDiagBtn);
@@ -328,6 +339,11 @@ void main() {
 
         // 3. waitingCustomerConsent (ord-w06) -> Persetujuan di Lokasi opens sheet & transitions
         final consentBtn = find.text('Persetujuan di Lokasi');
+        await tester.scrollUntilVisible(
+          consentBtn,
+          250,
+          scrollable: jobScrollable,
+        );
         await tester.ensureVisible(consentBtn);
         await tester.pumpAndSettle();
         await tester.tap(consentBtn);
@@ -349,6 +365,11 @@ void main() {
 
         // 4. priceApproved (ord-w07) -> Lanjutkan Pengerjaan starts execution
         final startExecBtn = find.text('Lanjutkan Pengerjaan');
+        await tester.scrollUntilVisible(
+          startExecBtn,
+          250,
+          scrollable: jobScrollable,
+        );
         await tester.ensureVisible(startExecBtn);
         await tester.pumpAndSettle();
         await tester.tap(startExecBtn);
@@ -361,6 +382,13 @@ void main() {
         );
 
         // 5. executing (ord-w08) -> Selesai Pengerjaan opens WorkerFinishWorkSheet
+        if (find.text('Selesai Pengerjaan').evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            find.text('Selesai Pengerjaan'),
+            250,
+            scrollable: jobScrollable,
+          );
+        }
         final finishWorkBtn = find.text('Selesai Pengerjaan').first;
         await tester.ensureVisible(finishWorkBtn);
         await tester.pumpAndSettle();
@@ -372,13 +400,7 @@ void main() {
         ).pop();
         await tester.pumpAndSettle();
 
-        // 6. waitingWorkerCloseVisit (ord-w09 on Selesai tab) -> Akhiri Kunjungan
-        final completedTab = find.textContaining('Selesai (');
-        await tester.ensureVisible(completedTab);
-        await tester.pumpAndSettle();
-        await tester.tap(completedTab);
-        await tester.pumpAndSettle();
-
+        // 6. waitingWorkerCloseVisit (ord-w09 already in Berlangsung tab) -> Akhiri Kunjungan
         await tester.enterText(
           find.byKey(const Key('worker_jobs_search_field')),
           'SRV-2026-209',

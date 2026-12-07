@@ -282,7 +282,7 @@ void main() {
         expect(find.textContaining('Poin Afiliasi'), findsWidgets);
 
         // Open Handoff confirmation sheet for first pending recommendation -> SHIPMENT
-        await tester.tap(find.text('Buka Lembar Konfirmasi Klien (Handoff)').first);
+        await tester.tap(find.text('Konfirmasi Rekomendasi ke Pelanggan').first);
         await tester.pumpAndSettle();
         expect(find.textContaining('Biaya Pengiriman Kurir Instan'), findsOneWidget);
         await tester.tap(find.text('Pelanggan Setuju & Terbitkan'));

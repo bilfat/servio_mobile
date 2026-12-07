@@ -264,28 +264,21 @@ void main() {
 
   group('Phase 8 Task 1 — WorkerJobsScreen & ?tab= Routing', () {
     testWidgets(
-      'WorkerJobsScreen renders LIVE header, Sinkron button, Profil shortcut, expanded search + Reset Pencarian, and auto-switches tabs',
+      'WorkerJobsScreen renders clean Sync utility, no redundant Profil/LIVE header, expanded search + Reset Pencarian, and auto-switches tabs',
       (tester) async {
         final controller = WorkerPortalController();
-        String? lastPushedRoute;
 
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light(),
-            onGenerateRoute: (settings) {
-              lastPushedRoute = settings.name;
-              return MaterialPageRoute<void>(
-                builder: (_) => const Scaffold(body: Text('Profile Target')),
-              );
-            },
             home: Scaffold(body: WorkerJobsScreen(controller: controller)),
           ),
         );
 
-        expect(find.text('Tugas Kerja Teknisi'), findsOneWidget);
-        expect(find.text('LIVE'), findsOneWidget);
+        expect(find.text('Tugas Kerja Teknisi'), findsNothing);
+        expect(find.text('LIVE'), findsNothing);
+        expect(find.text('Profil Teknisi'), findsNothing);
         expect(find.text('Sinkron'), findsOneWidget);
-        expect(find.text('Profil Teknisi'), findsOneWidget);
         expect(find.textContaining('Batal & Ditolak ('), findsOneWidget);
 
         // Tap Sinkron button -> refreshes controller & shows toast
@@ -337,7 +330,7 @@ void main() {
         expect(find.text('#SRV-2026-201'), findsOneWidget);
 
         // Start Trip on ord-w01 -> auto-switches to Berlangsung tab
-        final startTripBtn = find.text('Mulai Perjalanan (OTW)').first;
+        final startTripBtn = find.text('Mulai Perjalanan').first;
         await tester.ensureVisible(startTripBtn);
         await tester.pumpAndSettle();
         await tester.tap(startTripBtn);
@@ -345,11 +338,6 @@ void main() {
         FloatingToast.dismiss();
         await tester.pumpAndSettle();
         expect(find.text('#SRV-2026-201'), findsOneWidget);
-
-        // Tap Profil Teknisi shortcut
-        await tester.tap(find.byKey(const Key('worker_jobs_profile_button')));
-        await tester.pumpAndSettle();
-        expect(lastPushedRoute, RouteNames.workerProfile);
       },
     );
 

@@ -207,7 +207,7 @@ class WorkerActiveJobHero extends StatelessWidget {
                 child: Text(
                   current.subStatus == ServiceOrderSubStatus.workerAccepted
                       ? 'Lihat Rute & Detail Tugas'
-                      : 'Buka Lembar Kerja',
+                      : 'Buka Detail Tugas',
                   style: textTheme.caption.copyWith(
                     color: colors.primaryBright,
                     fontWeight: FontWeight.w600,
@@ -231,7 +231,7 @@ class WorkerActiveJobHero extends StatelessWidget {
         tone: WorkerButtonTone.success,
       ),
       ServiceOrderSubStatus.workerAccepted => (
-        label: 'MULAI PERJALANAN (OTW)',
+        label: 'MULAI PERJALANAN',
         icon: PhosphorIconsBold.navigationArrow,
         tone: WorkerButtonTone.primary,
       ),
@@ -241,7 +241,7 @@ class WorkerActiveJobHero extends StatelessWidget {
         tone: WorkerButtonTone.warning,
       ),
       _ => (
-        label: 'BUKA LEMBAR KERJA TUGAS & SOP',
+        label: 'BUKA DETAIL TUGAS',
         icon: PhosphorIconsBold.clipboardText,
         tone: WorkerButtonTone.primary,
       ),

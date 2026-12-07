@@ -228,7 +228,7 @@ class _ScheduleFilterChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: AppRadius.pillAll,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

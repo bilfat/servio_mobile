@@ -133,7 +133,7 @@ class WorkerK3ChecklistTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '14 Tahapan Resmi Siklus Servis',
+                'Alur Layanan Teknisi & Pelanggan',
                 style: textTheme.h3.copyWith(color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.sm),

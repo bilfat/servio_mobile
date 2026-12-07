@@ -147,7 +147,7 @@ void main() {
         );
         expect(find.text(otwRework.issueReason!), findsOneWidget);
         expect(
-          find.text('${otwRework.requestedSolution} · Rework Rp0'),
+          find.text('${otwRework.requestedSolution} · Garansi Rp 0'),
           findsOneWidget,
         );
         expect(find.text(otwRework.slaDeadlineAtLabel!), findsOneWidget);

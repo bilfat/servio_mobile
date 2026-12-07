@@ -20,11 +20,13 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
     required this.rework,
     required this.onAdvanceStatus,
     required this.onOpenCompleteModal,
+    this.onOpenDetail,
   });
 
   final WorkerWarrantyReworkModel rework;
   final VoidCallback onAdvanceStatus;
   final VoidCallback onOpenCompleteModal;
+  final VoidCallback? onOpenDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +40,14 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
     return GlassContainer(
       tier: GlassTier.solid,
       borderRadius: AppRadius.cardAll,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: onOpenDetail,
+        borderRadius: AppRadius.cardAll,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 540;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,7 +59,7 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const StatusBadge(
-                    label: 'GARANSI RESMI Rp 0 · REWORK',
+                    label: 'PERBAIKAN GARANSI · RP 0',
                     icon: PhosphorIconsFill.shieldCheck,
                     tone: StatusBadgeTone.success,
                     compact: true,
@@ -179,6 +186,8 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
           );
         },
       ),
+        ),
+      ),
     );
   }
 
@@ -279,7 +288,7 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
                 ),
               ),
               StatusBadge(
-                label: '${rework.requestedSolution} · Rework Rp0',
+                label: '${rework.requestedSolution} · Garansi Rp 0',
                 tone: StatusBadgeTone.error,
                 compact: true,
               ),
@@ -574,7 +583,7 @@ class WorkerWarrantyReworkCard extends StatelessWidget {
   String _actionLabel(WorkerReworkStatus status) {
     return switch (status) {
       WorkerReworkStatus.assigned => 'Terima Tugas Garansi',
-      WorkerReworkStatus.accepted => 'Berangkat (OTW)',
+      WorkerReworkStatus.accepted => 'Berangkat ke Lokasi',
       WorkerReworkStatus.otw => 'Mulai Kerja di Lokasi',
       WorkerReworkStatus.inProgress => 'Selesaikan & Upload Bukti',
       WorkerReworkStatus.done => 'Selesai',

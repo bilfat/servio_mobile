@@ -161,11 +161,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(
+                padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
                   AppSpacing.sm,
                   AppSpacing.lg,
-                  AppSpacing.bottomNavClearance(context),
+                  AppSpacing.xxl,
                 ),
                 children: [
                   switch (_selectedTab) {
@@ -234,10 +234,11 @@ class _OperationalView extends StatelessWidget {
             );
           },
           onStartTrip: (id) {
-            controller.startTrip(id);
+            final started = controller.startTrip(id);
+            if (started == null) return;
             FloatingToast.show(
               context,
-              message: 'Live tracking OTW aktif!',
+              message: 'Perjalanan menuju lokasi dimulai.',
               type: ToastType.success,
             );
           },
@@ -376,12 +377,12 @@ class _OperationalFieldPanel extends StatelessWidget {
               StatusBadge(
                 label: sosActive
                     ? 'SOS AKTIF'
-                    : (checkedIn ? 'Shift Aktif' : 'Belum Check-In'),
+                    : (controller.isOnline ? 'Siap Bertugas' : 'Istirahat'),
                 tone: sosActive
                     ? StatusBadgeTone.error
-                    : (checkedIn
+                    : (controller.isOnline
                           ? StatusBadgeTone.success
-                          : StatusBadgeTone.neutral),
+                          : StatusBadgeTone.warning),
                 compact: true,
               ),
             ],

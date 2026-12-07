@@ -78,39 +78,29 @@ class WorkerServiceOrderCard extends StatelessWidget {
         borderRadius: AppRadius.cardAll,
         border: Border.all(
           color: isTodayActive
-              ? colors.primaryBright.withValues(alpha: 0.38)
+              ? colors.primaryBright.withValues(alpha: 0.45)
               : colors.border,
-          width: AppGlass.borderWidth,
+          width: isTodayActive ? 1.5 : AppGlass.borderWidth,
         ),
         boxShadow: AppShadows.card(isDark),
       ),
       child: ClipRRect(
         borderRadius: AppRadius.cardAll,
-        child: Stack(
-          children: [
-            if (isTodayActive)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                child: ColoredBox(color: colors.primaryBright),
+        child: Padding(
+          padding: AppSpacing.cardPadding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeaderBadges(
+                context,
+                isTodayActive: isTodayActive,
+                isOverdueAccepted: isOverdueAccepted,
+                hasWarrantyBadge: hasWarrantyBadge,
+                warrantyClaimId: warrantyClaimId,
+                categoryLabel: categoryLabel,
+                serviceModeLabel: serviceModeLabel,
               ),
-            Padding(
-              padding: AppSpacing.cardPadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeaderBadges(
-                    context,
-                    isTodayActive: isTodayActive,
-                    isOverdueAccepted: isOverdueAccepted,
-                    hasWarrantyBadge: hasWarrantyBadge,
-                    warrantyClaimId: warrantyClaimId,
-                    categoryLabel: categoryLabel,
-                    serviceModeLabel: serviceModeLabel,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.sm),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -193,6 +183,9 @@ class WorkerServiceOrderCard extends StatelessWidget {
                     children: [
                       TextButton.icon(
                         onPressed: onChatCustomer,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         icon: Icon(
                           PhosphorIconsRegular.chatCircleText,
                           size: 16,
@@ -208,6 +201,9 @@ class WorkerServiceOrderCard extends StatelessWidget {
                       ),
                       TextButton.icon(
                         onPressed: onChatProvider,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         icon: Icon(
                           PhosphorIconsRegular.buildings,
                           size: 16,
@@ -227,8 +223,6 @@ class WorkerServiceOrderCard extends StatelessWidget {
                   _buildActionButtons(),
                 ],
               ),
-            ),
-          ],
         ),
       ),
     );
@@ -384,7 +378,7 @@ class WorkerServiceOrderCard extends StatelessWidget {
         ] else if (sub == ServiceOrderSubStatus.workerAccepted &&
             !WorkerOrderTransitions.isFutureSchedule(order)) ...[
           ServioButton.workerHighContrast(
-            label: 'Mulai Perjalanan (OTW)',
+            label: 'Mulai Perjalanan',
             icon: PhosphorIconsBold.navigationArrow,
             isExpanded: false,
             onPressed: onStartTrip,

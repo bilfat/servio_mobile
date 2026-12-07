@@ -44,7 +44,7 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
       expect(
-        find.text('BUKA LEMBAR KERJA TUGAS & SOP'),
+        find.text('BUKA DETAIL TUGAS'),
         findsOneWidget,
       );
 
@@ -88,7 +88,7 @@ void main() {
       );
 
       expect(controller.unreadCount, 2);
-      await tester.tap(find.text('Garansi Rework'));
+      await tester.tap(find.text('Perbaikan Garansi'));
       await tester.pumpAndSettle();
       expect(find.textContaining('#CLM-WRK-01'), findsOneWidget);
 

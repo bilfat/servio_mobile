@@ -300,12 +300,21 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _WorkerJobsHeaderBar(
-                    isSyncing: _isSyncing,
-                    onSyncTap: _syncJobs,
-                    onProfileTap: () => Navigator.of(
-                      context,
-                    ).pushNamed(RouteNames.workerProfile),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Ringkasan Tugas',
+                          style: textTheme.h3.copyWith(color: colors.textPrimary),
+                        ),
+                      ),
+                      _HeaderActionPill(
+                        key: const Key('worker_jobs_sync_button'),
+                        icon: PhosphorIconsRegular.arrowsClockwise,
+                        label: _isSyncing ? 'Menyinkron...' : 'Sinkron',
+                        onTap: _isSyncing ? null : _syncJobs,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   _WorkerMetricsStrip(controller: _controller),
@@ -369,11 +378,11 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                 child: ListView(
                   cacheExtent: 450,
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
+                  padding: const EdgeInsets.fromLTRB(
                     AppSpacing.lg,
                     AppSpacing.xs,
                     AppSpacing.lg,
-                    AppSpacing.bottomNavClearance(context),
+                    AppSpacing.xxl,
                   ),
                   children: [
                     if (reworks.isEmpty && orders.isEmpty)
@@ -383,7 +392,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                             : 'Kosong di Tab ${_selectedTab.labelId}',
                         message: rawSearch.isNotEmpty
                             ? 'Tidak ada penugasan atau garansi yang cocok dengan "$rawSearch".'
-                            : 'Belum ada tugas atau klaim garansi rework pada kategori ini.',
+                            : 'Belum ada tugas atau perbaikan garansi pada kategori ini.',
                         icon: rawSearch.isNotEmpty
                             ? PhosphorIconsRegular.magnifyingGlass
                             : PhosphorIconsRegular.wrench,
@@ -396,13 +405,14 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                     else ...[
                       if (reworks.isNotEmpty) ...[
                         Text(
-                          'Pekerjaan Garansi Rework (${reworks.length})',
+                          'Perbaikan Garansi (${reworks.length})',
                           style: textTheme.h3.copyWith(color: colors.warning),
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         for (final rework in reworks) ...[
                           WorkerWarrantyReworkCard(
                             rework: rework,
+                            onOpenDetail: () => _openJob(rework.id),
                             onAdvanceStatus: () {
                               _controller.advanceRework(rework.id);
                               FloatingToast.show(
@@ -441,14 +451,15 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                           },
                           onReject: () => _handleReject(order),
                           onStartTrip: () {
-                            _controller.startTrip(order.id);
+                            final started = _controller.startTrip(order.id);
+                            if (started == null) return;
                             setState(
                               () => _selectedTab = WorkerJobTab.ongoing,
                             );
                             FloatingToast.show(
                               context,
                               message:
-                                  'Status OTW dimulai untuk ${order.orderNumber}.',
+                                  'Perjalanan ke lokasi dimulai untuk ${order.orderNumber}.',
                               type: ToastType.success,
                             );
                           },
@@ -501,105 +512,17 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   }
 }
 
-class _WorkerJobsHeaderBar extends StatelessWidget {
-  const _WorkerJobsHeaderBar({
-    required this.isSyncing,
-    required this.onSyncTap,
-    required this.onProfileTap,
-  });
-
-  final bool isSyncing;
-  final VoidCallback onSyncTap;
-  final VoidCallback onProfileTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    final titleRow = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          PhosphorIconsDuotone.wrench,
-          size: 18,
-          color: colors.primaryBright,
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Flexible(
-          child: Text(
-            'Tugas Kerja Teknisi',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        const StatusBadge(
-          label: 'LIVE',
-          tone: StatusBadgeTone.success,
-          compact: true,
-        ),
-      ],
-    );
-
-    final actions = Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
-      children: [
-        _HeaderActionPill(
-          key: const Key('worker_jobs_sync_button'),
-          icon: PhosphorIconsRegular.arrowsClockwise,
-          label: isSyncing ? 'Menyinkron...' : 'Sinkron',
-          onTap: isSyncing ? null : onSyncTap,
-        ),
-        _HeaderActionPill(
-          key: const Key('worker_jobs_profile_button'),
-          icon: PhosphorIconsRegular.userCircle,
-          label: 'Profil Teknisi',
-          isPrimary: true,
-          onTap: onProfileTap,
-        ),
-      ],
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 460) {
-          return Row(
-            children: [
-              Expanded(child: titleRow),
-              const SizedBox(width: AppSpacing.sm),
-              actions,
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            titleRow,
-            const SizedBox(height: AppSpacing.xs),
-            actions,
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _HeaderActionPill extends StatelessWidget {
   const _HeaderActionPill({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
-    this.isPrimary = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final bool isPrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -610,18 +533,16 @@ class _HeaderActionPill extends StatelessWidget {
       onTap: onTap,
       borderRadius: AppRadius.inputAll,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 36),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
+            horizontal: AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
           decoration: BoxDecoration(
-            color: isPrimary ? colors.primary : colors.surfaceSoft,
+            color: colors.surfaceSoft,
             borderRadius: AppRadius.inputAll,
-            border: Border.all(
-              color: isPrimary ? colors.primary : colors.border,
-            ),
+            border: Border.all(color: colors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -629,17 +550,13 @@ class _HeaderActionPill extends StatelessWidget {
               Icon(
                 icon,
                 size: 15,
-                color: isPrimary
-                    ? ServioColorTokens.onPrimary
-                    : colors.textPrimary,
+                color: colors.primaryBright,
               ),
               const SizedBox(width: AppSpacing.xs),
               Text(
                 label,
                 style: textTheme.caption.copyWith(
-                  color: isPrimary
-                      ? ServioColorTokens.onPrimary
-                      : colors.textPrimary,
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -762,7 +679,7 @@ class _JobStatusTabPill extends StatelessWidget {
       onTap: onTap,
       borderRadius: AppRadius.pillAll,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 40),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,

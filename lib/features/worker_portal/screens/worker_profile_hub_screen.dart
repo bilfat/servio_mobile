@@ -127,11 +127,11 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
         final available = _controller.isAvailable;
 
         return ListView(
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
             AppSpacing.md,
             AppSpacing.lg,
-            AppSpacing.bottomNavClearance(context),
+            AppSpacing.xxl,
           ),
           children: [
             GlassContainer(
@@ -231,15 +231,15 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                       FloatingToast.show(
                         context,
                         message: _controller.isAvailable
-                            ? 'Ketersediaan diubah: Tersedia (AVAILABLE).'
-                            : 'Ketersediaan diubah: Tidak Tersedia (UNAVAILABLE).',
+                            ? 'Status kerja diubah ke Siap Bertugas.'
+                            : 'Status kerja diubah ke Istirahat.',
                         type: ToastType.info,
                       );
                     },
                     title: Text(
                       available
-                          ? 'Ketersediaan: Tersedia (AVAILABLE)'
-                          : 'Ketersediaan: Tidak Tersedia (UNAVAILABLE)',
+                          ? 'Status Kerja: Siap Bertugas'
+                          : 'Status Kerja: Istirahat',
                       style: textTheme.h3.copyWith(color: colors.textPrimary),
                     ),
                     subtitle: Text(
@@ -274,7 +274,7 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                 ),
                 _MetricMiniCard(
                   title: 'Kehadiran Hari Ini',
-                  value: available ? 'Hadir & Siap Tugas' : 'Tidak Tersedia (OFF)',
+                  value: available ? 'Hadir & Siap Tugas' : 'Sedang Istirahat',
                 ),
               ],
             ),
@@ -283,14 +283,6 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
             const SizedBox(height: AppSpacing.md),
             WorkerGpsTelemetryCard(
               telemetry: _controller.gpsTelemetry,
-              onSelectPermissionState: (code) {
-                _controller.setGpsTrackingStatus(code);
-                FloatingToast.show(
-                  context,
-                  message: 'Status GPS diperbarui ke $code.',
-                  type: ToastType.info,
-                );
-              },
               onToggleTracking: () {
                 _controller.toggleGpsTracking();
                 FloatingToast.show(
@@ -326,7 +318,7 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                       ),
                     ),
                     subtitle: Text(
-                      '8 Langkah Eksekusi, 10 Hak vs 10 Larangan, Escrow',
+                      '8 Langkah Pengerjaan, Batasan Wewenang & Garansi',
                       style: textTheme.caption.copyWith(color: colors.textMuted),
                     ),
                     trailing: Icon(

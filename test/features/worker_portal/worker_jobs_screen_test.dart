@@ -25,6 +25,11 @@ void main() {
 
       // Tab 1 (Tugas Masuk) displays Warranty Rework #CLM-WRK-01 and regular ord-w01
       expect(find.textContaining('#CLM-WRK-01'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('#SRV-2026-201'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('#SRV-2026-201'), findsOneWidget);
 
       // Advance rework -> moves from Tugas Masuk to Hari Ini

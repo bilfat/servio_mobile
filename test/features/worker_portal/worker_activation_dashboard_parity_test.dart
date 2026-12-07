@@ -218,7 +218,8 @@ void main() {
         await tester.pump();
         FloatingToast.dismiss();
         await tester.pumpAndSettle();
-        expect(find.text('Shift Aktif'), findsOneWidget);
+        expect(controller.isCheckedIn, isTrue);
+        expect(find.text('Siap Bertugas'), findsOneWidget);
 
         // SOS trigger & cancel
         final sosBtn = find.byKey(const Key('dashboard_sos_button'));

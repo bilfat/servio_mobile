@@ -10,25 +10,16 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/worker_portal_models.dart';
 
-/// Worker GPS Telemetry status, permission simulation & session control card (`WORK-05`).
+/// Worker GPS location sharing & tracking control card.
 class WorkerGpsTelemetryCard extends StatelessWidget {
   const WorkerGpsTelemetryCard({
     super.key,
     required this.telemetry,
     required this.onToggleTracking,
-    this.onSelectPermissionState,
   });
 
   final WorkerGpsTelemetryState telemetry;
   final VoidCallback onToggleTracking;
-  final ValueChanged<String>? onSelectPermissionState;
-
-  static const _permissionStates = <({String code, String label})>[
-    (code: 'TRACKING_ACTIVE', label: 'Aktif'),
-    (code: 'TRACKING_PENDING_PERMISSION', label: 'Menunggu Izin'),
-    (code: 'TRACKING_PERMISSION_DENIED', label: 'Izin Ditolak'),
-    (code: 'TRACKING_LOCATION_UNAVAILABLE', label: 'Sinyal Hilang'),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -176,27 +167,12 @@ class WorkerGpsTelemetryCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Status Sesi: ${telemetry.statusCode} · Diperbarui: ${telemetry.lastUpdatedLabel}',
+                  'Status: ${telemetry.isActive ? 'Aktif saat bertugas' : 'Nonaktif'} · Diperbarui: ${telemetry.lastUpdatedLabel}',
                   style: textTheme.microLabel.copyWith(color: colors.textMuted),
                 ),
               ],
             ),
           ),
-          if (onSelectPermissionState != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                for (final state in _permissionStates)
-                  ChoiceChip(
-                    label: Text(state.label),
-                    selected: telemetry.statusCode == state.code,
-                    onSelected: (_) => onSelectPermissionState!(state.code),
-                  ),
-              ],
-            ),
-          ],
           const SizedBox(height: AppSpacing.sm),
           Text(
             '* Anda memegang kendali penuh kapan lokasi dibagikan. Lokasi tidak pernah dipaksa saat istirahat.',
