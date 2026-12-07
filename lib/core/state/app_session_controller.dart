@@ -811,6 +811,37 @@ class AppSessionController extends ChangeNotifier {
     );
   }
 
+  /// Uploads a profile avatar (`POST /profiles/me/avatar` in live mode).
+  Future<AuthActionResult> uploadProfileAvatar({
+    required List<int> bytes,
+    required String filename,
+    String? avatarLabel,
+  }) {
+    return _runAuthorizedAction(
+      unauthenticatedMessage: 'Silakan masuk untuk mengunggah foto profil.',
+      action: (user) async {
+        String? nextAvatarUrl = user.avatarUrl;
+        if (_authService != null) {
+          nextAvatarUrl = await _authService.uploadAvatar(
+            bytes: bytes,
+            filename: filename,
+          );
+        }
+        final updated = user.copyWith(
+          avatarUrl: nextAvatarUrl,
+          avatarLabel: avatarLabel ?? user.avatarLabel,
+        );
+        _mockDelegate.syncUserRecord(updated);
+        await _activateUserSession(updated);
+        return AuthActionResult.success(
+          role: updated.role,
+          user: updated,
+          message: 'Foto profil berhasil diperbarui.',
+        );
+      },
+    );
+  }
+
   /// Permanently stores 16-digit NIK once (`POST /identity/customer/nik` in live mode).
   Future<AuthActionResult> completeNik(String nik) {
     return _runAuthorizedAction(

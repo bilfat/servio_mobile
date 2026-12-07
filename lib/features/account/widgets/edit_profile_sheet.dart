@@ -42,6 +42,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   String _gender = 'PEREMPUAN';
   String? _nameError;
   String? _phoneError;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -50,13 +51,23 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     _nameController = TextEditingController(text: user?.name ?? '');
     _phoneController = TextEditingController(text: user?.phone ?? '');
     _bioController = TextEditingController(text: user?.bio ?? '');
+    final rawBirth = user?.birthDate?.trim();
     _birthDateController = TextEditingController(
-      text: user?.birthDate ?? '1996-05-14',
+      text: (rawBirth != null && rawBirth.isNotEmpty) ? rawBirth : '1996-05-14',
     );
     _emergencyController = TextEditingController(
       text: user?.emergencyContact ?? '',
     );
-    _gender = user?.gender ?? 'PEREMPUAN';
+    _gender = _normalizeGender(user?.gender);
+  }
+
+  String _normalizeGender(String? raw) {
+    final normalized = raw?.trim().toUpperCase();
+    return switch (normalized) {
+      'LAKI_LAKI' || 'LAKI-LAKI' || 'MALE' || 'L' => 'LAKI_LAKI',
+      'LAINNYA' || 'OTHER' => 'LAINNYA',
+      _ => 'PEREMPUAN',
+    };
   }
 
   @override
@@ -86,6 +97,12 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _nameError = null;
+      _phoneError = null;
+    });
     final res = await widget.session.updateProfile(
       displayName: _nameController.text,
       phone: _phoneController.text,
@@ -95,6 +112,7 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       emergencyContact: _emergencyController.text,
     );
     if (!mounted) return;
+    setState(() => _isSaving = false);
     if (!res.isSuccess) {
       final msg = res.message ?? 'Gagal menyimpan profil.';
       setState(() {
@@ -215,7 +233,8 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         ServioButton.primary(
           label: 'Simpan Perubahan',
           icon: PhosphorIconsBold.check,
-          onPressed: _save,
+          isLoading: _isSaving,
+          onPressed: _isSaving ? null : _save,
         ),
       ],
     );

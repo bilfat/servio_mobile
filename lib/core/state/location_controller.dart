@@ -2,7 +2,29 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/constants/indonesia_regions_mock.dart';
+import 'package:servio_mobile/core/network/api_exception.dart';
 import 'package:servio_mobile/features/location/models/saved_address.dart';
+import 'package:servio_mobile/features/location/services/address_api_service.dart';
+
+/// Result of an async address book mutation on [LocationController].
+class LocationActionResult {
+  const LocationActionResult({
+    required this.isSuccess,
+    this.address,
+    this.message,
+  });
+
+  const LocationActionResult.success(this.address, {this.message})
+    : isSuccess = true;
+
+  const LocationActionResult.failure(this.message)
+    : isSuccess = false,
+      address = null;
+
+  final bool isSuccess;
+  final SavedAddress? address;
+  final String? message;
+}
 
 /// Currently active customer location state used for distance & coverage checks.
 class ActiveLocation {
@@ -43,21 +65,16 @@ class ActiveLocation {
 
 /// Manages active service/delivery location, mock GPS detection, and saved address book.
 class LocationController extends ChangeNotifier {
-  LocationController() {
-    _savedAddresses.addAll(_seededAddresses);
-    final initial = _savedAddresses.firstWhere(
-      (addr) => addr.isDefault,
-      orElse: () => _savedAddresses.first,
-    );
-    _activeLocation = ActiveLocation(
-      label: initial.shortLabel,
-      cityCode: initial.resolvedCityCode,
-      latitude: initial.latitude,
-      longitude: initial.longitude,
-      isGpsActive: false,
-      selectedAddressId: initial.id,
-    );
+  LocationController({
+    AddressApiService? addressService,
+    bool Function()? canUseRemote,
+  }) : _addressService = addressService,
+       _canUseRemote = canUseRemote {
+    _resetAddressesToSeeded();
   }
+
+  final AddressApiService? _addressService;
+  final bool Function()? _canUseRemote;
 
   static const List<SavedAddress> _seededAddresses = [
     SavedAddress(
@@ -100,10 +117,242 @@ class LocationController extends ChangeNotifier {
 
   final List<SavedAddress> _savedAddresses = <SavedAddress>[];
   late ActiveLocation _activeLocation;
+  bool _isSyncingAddresses = false;
+  String? _addressError;
 
   ActiveLocation get activeLocation => _activeLocation;
   List<SavedAddress> get savedAddresses => UnmodifiableListView(_savedAddresses);
   bool get isGpsActive => _activeLocation.isGpsActive;
+  bool get isSyncingAddresses => _isSyncingAddresses;
+  String? get addressError => _addressError;
+  bool get isRemoteEnabled =>
+      _addressService != null && (_canUseRemote?.call() ?? true);
+
+  void _resetAddressesToSeeded() {
+    _savedAddresses
+      ..clear()
+      ..addAll(_seededAddresses);
+    final initial = _savedAddresses.firstWhere(
+      (addr) => addr.isDefault,
+      orElse: () => _savedAddresses.first,
+    );
+    _activeLocation = ActiveLocation(
+      label: initial.shortLabel,
+      cityCode: initial.resolvedCityCode,
+      latitude: initial.latitude,
+      longitude: initial.longitude,
+      isGpsActive: false,
+      selectedAddressId: initial.id,
+    );
+    _addressError = null;
+  }
+
+  /// Restores seeded addresses when logging out of a live backend session.
+  void resetToSeeded() {
+    _resetAddressesToSeeded();
+    notifyListeners();
+  }
+
+  /// Syncs saved addresses from `GET /api/v1/me/addresses` when remote mode is active.
+  Future<bool> syncAddressesFromBackend() async {
+    if (!isRemoteEnabled) return true;
+    _isSyncingAddresses = true;
+    _addressError = null;
+    notifyListeners();
+
+    try {
+      final remote = await _addressService!.listAddresses();
+      _savedAddresses
+        ..clear()
+        ..addAll(remote);
+      if (_savedAddresses.isNotEmpty) {
+        final preferred = _savedAddresses.firstWhere(
+          (a) => a.isDefault,
+          orElse: () => _savedAddresses.first,
+        );
+        _activeLocation = ActiveLocation(
+          label: preferred.shortLabel,
+          cityCode: preferred.resolvedCityCode,
+          latitude: preferred.latitude,
+          longitude: preferred.longitude,
+          isGpsActive: false,
+          selectedAddressId: preferred.id,
+        );
+      } else {
+        _activeLocation = const ActiveLocation(
+          label: 'Jakarta Selatan',
+          cityCode: 'JKT-SELATAN',
+          latitude: -6.2615,
+          longitude: 106.8106,
+          isGpsActive: false,
+        );
+      }
+      return true;
+    } on ApiException catch (e) {
+      _addressError = e.message;
+      return false;
+    } catch (_) {
+      _addressError = 'Gagal memuat buku alamat dari server.';
+      return false;
+    } finally {
+      _isSyncingAddresses = false;
+      notifyListeners();
+    }
+  }
+
+  /// Creates an address on the backend (`POST /me/addresses`) or locally in demo mode.
+  Future<LocationActionResult> createAddressRemote(
+    SavedAddress address, {
+    bool selectImmediately = true,
+  }) async {
+    if (!isRemoteEnabled) {
+      addAddress(address, selectImmediately: selectImmediately);
+      return LocationActionResult.success(
+        address,
+        message: 'Alamat baru ditambahkan.',
+      );
+    }
+
+    try {
+      final created = await _addressService!.createAddress(address);
+      addAddress(created, selectImmediately: selectImmediately);
+      return LocationActionResult.success(
+        created,
+        message: 'Alamat baru ditambahkan.',
+      );
+    } on ApiException catch (e) {
+      return LocationActionResult.failure(e.message);
+    } catch (_) {
+      return const LocationActionResult.failure(
+        'Gagal menyimpan alamat baru. Silakan coba lagi.',
+      );
+    }
+  }
+
+  /// Updates an address on the backend (`PATCH /me/addresses/{id}`) or locally in demo mode.
+  Future<LocationActionResult> updateAddressRemote(
+    SavedAddress address, {
+    bool selectImmediately = true,
+  }) async {
+    if (!isRemoteEnabled) {
+      addAddress(address, selectImmediately: selectImmediately);
+      return LocationActionResult.success(
+        address,
+        message: 'Alamat ${address.label} diperbarui.',
+      );
+    }
+
+    try {
+      final updated = await _addressService!.updateAddress(address);
+      addAddress(updated, selectImmediately: selectImmediately);
+      return LocationActionResult.success(
+        updated,
+        message: 'Alamat ${updated.label} diperbarui.',
+      );
+    } on ApiException catch (e) {
+      return LocationActionResult.failure(e.message);
+    } catch (_) {
+      return const LocationActionResult.failure(
+        'Gagal memperbarui alamat. Silakan coba lagi.',
+      );
+    }
+  }
+
+  /// Marks [addressId] as default via `PATCH /me/addresses/{id}` or locally in demo mode.
+  Future<LocationActionResult> setDefaultAddressRemote(String addressId) async {
+    final idx = _savedAddresses.indexWhere((a) => a.id == addressId);
+    if (idx < 0) {
+      return const LocationActionResult.failure('Alamat tidak ditemukan.');
+    }
+    final target = _savedAddresses[idx];
+
+    if (!isRemoteEnabled) {
+      setDefaultAddress(addressId);
+      return LocationActionResult.success(
+        _savedAddresses[idx],
+        message: '"${target.label}" ditetapkan sebagai Alamat Utama.',
+      );
+    }
+
+    try {
+      final updated = await _addressService!.updateAddress(
+        target.copyWith(isDefault: true),
+      );
+      addAddress(updated);
+      return LocationActionResult.success(
+        updated,
+        message: '"${updated.label}" ditetapkan sebagai Alamat Utama.',
+      );
+    } on ApiException catch (e) {
+      return LocationActionResult.failure(e.message);
+    } catch (_) {
+      return const LocationActionResult.failure(
+        'Gagal menetapkan alamat utama. Silakan coba lagi.',
+      );
+    }
+  }
+
+  /// Deletes [addressId] via `DELETE /me/addresses/{id}` or locally in demo mode.
+  Future<LocationActionResult> deleteAddressRemote(String addressId) async {
+    if (!isRemoteEnabled) {
+      final removed = removeAddress(addressId);
+      if (!removed) {
+        return const LocationActionResult.failure(
+          'Minimal satu alamat tersimpan harus dipertahankan.',
+        );
+      }
+      return const LocationActionResult.success(
+        null,
+        message: 'Alamat berhasil dihapus.',
+      );
+    }
+
+    try {
+      await _addressService!.deleteAddress(addressId);
+      _removeAddressUnchecked(addressId);
+      return const LocationActionResult.success(
+        null,
+        message: 'Alamat berhasil dihapus.',
+      );
+    } on ApiException catch (e) {
+      return LocationActionResult.failure(e.message);
+    } catch (_) {
+      return const LocationActionResult.failure(
+        'Gagal menghapus alamat. Silakan coba lagi.',
+      );
+    }
+  }
+
+  void _removeAddressUnchecked(String addressId) {
+    final idx = _savedAddresses.indexWhere((a) => a.id == addressId);
+    if (idx < 0) return;
+
+    final removed = _savedAddresses.removeAt(idx);
+    if (_savedAddresses.isEmpty) {
+      _activeLocation = const ActiveLocation(
+        label: 'Jakarta Selatan',
+        cityCode: 'JKT-SELATAN',
+        latitude: -6.2615,
+        longitude: 106.8106,
+        isGpsActive: false,
+      );
+      notifyListeners();
+      return;
+    }
+
+    if (removed.isDefault && !_savedAddresses.any((a) => a.isDefault)) {
+      _savedAddresses[0] = _savedAddresses[0].copyWith(isDefault: true);
+    }
+    if (_activeLocation.selectedAddressId == removed.id) {
+      final fallback = _savedAddresses.firstWhere(
+        (a) => a.isDefault,
+        orElse: () => _savedAddresses.first,
+      );
+      selectAddress(fallback);
+      return;
+    }
+    notifyListeners();
+  }
 
   /// Simulates GPS detection resolving the user's current position in Jakarta Selatan.
   void detectMockGps() {

@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
@@ -12,6 +18,11 @@ import 'package:servio_mobile/features/account/screens/profile_detail_screen.dar
 import 'package:servio_mobile/features/account/screens/security_screen.dart';
 import 'package:servio_mobile/features/account/widgets/edit_profile_sheet.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
+import 'package:servio_mobile/features/location/models/saved_address.dart';
+import 'package:servio_mobile/features/location/services/address_api_service.dart';
+import 'package:servio_mobile/features/location/services/emsifa_region_service.dart';
+import 'package:servio_mobile/features/location/widgets/address_cascading_form.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -276,6 +287,390 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+  });
+
+  group('Task 5 Live Identity & Emsifa Widget Wiring', () {
+    testWidgets(
+      'AddressCascadingForm loads Emsifa cascade, recovers via Retry on HTTP error, and submits village + postal code',
+      (tester) async {
+        var shouldFailProvinces = true;
+        final regionClient = MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/provinces.json')) {
+            if (shouldFailProvinces) {
+              return http.Response('Upstream error', 502);
+            }
+            return http.Response(
+              jsonEncode([
+                {'id': '32', 'name': 'JAWA BARAT'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/regencies/32.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '3273', 'province_id': '32', 'name': 'KOTA BANDUNG'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/districts/3273.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '327301', 'regency_id': '3273', 'name': 'COBLONG'},
+              ]),
+              200,
+            );
+          }
+          if (path.endsWith('/villages/327301.json')) {
+            return http.Response(
+              jsonEncode([
+                {'id': '3273011001', 'district_id': '327301', 'name': 'DAGO'},
+              ]),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final regionService = EmsifaRegionService(httpClient: regionClient);
+        addTearDown(regionService.close);
+
+        SavedAddress? submitted;
+        await tester.pumpWidget(
+          _wrapTest(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AddressCascadingForm(
+                  isCustomer: true,
+                  regionService: regionService,
+                  enableOfflineFallback: false,
+                  onSubmit: (addr) => submitted = addr,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('emsifa_error_banner')), findsOneWidget);
+        shouldFailProvinces = false;
+        await tester.tap(find.byKey(const ValueKey('emsifa_retry_btn')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('emsifa_error_banner')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('address_province_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('JAWA BARAT').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('address_city_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('KOTA BANDUNG').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('address_district_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('COBLONG').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('address_village_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('DAGO').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('address_street_field')),
+          'Jl. Ir. H. Juanda No. 88',
+        );
+        final submitBtn = find.byKey(const ValueKey('address_submit_btn'));
+        await tester.ensureVisible(submitBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: submitBtn,
+            matching: find.text('Simpan & Gunakan Alamat'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(submitted, isNotNull);
+        expect(submitted!.province, 'JAWA BARAT');
+        expect(submitted!.city, 'KOTA BANDUNG');
+        expect(submitted!.district, 'COBLONG');
+        expect(submitted!.village, 'DAGO');
+        expect(submitted!.postalCode, '40135');
+        expect(submitted!.resolvedCityCode, 'BANDUNG');
+      },
+    );
+
+    testWidgets(
+      'ProfileDetailScreen, AddressBookSection & SecurityScreen execute live Identity Service calls',
+      (tester) async {
+        final tokenStorage = TokenStorage();
+        await tokenStorage.saveToken('live_test_token');
+
+        final addresses = <Map<String, dynamic>>[
+          {
+            'id': 'addr-1',
+            'label': 'Rumah',
+            'recipientName': 'Rina Live',
+            'phone': '081234567890',
+            'addressLine': 'Jl. Melawai No. 1',
+            'province': 'DKI JAKARTA',
+            'city': 'KOTA JAKARTA SELATAN',
+            'district': 'KEBAYORAN BARU',
+            'village': 'MELAWAI',
+            'postalCode': '12160',
+            'latitude': -6.2442,
+            'longitude': 106.7988,
+            'isDefault': true,
+          },
+          {
+            'id': 'addr-2',
+            'label': 'Kantor',
+            'recipientName': 'Rina Live',
+            'phone': '081234567890',
+            'addressLine': 'Jl. Palmerah No. 9',
+            'province': 'DKI JAKARTA',
+            'city': 'KOTA JAKARTA BARAT',
+            'district': 'PALMERAH',
+            'village': 'KEMANGGISAN',
+            'postalCode': '11480',
+            'latitude': -6.2019,
+            'longitude': 106.7815,
+            'isDefault': false,
+          },
+        ];
+        final sessions = <Map<String, dynamic>>[
+          {
+            'id': 's-1',
+            'device_name': 'Pixel 8',
+            'created_ip': '10.0.2.2',
+            'last_seen_at': '2026-12-07T08:00:00Z',
+            'current': true,
+          },
+          {
+            'id': 's-2',
+            'device_name': 'Chrome Web',
+            'created_ip': '127.0.0.1',
+            'last_seen_at': '2026-12-07T07:00:00Z',
+            'current': false,
+          },
+        ];
+
+        final calls = <String>[];
+        final mockClient = MockClient((request) async {
+          calls.add('${request.method} ${request.url.path}');
+          final path = request.url.path;
+          if (request.method == 'POST' && path.endsWith('/auth/login')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {
+                  'token': 'live_test_token',
+                  'user': {
+                    'id': 'usr-live-1',
+                    'fullName': 'Rina Live',
+                    'email': 'rina.live@servio.id',
+                    'phone': '081234567890',
+                    'role': 'CUSTOMER',
+                    'status': 'ACTIVE',
+                  },
+                },
+              }),
+              200,
+            );
+          }
+          if (request.method == 'GET' && path.endsWith('/profiles/me')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {
+                  'id': 'usr-live-1',
+                  'name': 'Rina Refreshed',
+                  'email': 'rina.live@servio.id',
+                  'phone': '081234567890',
+                  'account_status': 'ACTIVE',
+                },
+              }),
+              200,
+            );
+          }
+          if (request.method == 'POST' && path.endsWith('/profiles/me/avatar')) {
+            return http.Response(
+              jsonEncode({
+                'success': true,
+                'data': {'photo_url': '/storage/avatars/live_avatar.png'},
+              }),
+              200,
+            );
+          }
+          if (request.method == 'POST' && path.endsWith('/identity/customer/nik')) {
+            return http.Response(
+              jsonEncode({
+                'success': false,
+                'code': 'IDENTITY_NIK_PERMANENTLY_LOCKED',
+                'message': 'NIK sudah terkunci permanen dan tidak dapat diubah.',
+              }),
+              409,
+            );
+          }
+          if (request.method == 'GET' && path.endsWith('/me/addresses')) {
+            return http.Response(jsonEncode({'success': true, 'data': addresses}), 200);
+          }
+          if (request.method == 'PATCH' && path.endsWith('/me/addresses/addr-2')) {
+            addresses[0]['isDefault'] = false;
+            addresses[1]['isDefault'] = true;
+            return http.Response(
+              jsonEncode({'success': true, 'data': addresses[1]}),
+              200,
+            );
+          }
+          if (request.method == 'GET' && path.endsWith('/auth/sessions')) {
+            return http.Response(
+              jsonEncode({'success': true, 'data': {'items': sessions}}),
+              200,
+            );
+          }
+          if (request.method == 'DELETE' && path.endsWith('/auth/sessions/s-2')) {
+            sessions.removeWhere((s) => s['id'] == 's-2');
+            return http.Response('', 204);
+          }
+          if (request.method == 'POST' && path.endsWith('/auth/logout-all')) {
+            return http.Response('', 204);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final apiClient = ApiClient(httpClient: mockClient, tokenStorage: tokenStorage);
+        final authService = AuthApiService(
+          client: apiClient,
+          tokenStorage: tokenStorage,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        );
+        final session = AppSessionController(
+          authService: authService,
+          tokenStorage: tokenStorage,
+          enableLocalDemoFallback: false,
+        );
+        await session.loginWithCredentials(
+          email: 'rina.live@servio.id',
+          password: 'password123',
+        );
+        final location = LocationController(
+          addressService: AddressApiService(
+            client: apiClient,
+            tokenStorage: tokenStorage,
+            baseUrl: 'http://127.0.0.1:8001/api/v1',
+          ),
+        );
+        final account = AccountHubController(authService: authService);
+        addTearDown(() {
+          session.dispose();
+          location.dispose();
+          account.dispose();
+        });
+
+        await tester.pumpWidget(
+          _wrapTest(
+            child: ProfileDetailScreen(
+              session: session,
+              locationController: location,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rina Refreshed'), findsWidgets);
+        expect(calls, contains('GET /api/v1/profiles/me'));
+        expect(calls, contains('GET /api/v1/me/addresses'));
+
+        // Avatar upload
+        await tester.tap(find.byKey(const ValueKey('profile_avatar_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Foto Studio A'));
+        await tester.pumpAndSettle();
+        expect(session.currentUser?.avatarUrl, '/storage/avatars/live_avatar.png');
+        FloatingToast.dismiss();
+
+        // 409 NIK permanently locked inline error
+        await tester.tap(find.text('Lengkapi NIK (16 Digit)'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('complete_nik_field')),
+          '3174012345678901',
+        );
+        await tester.tap(find.text('Simpan NIK Permanen'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('terkunci permanen'), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byKey(const Key('complete_nik_field'))),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        // AddressBookSection set default remote
+        final makeDefaultBtn = find.text('Jadikan Utama').first;
+        await tester.scrollUntilVisible(
+          makeDefaultBtn,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(makeDefaultBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(makeDefaultBtn);
+        await tester.pumpAndSettle();
+        expect(calls, contains('PATCH /api/v1/me/addresses/addr-2'));
+        FloatingToast.dismiss();
+
+        // SecurityScreen live sessions + revoke single + logout-all
+        var loggedOutAllCalled = false;
+        await tester.pumpWidget(
+          _wrapTest(
+            child: SecurityScreen(
+              session: session,
+              accountController: account,
+              onLoggedOutAll: () => loggedOutAllCalled = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text('Chrome Web'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Chrome Web'), findsOneWidget);
+
+        final revokeSingleBtn = find.text('Cabut Akses');
+        await tester.ensureVisible(revokeSingleBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(revokeSingleBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ya, Cabut'));
+        await tester.pumpAndSettle();
+        expect(calls, contains('DELETE /api/v1/auth/sessions/s-2'));
+        expect(find.text('Chrome Web'), findsNothing);
+        FloatingToast.dismiss();
+
+        final revokeAllBtn = find.text('Cabut Semua Sesi Lain');
+        await tester.scrollUntilVisible(
+          revokeAllBtn,
+          -150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(revokeAllBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(revokeAllBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ya, Cabut'));
+        await tester.pumpAndSettle();
+        expect(calls, contains('POST /api/v1/auth/logout-all'));
+        expect(loggedOutAllCalled, isTrue);
       },
     );
   });

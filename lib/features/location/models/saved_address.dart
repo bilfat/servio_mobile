@@ -43,7 +43,108 @@ class SavedAddress {
     if (cityCode != null && cityCode!.isNotEmpty) {
       return cityCode!;
     }
-    return IndonesiaRegionsMock.findCityByName(city)?.code ?? 'JKT-SELATAN';
+    return _matchCityCode(city) ?? 'JKT-SELATAN';
+  }
+
+  static String? _matchCityCode(String rawCity) {
+    final direct = IndonesiaRegionsMock.findCityByName(rawCity);
+    if (direct != null) return direct.code;
+
+    final stripped = rawCity
+        .trim()
+        .toLowerCase()
+        .replaceFirst(RegExp(r'^(kota adm\.|kota|kabupaten|kab\.)\s+'), '');
+    final strippedMatch = IndonesiaRegionsMock.findCityByName(stripped);
+    if (strippedMatch != null) return strippedMatch.code;
+
+    for (final official in IndonesiaRegionsMock.officialCities) {
+      if (stripped.contains(official.label.toLowerCase())) {
+        return official.code;
+      }
+    }
+    return null;
+  }
+
+  /// Maps an Identity Service `/api/v1/me/addresses` payload to [SavedAddress].
+  factory SavedAddress.fromBackendJson(Map<String, dynamic> json) {
+    final cityName = _nonEmpty([json['city'], json['cityName']]) ?? 'Jakarta Selatan';
+    final officialCity = _resolveOfficialCity(cityName);
+
+    return SavedAddress(
+      id: _nonEmpty([json['id']]) ?? '',
+      label: _nonEmpty([json['label']]) ?? 'Rumah',
+      recipientName:
+          _nonEmpty([json['recipientName'], json['recipient_name']]) ??
+          'Pelanggan Servio',
+      phone: _nonEmpty([json['phone']]) ?? '',
+      province: _nonEmpty([json['province'], json['provinceName']]) ?? 'DKI Jakarta',
+      city: cityName,
+      district: _nonEmpty([json['district'], json['districtName']]) ?? '',
+      village: _nonEmpty([json['village'], json['villageName']]) ?? '',
+      postalCode:
+          _nonEmpty([json['postalCode'], json['postal_code']]) ?? '10000',
+      streetAddress:
+          _nonEmpty([
+            json['addressLine'],
+            json['address_line'],
+            json['streetAddress'],
+            json['street_address'],
+          ]) ??
+          '',
+      rtRw: _nonEmpty([json['rtRw'], json['rt_rw']]),
+      landmark: _nonEmpty([json['landmark']]),
+      latitude:
+          _parseDouble(json['latitude']) ?? officialCity?.latitude ?? -6.2615,
+      longitude:
+          _parseDouble(json['longitude']) ?? officialCity?.longitude ?? 106.8106,
+      isDefault: json['isDefault'] == true || json['is_default'] == true,
+      cityCode: _nonEmpty([json['cityCode'], json['city_code']]) ??
+          _matchCityCode(cityName),
+    );
+  }
+
+  /// Serializes this address for Identity Service `POST/PATCH /api/v1/me/addresses`.
+  Map<String, dynamic> toBackendJson() {
+    return <String, dynamic>{
+      'label': label,
+      'recipientName': recipientName,
+      'phone': phone,
+      'addressLine': streetAddress,
+      'province': province,
+      'city': city,
+      'district': district,
+      'village': village,
+      'postalCode': postalCode,
+      if (rtRw != null && rtRw!.trim().isNotEmpty) 'rtRw': rtRw!.trim(),
+      if (landmark != null && landmark!.trim().isNotEmpty)
+        'landmark': landmark!.trim(),
+      'latitude': latitude,
+      'longitude': longitude,
+      'isDefault': isDefault,
+    };
+  }
+
+  static OfficialCity? _resolveOfficialCity(String rawCity) {
+    final code = _matchCityCode(rawCity);
+    if (code == null) return null;
+    return IndonesiaRegionsMock.findCityByCode(code);
+  }
+
+  static String? _nonEmpty(List<Object?> candidates) {
+    for (final item in candidates) {
+      if (item is String && item.trim().isNotEmpty) {
+        return item.trim();
+      }
+    }
+    return null;
+  }
+
+  static double? _parseDouble(Object? raw) {
+    if (raw is num) return raw.toDouble();
+    if (raw is String && raw.trim().isNotEmpty) {
+      return double.tryParse(raw.trim());
+    }
+    return null;
   }
 
   /// Compact display string used in header and cards.

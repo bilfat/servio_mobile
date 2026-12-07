@@ -7,6 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -193,8 +194,18 @@ class _LocationPickerSheetState extends State<LocationPickerSheet> {
                 ),
                 child: AddressCascadingForm(
                   isCustomer: widget.isCustomer,
-                  onSubmit: (address) {
-                    widget.locationController.addAddress(address);
+                  onSubmit: (address) async {
+                    final res = await widget.locationController
+                        .createAddressRemote(address);
+                    if (!context.mounted) return;
+                    if (!res.isSuccess) {
+                      FloatingToast.show(
+                        context,
+                        message: res.message ?? 'Gagal menyimpan alamat.',
+                        type: ToastType.error,
+                      );
+                      return;
+                    }
                     Navigator.of(context).pop();
                   },
                 ),

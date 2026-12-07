@@ -21,10 +21,12 @@ class SecurityScreen extends StatefulWidget {
     super.key,
     required this.session,
     this.accountController,
+    this.onLoggedOutAll,
   });
 
   final AppSessionController session;
   final AccountHubController? accountController;
+  final VoidCallback? onLoggedOutAll;
 
   @override
   State<SecurityScreen> createState() => _SecurityScreenState();
@@ -38,9 +40,23 @@ class _SecurityScreenState extends State<SecurityScreen> {
   String? _oldErr;
   String? _newErr;
   String? _confirmErr;
+  bool _isChangingPassword = false;
 
   AccountHubController get _account =>
-      widget.accountController ?? (_ownedAccount ??= AccountHubController());
+      widget.accountController ??
+      (_ownedAccount ??= AccountHubController(
+        authService: widget.session.authService,
+      ));
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _account.loadDeviceSessions();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -77,6 +93,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   Future<void> _submitPasswordChange() async {
+    if (_isChangingPassword) return;
     final oldVal = _oldPwdController.text;
     final newVal = _newPwdController.text;
     final confirmVal = _confirmPwdController.text;
@@ -88,17 +105,24 @@ class _SecurityScreenState extends State<SecurityScreen> {
     });
     if (_oldErr != null || _newErr != null || _confirmErr != null) return;
 
+    setState(() => _isChangingPassword = true);
     final res = await widget.session.changePassword(
       oldPassword: oldVal,
       newPassword: newVal,
     );
     if (!mounted) return;
+    setState(() => _isChangingPassword = false);
     if (!res.isSuccess) {
       setState(() => _oldErr = res.message);
       return;
     }
 
-    _account.revokeOtherDeviceSessions();
+    if (_account.isRemoteEnabled) {
+      await _account.loadDeviceSessions();
+    } else {
+      _account.revokeOtherDeviceSessions();
+    }
+    if (!mounted) return;
     _oldPwdController.clear();
     _newPwdController.clear();
     _confirmPwdController.clear();
@@ -182,7 +206,9 @@ class _SecurityScreenState extends State<SecurityScreen> {
                     ServioButton.primary(
                       label: 'Simpan Kata Sandi',
                       icon: PhosphorIconsBold.check,
-                      onPressed: _submitPasswordChange,
+                      isLoading: _isChangingPassword,
+                      onPressed:
+                          _isChangingPassword ? null : _submitPasswordChange,
                     ),
                   ],
                 ),
@@ -200,29 +226,68 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       'Sesi Perangkat Aktif (${sessions.length})',
                       style: textTheme.h3.copyWith(color: colors.textPrimary),
                     ),
-                    if (sessions.length > 1)
+                    if (sessions.length > 1 ||
+                        (_account.isRemoteEnabled && sessions.isNotEmpty))
                       ServioButton.outline(
                         label: 'Cabut Semua Sesi Lain',
                         isExpanded: false,
-                        onPressed: () async {
-                          final ok = await _confirmRevokeDialog(
-                            title: 'Cabut Semua Sesi Lain?',
-                            message:
-                                'Seluruh perangkat lain akan keluar dan perlu masuk ulang.',
-                          );
-                          if (!ok || !context.mounted) return;
-                          _account.revokeOtherDeviceSessions();
-                          FloatingToast.show(
-                            context,
-                            message: 'Seluruh sesi perangkat lain dicabut.',
-                            type: ToastType.info,
-                          );
-                        },
+                        isLoading: _account.isMutatingSession,
+                        onPressed: _account.isMutatingSession
+                            ? null
+                            : () async {
+                                final ok = await _confirmRevokeDialog(
+                                  title: 'Cabut Semua Sesi Lain?',
+                                  message:
+                                      'Seluruh perangkat lain akan keluar dan perlu masuk ulang.',
+                                );
+                                if (!ok || !context.mounted) return;
+                                final result = await _account
+                                    .revokeAllOtherSessionsRemote();
+                                if (!context.mounted) return;
+                                FloatingToast.show(
+                                  context,
+                                  message: result.message,
+                                  type: result.success
+                                      ? ToastType.info
+                                      : ToastType.error,
+                                );
+                                if (result.success && result.requiresRelogin) {
+                                  await widget.session.handleUnauthorized();
+                                  widget.onLoggedOutAll?.call();
+                                }
+                              },
                       ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
+              if (_account.isLoadingSessions)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_account.sessionsError != null && sessions.isEmpty)
+                GlassContainer(
+                  tier: GlassTier.solid,
+                  borderRadius: AppRadius.cardAll,
+                  padding: AppSpacing.cardPadding,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _account.sessionsError!,
+                          style: textTheme.bodySecondary.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => _account.loadDeviceSessions(),
+                        child: const Text('Muat Ulang'),
+                      ),
+                    ],
+                  ),
+                ),
               for (final dev in sessions) ...[
                 GlassContainer(
                   tier: GlassTier.solid,
@@ -267,20 +332,29 @@ class _SecurityScreenState extends State<SecurityScreen> {
                         ServioButton.outline(
                           label: 'Cabut Akses',
                           isExpanded: false,
-                          onPressed: () async {
-                            final ok = await _confirmRevokeDialog(
-                              title: 'Cabut Akses Perangkat?',
-                              message:
-                                  'Sesi pada "${dev.deviceName}" akan segera diakhiri.',
-                            );
-                            if (!ok || !context.mounted) return;
-                            _account.revokeDeviceSession(dev.id);
-                            FloatingToast.show(
-                              context,
-                              message: 'Akses perangkat dicabut.',
-                              type: ToastType.info,
-                            );
-                          },
+                          onPressed: _account.isMutatingSession
+                              ? null
+                              : () async {
+                                  final ok = await _confirmRevokeDialog(
+                                    title: 'Cabut Akses Perangkat?',
+                                    message:
+                                        'Sesi pada "${dev.deviceName}" akan segera diakhiri.',
+                                  );
+                                  if (!ok || !context.mounted) return;
+                                  final revoked = await _account
+                                      .revokeDeviceSessionRemote(dev.id);
+                                  if (!context.mounted) return;
+                                  FloatingToast.show(
+                                    context,
+                                    message: revoked
+                                        ? 'Akses perangkat dicabut.'
+                                        : (_account.sessionsError ??
+                                              'Gagal mencabut akses perangkat.'),
+                                    type: revoked
+                                        ? ToastType.info
+                                        : ToastType.error,
+                                  );
+                                },
                         ),
                       ],
                     ],

@@ -1,30 +1,42 @@
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
+import 'package:servio_mobile/core/network/api_exception.dart';
 import 'package:servio_mobile/data/mock/mock_account_features.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
+import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
 
 /// State manager for Customer Security Sessions, Maintenance, Loyalty, Favorites, Recommendations & Support (`CUST-27`).
 class AccountHubController extends ChangeNotifier {
-  AccountHubController()
-    : _deviceSessions = List<DeviceSessionModel>.of(
-        MockAccountFeatures.createInitialDeviceSessions(),
-      ),
-      _maintenancePlans = List<MaintenancePlanModel>.of(
-        MockAccountFeatures.createInitialMaintenancePlans(),
-      ),
-      _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet(),
-      _logbook = List<ServiceLogbookEntry>.of(
-        MockAccountFeatures.createInitialLogbook(),
-      ),
-      _favorites = List<FavoriteItemModel>.of(
-        MockAccountFeatures.createInitialFavorites(),
-      ),
-      _recommendations = List<SmartRecommendationModel>.of(
-        MockAccountFeatures.createInitialRecommendations(),
-      );
+  AccountHubController({
+    AuthApiService? authService,
+    bool Function()? canUseRemote,
+  }) : _authService = authService,
+       _canUseRemote = canUseRemote,
+       _deviceSessions = List<DeviceSessionModel>.of(
+         MockAccountFeatures.createInitialDeviceSessions(),
+       ),
+       _maintenancePlans = List<MaintenancePlanModel>.of(
+         MockAccountFeatures.createInitialMaintenancePlans(),
+       ),
+       _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet(),
+       _logbook = List<ServiceLogbookEntry>.of(
+         MockAccountFeatures.createInitialLogbook(),
+       ),
+       _favorites = List<FavoriteItemModel>.of(
+         MockAccountFeatures.createInitialFavorites(),
+       ),
+       _recommendations = List<SmartRecommendationModel>.of(
+         MockAccountFeatures.createInitialRecommendations(),
+       );
+
+  final AuthApiService? _authService;
+  final bool Function()? _canUseRemote;
 
   List<DeviceSessionModel> _deviceSessions;
+  bool _isLoadingSessions = false;
+  bool _isMutatingSession = false;
+  String? _sessionsError;
   List<MaintenancePlanModel> _maintenancePlans;
   LoyaltyWalletState _loyaltyWallet;
   List<ServiceLogbookEntry> _logbook;
@@ -35,6 +47,11 @@ class AccountHubController extends ChangeNotifier {
 
   List<DeviceSessionModel> get deviceSessions =>
       UnmodifiableListView(_deviceSessions);
+  bool get isLoadingSessions => _isLoadingSessions;
+  bool get isMutatingSession => _isMutatingSession;
+  String? get sessionsError => _sessionsError;
+  bool get isRemoteEnabled =>
+      _authService != null && (_canUseRemote?.call() ?? true);
   List<MaintenancePlanModel> get maintenancePlans =>
       UnmodifiableListView(_maintenancePlans);
   int get overdueMaintenanceCount =>
@@ -46,6 +63,98 @@ class AccountHubController extends ChangeNotifier {
       UnmodifiableListView(_recommendations);
   List<SupportTicketModel> get submittedTickets =>
       UnmodifiableListView(_submittedTickets);
+
+  /// Loads active device sessions via `GET /auth/sessions` when remote mode is active.
+  Future<void> loadDeviceSessions() async {
+    if (!isRemoteEnabled) return;
+    _isLoadingSessions = true;
+    _sessionsError = null;
+    notifyListeners();
+
+    try {
+      _deviceSessions = await _authService!.listSessions();
+    } on ApiException catch (e) {
+      _sessionsError = e.message;
+    } catch (_) {
+      _sessionsError = 'Gagal memuat daftar sesi perangkat.';
+    } finally {
+      _isLoadingSessions = false;
+      notifyListeners();
+    }
+  }
+
+  /// Revokes a single device session via `DELETE /auth/sessions/{id}` or locally.
+  Future<bool> revokeDeviceSessionRemote(String sessionId) async {
+    if (!isRemoteEnabled) {
+      return revokeDeviceSession(sessionId);
+    }
+
+    _isMutatingSession = true;
+    _sessionsError = null;
+    notifyListeners();
+
+    try {
+      await _authService!.revokeSession(sessionId);
+      _deviceSessions = _deviceSessions
+          .where((s) => s.id != sessionId)
+          .toList();
+      return true;
+    } on ApiException catch (e) {
+      _sessionsError = e.message;
+      return false;
+    } catch (_) {
+      _sessionsError = 'Gagal mencabut sesi perangkat.';
+      return false;
+    } finally {
+      _isMutatingSession = false;
+      notifyListeners();
+    }
+  }
+
+  /// Revokes all sessions via `POST /auth/logout-all` in live mode, or other sessions locally.
+  Future<({bool success, bool requiresRelogin, String message})>
+  revokeAllOtherSessionsRemote() async {
+    if (!isRemoteEnabled) {
+      revokeOtherDeviceSessions();
+      return (
+        success: true,
+        requiresRelogin: false,
+        message: 'Seluruh sesi perangkat lain dicabut.',
+      );
+    }
+
+    _isMutatingSession = true;
+    _sessionsError = null;
+    notifyListeners();
+
+    try {
+      await _authService!.logoutAll();
+      _deviceSessions = <DeviceSessionModel>[];
+      return (
+        success: true,
+        requiresRelogin: true,
+        message: 'Seluruh sesi perangkat dicabut. Silakan masuk kembali.',
+      );
+    } on ApiException catch (e) {
+      _sessionsError = e.message;
+      return (
+        success: false,
+        requiresRelogin: false,
+        message: e.message,
+      );
+    } catch (_) {
+      const fallback = 'Gagal mencabut seluruh sesi perangkat.';
+      _sessionsError = fallback;
+      return (
+        success: false,
+        requiresRelogin: false,
+        message: fallback,
+      );
+    } finally {
+      _isMutatingSession = false;
+      notifyListeners();
+    }
+  }
 
   /// Revokes a non-current device session.
   bool revokeDeviceSession(String sessionId) {
@@ -221,6 +330,9 @@ class AccountHubController extends ChangeNotifier {
 
   /// Restores seeded state on customer logout.
   void resetForLogout() {
+    _isLoadingSessions = false;
+    _isMutatingSession = false;
+    _sessionsError = null;
     _deviceSessions = List<DeviceSessionModel>.of(
       MockAccountFeatures.createInitialDeviceSessions(),
     );

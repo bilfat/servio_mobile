@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core/constants/app_constants.dart';
@@ -11,6 +13,7 @@ import 'core/state/location_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/auth/services/auth_api_service.dart';
+import 'features/location/services/address_api_service.dart';
 import 'data/mock/mock_providers_merchants.dart';
 import 'data/mock/mock_services.dart';
 import 'features/account/controllers/account_hub_controller.dart';
@@ -119,17 +122,34 @@ class _ServioAppState extends State<ServioApp> {
   late final WorkerNotificationController _workerNotifController;
   late final ChatController _workerChatController;
   late final AppRouter _router;
+  late final TokenStorage _tokenStorage;
+  late final ApiClient _apiClient;
   late final bool _ownsThemeController;
   late final bool _ownsSessionController;
+  bool _hasLiveSession = false;
+  bool _wasAuthenticated = false;
+  String? _syncedUserId;
 
   @override
   void initState() {
     super.initState();
+    _tokenStorage = TokenStorage();
+    _apiClient = ApiClient(
+      tokenStorage: _tokenStorage,
+      onUnauthorized: () => _sessionController.handleUnauthorized(),
+    );
     _ownsThemeController = widget.themeController == null;
     _ownsSessionController = widget.sessionController == null;
     _themeController = widget.themeController ?? ThemeController();
     _sessionController = widget.sessionController ?? _createDefaultSession();
-    _locationController = LocationController();
+    _wasAuthenticated = _sessionController.isAuthenticated;
+    _locationController = LocationController(
+      addressService: AddressApiService(
+        client: _apiClient,
+        tokenStorage: _tokenStorage,
+      ),
+      canUseRemote: () => _hasLiveSession,
+    );
     _cartController = CartController();
     _aiController = AiDiagnosisController();
     _serviceOrderController = ServiceOrderController();
@@ -143,10 +163,18 @@ class _ServioAppState extends State<ServioApp> {
     );
     _notificationController = CustomerNotificationController();
     _chatController = ChatController();
-    _accountHubController = AccountHubController();
+    _accountHubController = AccountHubController(
+      authService: _sessionController.authService,
+      canUseRemote: () => _hasLiveSession,
+    );
     _workerPortalController = WorkerPortalController();
     _workerNotifController = WorkerNotificationController();
     _workerChatController = ChatController.forWorker();
+
+    _sessionController.addListener(_onSessionChanged);
+    if (_sessionController.isAuthenticated) {
+      unawaited(_refreshLiveSessionSync());
+    }
 
     if (_ownsThemeController) {
       _themeController.load();
@@ -318,9 +346,11 @@ class _ServioAppState extends State<ServioApp> {
             session: _sessionController,
             locationController: _locationController,
           ),
-          RouteNames.security: (_, _) => SecurityScreen(
+          RouteNames.security: (ctx, _) => SecurityScreen(
             session: _sessionController,
             accountController: _accountHubController,
+            onLoggedOutAll: () =>
+                _handleCustomerLogout(ctx, skipRemoteLogout: true),
           ),
           RouteNames.support: (_, _) => const SupportHubScreen(),
           RouteNames.howItWorks: (_, _) => const HowItWorksScreen(),
@@ -538,20 +568,47 @@ class _ServioAppState extends State<ServioApp> {
   }
 
   AppSessionController _createDefaultSession() {
-    final tokenStorage = TokenStorage();
-    late final AppSessionController controller;
-    controller = AppSessionController(
+    return AppSessionController(
       authService: AuthApiService(
-        client: ApiClient(
-          tokenStorage: tokenStorage,
-          onUnauthorized: () => controller.handleUnauthorized(),
-        ),
-        tokenStorage: tokenStorage,
+        client: _apiClient,
+        tokenStorage: _tokenStorage,
       ),
-      tokenStorage: tokenStorage,
+      tokenStorage: _tokenStorage,
       enableLocalDemoFallback: true,
     );
-    return controller;
+  }
+
+  void _onSessionChanged() {
+    if (!_sessionController.isAuthenticated) {
+      if (_wasAuthenticated) {
+        _wasAuthenticated = false;
+        _hasLiveSession = false;
+        _syncedUserId = null;
+        _locationController.resetToSeeded();
+        _accountHubController.resetForLogout();
+      }
+      return;
+    }
+    _wasAuthenticated = true;
+    unawaited(_refreshLiveSessionSync());
+  }
+
+  Future<void> _refreshLiveSessionSync() async {
+    final token = await _tokenStorage.readToken();
+    final nextLive =
+        _sessionController.isLiveAuth &&
+        _sessionController.isAuthenticated &&
+        token != null &&
+        token.isNotEmpty;
+    _hasLiveSession = nextLive;
+    final uid = _sessionController.currentUser?.id;
+    if (nextLive && uid != null && _syncedUserId != uid) {
+      _syncedUserId = uid;
+      await Future.wait([
+        _locationController.syncAddressesFromBackend(),
+        _accountHubController.loadDeviceSessions(),
+      ]);
+    }
   }
 
   String? _nonEmpty(String? value) {
@@ -606,9 +663,15 @@ class _ServioAppState extends State<ServioApp> {
     );
   }
 
-  Future<void> _handleCustomerLogout(BuildContext context) async {
+  Future<void> _handleCustomerLogout(
+    BuildContext context, {
+    bool skipRemoteLogout = false,
+  }) async {
     final navigator = Navigator.of(context);
+    _hasLiveSession = false;
+    _syncedUserId = null;
     _cartController.clear();
+    _locationController.resetToSeeded();
     _serviceOrderController.resetForLogout();
     _productOrderController.resetForLogout();
     _spayWalletController.resetForLogout();
@@ -616,7 +679,9 @@ class _ServioAppState extends State<ServioApp> {
     _chatController.resetForLogout();
     _afterSalesController.resetForLogout();
     _accountHubController.resetForLogout();
-    await _sessionController.logout();
+    if (!skipRemoteLogout) {
+      await _sessionController.logout();
+    }
     if (!mounted) return;
     navigator.pushNamedAndRemoveUntil(RouteNames.login, (_) => false);
   }
@@ -662,6 +727,8 @@ class _ServioAppState extends State<ServioApp> {
 
   @override
   void dispose() {
+    _sessionController.removeListener(_onSessionChanged);
+    _apiClient.close();
     _locationController.dispose();
     _cartController.dispose();
     _aiController.dispose();

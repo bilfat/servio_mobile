@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/network/api_config.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/location_controller.dart';
@@ -15,10 +15,11 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
-import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../auth/models/app_user.dart';
+import '../../location/services/emsifa_region_service.dart';
 import '../widgets/address_book_section.dart';
+import '../widgets/complete_nik_sheet.dart';
 import '../widgets/edit_profile_sheet.dart';
 
 /// Shopee-style `Ubah Profil` screen (`/profile`) with centered avatar, grouped inline rows & Address Book.
@@ -27,20 +28,46 @@ class ProfileDetailScreen extends StatefulWidget {
     super.key,
     required this.session,
     this.locationController,
+    this.regionService,
   });
 
   final AppSessionController session;
   final LocationController? locationController;
+  final EmsifaRegionService? regionService;
 
   @override
   State<ProfileDetailScreen> createState() => _ProfileDetailScreenState();
 }
 
 class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
+  static const List<int> _sampleAvatarPngBytes = <int>[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0x9c, 0x63, 0x50, 0x4d, 0x7e, 0xfd,
+    0x1f, 0x00, 0x04, 0x97, 0x02, 0x73, 0x56, 0xdd,
+    0xaf, 0x7c, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+  ];
+
   LocationController? _ownedLocation;
 
   LocationController get _location =>
       widget.locationController ?? (_ownedLocation ??= LocationController());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.session.isAuthenticated) {
+        widget.session.refreshProfile();
+      }
+      _location.syncAddressesFromBackend();
+    });
+  }
 
   @override
   void dispose() {
@@ -53,7 +80,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
       context,
       title: 'Lengkapi NIK (16 Digit)',
       subtitle: 'Bersifat permanen untuk verifikasi klaim & perlindungan transaksi',
-      child: _CompleteNikSheet(session: widget.session),
+      child: CompleteNikSheet(session: widget.session),
     );
   }
 
@@ -67,7 +94,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
     await ServioBottomSheet.show<void>(
       context,
       title: 'Foto Profil Pelanggan',
-      subtitle: 'Pilih avatar simulasi atau hapus foto profil aktif',
+      subtitle: 'Pilih avatar atau unggah foto profil akun Anda',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -77,11 +104,26 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
               label: label,
               icon: PhosphorIconsRegular.userCircle,
               onPressed: () async {
-                await widget.session.updateProfile(
-                  displayName: currentName,
-                  avatarLabel: label,
-                );
+                final res = widget.session.isLiveAuth
+                    ? await widget.session.uploadProfileAvatar(
+                        bytes: _sampleAvatarPngBytes,
+                        filename:
+                            '${label.toLowerCase().replaceAll(' ', '_')}.png',
+                        avatarLabel: label,
+                      )
+                    : await widget.session.updateProfile(
+                        displayName: currentName,
+                        avatarLabel: label,
+                      );
                 if (!mounted) return;
+                if (!res.isSuccess) {
+                  FloatingToast.show(
+                    context,
+                    message: res.message ?? 'Gagal memperbarui foto profil.',
+                    type: ToastType.error,
+                  );
+                  return;
+                }
                 Navigator.of(context).pop();
                 FloatingToast.show(
                   context,
@@ -113,6 +155,38 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  String? _resolveAvatarUrl(String? rawUrl) {
+    final clean = rawUrl?.trim();
+    if (clean == null || clean.isEmpty || clean == '/brand/logo.png') {
+      return null;
+    }
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return clean;
+    }
+    return Uri.parse(ApiConfig.identityBaseUrl).resolve(clean).toString();
+  }
+
+  Widget _buildFallbackAvatar(
+    BuildContext context,
+    AppUser? user,
+  ) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    if (user?.avatarLabel != null) {
+      return Text(
+        user!.avatarLabel!
+            .substring(0, user.avatarLabel!.length >= 2 ? 2 : 1)
+            .toUpperCase(),
+        style: textTheme.h2.copyWith(color: colors.primaryBright),
+      );
+    }
+    return Icon(
+      PhosphorIconsFill.userCircle,
+      size: 40,
+      color: colors.primaryBright,
     );
   }
 
@@ -284,25 +358,30 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                                   CircleAvatar(
                                     radius: 32,
                                     backgroundColor: colors.skyLight,
-                                    child: user?.avatarLabel != null
-                                        ? Text(
-                                            user!.avatarLabel!
-                                                .substring(
-                                                  0,
-                                                  user.avatarLabel!.length >= 2
-                                                      ? 2
-                                                      : 1,
-                                                )
-                                                .toUpperCase(),
-                                            style: textTheme.h2.copyWith(
-                                              color: colors.primaryBright,
-                                            ),
-                                          )
-                                        : Icon(
-                                            PhosphorIconsFill.userCircle,
-                                            size: 40,
-                                            color: colors.primaryBright,
+                                    child: () {
+                                      final resolvedUrl = _resolveAvatarUrl(
+                                        user?.avatarUrl,
+                                      );
+                                      if (resolvedUrl != null) {
+                                        return ClipOval(
+                                          child: Image.network(
+                                            resolvedUrl,
+                                            width: 64,
+                                            height: 64,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) =>
+                                                _buildFallbackAvatar(
+                                                  context,
+                                                  user,
+                                                ),
                                           ),
+                                        );
+                                      }
+                                      return _buildFallbackAvatar(
+                                        context,
+                                        user,
+                                      );
+                                    }(),
                                   ),
                                   Positioned(
                                     right: -2,
@@ -477,7 +556,10 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                AddressBookSection(locationController: _location),
+                AddressBookSection(
+                  locationController: _location,
+                  regionService: widget.regionService,
+                ),
               ],
             ),
           );
@@ -555,69 +637,6 @@ class _ShopeeProfileRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _CompleteNikSheet extends StatefulWidget {
-  const _CompleteNikSheet({required this.session});
-
-  final AppSessionController session;
-
-  @override
-  State<_CompleteNikSheet> createState() => _CompleteNikSheetState();
-}
-
-class _CompleteNikSheetState extends State<_CompleteNikSheet> {
-  final TextEditingController _nikController = TextEditingController();
-  String? _errorMsg;
-
-  @override
-  void dispose() {
-    _nikController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final res = await widget.session.completeNik(_nikController.text);
-    if (!mounted) return;
-    if (!res.isSuccess) {
-      setState(() => _errorMsg = res.message);
-      return;
-    }
-    FloatingToast.show(
-      context,
-      message: res.message ?? 'NIK tersimpan permanen.',
-      type: ToastType.success,
-    );
-    Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ServioTextField(
-          key: const Key('complete_nik_field'),
-          controller: _nikController,
-          label: 'Nomor Induk Kependudukan (NIK)',
-          hint: 'Masukkan 16 digit angka e-KTP',
-          errorText: _errorMsg,
-          maxLength: 16,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          onChanged: (_) {
-            if (_errorMsg != null) setState(() => _errorMsg = null);
-          },
-        ),
-        const SizedBox(height: AppSpacing.md),
-        ServioButton.primary(
-          label: 'Simpan NIK Permanen',
-          icon: PhosphorIconsBold.shieldCheck,
-          onPressed: _submit,
-        ),
-      ],
     );
   }
 }
