@@ -1,3 +1,6 @@
+import '../../discovery/models/product_model.dart';
+import '../../discovery/models/service_model.dart';
+
 /// Media attachment category supported by Smart Discovery AI (`CUST-10`).
 enum AiAttachmentType {
   photo,
@@ -38,12 +41,18 @@ class AiAttachmentItem {
     required this.name,
     required this.type,
     this.sourceLabel,
+    this.base64Data,
+    this.mimeType,
+    this.frameTimestampSec,
   });
 
   final String id;
   final String name;
   final AiAttachmentType type;
   final String? sourceLabel;
+  final String? base64Data;
+  final String? mimeType;
+  final double? frameTimestampSec;
 }
 
 /// Structured diagnostic card produced by Smart Discovery AI (`CUST-10`).
@@ -60,6 +69,8 @@ class AiStructuredDiagnosis {
     required this.recommendedServiceIds,
     required this.recommendedProductIds,
     this.estimatedPriceLabel,
+    this.embeddedServices = const [],
+    this.embeddedProducts = const [],
   });
 
   final String deviceCategory;
@@ -73,6 +84,24 @@ class AiStructuredDiagnosis {
   final List<String> recommendedServiceIds;
   final List<String> recommendedProductIds;
   final String? estimatedPriceLabel;
+  final List<ServiceItemModel> embeddedServices;
+  final List<ProductItemModel> embeddedProducts;
+
+  /// Looks up an embedded service summary returned by the AI response by [id].
+  ServiceItemModel? findEmbeddedServiceById(String id) {
+    for (final service in embeddedServices) {
+      if (service.id == id) return service;
+    }
+    return null;
+  }
+
+  /// Looks up an embedded product summary returned by the AI response by [id].
+  ProductItemModel? findEmbeddedProductById(String id) {
+    for (final product in embeddedProducts) {
+      if (product.id == id) return product;
+    }
+    return null;
+  }
 }
 
 /// Single chat message bubble inside the Smart Discovery AI session.

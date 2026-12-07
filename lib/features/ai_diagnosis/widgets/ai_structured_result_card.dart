@@ -10,6 +10,7 @@ import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_services.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../../discovery/models/product_model.dart';
 import '../../discovery/models/service_model.dart';
 import '../models/ai_diagnosis_models.dart';
@@ -24,12 +25,26 @@ class AiStructuredResultCard extends StatelessWidget {
     required this.onQuickReplyTap,
     required this.onServiceTap,
     required this.onProductTap,
+    this.catalogController,
   });
 
   final AiStructuredDiagnosis diagnosis;
   final ValueChanged<String> onQuickReplyTap;
   final ValueChanged<ServiceItemModel> onServiceTap;
   final ValueChanged<ProductItemModel> onProductTap;
+  final DiscoveryCatalogController? catalogController;
+
+  ServiceItemModel? _resolveService(String id) {
+    return catalogController?.findServiceById(id) ??
+        diagnosis.findEmbeddedServiceById(id) ??
+        MockServices.findById(id);
+  }
+
+  ProductItemModel? _resolveProduct(String id) {
+    return catalogController?.findProductById(id) ??
+        diagnosis.findEmbeddedProductById(id) ??
+        MockProducts.findById(id);
+  }
 
   StatusBadgeTone _urgencyTone(AiDiagnosisUrgency urgency) => switch (urgency) {
         AiDiagnosisUrgency.high => StatusBadgeTone.error,
@@ -43,11 +58,11 @@ class AiStructuredResultCard extends StatelessWidget {
     final textTheme = context.servioText;
 
     final services = diagnosis.recommendedServiceIds
-        .map(MockServices.findById)
+        .map(_resolveService)
         .whereType<ServiceItemModel>()
         .toList(growable: false);
     final products = diagnosis.recommendedProductIds
-        .map(MockProducts.findById)
+        .map(_resolveProduct)
         .whereType<ProductItemModel>()
         .toList(growable: false);
 
@@ -100,18 +115,22 @@ class AiStructuredResultCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             _K3SafetyBanner(message: diagnosis.safetyWarning!),
           ],
-          const SizedBox(height: AppSpacing.md),
-          _BulletSection(
-            title: 'Dugaan Penyebab',
-            items: diagnosis.causes,
-            icon: PhosphorIconsRegular.magnifyingGlass,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _BulletSection(
-            title: 'Langkah Solusi Praktis',
-            items: diagnosis.solutions,
-            icon: PhosphorIconsRegular.checkCircle,
-          ),
+          if (diagnosis.causes.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            _BulletSection(
+              title: 'Dugaan Penyebab',
+              items: diagnosis.causes,
+              icon: PhosphorIconsRegular.magnifyingGlass,
+            ),
+          ],
+          if (diagnosis.solutions.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            _BulletSection(
+              title: 'Langkah Solusi Praktis',
+              items: diagnosis.solutions,
+              icon: PhosphorIconsRegular.checkCircle,
+            ),
+          ],
           if (services.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Text(

@@ -1,17 +1,21 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/network/api_exception.dart';
 import 'package:servio_mobile/data/mock/mock_account_features.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
+import 'package:servio_mobile/features/ai_diagnosis/services/ai_api_service.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
 
 /// State manager for Customer Security Sessions, Maintenance, Loyalty, Favorites, Recommendations & Support (`CUST-27`).
 class AccountHubController extends ChangeNotifier {
   AccountHubController({
     AuthApiService? authService,
+    AiApiService? aiService,
     bool Function()? canUseRemote,
   }) : _authService = authService,
+       _aiService = aiService,
        _canUseRemote = canUseRemote,
        _deviceSessions = List<DeviceSessionModel>.of(
          MockAccountFeatures.createInitialDeviceSessions(),
@@ -31,6 +35,7 @@ class AccountHubController extends ChangeNotifier {
        );
 
   final AuthApiService? _authService;
+  final AiApiService? _aiService;
   final bool Function()? _canUseRemote;
 
   List<DeviceSessionModel> _deviceSessions;
@@ -42,6 +47,10 @@ class AccountHubController extends ChangeNotifier {
   List<ServiceLogbookEntry> _logbook;
   List<FavoriteItemModel> _favorites;
   List<SmartRecommendationModel> _recommendations;
+  bool _isLoadingRecommendations = false;
+  String? _recommendationsError;
+  String? _recommendationProviderMode;
+  int _recReqId = 0;
   final List<SupportTicketModel> _submittedTickets = <SupportTicketModel>[];
   int _nextTicketSeq = 104200;
 
@@ -52,6 +61,11 @@ class AccountHubController extends ChangeNotifier {
   String? get sessionsError => _sessionsError;
   bool get isRemoteEnabled =>
       _authService != null && (_canUseRemote?.call() ?? true);
+  bool get isAiRemoteEnabled =>
+      _aiService != null && (_canUseRemote?.call() ?? true);
+  bool get isLoadingRecommendations => _isLoadingRecommendations;
+  String? get recommendationsError => _recommendationsError;
+  String? get recommendationProviderMode => _recommendationProviderMode;
   List<MaintenancePlanModel> get maintenancePlans =>
       UnmodifiableListView(_maintenancePlans);
   int get overdueMaintenanceCount =>
@@ -295,11 +309,70 @@ class AccountHubController extends ChangeNotifier {
     if (_favorites.length != before) notifyListeners();
   }
 
+  /// Loads personalized smart recommendations via `/api/ai/recommendations` when AI remote mode is active.
+  Future<void> loadRecommendations({String? city}) async {
+    if (!isAiRemoteEnabled) return;
+    final reqId = ++_recReqId;
+    _isLoadingRecommendations = true;
+    _recommendationsError = null;
+    notifyListeners();
+
+    try {
+      final result = await _aiService!.fetchRecommendationsResult(city: city);
+      if (reqId != _recReqId) return;
+      if (result.items.isNotEmpty) {
+        _recommendations = result.items;
+      }
+      _recommendationProviderMode = result.providerMode;
+    } on ApiException catch (e) {
+      if (reqId != _recReqId) return;
+      _recommendationsError = e.message;
+    } catch (_) {
+      if (reqId != _recReqId) return;
+      _recommendationsError = 'Gagal memuat rekomendasi pintar dari server AI.';
+    } finally {
+      if (reqId == _recReqId) {
+        _isLoadingRecommendations = false;
+        notifyListeners();
+      }
+    }
+  }
+
   void setRecommendationFeedback(String recId, bool isHelpful) {
     final idx = _recommendations.indexWhere((r) => r.id == recId);
     if (idx < 0) return;
     _recommendations[idx] = _recommendations[idx].copyWith(feedback: isHelpful);
     notifyListeners();
+    if (isAiRemoteEnabled) {
+      unawaited(_sendRecommendationFeedbackSafe(recId, isHelpful));
+    }
+  }
+
+  /// Updates recommendation feedback optimistically and persists it to `/api/ai/recommendations/feedback`.
+  Future<void> setRecommendationFeedbackRemote(
+    String recId,
+    bool isHelpful,
+  ) async {
+    final idx = _recommendations.indexWhere((r) => r.id == recId);
+    if (idx < 0) return;
+    _recommendations[idx] = _recommendations[idx].copyWith(feedback: isHelpful);
+    notifyListeners();
+    if (!isAiRemoteEnabled) return;
+    await _sendRecommendationFeedbackSafe(recId, isHelpful);
+  }
+
+  Future<void> _sendRecommendationFeedbackSafe(
+    String recId,
+    bool isHelpful,
+  ) async {
+    try {
+      await _aiService!.sendRecommendationFeedback(
+        recommendationId: recId,
+        isHelpful: isHelpful,
+      );
+    } catch (_) {
+      // Best-effort feedback sync; keep optimistic UI intact offline.
+    }
   }
 
   /// Submits a customer support ticket and generates simulated ticket code `SRV-TCK-XXXXXX`.
@@ -330,9 +403,13 @@ class AccountHubController extends ChangeNotifier {
 
   /// Restores seeded state on customer logout.
   void resetForLogout() {
+    _recReqId += 1;
     _isLoadingSessions = false;
     _isMutatingSession = false;
     _sessionsError = null;
+    _isLoadingRecommendations = false;
+    _recommendationsError = null;
+    _recommendationProviderMode = null;
     _deviceSessions = List<DeviceSessionModel>.of(
       MockAccountFeatures.createInitialDeviceSessions(),
     );

@@ -10,6 +10,7 @@ import '../../../core/utils/date_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../../discovery/models/product_model.dart';
 import '../../discovery/models/service_model.dart';
 import '../models/ai_diagnosis_models.dart';
@@ -24,6 +25,7 @@ class AiMessageBubble extends StatelessWidget {
     required this.onQuickReplyTap,
     required this.onServiceTap,
     required this.onProductTap,
+    this.catalogController,
   });
 
   final AiChatMessage message;
@@ -31,6 +33,7 @@ class AiMessageBubble extends StatelessWidget {
   final ValueChanged<String> onQuickReplyTap;
   final ValueChanged<ServiceItemModel> onServiceTap;
   final ValueChanged<ProductItemModel> onProductTap;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +47,7 @@ class AiMessageBubble extends StatelessWidget {
       onQuickReplyTap: onQuickReplyTap,
       onServiceTap: onServiceTap,
       onProductTap: onProductTap,
+      catalogController: catalogController,
     );
   }
 }
@@ -135,6 +139,7 @@ class _AssistantChatBubble extends StatelessWidget {
     required this.onQuickReplyTap,
     required this.onServiceTap,
     required this.onProductTap,
+    this.catalogController,
   });
 
   final AiChatMessage message;
@@ -142,6 +147,7 @@ class _AssistantChatBubble extends StatelessWidget {
   final ValueChanged<String> onQuickReplyTap;
   final ValueChanged<ServiceItemModel> onServiceTap;
   final ValueChanged<ProductItemModel> onProductTap;
+  final DiscoveryCatalogController? catalogController;
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +190,7 @@ class _AssistantChatBubble extends StatelessWidget {
             if (message.diagnosis != null) ...[
               AiStructuredResultCard(
                 diagnosis: message.diagnosis!,
+                catalogController: catalogController,
                 onQuickReplyTap: onQuickReplyTap,
                 onServiceTap: onServiceTap,
                 onProductTap: onProductTap,

@@ -11,6 +11,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../data/mock/mock_ai_diagnosis.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../controllers/ai_diagnosis_controller.dart';
 import '../models/ai_diagnosis_models.dart';
 import '../widgets/ai_attachment_picker_bar.dart';
@@ -24,6 +25,7 @@ class AiDiscoveryTab extends StatefulWidget {
     super.key,
     required this.session,
     this.controller,
+    this.catalogController,
     this.onBackToHome,
     this.initialQuery,
     this.onInitialQueryConsumed,
@@ -31,6 +33,7 @@ class AiDiscoveryTab extends StatefulWidget {
 
   final AppSessionController session;
   final AiDiagnosisController? controller;
+  final DiscoveryCatalogController? catalogController;
   final VoidCallback? onBackToHome;
   final String? initialQuery;
   final VoidCallback? onInitialQueryConsumed;
@@ -208,6 +211,23 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
+                if (_controller.remoteErrorMessage != null ||
+                    _controller.fallbackNotice != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.xs,
+                    ),
+                    child: _AiNoticeBanner(
+                      message:
+                          _controller.remoteErrorMessage ??
+                          _controller.fallbackNotice!,
+                      isWarning: _controller.remoteErrorMessage != null,
+                      onDismiss: _controller.dismissRemoteNotice,
+                    ),
+                  ),
                 Expanded(
                   child: ListView.separated(
                     key: const ValueKey('ai_chat_list'),
@@ -230,6 +250,7 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
                       final message = _controller.messages[index];
                       return AiMessageBubble(
                         message: message,
+                        catalogController: widget.catalogController,
                         onFeedbackVote: _controller.toggleFeedback,
                         onQuickReplyTap: _handleQuickReply,
                         onServiceTap: (service) => Navigator.of(context).pushNamed(
@@ -353,6 +374,67 @@ class _QuickSymptomChip extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AiNoticeBanner extends StatelessWidget {
+  const _AiNoticeBanner({
+    required this.message,
+    required this.isWarning,
+    required this.onDismiss,
+  });
+
+  final String message;
+  final bool isWarning;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final accent = isWarning ? colors.warning : colors.info;
+    final bg = isWarning ? colors.warningSubtle : colors.infoSubtle;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isWarning
+                ? PhosphorIconsFill.warningCircle
+                : PhosphorIconsFill.info,
+            size: 16,
+            color: accent,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              message,
+              style: textTheme.caption.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          IconButton(
+            onPressed: onDismiss,
+            tooltip: 'Tutup',
+            icon: Icon(
+              PhosphorIconsRegular.x,
+              size: 16,
+              color: colors.textSecondary,
+            ),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
+          ),
+        ],
       ),
     );
   }

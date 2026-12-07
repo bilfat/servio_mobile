@@ -228,7 +228,9 @@ class SmartRecommendationModel {
     required this.title,
     required this.rationale,
     required this.estimatedSavingsIdr,
-    required this.linkedServiceId,
+    this.linkedServiceId = '',
+    this.linkedProductId,
+    this.targetType = 'SERVICE',
     this.feedback,
     this.category = 'Perawatan Preventif',
   });
@@ -239,10 +241,54 @@ class SmartRecommendationModel {
   final String rationale;
   final int estimatedSavingsIdr;
   final String linkedServiceId;
+  final String? linkedProductId;
+  final String targetType;
   final bool? feedback;
   final String category;
 
-  SmartRecommendationModel copyWith({bool? feedback}) {
+  /// Parses a `/api/ai/recommendations` item payload defensively.
+  factory SmartRecommendationModel.fromBackendJson(Map<String, dynamic> json) {
+    final linkedServiceId =
+        json['linkedServiceId']?.toString().trim() ?? '';
+    final rawProductId = json['linkedProductId']?.toString().trim();
+    final linkedProductId =
+        (rawProductId == null || rawProductId.isEmpty) ? null : rawProductId;
+    final rawTargetType =
+        json['targetType']?.toString().trim().toUpperCase() ?? '';
+    final targetType = rawTargetType == 'PRODUCT' ||
+            (rawTargetType.isEmpty &&
+                linkedServiceId.isEmpty &&
+                linkedProductId != null)
+        ? 'PRODUCT'
+        : 'SERVICE';
+
+    final rawSavings = json['estimatedSavingsIdr'];
+    final estimatedSavingsIdr = rawSavings is num
+        ? rawSavings.round()
+        : (int.tryParse(rawSavings?.toString().trim() ?? '') ?? 0);
+
+    final rawAsset = json['assetName']?.toString().trim() ?? '';
+    final rawTitle = json['title']?.toString().trim() ?? '';
+    final rawCategory = json['category']?.toString().trim() ?? '';
+
+    return SmartRecommendationModel(
+      id: json['id']?.toString().trim() ?? '',
+      assetName: rawAsset.isEmpty ? 'Perangkat Rumah' : rawAsset,
+      title: rawTitle.isEmpty ? 'Rekomendasi Perawatan' : rawTitle,
+      rationale: json['rationale']?.toString().trim() ?? '',
+      estimatedSavingsIdr: estimatedSavingsIdr < 0 ? 0 : estimatedSavingsIdr,
+      linkedServiceId: linkedServiceId,
+      linkedProductId: linkedProductId,
+      targetType: targetType,
+      feedback: json['feedback'] is bool ? json['feedback'] as bool : null,
+      category: rawCategory.isEmpty ? 'Perawatan Preventif' : rawCategory,
+    );
+  }
+
+  SmartRecommendationModel copyWith({
+    bool? feedback,
+    bool clearFeedback = false,
+  }) {
     return SmartRecommendationModel(
       id: id,
       assetName: assetName,
@@ -250,7 +296,9 @@ class SmartRecommendationModel {
       rationale: rationale,
       estimatedSavingsIdr: estimatedSavingsIdr,
       linkedServiceId: linkedServiceId,
-      feedback: feedback,
+      linkedProductId: linkedProductId,
+      targetType: targetType,
+      feedback: clearFeedback ? null : (feedback ?? this.feedback),
       category: category,
     );
   }
