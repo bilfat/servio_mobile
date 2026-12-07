@@ -321,14 +321,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           context,
                         ).pushNamed(RouteNames.workerInvitation),
                       ),
-                      _AuthLinkRow(
-                        prefix: 'Ingin bergabung sebagai bengkel / toko? ',
-                        actionLabel: 'Daftar Mitra SERVIO',
-                        color: isDark ? colors.primaryBright : colors.primary,
-                        onTap: () => Navigator.of(
-                          context,
-                        ).pushNamed(RouteNames.registration),
-                      ),
                       const SizedBox(height: AppSpacing.xs),
                       Center(
                         child: ConstrainedBox(

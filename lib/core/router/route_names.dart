@@ -13,8 +13,6 @@ class RouteNames {
   static const String resetPassword = '/auth/reset-password';
   static const String workerInvitation = '/auth/invitation';
   static const String workerActivate = '/worker/activate';
-  static const String registration = '/registration';
-  static const String registrationStatus = '/registration/status';
 
   // Customer Shell & Primary Tabs
   static const String customerHome = '/';

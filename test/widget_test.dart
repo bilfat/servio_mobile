@@ -14,7 +14,6 @@ import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_guest_gate_card.d
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_structured_result_card.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
-import 'package:servio_mobile/features/auth/screens/partner_registration_screen.dart';
 import 'package:servio_mobile/features/auth/screens/register_customer_screen.dart';
 import 'package:servio_mobile/features/auth/screens/reset_password_screen.dart';
 import 'package:servio_mobile/features/auth/widgets/auth_curved_gradient_header.dart';
@@ -1216,12 +1215,6 @@ void main() {
       nav.pushNamed(RouteNames.resetPassword);
       await tester.pumpAndSettle();
       expect(find.byType(ResetPasswordScreen), findsOneWidget);
-      nav.pop();
-      await tester.pumpAndSettle();
-
-      nav.pushNamed(RouteNames.registration);
-      await tester.pumpAndSettle();
-      expect(find.byType(PartnerRegistrationScreen), findsOneWidget);
       nav.pop();
       await tester.pumpAndSettle();
 

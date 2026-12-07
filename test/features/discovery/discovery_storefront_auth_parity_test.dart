@@ -16,7 +16,6 @@ import 'package:servio_mobile/features/ai_diagnosis/models/ai_diagnosis_models.d
 import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/screens/login_screen.dart';
-import 'package:servio_mobile/features/auth/screens/partner_registration_screen.dart';
 import 'package:servio_mobile/features/auth/screens/register_customer_screen.dart';
 import 'package:servio_mobile/features/auth/screens/reset_password_screen.dart';
 import 'package:servio_mobile/features/auth/screens/worker_invitation_screen.dart';
@@ -93,14 +92,6 @@ void main() {
           isTrue,
         );
         expect(
-          RouteGuards.canAccess(RouteNames.registration, ServioRole.guest),
-          isTrue,
-        );
-        expect(
-          RouteGuards.canAccess(RouteNames.registrationStatus, ServioRole.guest),
-          isTrue,
-        );
-        expect(
           RouteGuards.canAccess('/providers/prv-ac-utama/storefront', ServioRole.guest),
           isTrue,
         );
@@ -112,17 +103,21 @@ void main() {
     );
 
     testWidgets(
-      'Auth parity: Login Google SSO + active-session banner, ResetPasswordScreen, PartnerRegistrationScreen, Register KYC/OTP 1h, & WorkerInvitation token toggle',
+      'Auth parity: Login Google SSO + active-session banner, ResetPasswordScreen, Register KYC/OTP 1h, & WorkerInvitation token toggle',
       (tester) async {
         final session = AppSessionController();
         final pushed = <String>[];
         addTearDown(session.dispose);
 
-        // 1. LoginScreen Google SSO + Active Session banner
+        // 1. LoginScreen Google SSO + Active Session banner (Customer & Worker Invitation only, no Daftar Mitra)
         await tester.pumpWidget(
           wrapHost(tester, pushedRoutes: pushed, child: LoginScreen(session: session)),
         );
         await tester.pumpAndSettle();
+        expect(find.textContaining('Daftar sebagai Pelanggan'), findsOneWidget);
+        expect(find.textContaining('Aktivasi di sini'), findsOneWidget);
+        expect(find.textContaining('Daftar Mitra SERVIO'), findsNothing);
+        expect(find.textContaining('bergabung sebagai bengkel'), findsNothing);
         final googleLabel = find.text('Masuk dengan Google (Simulasi)');
         await tester.scrollUntilVisible(
           googleLabel,
@@ -158,20 +153,7 @@ void main() {
         expect(find.byKey(const ValueKey('reset_token_field')), findsOneWidget);
         expect(find.byKey(const ValueKey('reset_email_field')), findsOneWidget);
 
-        // 3. PartnerRegistrationScreen (Apply -> Status)
-        await tester.pumpWidget(
-          wrapHost(
-            tester,
-            pushedRoutes: pushed,
-            child: PartnerRegistrationScreen(session: session, initialTab: 0),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('partner_tab_status')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('partner_status_card')), findsOneWidget);
-
-        // 4. RegisterCustomerScreen restores 1h OTP step & exposes optional KYC fields
+        // 3. RegisterCustomerScreen restores 1h OTP step & exposes optional KYC fields
         await session.logout();
         await session.startCustomerRegistration(
           fullName: 'Budi Uji',

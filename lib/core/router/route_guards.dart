@@ -17,8 +17,6 @@ class RouteGuards {
     RouteNames.resetPassword,
     RouteNames.workerInvitation,
     RouteNames.workerActivate,
-    RouteNames.registration,
-    RouteNames.registrationStatus,
     RouteNames.support,
     RouteNames.howItWorks,
     RouteNames.faq,

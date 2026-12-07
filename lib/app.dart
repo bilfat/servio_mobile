@@ -34,7 +34,6 @@ import 'features/after_sales/screens/warranty_detail_screen.dart';
 import 'features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'features/auth/screens/forgot_password_screen.dart';
 import 'features/auth/screens/login_screen.dart';
-import 'features/auth/screens/partner_registration_screen.dart';
 import 'features/auth/screens/register_customer_screen.dart';
 import 'features/auth/screens/reset_password_screen.dart';
 import 'features/auth/screens/worker_invitation_screen.dart';
@@ -189,14 +188,6 @@ class _ServioAppState extends State<ServioApp> {
             session: _sessionController,
             token: args.queryParameters['token'],
             email: args.queryParameters['email'],
-          ),
-          RouteNames.registration: (_, _) => PartnerRegistrationScreen(
-            session: _sessionController,
-            initialTab: 0,
-          ),
-          RouteNames.registrationStatus: (_, _) => PartnerRegistrationScreen(
-            session: _sessionController,
-            initialTab: 1,
           ),
           RouteNames.smartDiscovery: (_, args) => _buildCustomerShell(
             tabIndex: 2,
