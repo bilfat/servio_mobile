@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/state/location_controller.dart';
+import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
@@ -10,31 +12,44 @@ import '../../../shared/widgets/servio_button.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import 'discovery_filter_pill.dart';
+import 'discovery_filter_shared.dart';
 
 export '../models/discovery_filter_models.dart'
     show ServiceFilterCriteria, ServiceSortOption;
 
-/// Modal bottom sheet for multi-select filtering of [ServicesCatalogScreen] (`CUST-04`).
+/// Modal bottom sheet for Web-parity filtering of [ServicesCatalogScreen] (`CUST-04`).
 class ServiceFilterSheet extends StatefulWidget {
   const ServiceFilterSheet({
     super.key,
     required this.initialCriteria,
     required this.onCriteriaChanged,
+    this.locationController,
+    this.initialLocationDraft,
+    this.onLocationDraftChanged,
   });
 
   final ServiceFilterCriteria initialCriteria;
   final ValueChanged<ServiceFilterCriteria> onCriteriaChanged;
+  final LocationController? locationController;
+  final FilterLocationDraft? initialLocationDraft;
+  final ValueChanged<FilterLocationDraft>? onLocationDraftChanged;
 
   /// Shows the standardized [ServiceFilterSheet] via [ServioBottomSheet].
   static Future<ServiceFilterCriteria?> show(
     BuildContext context, {
     required ServiceFilterCriteria initialCriteria,
-  }) {
+    LocationController? locationController,
+  }) async {
     var working = initialCriteria;
-    return ServioBottomSheet.show<ServiceFilterCriteria>(
+    var didApply = false;
+    var locationDraft = locationController != null
+        ? FilterLocationDraft.fromController(locationController)
+        : const FilterLocationDraft();
+
+    final result = await ServioBottomSheet.show<ServiceFilterCriteria>(
       context,
       title: 'Filter Katalog Jasa',
-      subtitle: 'Sesuaikan kategori, mode layanan, survei, harga & rating',
+      subtitle: 'Lokasi, urutan, kategori & subkategori, mode layanan & harga',
       stickyFooter: Row(
         children: [
           Expanded(
@@ -49,7 +64,10 @@ class ServiceFilterSheet extends StatefulWidget {
           Expanded(
             child: ServioButton.primary(
               label: 'Terapkan',
-              onPressed: () => Navigator.of(context).pop(working),
+              onPressed: () {
+                didApply = true;
+                Navigator.of(context).pop(working);
+              },
             ),
           ),
         ],
@@ -57,8 +75,16 @@ class ServiceFilterSheet extends StatefulWidget {
       child: ServiceFilterSheet(
         initialCriteria: initialCriteria,
         onCriteriaChanged: (next) => working = next,
+        locationController: locationController,
+        initialLocationDraft: locationDraft,
+        onLocationDraftChanged: (next) => locationDraft = next,
       ),
     );
+
+    if (didApply && locationController != null) {
+      locationDraft.applyTo(locationController);
+    }
+    return result;
   }
 
   @override
@@ -67,16 +93,26 @@ class ServiceFilterSheet extends StatefulWidget {
 
 class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
   late ServiceFilterCriteria _criteria;
+  late FilterLocationDraft _locationDraft;
 
   @override
   void initState() {
     super.initState();
     _criteria = widget.initialCriteria;
+    _locationDraft = widget.initialLocationDraft ??
+        (widget.locationController != null
+            ? FilterLocationDraft.fromController(widget.locationController!)
+            : const FilterLocationDraft());
   }
 
   void _update(ServiceFilterCriteria next) {
     setState(() => _criteria = next);
     widget.onCriteriaChanged(next);
+  }
+
+  void _updateLocation(FilterLocationDraft next) {
+    setState(() => _locationDraft = next);
+    widget.onLocationDraftChanged?.call(next);
   }
 
   void _toggleCategory(String categoryId) {
@@ -103,6 +139,24 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
     );
   }
 
+  void _toggleAllSubcategories(
+    String categoryId,
+    List<String> subIds,
+    bool selectAll,
+  ) {
+    final nextCats = Set<String>.from(_criteria.categoryIds);
+    final nextSubs = Set<String>.from(_criteria.subcategoryIds);
+    if (selectAll) {
+      nextSubs.addAll(subIds);
+      nextCats.add(categoryId);
+    } else {
+      nextSubs.removeAll(subIds);
+    }
+    _update(
+      _criteria.copyWith(categoryIds: nextCats, subcategoryIds: nextSubs),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
@@ -113,6 +167,14 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (widget.locationController != null) ...[
+          DiscoveryFilterLocationSection(
+            locationController: widget.locationController!,
+            draft: _locationDraft,
+            onChanged: _updateLocation,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         Text(
           'Urutkan',
           style: textTheme.h3.copyWith(color: colors.textPrimary),
@@ -124,6 +186,7 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
           children: [
             for (final option in ServiceSortOption.values)
               DiscoveryFilterPill(
+                key: ValueKey('services_sort_${option.name}'),
                 label: option.label,
                 selected: _criteria.sortBy == option,
                 onTap: () => _update(_criteria.copyWith(sortBy: option)),
@@ -131,82 +194,21 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Kategori Jasa',
-                style: textTheme.h3.copyWith(color: colors.textPrimary),
-              ),
+        DiscoveryTwoPaneCategoryPicker(
+          categories: categories,
+          selectedCategoryIds: _criteria.categoryIds,
+          selectedSubcategoryIds: _criteria.subcategoryIds,
+          subKeyPrefix: 'service_filter_sub',
+          onToggleCategory: _toggleCategory,
+          onToggleSubcategory: _toggleSubcategory,
+          onToggleAllSubcategories: _toggleAllSubcategories,
+          onClearAll: () => _update(
+            _criteria.copyWith(
+              categoryIds: const <String>{},
+              subcategoryIds: const <String>{},
             ),
-            TextButton(
-              onPressed: () {
-                final allSelected =
-                    _criteria.categoryIds.length == categories.length;
-                if (allSelected) {
-                  _update(
-                    _criteria.copyWith(
-                      categoryIds: const <String>{},
-                      subcategoryIds: const <String>{},
-                    ),
-                  );
-                } else {
-                  _update(
-                    _criteria.copyWith(
-                      categoryIds: categories.map((c) => c.id).toSet(),
-                    ),
-                  );
-                }
-              },
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: Text(
-                _criteria.categoryIds.length == categories.length
-                    ? 'Batalkan Semua'
-                    : 'Pilih Semua',
-                style: textTheme.caption.copyWith(
-                  color: colors.primaryBright,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final cat in categories)
-              DiscoveryFilterPill(
-                label: cat.name,
-                selected: _criteria.categoryIds.contains(cat.id),
-                onTap: () => _toggleCategory(cat.id),
-              ),
-          ],
-        ),
-        if (_criteria.categoryIds.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Subkategori',
-            style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final cat in categories.where(
-                (c) => _criteria.categoryIds.contains(c.id),
-              ))
-                for (final sub in cat.subcategories)
-                  DiscoveryFilterPill(
-                    label: sub.name,
-                    selected: _criteria.subcategoryIds.contains(sub.id),
-                    onTap: () => _toggleSubcategory(cat.id, sub.id),
-                  ),
-            ],
-          ),
-        ],
+        ),
         const SizedBox(height: AppSpacing.lg),
         Text(
           'Mode Pelaksanaan',
@@ -305,7 +307,7 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Rating Minimum',
+          'Rating Minimal',
           style: textTheme.h3.copyWith(color: colors.textPrimary),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -313,15 +315,44 @@ class _ServiceFilterSheetState extends State<ServiceFilterSheet> {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            for (final rating in const [0.0, 4.0, 4.5, 4.8])
+            for (final threshold in [0.0, 4.5, 4.8])
               DiscoveryFilterPill(
-                label: rating == 0.0
-                    ? 'Semua Rating'
-                    : '${rating.toStringAsFixed(1)}★+',
-                selected: _criteria.minRating == rating,
-                onTap: () => _update(_criteria.copyWith(minRating: rating)),
+                label: threshold == 0.0 ? 'Semua Rating' : '$threshold★+',
+                selected: _criteria.minRating == threshold,
+                onTap: () =>
+                    _update(_criteria.copyWith(minRating: threshold)),
               ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          decoration: BoxDecoration(
+            color: colors.surfaceSubtle,
+            borderRadius: AppRadius.inputAll,
+            border: Border.all(color: colors.border),
+          ),
+          child: SwitchListTile(
+            key: const ValueKey('services_radius_toggle'),
+            value: _criteria.withinRadiusOnly,
+            onChanged: (value) =>
+                _update(_criteria.copyWith(withinRadiusOnly: value)),
+            activeThumbColor: colors.primaryBright,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            title: Text(
+              'Dalam Radius 80 km',
+              style: textTheme.bodyPrimary.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              'Hanya tampilkan teknisi di sekitar lokasi Anda',
+              style: textTheme.caption.copyWith(color: colors.textSecondary),
+            ),
+          ),
         ),
       ],
     );

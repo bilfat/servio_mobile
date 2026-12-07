@@ -18,8 +18,8 @@ import '../../location/widgets/location_picker_sheet.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import '../widgets/catalog_summary_strip.dart';
-import '../widgets/discovery_domain_filter_strip.dart';
 import '../widgets/discovery_filter_pill.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/service_card.dart';
 import '../widgets/service_filter_sheet.dart';
 
@@ -97,6 +97,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     final next = await ServiceFilterSheet.show(
       context,
       initialCriteria: _criteria,
+      locationController: _location,
     );
     if (next != null && mounted) {
       setState(() => _criteria = next);
@@ -212,6 +213,16 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
         ),
       );
     }
+    if (_criteria.withinRadiusOnly) {
+      items.add(
+        _ActiveFilterBadge(
+          label: 'Radius 80 km',
+          onRemove: () => setState(
+            () => _criteria = _criteria.copyWith(withinRadiusOnly: false),
+          ),
+        ),
+      );
+    }
     return items;
   }
 
@@ -292,6 +303,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
+                          key: const ValueKey('services_location_pill'),
                           label: _location.activeLocation.label,
                           icon: PhosphorIconsRegular.mapPin,
                           selected: false,
@@ -310,34 +322,6 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                           onTap: () => Navigator.of(context)
                               .pushNamed(RouteNames.smartDiscovery),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  DiscoveryDomainFilterStrip(
-                    keyPrefix: 'services_domain',
-                    selectedDomainId: _selectedDomainId,
-                    onDomainSelected: (domainId) =>
-                        setState(() => _selectedDomainId = domainId),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final sortOpt in ServiceSortOption.values) ...[
-                          DiscoveryFilterPill(
-                            key: ValueKey('services_sort_${sortOpt.name}'),
-                            label: sortOpt.label,
-                            selected: _criteria.sortBy == sortOpt,
-                            onTap: () => setState(
-                              () => _criteria = _criteria.copyWith(
-                                sortBy: sortOpt,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                        ],
                       ],
                     ),
                   ),
@@ -382,7 +366,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                       actionLabel: 'Reset Filter',
                       onAction: _resetAll,
                     )
-                  : ListView.separated(
+                  : ListView(
                       padding: EdgeInsets.fromLTRB(
                         AppSpacing.lg,
                         AppSpacing.sm,
@@ -391,33 +375,34 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                             ? AppSpacing.bottomNavClearance(context)
                             : AppSpacing.xxl,
                       ),
-                      itemCount: services.length + 1,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.md),
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Text(
-                            'Menampilkan ${services.length} layanan terdekat',
-                            style: AppTypography.tabularStyle(
-                              textTheme.caption.copyWith(
-                                color: colors.textSecondary,
+                      children: [
+                        Text(
+                          'Menampilkan ${services.length} layanan terdekat',
+                          style: AppTypography.tabularStyle(
+                            textTheme.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        DiscoveryTwoColumnGrid<ServiceItemModel>(
+                          entries: services,
+                          itemBuilder: (service) => ServiceCard(
+                            key: ValueKey('service_card_${service.id}'),
+                            service: service,
+                            distanceKm: _distanceTo(service),
+                            onTap: () => Navigator.of(context).pushNamed(
+                              RouteNames.serviceDetail(service.id),
+                            ),
+                            onProviderTap: () =>
+                                Navigator.of(context).pushNamed(
+                              RouteNames.providerStorefront(
+                                service.providerId,
                               ),
                             ),
-                          );
-                        }
-                        final service = services[index - 1];
-                        return ServiceCard(
-                          service: service,
-                          distanceKm: _distanceTo(service),
-                          onTap: () => Navigator.of(context).pushNamed(
-                            RouteNames.serviceDetail(service.id),
                           ),
-                          onProviderTap: () =>
-                              Navigator.of(context).pushNamed(
-                            RouteNames.providerStorefront(service.providerId),
-                          ),
-                        );
-                      },
+                        ),
+                      ],
                     ),
             ),
           ],

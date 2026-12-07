@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
@@ -11,31 +12,44 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../models/product_filter_models.dart';
 import 'discovery_filter_pill.dart';
+import 'discovery_filter_shared.dart';
 
 export '../models/product_filter_models.dart'
     show ProductFilterCriteria, ProductSortOption;
 
-/// Modal bottom sheet for filtering [ProductsCatalogScreen] (`CUST-06`).
+/// Modal bottom sheet for Web-parity filtering of [ProductsCatalogScreen] (`CUST-06`).
 class ProductFilterSheet extends StatefulWidget {
   const ProductFilterSheet({
     super.key,
     required this.initialCriteria,
     required this.onCriteriaChanged,
+    this.locationController,
+    this.initialLocationDraft,
+    this.onLocationDraftChanged,
   });
 
   final ProductFilterCriteria initialCriteria;
   final ValueChanged<ProductFilterCriteria> onCriteriaChanged;
+  final LocationController? locationController;
+  final FilterLocationDraft? initialLocationDraft;
+  final ValueChanged<FilterLocationDraft>? onLocationDraftChanged;
 
   /// Opens the standardized [ProductFilterSheet] inside [ServioBottomSheet].
   static Future<ProductFilterCriteria?> show(
     BuildContext context, {
     required ProductFilterCriteria initialCriteria,
-  }) {
+    LocationController? locationController,
+  }) async {
     var working = initialCriteria;
-    return ServioBottomSheet.show<ProductFilterCriteria>(
+    var didApply = false;
+    var locationDraft = locationController != null
+        ? FilterLocationDraft.fromController(locationController)
+        : const FilterLocationDraft();
+
+    final result = await ServioBottomSheet.show<ProductFilterCriteria>(
       context,
       title: 'Filter Katalog Produk',
-      subtitle: 'Sesuaikan kategori, merek, harga, stok & radius 80 km',
+      subtitle: 'Lokasi, urutan, kategori & subkategori, merek, harga & stok',
       stickyFooter: Row(
         children: [
           Expanded(
@@ -49,7 +63,10 @@ class ProductFilterSheet extends StatefulWidget {
           Expanded(
             child: ServioButton.primary(
               label: 'Terapkan',
-              onPressed: () => Navigator.of(context).pop(working),
+              onPressed: () {
+                didApply = true;
+                Navigator.of(context).pop(working);
+              },
             ),
           ),
         ],
@@ -57,8 +74,16 @@ class ProductFilterSheet extends StatefulWidget {
       child: ProductFilterSheet(
         initialCriteria: initialCriteria,
         onCriteriaChanged: (next) => working = next,
+        locationController: locationController,
+        initialLocationDraft: locationDraft,
+        onLocationDraftChanged: (next) => locationDraft = next,
       ),
     );
+
+    if (didApply && locationController != null) {
+      locationDraft.applyTo(locationController);
+    }
+    return result;
   }
 
   @override
@@ -67,11 +92,16 @@ class ProductFilterSheet extends StatefulWidget {
 
 class _ProductFilterSheetState extends State<ProductFilterSheet> {
   late ProductFilterCriteria _criteria;
+  late FilterLocationDraft _locationDraft;
 
   @override
   void initState() {
     super.initState();
     _criteria = widget.initialCriteria;
+    _locationDraft = widget.initialLocationDraft ??
+        (widget.locationController != null
+            ? FilterLocationDraft.fromController(widget.locationController!)
+            : const FilterLocationDraft());
   }
 
   void _update(ProductFilterCriteria next) {
@@ -79,20 +109,51 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
     widget.onCriteriaChanged(next);
   }
 
-  void _toggleCategory(String categoryId) {
-    final next = Set<String>.from(_criteria.categoryIds);
-    if (!next.add(categoryId)) {
-      next.remove(categoryId);
-    }
-    _update(_criteria.copyWith(categoryIds: next));
+  void _updateLocation(FilterLocationDraft next) {
+    setState(() => _locationDraft = next);
+    widget.onLocationDraftChanged?.call(next);
   }
 
-  void _toggleSubcategory(String subcategoryId) {
-    final next = Set<String>.from(_criteria.subcategoryIds);
-    if (!next.add(subcategoryId)) {
-      next.remove(subcategoryId);
+  void _toggleCategory(String categoryId) {
+    if (_criteria.categoryIds.contains(categoryId)) {
+      final subs = MockCategoriesDomains.subcategoriesForCategory(categoryId);
+      _update(_criteria.withoutCategory(categoryId, subs.map((s) => s.id)));
+      return;
     }
-    _update(_criteria.copyWith(subcategoryIds: next));
+    final nextCats = Set<String>.from(_criteria.categoryIds)..add(categoryId);
+    _update(_criteria.copyWith(categoryIds: nextCats));
+  }
+
+  void _toggleSubcategory(String categoryId, String subcategoryId) {
+    final nextCats = Set<String>.from(_criteria.categoryIds);
+    final nextSubs = Set<String>.from(_criteria.subcategoryIds);
+    if (nextSubs.contains(subcategoryId)) {
+      nextSubs.remove(subcategoryId);
+    } else {
+      nextSubs.add(subcategoryId);
+      nextCats.add(categoryId);
+    }
+    _update(
+      _criteria.copyWith(categoryIds: nextCats, subcategoryIds: nextSubs),
+    );
+  }
+
+  void _toggleAllSubcategories(
+    String categoryId,
+    List<String> subIds,
+    bool selectAll,
+  ) {
+    final nextCats = Set<String>.from(_criteria.categoryIds);
+    final nextSubs = Set<String>.from(_criteria.subcategoryIds);
+    if (selectAll) {
+      nextSubs.addAll(subIds);
+      nextCats.add(categoryId);
+    } else {
+      nextSubs.removeAll(subIds);
+    }
+    _update(
+      _criteria.copyWith(categoryIds: nextCats, subcategoryIds: nextSubs),
+    );
   }
 
   void _toggleBrand(String brand) {
@@ -114,6 +175,14 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (widget.locationController != null) ...[
+          DiscoveryFilterLocationSection(
+            locationController: widget.locationController!,
+            draft: _locationDraft,
+            onChanged: _updateLocation,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         Text(
           'Urutkan',
           style: textTheme.h3.copyWith(color: colors.textPrimary),
@@ -125,6 +194,7 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
           children: [
             for (final option in ProductSortOption.values)
               DiscoveryFilterPill(
+                key: ValueKey('products_sort_${option.name}'),
                 label: option.label,
                 selected: _criteria.sortBy == option,
                 onTap: () => _update(_criteria.copyWith(sortBy: option)),
@@ -132,47 +202,20 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(
-          'Kategori Produk',
-          style: textTheme.h3.copyWith(color: colors.textPrimary),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (final cat in categories)
-              DiscoveryFilterPill(
-                label: cat.name,
-                selected: _criteria.categoryIds.contains(cat.id),
-                onTap: () => _toggleCategory(cat.id),
-              ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          'Subkategori Spesifik',
-          style: textTheme.bodySecondary.copyWith(
-            color: colors.textPrimary,
-            fontWeight: FontWeight.w700,
+        DiscoveryTwoPaneCategoryPicker(
+          categories: categories,
+          selectedCategoryIds: _criteria.categoryIds,
+          selectedSubcategoryIds: _criteria.subcategoryIds,
+          subKeyPrefix: 'product_filter_sub',
+          onToggleCategory: _toggleCategory,
+          onToggleSubcategory: _toggleSubcategory,
+          onToggleAllSubcategories: _toggleAllSubcategories,
+          onClearAll: () => _update(
+            _criteria.copyWith(
+              categoryIds: const <String>{},
+              subcategoryIds: const <String>{},
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            for (final cat in categories)
-              if (_criteria.categoryIds.isEmpty ||
-                  _criteria.categoryIds.contains(cat.id))
-                for (final sub in cat.subcategories)
-                  DiscoveryFilterPill(
-                    key: ValueKey('product_filter_sub_${sub.id}'),
-                    label: sub.name,
-                    selected: _criteria.subcategoryIds.contains(sub.id),
-                    onTap: () => _toggleSubcategory(sub.id),
-                  ),
-          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
@@ -236,6 +279,7 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
         ),
         const SizedBox(height: AppSpacing.sm),
         _SwitchOptionRow(
+          switchKey: const ValueKey('products_radius_toggle'),
           title: 'Dalam Radius 80 km',
           subtitle: 'Saring toko dalam jangkauan layanan aktif Anda',
           value: _criteria.withinRadiusOnly,
@@ -249,12 +293,14 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
 
 class _SwitchOptionRow extends StatelessWidget {
   const _SwitchOptionRow({
+    this.switchKey,
     required this.title,
     required this.subtitle,
     required this.value,
     required this.onChanged,
   });
 
+  final Key? switchKey;
   final String title;
   final String subtitle;
   final bool value;
@@ -272,6 +318,7 @@ class _SwitchOptionRow extends StatelessWidget {
         border: Border.all(color: colors.border),
       ),
       child: SwitchListTile(
+        key: switchKey,
         value: value,
         onChanged: onChanged,
         activeThumbColor: colors.primaryBright,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../data/mock/mock_products.dart';
 import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../data/mock/mock_services.dart';
@@ -28,6 +29,7 @@ class ServiceFilterCriteria {
     this.surveyRequirement,
     this.maxPrice = defaultMaxPrice,
     this.minRating = 0.0,
+    this.withinRadiusOnly = false,
   });
 
   static const double minPriceBound = 100000.0;
@@ -41,6 +43,7 @@ class ServiceFilterCriteria {
   final SurveyRequirement? surveyRequirement;
   final double maxPrice;
   final double minRating;
+  final bool withinRadiusOnly;
 
   bool get hasActiveFilters =>
       categoryIds.isNotEmpty ||
@@ -49,6 +52,7 @@ class ServiceFilterCriteria {
       surveyRequirement != null ||
       maxPrice < defaultMaxPrice ||
       minRating > 0.0 ||
+      withinRadiusOnly ||
       sortBy != ServiceSortOption.relevant;
 
   int get activeFilterCount {
@@ -59,6 +63,7 @@ class ServiceFilterCriteria {
     if (surveyRequirement != null) count++;
     if (maxPrice < defaultMaxPrice) count++;
     if (minRating > 0.0) count++;
+    if (withinRadiusOnly) count++;
     if (sortBy != ServiceSortOption.relevant) count++;
     return count;
   }
@@ -73,6 +78,7 @@ class ServiceFilterCriteria {
     bool clearSurveyRequirement = false,
     double? maxPrice,
     double? minRating,
+    bool? withinRadiusOnly,
   }) {
     return ServiceFilterCriteria(
       sortBy: sortBy ?? this.sortBy,
@@ -85,6 +91,7 @@ class ServiceFilterCriteria {
           : (surveyRequirement ?? this.surveyRequirement),
       maxPrice: maxPrice ?? this.maxPrice,
       minRating: minRating ?? this.minRating,
+      withinRadiusOnly: withinRadiusOnly ?? this.withinRadiusOnly,
     );
   }
 
@@ -330,6 +337,10 @@ class ServicesCatalogEngine {
         return false;
       }
       if (criteria.minRating > 0 && service.rating < criteria.minRating) {
+        return false;
+      }
+      if (criteria.withinRadiusOnly &&
+          distanceTo(service) > AppConstants.maxCoverageRadiusKm) {
         return false;
       }
       return true;

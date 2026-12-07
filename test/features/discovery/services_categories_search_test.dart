@@ -17,6 +17,8 @@ import 'package:servio_mobile/features/discovery/screens/category_detail_screen.
 import 'package:servio_mobile/features/discovery/screens/service_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
+import 'package:servio_mobile/features/discovery/widgets/discovery_domain_filter_strip.dart';
+import 'package:servio_mobile/features/discovery/widgets/discovery_two_column_grid.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/provider_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/reviews_distribution_section.dart';
@@ -300,6 +302,56 @@ void main() {
           find.text('Layanan Cek & Perbaikan Ban Kempes Darurat'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'renders 1|1 DiscoveryTwoColumnGrid without inline domain/sort strips and applies location draft only on Terapkan',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final locationController = LocationController();
+        addTearDown(locationController.dispose);
+        final initialCityCode = locationController.activeLocation.cityCode;
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ServicesCatalogScreen(
+              locationController: locationController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byWidgetPredicate((w) => w is DiscoveryTwoColumnGrid),
+          findsOneWidget,
+        );
+        expect(find.byType(DiscoveryDomainFilterStrip), findsNothing);
+        expect(find.byKey(const ValueKey('services_sort_priceAsc')), findsNothing);
+
+        // Open popup filter -> select Bandung draft -> cancel via back/close -> location unchanged
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+        final bandungChip = find.byKey(const ValueKey('filter_loc_city_BANDUNG'));
+        await tester.ensureVisible(bandungChip);
+        await tester.tap(bandungChip);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Tutup'));
+        await tester.pumpAndSettle();
+        expect(locationController.activeLocation.cityCode, initialCityCode);
+
+        // Reopen -> select Bandung -> Terapkan -> active location updates
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const ValueKey('filter_loc_city_BANDUNG')));
+        await tester.tap(find.byKey(const ValueKey('filter_loc_city_BANDUNG')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+        expect(locationController.activeLocation.cityCode, 'BANDUNG');
       },
     );
   });

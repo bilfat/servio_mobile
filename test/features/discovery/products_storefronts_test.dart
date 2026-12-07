@@ -12,6 +12,7 @@ import 'package:servio_mobile/features/discovery/screens/merchant_storefront_scr
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/products_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/provider_storefront_screen.dart';
+import 'package:servio_mobile/features/discovery/widgets/discovery_two_column_grid.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_delivery_status_box.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_filter_sheet.dart';
@@ -21,6 +22,7 @@ import 'package:servio_mobile/features/discovery/widgets/reviews_distribution_se
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/storefront_hero_header.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
+import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
 void main() {
   setUp(() {
@@ -77,6 +79,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DiscoveryTwoColumnGrid,
+          ),
+          findsOneWidget,
+        );
+
         // Jakarta products within 80km are visible; Bandung & Surabaya are excluded.
         expect(find.text('Freon R32 Eco Refrigerant Murni 99.9%'), findsOneWidget);
         expect(
@@ -84,27 +93,29 @@ void main() {
           findsNothing,
         );
 
-        // Tap + Keranjang on first eligible ProductCard -> increments CartController.
+        // Tap + Keranjang icon button on first eligible ProductCard -> increments CartController.
         await tester.scrollUntilVisible(
-          find.text('+ Keranjang').first,
+          find.byTooltip('+ Keranjang').first,
           200,
           scrollable: find.byType(Scrollable).last,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('+ Keranjang').first);
+        await tester.tap(find.byTooltip('+ Keranjang').first);
         await tester.pumpAndSettle();
         expect(cartController.totalItemCount, 1);
-
-        // Scroll back up to toggle Radius 80 km pill.
-        await tester.scrollUntilVisible(
-          find.byKey(const ValueKey('products_radius_toggle')),
-          -200,
-          scrollable: find.byType(Scrollable).last,
-        );
+        FloatingToast.dismiss();
         await tester.pumpAndSettle();
 
-        // Disable 80km radius filter via quick pill -> out-of-range items appear with badge.
-        await tester.tap(find.byKey(const ValueKey('products_radius_toggle')));
+        // Open popup ProductFilterSheet and disable Radius 80 km filter inside popup.
+        await tester.tap(find.byKey(const ValueKey('products_filter_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProductFilterSheet), findsOneWidget);
+
+        final radiusToggle = find.byKey(const ValueKey('products_radius_toggle'));
+        await tester.ensureVisible(radiusToggle);
+        await tester.tap(radiusToggle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
@@ -485,12 +496,12 @@ void main() {
         expect(find.byType(ProductCard), findsWidgets);
 
         await tester.scrollUntilVisible(
-          find.text('+ Keranjang').first,
+          find.byTooltip('+ Keranjang').first,
           200,
-          scrollable: find.byType(Scrollable).first,
+          scrollable: find.byType(Scrollable).last,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('+ Keranjang').first);
+        await tester.tap(find.byTooltip('+ Keranjang').first);
         await tester.pumpAndSettle();
         expect(cartController.totalItemCount, 1);
 

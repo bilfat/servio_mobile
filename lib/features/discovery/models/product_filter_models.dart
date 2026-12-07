@@ -79,6 +79,17 @@ class ProductFilterCriteria {
       withinRadiusOnly: withinRadiusOnly ?? this.withinRadiusOnly,
     );
   }
+
+  /// Returns a copy with [categoryId] and its [childSubcategoryIds] removed.
+  ProductFilterCriteria withoutCategory(
+    String categoryId,
+    Iterable<String> childSubcategoryIds,
+  ) {
+    final nextCats = Set<String>.from(categoryIds)..remove(categoryId);
+    final nextSubs = Set<String>.from(subcategoryIds)
+      ..removeAll(childSubcategoryIds);
+    return copyWith(categoryIds: nextCats, subcategoryIds: nextSubs);
+  }
 }
 
 /// Pure filtering and sorting logic for [ProductsCatalogScreen] (`CUST-06`).

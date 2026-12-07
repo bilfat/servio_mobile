@@ -19,6 +19,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../models/product_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
 import '../widgets/reviews_distribution_section.dart';
 import '../widgets/service_detail_sections.dart';
@@ -353,25 +354,21 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
                     },
                   )
                 else
-                  Column(
-                    children: [
-                      for (var i = 0; i < products.length; i++) ...[
-                        if (i > 0) const SizedBox(height: AppSpacing.md),
-                        ProductCard(
-                          product: products[i],
-                          distanceKm: DistanceCalculator.calculateKm(
-                            active.latitude,
-                            active.longitude,
-                            products[i].latitude,
-                            products[i].longitude,
-                          ),
-                          onTap: () => Navigator.of(context).pushNamed(
-                            RouteNames.productDetail(products[i].id),
-                          ),
-                          onAddToCart: () => _addProductToCart(products[i]),
-                        ),
-                      ],
-                    ],
+                  DiscoveryTwoColumnGrid<ProductItemModel>(
+                    entries: products,
+                    itemBuilder: (product) => ProductCard(
+                      product: product,
+                      distanceKm: DistanceCalculator.calculateKm(
+                        active.latitude,
+                        active.longitude,
+                        product.latitude,
+                        product.longitude,
+                      ),
+                      onTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.productDetail(product.id),
+                      ),
+                      onAddToCart: () => _addProductToCart(product),
+                    ),
                   ),
                 const SizedBox(height: AppSpacing.lg),
                 const StorefrontTrustRow(

@@ -15,6 +15,7 @@ import '../../../data/mock/mock_services.dart';
 import '../../../features/discovery/models/product_model.dart';
 import '../../../features/discovery/models/service_model.dart';
 import '../../../features/discovery/models/storefront_model.dart';
+import '../../../features/discovery/widgets/discovery_two_column_grid.dart';
 import '../../../features/discovery/widgets/product_card.dart';
 import '../../../features/discovery/widgets/provider_card.dart';
 import '../../../features/discovery/widgets/service_card.dart';
@@ -199,7 +200,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
         if (services.isEmpty) {
           return _OutOfCoverageEmpty(onChangeLocation: widget.onChangeLocationTap);
         }
-        return _TwoColumnFeedGrid<({ServiceItemModel item, double distanceKm})>(
+        return DiscoveryTwoColumnGrid<({ServiceItemModel item, double distanceKm})>(
           entries: services,
           itemBuilder: (entry) => ServiceCard(
             service: entry.item,
@@ -222,7 +223,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
         if (products.isEmpty) {
           return _OutOfCoverageEmpty(onChangeLocation: widget.onChangeLocationTap);
         }
-        return _TwoColumnFeedGrid<({ProductItemModel item, double distanceKm})>(
+        return DiscoveryTwoColumnGrid<({ProductItemModel item, double distanceKm})>(
           entries: products,
           itemBuilder: (entry) => ProductCard(
             key: ValueKey('home_product_${entry.item.id}'),
@@ -312,40 +313,6 @@ class _FeedSegmentPill extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _TwoColumnFeedGrid<T> extends StatelessWidget {
-  const _TwoColumnFeedGrid({
-    required this.entries,
-    required this.itemBuilder,
-  });
-
-  final List<T> entries;
-  final Widget Function(T entry) itemBuilder;
-
-  @override
-  Widget build(BuildContext context) {
-    final rowCount = (entries.length / 2).ceil();
-    return Column(
-      children: [
-        for (var r = 0; r < rowCount; r++) ...[
-          if (r > 0) const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: itemBuilder(entries[r * 2])),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: r * 2 + 1 < entries.length
-                    ? itemBuilder(entries[r * 2 + 1])
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        ],
-      ],
     );
   }
 }

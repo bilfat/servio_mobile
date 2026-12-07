@@ -353,7 +353,7 @@ void main() {
         expect(find.byType(ProductCard), findsWidgets);
         expect(cartController.totalItemCount, 0);
 
-        final addCartButton = find.text('+ Keranjang').first;
+        final addCartButton = find.byTooltip('+ Keranjang').first;
         await tester.scrollUntilVisible(
           addCartButton,
           200,
@@ -528,7 +528,7 @@ void main() {
         await tester.tap(productTab);
         await tester.pumpAndSettle();
 
-        final addBtn = find.text('+ Keranjang').first;
+        final addBtn = find.byTooltip('+ Keranjang').first;
         await tester.scrollUntilVisible(
           addBtn,
           200,

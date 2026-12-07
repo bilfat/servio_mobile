@@ -17,6 +17,7 @@ import '../../../shared/widgets/servio_text_field.dart';
 import '../models/service_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/reviews_distribution_section.dart';
 import '../widgets/service_card.dart';
 import '../widgets/service_detail_sections.dart';
@@ -323,24 +324,20 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
                     },
                   )
                 else
-                  Column(
-                    children: [
-                      for (var i = 0; i < services.length; i++) ...[
-                        if (i > 0) const SizedBox(height: AppSpacing.md),
-                        ServiceCard(
-                          service: services[i],
-                          distanceKm: DistanceCalculator.calculateKm(
-                            active.latitude,
-                            active.longitude,
-                            services[i].latitude,
-                            services[i].longitude,
-                          ),
-                          onTap: () => Navigator.of(context).pushNamed(
-                            RouteNames.serviceDetail(services[i].id),
-                          ),
-                        ),
-                      ],
-                    ],
+                  DiscoveryTwoColumnGrid<ServiceItemModel>(
+                    entries: services,
+                    itemBuilder: (service) => ServiceCard(
+                      service: service,
+                      distanceKm: DistanceCalculator.calculateKm(
+                        active.latitude,
+                        active.longitude,
+                        service.latitude,
+                        service.longitude,
+                      ),
+                      onTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.serviceDetail(service.id),
+                      ),
+                    ),
                   ),
                 const SizedBox(height: AppSpacing.lg),
                 const StorefrontTrustRow(

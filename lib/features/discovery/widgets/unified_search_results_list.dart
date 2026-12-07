@@ -7,6 +7,7 @@ import '../../../core/theme/app_typography.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
 import '../models/storefront_model.dart';
+import 'discovery_two_column_grid.dart';
 import 'product_card.dart';
 import 'provider_card.dart';
 import 'service_card.dart';
@@ -71,8 +72,9 @@ class UnifiedSearchResultsList extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          for (final service in services) ...[
-            ServiceCard(
+          DiscoveryTwoColumnGrid<ServiceItemModel>(
+            entries: services,
+            itemBuilder: (service) => ServiceCard(
               service: service,
               distanceKm: distanceResolver(service.latitude, service.longitude),
               onTap: () => Navigator.of(context).pushNamed(
@@ -82,8 +84,8 @@ class UnifiedSearchResultsList extends StatelessWidget {
                 RouteNames.providerStorefront(service.providerId),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-          ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
         ],
         if (showProducts) ...[
           Text(
@@ -93,8 +95,9 @@ class UnifiedSearchResultsList extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          for (final product in products) ...[
-            ProductCard(
+          DiscoveryTwoColumnGrid<ProductItemModel>(
+            entries: products,
+            itemBuilder: (product) => ProductCard(
               product: product,
               distanceKm: distanceResolver(product.latitude, product.longitude),
               cartTargetKey: cartTargetKey,
@@ -106,8 +109,8 @@ class UnifiedSearchResultsList extends StatelessWidget {
                 RouteNames.merchantStorefront(product.merchantId),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-          ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
         ],
         if (showProviders) ...[
           Text(

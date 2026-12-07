@@ -23,8 +23,8 @@ import '../models/product_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/catalog_summary_strip.dart';
 import '../widgets/discovery_cart_action_button.dart';
-import '../widgets/discovery_domain_filter_strip.dart';
 import '../widgets/discovery_filter_pill.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
 import '../widgets/product_filter_sheet.dart';
 import '../widgets/selected_merchant_banner.dart';
@@ -108,6 +108,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     final next = await ProductFilterSheet.show(
       context,
       initialCriteria: _criteria,
+      locationController: _location,
     );
     if (next != null && mounted) {
       setState(() => _criteria = next);
@@ -180,8 +181,27 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
           _ProductBadge(
             label: cat.name,
             onRemove: () {
-              final next = Set<String>.from(_criteria.categoryIds)..remove(catId);
-              setState(() => _criteria = _criteria.copyWith(categoryIds: next));
+              final childSubs = cat.subcategories.map((s) => s.id);
+              setState(
+                () => _criteria = _criteria.withoutCategory(catId, childSubs),
+              );
+            },
+          ),
+        );
+      }
+    }
+    for (final subId in _criteria.subcategoryIds) {
+      final sub = MockCategoriesDomains.findSubcategoryById(subId);
+      if (sub != null) {
+        items.add(
+          _ProductBadge(
+            label: sub.name,
+            onRemove: () {
+              final nextSubs = Set<String>.from(_criteria.subcategoryIds)
+                ..remove(subId);
+              setState(
+                () => _criteria = _criteria.copyWith(subcategoryIds: nextSubs),
+              );
             },
           ),
         );
@@ -333,20 +353,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                         ),
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
-                          key: const ValueKey('products_radius_toggle'),
-                          label: 'Radius 80 km',
-                          icon: PhosphorIconsRegular.compass,
-                          domainId: 'repair',
-                          selected: _criteria.withinRadiusOnly,
-                          onTap: () => setState(
-                            () => _criteria = _criteria.copyWith(
-                              withinRadiusOnly: !_criteria.withinRadiusOnly,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        DiscoveryFilterPill(
-                          label: _location.activeLocation.label,
+                          key: const ValueKey('products_location_pill'),
+                          label:
+                              '${_location.activeLocation.label} · ${_criteria.withinRadiusOnly ? '80 km' : 'Semua'}',
                           icon: PhosphorIconsRegular.mapPin,
                           selected: false,
                           onTap: () => LocationPickerSheet.show(
@@ -357,13 +366,6 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  DiscoveryDomainFilterStrip(
-                    keyPrefix: 'products_domain',
-                    selectedDomainId: _selectedDomainId,
-                    onDomainSelected: (domainId) =>
-                        setState(() => _selectedDomainId = domainId),
                   ),
                   if (activeBadges.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.sm),
@@ -482,28 +484,28 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        for (var i = 0; i < products.length; i++) ...[
-                          if (i > 0) const SizedBox(height: AppSpacing.md),
-                          ProductCard(
-                            key: ValueKey('product_card_${products[i].id}'),
-                            product: products[i],
+                        DiscoveryTwoColumnGrid<ProductItemModel>(
+                          entries: products,
+                          itemBuilder: (product) => ProductCard(
+                            key: ValueKey('product_card_${product.id}'),
+                            product: product,
                             distanceKm: _distanceToCoords(
-                              products[i].latitude,
-                              products[i].longitude,
+                              product.latitude,
+                              product.longitude,
                             ),
                             cartTargetKey: effectiveCartTargetKey,
                             onTap: () => Navigator.of(context).pushNamed(
-                              RouteNames.productDetail(products[i].id),
+                              RouteNames.productDetail(product.id),
                             ),
-                            onAddToCart: () => _addProductToCart(products[i]),
+                            onAddToCart: () => _addProductToCart(product),
                             onMerchantTap: () => Navigator.of(context)
                                 .pushNamed(
                               RouteNames.merchantStorefront(
-                                products[i].merchantId,
+                                product.merchantId,
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ],
                     ),
             ),

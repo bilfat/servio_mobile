@@ -26,7 +26,9 @@ import 'package:servio_mobile/features/discovery/screens/merchant_storefront_scr
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/provider_storefront_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
+import 'package:servio_mobile/features/discovery/widgets/discovery_domain_filter_strip.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_filter_sheet.dart';
+import 'package:servio_mobile/features/discovery/widgets/service_filter_sheet.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
 
@@ -283,7 +285,7 @@ void main() {
           aiCtrl.dispose();
         });
 
-        // 1. ServicesCatalogScreen quick sort outside sheet
+        // 1. ServicesCatalogScreen keeps sort & domain strips inside popup ServiceFilterSheet
         await tester.pumpWidget(
           wrapHost(
             tester,
@@ -294,10 +296,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(DiscoveryDomainFilterStrip), findsNothing);
+        expect(find.byKey(const ValueKey('services_sort_priceAsc')), findsNothing);
+
+        await tester.tap(find.byKey(const ValueKey('services_filter_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ServiceFilterSheet), findsOneWidget);
         final cheapSort = find.byKey(const ValueKey('services_sort_priceAsc'));
         await tester.ensureVisible(cheapSort);
         await tester.tap(cheapSort);
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Terapkan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Harga Terendah ×'), findsOneWidget);
 
         // 2. ProductFilterSheet subcategory filter
         await tester.pumpWidget(

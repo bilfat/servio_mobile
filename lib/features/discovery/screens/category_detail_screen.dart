@@ -21,6 +21,7 @@ import '../models/product_model.dart';
 import '../models/service_model.dart';
 import '../widgets/catalog_hero_visual.dart';
 import '../widgets/discovery_filter_pill.dart';
+import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
 import '../widgets/service_card.dart';
 
@@ -264,27 +265,21 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                         setState(() => _selectedSubcategoryId = null),
                   )
                 else
-                  Column(
-                    children: [
-                      for (var i = 0; i < services.length; i++) ...[
-                        if (i > 0) const SizedBox(height: AppSpacing.md),
-                        ServiceCard(
-                          service: services[i],
-                          distanceKm: _distanceTo(
-                            services[i].latitude,
-                            services[i].longitude,
-                          ),
-                          onTap: () => Navigator.of(context).pushNamed(
-                            RouteNames.serviceDetail(services[i].id),
-                          ),
-                          onProviderTap: () => Navigator.of(context).pushNamed(
-                            RouteNames.providerStorefront(
-                              services[i].providerId,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
+                  DiscoveryTwoColumnGrid<ServiceItemModel>(
+                    entries: services,
+                    itemBuilder: (service) => ServiceCard(
+                      service: service,
+                      distanceKm: _distanceTo(
+                        service.latitude,
+                        service.longitude,
+                      ),
+                      onTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.serviceDetail(service.id),
+                      ),
+                      onProviderTap: () => Navigator.of(context).pushNamed(
+                        RouteNames.providerStorefront(service.providerId),
+                      ),
+                    ),
                   )
               else if (products.isEmpty)
                 EmptyStateView(
@@ -299,26 +294,22 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                   }),
                 )
               else
-                Column(
-                  children: [
-                    for (var i = 0; i < products.length; i++) ...[
-                      if (i > 0) const SizedBox(height: AppSpacing.md),
-                      ProductCard(
-                        product: products[i],
-                        distanceKm: _distanceTo(
-                          products[i].latitude,
-                          products[i].longitude,
-                        ),
-                        onTap: () => Navigator.of(context).pushNamed(
-                          RouteNames.productDetail(products[i].id),
-                        ),
-                        onAddToCart: () => _addProductToCart(products[i]),
-                        onMerchantTap: () => Navigator.of(context).pushNamed(
-                          RouteNames.merchantStorefront(products[i].merchantId),
-                        ),
-                      ),
-                    ],
-                  ],
+                DiscoveryTwoColumnGrid<ProductItemModel>(
+                  entries: products,
+                  itemBuilder: (product) => ProductCard(
+                    product: product,
+                    distanceKm: _distanceTo(
+                      product.latitude,
+                      product.longitude,
+                    ),
+                    onTap: () => Navigator.of(context).pushNamed(
+                      RouteNames.productDetail(product.id),
+                    ),
+                    onAddToCart: () => _addProductToCart(product),
+                    onMerchantTap: () => Navigator.of(context).pushNamed(
+                      RouteNames.merchantStorefront(product.merchantId),
+                    ),
+                  ),
                 ),
             ],
           ),
