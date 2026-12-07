@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -299,6 +300,369 @@ void main() {
         controller.notifications,
         hasLength(MockWorkerPortal.createInitialNotifications().length),
       );
+    });
+  });
+
+  group('Notification controllers concurrency & server unreadCount guards', () {
+    test('syncRemote discards stale response when resetForLogout is called mid-flight', () async {
+      final custGate = Completer<void>();
+      final workerGate = Completer<void>();
+
+      final custClient = MockClient((req) async {
+        await custGate.future;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'items': [
+                {
+                  'id': 'stale-cust-1',
+                  'category': 'ORDER',
+                  'title': 'Stale',
+                  'summary': 'Should be discarded',
+                  'is_read': false,
+                },
+              ],
+              'unread_count': 1,
+            },
+          }),
+          200,
+        );
+      });
+
+      final workerClient = MockClient((req) async {
+        await workerGate.future;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'items': [
+                {
+                  'id': 'stale-wrk-1',
+                  'category': 'ORDER',
+                  'title': 'Stale Worker',
+                  'summary': 'Should be discarded',
+                  'is_read': false,
+                },
+              ],
+              'unread_count': 1,
+            },
+          }),
+          200,
+        );
+      });
+
+      final custController = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: custClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+      final workerController = WorkerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: workerClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      final custSync = custController.syncRemote();
+      final workerSync = workerController.syncRemote();
+      expect(custController.isLoading, isTrue);
+      expect(workerController.isLoading, isTrue);
+
+      custController.resetForLogout();
+      workerController.resetForLogout();
+      expect(custController.isLoading, isFalse);
+      expect(workerController.isLoading, isFalse);
+
+      custGate.complete();
+      workerGate.complete();
+      await custSync;
+      await workerSync;
+
+      expect(custController.hasSyncedRemote, isFalse);
+      expect(
+        custController.notifications,
+        hasLength(MockNotifications.createInitialNotifications().length),
+      );
+      expect(workerController.hasSyncedRemote, isFalse);
+      expect(
+        workerController.notifications,
+        hasLength(MockWorkerPortal.createInitialNotifications().length),
+      );
+    });
+
+    test('overlapping syncRemote calls keep latest response and accurate isLoading', () async {
+      final firstStarted = Completer<void>();
+      final firstGate = Completer<void>();
+      final secondGate = Completer<void>();
+      var callCount = 0;
+
+      final mockClient = MockClient((req) async {
+        callCount++;
+        final currentCall = callCount;
+        if (currentCall == 1) {
+          firstStarted.complete();
+          await firstGate.future;
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': [
+                  {
+                    'id': 'slow-old',
+                    'category': 'ORDER',
+                    'title': 'Old Slow Item',
+                    'summary': 'Outdated',
+                    'is_read': false,
+                  },
+                ],
+                'unread_count': 9,
+              },
+            }),
+            200,
+          );
+        }
+        await secondGate.future;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'items': [
+                {
+                  'id': 'fast-new',
+                  'category': 'PAYMENT',
+                  'title': 'Fresh Item',
+                  'summary': 'Latest',
+                  'is_read': false,
+                },
+              ],
+              'unread_count': 5,
+            },
+          }),
+          200,
+        );
+      });
+
+      final controller = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      final firstSync = controller.syncRemote();
+      await firstStarted.future;
+      final secondSync = controller.syncRemote();
+      expect(controller.isLoading, isTrue);
+
+      secondGate.complete();
+      await secondSync;
+      expect(controller.notifications.single.id, 'fast-new');
+      expect(controller.unreadCount, 5);
+      // First sync is still in flight, so isLoading remains true until all active syncs finish.
+      expect(controller.isLoading, isTrue);
+
+      firstGate.complete();
+      await firstSync;
+      expect(controller.isLoading, isFalse);
+      // Stale slow response must NOT overwrite the newer second response.
+      expect(controller.notifications.single.id, 'fast-new');
+      expect(controller.unreadCount, 5);
+    });
+
+    test('optimistic read during in-flight sync is preserved, and failed markAsRead after markAllRead succeeds does not revert', () async {
+      Completer<void>? syncGate;
+      final slowReadFailGate = Completer<void>();
+      var syncNum = 0;
+
+      final mockClient = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/notifications')) {
+          syncNum++;
+          if (syncGate != null && !syncGate.isCompleted) {
+            await syncGate.future;
+          }
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': [
+                  {
+                    'id': 'n-1',
+                    'category': 'ORDER',
+                    'title': 'Order 1',
+                    'summary': 'Summary 1',
+                    'is_read': false,
+                  },
+                  {
+                    'id': 'n-2',
+                    'category': 'PAYMENT',
+                    'title': 'Pay 2',
+                    'summary': 'Summary 2',
+                    'is_read': false,
+                  },
+                ],
+                'unread_count': 2,
+              },
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/n-1/read')) {
+          await slowReadFailGate.future;
+          return http.Response(
+            jsonEncode({'success': false, 'message': 'Read timeout'}),
+            500,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/n-2/read')) {
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'unread_count': 1}}),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/read-all')) {
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'updated_count': 2, 'unread_count': 0}}),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final controller = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      // Initial load
+      await controller.syncRemote();
+      expect(controller.unreadCount, 2);
+
+      // Single markAsRead(n-2) during in-flight sync preserves optimistic read flag
+      syncGate = Completer<void>();
+      final singleSync = controller.syncRemote();
+      await controller.markAsReadRemote('n-2');
+      expect(controller.unreadCount, 1);
+      syncGate.complete();
+      await singleSync;
+      expect(controller.notifications.firstWhere((n) => n.id == 'n-2').isRead, isTrue);
+      expect(controller.unreadCount, 1);
+
+      // Start another sync, then call markAllRead while sync is in flight
+      syncGate = Completer<void>();
+      final inFlightSync = controller.syncRemote();
+      await controller.markAllReadRemote();
+      expect(controller.unreadCount, 0);
+
+      // Now stale in-flight sync finishes with server unread=false -> optimistic read stays!
+      syncGate.complete();
+      await inFlightSync;
+      expect(controller.notifications.every((n) => n.isRead), isTrue);
+      expect(controller.unreadCount, 0);
+
+      // Next: reload unread items, start failing markAsRead(n-1), then succeed markAllRead()
+      syncGate = null;
+      await controller.syncRemote();
+      expect(controller.unreadCount, 2);
+      expect(syncNum, greaterThanOrEqualTo(4));
+
+      final failingRead = controller.markAsReadRemote('n-1');
+      await controller.markAllReadRemote();
+      expect(controller.notifications.every((n) => n.isRead), isTrue);
+      expect(controller.unreadCount, 0);
+
+      // Now slow failing markAsRead finishes -> must NOT revert n-1 back to unread!
+      slowReadFailGate.complete();
+      await failingRead;
+      expect(controller.notifications.firstWhere((n) => n.id == 'n-1').isRead, isTrue);
+      expect(controller.unreadCount, 0);
+    });
+
+    test('uses server unreadCount when greater than loadedItems length and decrements cleanly', () async {
+      final mockClient = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/notifications')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'items': [
+                  {
+                    'id': 'pg-1',
+                    'category': 'ORDER',
+                    'title': 'Item 1',
+                    'summary': 'Summary 1',
+                    'is_read': false,
+                  },
+                  {
+                    'id': 'pg-2',
+                    'category': 'WARRANTY',
+                    'title': 'Item 2',
+                    'summary': 'Summary 2',
+                    'is_read': false,
+                  },
+                ],
+                'unread_count': 42,
+              },
+            }),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/pg-1/read')) {
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'unread_count': 41}}),
+            200,
+          );
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/notifications/read-all')) {
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'updated_count': 41, 'unread_count': 0}}),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      });
+
+      final custController = CustomerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+      final workerController = WorkerNotificationController(
+        apiService: NotificationsApiService(
+          client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+          baseUrl: 'http://127.0.0.1:8010/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+
+      await custController.syncRemote();
+      expect(custController.notifications, hasLength(2));
+      expect(custController.unreadCount, 42);
+
+      await custController.markAsReadRemote('pg-1');
+      expect(custController.unreadCount, 41);
+
+      await custController.markAllReadRemote();
+      expect(custController.unreadCount, 0);
+
+      await workerController.syncRemote();
+      expect(workerController.notifications, hasLength(2));
+      expect(workerController.unreadCount, 42);
+
+      await workerController.markAsReadRemote('pg-1');
+      expect(workerController.unreadCount, 41);
+
+      await workerController.markAllReadRemote();
+      expect(workerController.unreadCount, 0);
     });
   });
 }
