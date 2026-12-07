@@ -56,6 +56,14 @@ class ApiConfig {
     'SERVIO_AI_URL',
     defaultValue: '',
   );
+  static const String _envReverbWsUrl = String.fromEnvironment(
+    'SERVIO_REVERB_WS_URL',
+    defaultValue: '',
+  );
+  static const String _envReverbAppKey = String.fromEnvironment(
+    'SERVIO_REVERB_APP_KEY',
+    defaultValue: 'servio-chat-key-2026',
+  );
 
   /// Default host resolved for the active runtime platform.
   static String get defaultHost => resolveHost(
@@ -127,6 +135,14 @@ class ApiConfig {
       buildBaseUrl(8008, overrideUrl: _envAfterSalesUrl);
 
   static String get chatBaseUrl => buildBaseUrl(8009, overrideUrl: _envChatUrl);
+
+  static String get reverbWsUrl {
+    final trimmedOverride = _envReverbWsUrl.trim();
+    if (trimmedOverride.isNotEmpty) {
+      return trimmedOverride;
+    }
+    return 'ws://$defaultHost:8089/app/$_envReverbAppKey?protocol=7&client=dart&version=1.0&flash=false';
+  }
 
   static String get webBaseUrl {
     final trimmedOverride = _envWebUrl.trim();
