@@ -95,6 +95,11 @@ class _WarrantiesHubScreenState extends State<WarrantiesHubScreen> {
 
     final first = actionable.first;
     final targetTab = first.chosenSolution == ClaimSolutionType.refund ? 2 : 1;
+    if (_searchController.text.isNotEmpty) {
+      _searchController.clear();
+      setState(() => _activeTab = targetTab);
+      return;
+    }
     if (_activeTab == targetTab) {
       _openDetail(first.id);
       return;
@@ -862,7 +867,7 @@ class _HistoryFilterRow extends StatelessWidget {
               onTap: () => onSelected(filter),
               borderRadius: AppRadius.pillAll,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 44),
+                constraints: const BoxConstraints(minHeight: 48),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs,

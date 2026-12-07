@@ -62,3 +62,4 @@
 - [ ] Step 4.1: Update `docs/superpowers/plans/2026-12-06-00-ROADMAP-SUBSYSTEM-PLANS.md` with Phase 10 completion.
 - [ ] Step 4.2: Run `flutter analyze`, full `flutter test --reporter expanded`, hygiene scans (`TOK_COUNT=0`, `BIG_COUNT=0`, `NET_COUNT=0`, `BORDER_LEFT=0`), and scope check (`Worker` & `servio_web_13` untouched).
 - [ ] Step 4.3: Final whole-branch review and write `.superpowers/sdd/2026-12-07-phase10-shopee-order-detail-redesign/final-audit.md`.
+

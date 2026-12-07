@@ -158,11 +158,9 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
                               claimCase.rejectionReason ??
                               'Klaim dinilai di luar cakupan garansi resmi.',
                           isReported: claimCase.escalatedToSupport,
-                          onReport: () => WarrantyDecisionSheets.showReportIssue(
-                            context,
-                            controller: _controller,
-                            claimCase: claimCase,
-                          ),
+                          onReport: claimCase.escalatedToSupport
+                              ? () {}
+                              : null,
                         ),
                         const SizedBox(height: AppSpacing.md),
                       ],
@@ -387,7 +385,17 @@ class _WarrantyDetailScreenState extends State<WarrantyDetailScreen> {
         );
       }
     } else if (claimCase != null) {
-      if (claimCase.status == AfterSalesMainStatus.awaitingCustomerConsent &&
+      if (claimCase.status == AfterSalesMainStatus.awaitingCustomerInfo) {
+        actionContent = ServioButton.primary(
+          label: 'Kirim Bukti Tambahan',
+          icon: PhosphorIconsBold.uploadSimple,
+          onPressed: () => WarrantyDecisionSheets.showAdditionalEvidence(
+            context,
+            controller: _controller,
+            claimCase: claimCase,
+          ),
+        );
+      } else if (claimCase.status == AfterSalesMainStatus.awaitingCustomerConsent &&
           claimCase.proposal != null &&
           claimCase.proposal!.customerDecision == null) {
         actionContent = ServioButton.primary(
@@ -606,10 +614,12 @@ class _LinkedCasesSwitcher extends StatelessWidget {
                     onTap: () => onSelect(c.id),
                     borderRadius: AppRadius.pillAll,
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.sm,
                       ),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: c.id == selectedCaseId
                             ? colors.primary

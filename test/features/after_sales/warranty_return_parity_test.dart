@@ -449,6 +449,29 @@ void main() {
         );
         expect(find.text('Buka Pesanan Asal'), findsOneWidget);
 
+        // 1b. Pending-activation & expired certificates render accurate status labels
+        await tester.pumpWidget(
+          _wrap(
+            child: WarrantyDetailScreen(
+              warrantyId: 'wrm-04',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Menunggu Aktivasi Garansi'), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrap(
+            child: WarrantyDetailScreen(
+              warrantyId: 'wrm-03',
+              controller: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Masa Garansi Telah Berakhir'), findsOneWidget);
+
         // 2. case-wrm-01: PaidWorkQuote + ReworkJobTracker + Evidence Lightbox + Timeline Popover
         await tester.pumpWidget(
           _wrap(

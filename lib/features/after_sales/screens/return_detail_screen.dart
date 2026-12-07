@@ -63,7 +63,7 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
     Clipboard.setData(ClipboardData(text: address));
     FloatingToast.show(
       context,
-      message: 'Alamat Gudang QC disalin.',
+      message: 'Alamat pengembalian disalin.',
       type: ToastType.success,
     );
   }
@@ -170,7 +170,7 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Alamat Gudang QC Servio',
+                      'Alamat Pengembalian Retur Servio',
                       style: textTheme.h3.copyWith(color: colors.textPrimary),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -206,7 +206,7 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Input Resi Pengiriman Retur (6-Field)',
+                        'Input Resi Pengiriman Retur',
                         style: textTheme.h3.copyWith(color: colors.textPrimary),
                       ),
                       const SizedBox(height: AppSpacing.md),

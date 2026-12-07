@@ -31,21 +31,42 @@ class ClaimProgressTimeline extends StatefulWidget {
 class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
   int _selectedIndex = 0;
 
+  static const Set<String> _runtimeEventTitles = <String>{
+    'bukti tambahan dikirim',
+    'solusi alternatif disetujui',
+    'solusi ditolak',
+    'eskalasi ke dukungan servio',
+    'biaya tambahan disetujui',
+    'unit pengganti diterima',
+    'resi retur dikirim',
+    'barang retur dikirim',
+    'klaim garansi selesai',
+  };
+
   List<ClaimTimelineStep> get _effectiveSteps {
     final c = widget.claimCase;
     if (c == null) return widget.steps;
     final adaptive = _buildAdaptiveSteps(c);
-    final merged = <ClaimTimelineStep>[...adaptive];
-    final known = adaptive.map((s) => s.title.toLowerCase()).toSet();
-    for (final raw in c.timelineSteps) {
-      final norm = raw.title.toLowerCase();
-      if (!known.contains(norm) &&
-          !norm.contains('klaim diajukan') &&
-          !norm.contains('peninjauan')) {
-        merged.add(raw);
-      }
-    }
-    return merged;
+    final runtimeSteps = c.timelineSteps
+        .where(
+          (s) =>
+              _runtimeEventTitles.contains(s.title.toLowerCase()) ||
+              s.timestampLabel == 'Baru saja',
+        )
+        .toList(growable: false);
+    if (runtimeSteps.isEmpty) return adaptive;
+
+    // Insert dynamic runtime events chronologically before the first
+    // uncompleted / terminal step (never after "Selesai" or "Dana di S-Pay").
+    final terminalIdx = adaptive.lastIndexWhere(
+      (s) => !s.isCompleted && !s.isCurrent,
+    );
+    final insertAt = terminalIdx > 0 ? terminalIdx : adaptive.length;
+    return <ClaimTimelineStep>[
+      ...adaptive.sublist(0, insertAt),
+      ...runtimeSteps,
+      ...adaptive.sublist(insertAt),
+    ];
   }
 
   @override
@@ -486,92 +507,95 @@ class _VerticalTimelineStepRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: AppRadius.inputAll,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: 24,
-              child: Column(
-                children: [
-                  const SizedBox(height: 2),
-                  Icon(
-                    step.isCompleted
-                        ? PhosphorIconsFill.checkCircle
-                        : (step.isCurrent
-                              ? PhosphorIconsFill.dotOutline
-                              : PhosphorIconsRegular.circle),
-                    size: 18,
-                    color: nodeColor,
-                  ),
-                  if (!isLast)
-                    Expanded(
-                      child: Container(
-                        width: 2,
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        color: step.isCompleted ? colors.success : colors.border,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 24,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.xs,
-                        children: [
-                          Text(
-                            step.title,
-                            style: textTheme.bodyPrimary.copyWith(
-                              color: step.isCurrent || step.isCompleted
-                                  ? colors.textPrimary
-                                  : colors.textMuted,
-                              fontWeight: step.isCurrent
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            step.timestampLabel,
-                            style: textTheme.microLabel.copyWith(
-                              color: step.isCurrent
-                                  ? colors.primaryBright
-                                  : colors.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(height: 2),
+                    Icon(
+                      step.isCompleted
+                          ? PhosphorIconsFill.checkCircle
+                          : (step.isCurrent
+                                ? PhosphorIconsFill.dotOutline
+                                : PhosphorIconsRegular.circle),
+                      size: 18,
+                      color: nodeColor,
                     ),
-                    Text(
-                      step.actorLabel,
-                      style: textTheme.microLabel.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    if (isExpanded && step.note.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        step.note,
-                        style: textTheme.caption.copyWith(
-                          color: colors.textSecondary,
+                    if (!isLast)
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          color: step.isCompleted ? colors.success : colors.border,
                         ),
                       ),
-                    ],
                   ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            Text(
+                              step.title,
+                              style: textTheme.bodyPrimary.copyWith(
+                                color: step.isCurrent || step.isCompleted
+                                    ? colors.textPrimary
+                                    : colors.textMuted,
+                                fontWeight: step.isCurrent
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              step.timestampLabel,
+                              style: textTheme.microLabel.copyWith(
+                                color: step.isCurrent
+                                    ? colors.primaryBright
+                                    : colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        step.actorLabel,
+                        style: textTheme.microLabel.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      if (isExpanded && step.note.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          step.note,
+                          style: textTheme.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

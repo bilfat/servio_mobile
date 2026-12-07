@@ -257,6 +257,9 @@ class AfterSalesController extends ChangeNotifier {
     final updated = current.copyWith(
       proposal: updatedProposal,
       chosenSolution: accept ? proposal.proposedSolution : current.chosenSolution,
+      claimAmountIdr: (accept && proposal.proposedAmountIdr > 0)
+          ? proposal.proposedAmountIdr
+          : current.claimAmountIdr,
       status: accept
           ? AfterSalesMainStatus.inResolution
           : AfterSalesMainStatus.underReview,
@@ -541,7 +544,7 @@ class AfterSalesController extends ChangeNotifier {
       shippingReceiptRef: _nonEmptyOrNull(shippingReceiptRef),
       feeProofRef: _nonEmptyOrNull(feeProofRef),
       customerNotes: _nonEmptyOrNull(customerNotes),
-      financeStatusLabel: 'Dalam perjalanan ke Gudang QC',
+      financeStatusLabel: 'Dalam perjalanan ke pusat pemeriksaan',
       shippingExpenses: current.shippingExpenses?.copyWith(
         returnShippingIdr: safeFee,
         returnShippingStatus: safeFee > 0

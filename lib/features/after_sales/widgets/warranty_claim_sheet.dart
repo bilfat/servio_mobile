@@ -147,7 +147,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                 onPressed: _claimedQty > 1
                     ? () => setState(() => _claimedQty--)
                     : null,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(PhosphorIconsRegular.minusCircle),
               ),
               Text(
@@ -160,7 +160,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                 onPressed: _claimedQty < widget.warranty.quantity
                     ? () => setState(() => _claimedQty++)
                     : null,
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(PhosphorIconsRegular.plusCircle),
               ),
             ],
@@ -210,6 +210,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                 onTap: () => setState(() => _selectedSolution = sol),
                 borderRadius: AppRadius.pillAll,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                     vertical: AppSpacing.sm,
@@ -225,13 +226,16 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
                           : colors.border,
                     ),
                   ),
-                  child: Text(
-                    sol.labelId,
-                    style: textTheme.caption.copyWith(
-                      color: _selectedSolution == sol
-                          ? ServioColorTokens.onPrimary
-                          : colors.textPrimary,
-                      fontWeight: FontWeight.w600,
+                  child: Center(
+                    widthFactor: 1.0,
+                    child: Text(
+                      sol.labelId,
+                      style: textTheme.caption.copyWith(
+                        color: _selectedSolution == sol
+                            ? ServioColorTokens.onPrimary
+                            : colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -442,12 +446,16 @@ class _PhotoThumbnailChip extends StatelessWidget {
             InkWell(
               onTap: onDelete,
               borderRadius: AppRadius.pillAll,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xs),
-                child: Icon(
-                  PhosphorIconsBold.x,
-                  size: 12,
-                  color: colors.textMuted,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: Icon(
+                    PhosphorIconsBold.x,
+                    size: 14,
+                    color: colors.textMuted,
+                  ),
                 ),
               ),
             ),

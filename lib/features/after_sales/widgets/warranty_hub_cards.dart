@@ -387,6 +387,7 @@ class SubmissionCaseCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
+                      flex: 3,
                       child: ServioButton.primary(
                         label: 'Terima Solusi',
                         icon: PhosphorIconsBold.check,
@@ -395,6 +396,7 @@ class SubmissionCaseCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
+                      flex: 2,
                       child: ServioButton.outline(
                         label: 'Tolak',
                         icon: PhosphorIconsBold.x,

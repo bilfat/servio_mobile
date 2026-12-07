@@ -27,7 +27,7 @@ class ReworkJobTrackerModel {
     required this.technicianName,
     required this.technicianPhone,
     this.completionNote,
-    this.jobTitle = 'Pengerjaan Ulang Garansi (Rework Rp 0)',
+    this.jobTitle = 'Pengerjaan Ulang Garansi (Rp 0)',
   });
 
   final String status;

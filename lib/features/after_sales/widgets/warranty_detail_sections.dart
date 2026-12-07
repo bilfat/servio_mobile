@@ -56,6 +56,13 @@ class WarrantyOriginFactsCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
+          _FactRow(
+            label: 'Masa Garansi',
+            value: warranty.isActive && warranty.remainingDays > 0
+                ? '${warranty.validUntilLabel} (${warranty.remainingDays} hari)'
+                : warranty.validUntilLabel,
+            emphasize: warranty.isActive,
+          ),
           if (warranty.orderedAtLabel.isNotEmpty)
             _FactRow(label: 'Tanggal Order', value: warranty.orderedAtLabel),
           if (warranty.completedAtLabel.isNotEmpty)
@@ -167,6 +174,22 @@ class WarrantySlaGuaranteesCard extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
 
+    final badgeLabel = warranty.needsActivation
+        ? 'Menunggu Aktivasi Garansi'
+        : (!warranty.isActive
+              ? 'Masa Garansi Telah Berakhir'
+              : 'Garansi Aktif — Belum Ada Pengajuan');
+    final badgeTone = warranty.needsActivation
+        ? StatusBadgeTone.warning
+        : (!warranty.isActive
+              ? StatusBadgeTone.neutral
+              : StatusBadgeTone.success);
+    final sectionTitle = warranty.needsActivation
+        ? 'Aktifkan Garansi Produk Anda'
+        : (!warranty.isActive
+              ? 'Periode Perlindungan Berakhir'
+              : 'Perlindungan Garansi Resmi Sedang Berjalan');
+
     return GlassContainer(
       tier: GlassTier.solid,
       borderRadius: AppRadius.cardAll,
@@ -174,18 +197,18 @@ class WarrantySlaGuaranteesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
             child: StatusBadge(
-              label: 'Garansi Aktif — Belum Ada Pengajuan',
-              tone: StatusBadgeTone.success,
+              label: badgeLabel,
+              tone: badgeTone,
               icon: PhosphorIconsFill.shieldCheck,
               compact: true,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Perlindungan Garansi Resmi Sedang Berjalan',
+            sectionTitle,
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.md),

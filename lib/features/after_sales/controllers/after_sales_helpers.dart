@@ -34,7 +34,7 @@ class AfterSalesHelpers {
       description: description,
       claimedQuantity: claimedQuantity,
       claimAmountIdr: amountIdr,
-      slaCountdownLabel: 'SLA Respon 72j berjalan',
+      slaCountdownLabel: 'Menunggu tanggapan mitra (maks. 3 hari)',
       linkedOrderRoute: linkedRoute,
       evidencePhotos: evidencePhotos,
       timelineSteps: [
@@ -49,7 +49,7 @@ class AfterSalesHelpers {
         const ClaimTimelineStep(
           title: 'Ditinjau Mitra',
           actorLabel: 'Mitra / Toko',
-          timestampLabel: 'Menunggu respon (maks 72j)',
+          timestampLabel: 'Menunggu respon (maks. 3 hari)',
           note: 'Menunggu peninjauan klaim.',
           isCompleted: false,
         ),
@@ -103,7 +103,7 @@ class AfterSalesHelpers {
       description: description,
       claimedQuantity: returnQuantity,
       claimAmountIdr: refundAmount,
-      slaCountdownLabel: 'Menunggu kirim retur ke Gudang QC',
+      slaCountdownLabel: 'Menunggu kirim barang retur ke pusat penerimaan',
       evidencePhotos: photoLabels,
       timelineSteps: [
         ClaimTimelineStep(
@@ -114,7 +114,7 @@ class AfterSalesHelpers {
           isCompleted: true,
         ),
         const ClaimTimelineStep(
-          title: 'Siap Dikirim ke Gudang QC',
+          title: 'Siap Dikirim ke Pusat Retur',
           actorLabel: 'Pelanggan',
           timestampLabel: 'Menunggu resi',
           note: 'Kemas produk & input nomor resi pengiriman balik.',
@@ -125,9 +125,9 @@ class AfterSalesHelpers {
           title: solution == ClaimSolutionType.refund
               ? 'Refund S-Pay'
               : 'Kirim Unit Pengganti',
-          actorLabel: 'Servio QC & Toko',
+          actorLabel: 'Tim Pemeriksaan & Toko',
           timestampLabel: 'Menunggu',
-          note: 'Diproses maks 1x24 jam setelah paket tiba di Gudang QC.',
+          note: 'Diproses maks 1x24 jam setelah paket diterima toko.',
           isCompleted: false,
         ),
       ],
@@ -153,13 +153,13 @@ class AfterSalesHelpers {
       itemTitle: itemTitle,
       status: ReturnShipmentStatus.waitingReturn,
       warehouseAddress:
-          'Gudang QC Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
+          'Pusat Penerimaan Retur Servio Jakarta Timur — Jl. Raya Bekasi KM 18 No. 45, Pulo Gadung 13260',
       refundAmount: effectiveRefund,
       qcSummary:
-          'Siapkan kemasan asli & bukti foto; tim QC memproses maks 1x24 jam setelah paket tiba.',
+          'Siapkan kemasan asli & bukti foto; tim pemeriksa memproses maks 1x24 jam setelah paket tiba.',
       financeStatusLabel: chosenSolution == 'REFUND'
-          ? 'Menunggu Inspeksi QC (Refund S-Pay)'
-          : 'Menunggu Inspeksi QC (Tukar Barang)',
+          ? 'Menunggu Pemeriksaan Barang (Refund S-Pay)'
+          : 'Menunggu Pemeriksaan Barang (Tukar Barang)',
     );
   }
 
@@ -193,7 +193,7 @@ class AfterSalesHelpers {
       description: reason,
       claimedQuantity: claimedQuantity < 1 ? 1 : claimedQuantity,
       claimAmountIdr: claimAmountIdr,
-      slaCountdownLabel: 'SLA Respon 72j berjalan',
+      slaCountdownLabel: 'Menunggu tanggapan mitra (maks. 3 hari)',
       timelineSteps: [
         ClaimTimelineStep(
           title: 'Klaim Diajukan',
@@ -206,7 +206,7 @@ class AfterSalesHelpers {
         const ClaimTimelineStep(
           title: 'Ditinjau Mitra',
           actorLabel: 'Mitra / Toko',
-          timestampLabel: 'Menunggu respon (maks 72j)',
+          timestampLabel: 'Menunggu respon (maks. 3 hari)',
           note: 'Menunggu peninjauan klaim.',
           isCompleted: false,
         ),
@@ -305,7 +305,7 @@ class AfterSalesHelpers {
         eligibleQuota: allowed,
         evidenceRequirements: const [
           'Lampirkan foto paket luar, label pengiriman, dan kondisi produk.',
-          'Tanpa video unboxing, klaim ditinjau manual oleh tim QC Servio.',
+          'Tanpa video unboxing, klaim ditinjau manual oleh tim pemeriksa Servio.',
         ],
         suggestWarrantyDiversion: isWarrantyEligible,
         orderItemId: orderItemId,
