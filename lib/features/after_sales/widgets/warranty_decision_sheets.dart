@@ -5,6 +5,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
@@ -222,6 +223,18 @@ class _SolutionDecisionSheetBodyState
                 widget.proposal.proposedSolution.labelId,
                 style: textTheme.h3.copyWith(color: colors.primaryBright),
               ),
+              if (widget.proposal.proposedAmountIdr > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Nominal Kompensasi / Refund: ${CurrencyFormatter.formatIdr(widget.proposal.proposedAmountIdr)}',
+                  style: AppTypography.tabularStyle(
+                    textTheme.caption.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xs),
               Text(
                 widget.proposal.partnerNote,
@@ -328,7 +341,7 @@ class _ReportIssueSheetBodyState extends State<_ReportIssueSheetBody> {
           ),
           child: Text(
             widget.claimCase.isSlaOverdue
-                ? 'Mitra melewati batas SLA respons 72 jam. Laporan Anda diteruskan langsung ke tim mediasi prioritas Servio.'
+                ? 'Mitra melewati batas waktu respon 3 hari. Laporan Anda diteruskan langsung ke tim mediasi prioritas Servio.'
                 : 'Laporkan penolakan klaim jika tidak sesuai dengan bukti kondisi lapangan.',
             style: textTheme.bodySecondary.copyWith(color: colors.textPrimary),
           ),
@@ -338,7 +351,7 @@ class _ReportIssueSheetBodyState extends State<_ReportIssueSheetBody> {
           key: const Key('report_issue_reason_field'),
           controller: _reasonController,
           label: 'Alasan Pelaporan / Keberatan',
-          hint: 'Contoh: Mitra tidak merespons > 72 jam atau bukti foto valid...',
+          hint: 'Contoh: Mitra tidak merespon > 3 hari atau bukti foto valid...',
           errorText: _error,
           maxLines: 3,
           onChanged: (_) {

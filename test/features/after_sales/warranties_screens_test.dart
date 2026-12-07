@@ -171,15 +171,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('#CLM-2026-02'), findsOneWidget);
-        expect(find.textContaining('Lewat SLA 72 Jam'), findsOneWidget);
+        expect(find.textContaining('Respon Mitra Terlambat'), findsOneWidget);
+        // Should NOT show premature completion button while still awaitingReturn
+        expect(find.text('Konfirmasi Selesai'), findsNothing);
 
-        // Tap SLA 72h escalation button -> Reason-Input Report Modal
+        // Tap overdue escalation button -> Reason-Input Report Modal
         await tester.ensureVisible(find.text('Laporkan ke Dukungan'));
         await tester.tap(find.text('Laporkan ke Dukungan'));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('report_issue_reason_field')),
-          'Mitra melewati batas SLA respons 72 jam.',
+          'Mitra melewati batas waktu respon 3 hari.',
         );
         await tester.ensureVisible(find.text('Kirim Laporan'));
         await tester.tap(find.text('Kirim Laporan'));
@@ -190,7 +192,7 @@ void main() {
         );
         FloatingToast.dismiss();
 
-        // Tap timeline step node to display popover detail
+        // Tap vertical timeline step to display detail sheet
         final stepPill = find.textContaining('Disetujui').first;
         await tester.ensureVisible(stepPill);
         await tester.tap(stepPill);
@@ -199,13 +201,9 @@ void main() {
         await tester.tap(find.text('Tutup Detail Tahap'));
         await tester.pumpAndSettle();
 
-        // Submit physical return shipping resi
-        await tester.scrollUntilVisible(
-          find.text('Isi Data & Resi Retur Fisik'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('Isi Data & Resi Retur Fisik'));
+        // Submit physical return shipping resi (sticky footer or inline CTA)
+        await tester.ensureVisible(find.text('Isi Data & Resi Retur Fisik').first);
+        await tester.tap(find.text('Isi Data & Resi Retur Fisik').first);
         await tester.pumpAndSettle();
         expect(find.byType(ReturnShippingFormSheet), findsOneWidget);
 
@@ -223,13 +221,9 @@ void main() {
         expect(find.byType(ReturnShippingFormSheet), findsNothing);
         FloatingToast.dismiss();
 
-        // Confirm completion -> credits Rp 85.000 refund to S-Pay
-        await tester.scrollUntilVisible(
-          find.text('Konfirmasi Selesai'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('Konfirmasi Selesai'));
+        // Now status is inResolution -> Konfirmasi Selesai appears & credits Rp 85.000 refund to S-Pay
+        await tester.ensureVisible(find.text('Konfirmasi Selesai').first);
+        await tester.tap(find.text('Konfirmasi Selesai').first);
         await tester.pumpAndSettle();
         expect(
           controller.resolveWarrantyOrCase('case-wrm-02').claimCase?.status,

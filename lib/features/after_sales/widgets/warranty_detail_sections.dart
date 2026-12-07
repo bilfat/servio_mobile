@@ -44,7 +44,7 @@ class WarrantyOriginFactsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Sertifikat & Fakta Order Asal',
+            'Sertifikat & Detail Pesanan Asal',
             style: textTheme.h3.copyWith(color: colors.textPrimary),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -191,19 +191,19 @@ class WarrantySlaGuaranteesCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           const _SlaExplainerTile(
             icon: PhosphorIconsBold.clock,
-            title: '72 Jam SLA Respons',
+            title: 'Respon Mitra Maks. 3 Hari',
             body: 'Mitra wajib memberi tanggapan resmi maksimal 3 × 24 jam kalender.',
           ),
           const SizedBox(height: AppSpacing.sm),
           const _SlaExplainerTile(
             icon: PhosphorIconsFill.shieldCheck,
-            title: 'Biaya Customer Rp 0',
+            title: 'Biaya Pelanggan Rp 0',
             body: 'Pengerjaan ulang servis dan unit pengganti resmi tidak dipungut biaya.',
           ),
           const SizedBox(height: AppSpacing.sm),
           const _SlaExplainerTile(
             icon: PhosphorIconsBold.bank,
-            title: 'Proteksi Escrow S-Pay',
+            title: 'Jaminan Dana S-Pay',
             body: 'Jika disetujui refund, dana dikembalikan penuh ke saldo S-Pay Anda.',
           ),
           if (onCreateClaim != null &&

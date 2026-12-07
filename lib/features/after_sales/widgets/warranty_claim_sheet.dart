@@ -50,7 +50,7 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
   late String _selectedReason;
   late ClaimSolutionType _selectedSolution;
   int _claimedQty = 1;
-  final List<String> _evidencePhotos = <String>['foto_sampel_kendala.jpg'];
+  final List<String> _evidencePhotos = <String>[];
   String? _descError;
 
   List<String> get _reasons =>

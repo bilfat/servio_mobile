@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/after_sales_models.dart';
 
-/// Interactive adaptive horizontal timeline (`CUST-24`).
-/// Builds adaptive branch steps when [claimCase] is provided and opens
-/// a detail popover sheet when tapping any step node.
+/// Vertical chronological timeline for after-sales & warranty claims (`CUST-24`).
+/// Combines adaptive branch stages with live dynamic steps from [WarrantyClaimCaseModel].
 class ClaimProgressTimeline extends StatefulWidget {
   const ClaimProgressTimeline({
     super.key,
@@ -35,18 +34,48 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
   List<ClaimTimelineStep> get _effectiveSteps {
     final c = widget.claimCase;
     if (c == null) return widget.steps;
-    return _buildAdaptiveSteps(c);
+    final adaptive = _buildAdaptiveSteps(c);
+    final merged = <ClaimTimelineStep>[...adaptive];
+    final known = adaptive.map((s) => s.title.toLowerCase()).toSet();
+    for (final raw in c.timelineSteps) {
+      final norm = raw.title.toLowerCase();
+      if (!known.contains(norm) &&
+          !norm.contains('klaim diajukan') &&
+          !norm.contains('peninjauan')) {
+        merged.add(raw);
+      }
+    }
+    return merged;
   }
 
   @override
   void initState() {
     super.initState();
-    final steps = _effectiveSteps;
-    final activeIdx = steps.indexWhere((s) => s.isCurrent);
-    _selectedIndex = activeIdx >= 0 ? activeIdx : 0;
+    _syncDefaultSelection();
   }
 
-  void _openStepPopover(ClaimTimelineStep step, int number) {
+  @override
+  void didUpdateWidget(covariant ClaimProgressTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.claimCase?.status != widget.claimCase?.status ||
+        oldWidget.claimCase?.timelineSteps.length !=
+            widget.claimCase?.timelineSteps.length) {
+      _syncDefaultSelection();
+    }
+  }
+
+  void _syncDefaultSelection() {
+    final steps = _effectiveSteps;
+    final activeIdx = steps.indexWhere((s) => s.isCurrent);
+    if (activeIdx >= 0) {
+      _selectedIndex = activeIdx;
+      return;
+    }
+    final lastCompleted = steps.lastIndexWhere((s) => s.isCompleted);
+    _selectedIndex = lastCompleted >= 0 ? lastCompleted : 0;
+  }
+
+  void _openStepSheet(ClaimTimelineStep step, int number) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final statusLabel = step.isCompleted
@@ -115,92 +144,27 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
   Widget build(BuildContext context) {
     final steps = _effectiveSteps;
     if (steps.isEmpty) return const SizedBox.shrink();
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-    final clampedIndex = _selectedIndex.clamp(0, steps.length - 1);
-    final selected = steps[clampedIndex];
+    final clampedSelected = _selectedIndex.clamp(0, steps.length - 1);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (var i = 0; i < steps.length; i++) ...[
-                _TimelineStepPill(
-                  index: i + 1,
-                  step: steps[i],
-                  isSelected: i == clampedIndex,
-                  onTap: () {
-                    setState(() => _selectedIndex = i);
-                    _openStepPopover(steps[i], i + 1);
-                  },
-                ),
-                if (i < steps.length - 1)
-                  Container(
-                    width: 20,
-                    height: 2,
-                    color: steps[i].isCompleted ? colors.success : colors.border,
-                  ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Container(
-          padding: AppSpacing.cardPadding,
-          decoration: BoxDecoration(
-            color: colors.skyLight,
-            borderRadius: AppRadius.inputAll,
-            border: Border.all(color: colors.sky.withValues(alpha: 0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    Text(
-                      selected.title,
-                      style: textTheme.bodyPrimary.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      selected.timestampLabel,
-                      style: textTheme.microLabel.copyWith(
-                        color: colors.primaryBright,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Aktor: ${selected.actorLabel}',
-                style: textTheme.caption.copyWith(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                selected.note,
-                style: textTheme.bodySecondary.copyWith(
-                  color: colors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return GlassContainer(
+      tier: GlassTier.solid,
+      borderRadius: AppRadius.cardAll,
+      padding: AppSpacing.cardPadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < steps.length; i++)
+            _VerticalTimelineStepRow(
+              step: steps[i],
+              isLast: i == steps.length - 1,
+              isExpanded: i == clampedSelected || steps[i].isCurrent,
+              onTap: () {
+                setState(() => _selectedIndex = i);
+                _openStepSheet(steps[i], i + 1);
+              },
+            ),
+        ],
+      ),
     );
   }
 
@@ -223,7 +187,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           title: 'Ditinjau',
           actorLabel: c.partnerName,
           timestampLabel: 'Selesai ditinjau',
-          note: 'Mitra meninjau kelengkapan data & bukti kendala.',
+          note: 'Mitra meninjau kelengkapan data dan bukti kendala.',
           isCompleted: true,
         ),
         ClaimTimelineStep(
@@ -249,22 +213,22 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           isCompleted: true,
         ),
         const ClaimTimelineStep(
-          title: '72 Jam Lewat',
+          title: 'Terlambat (>3 Hari)',
           actorLabel: 'Sistem Servio',
-          timestampLabel: 'SLA Terlewati',
-          note: 'Batas respon 3x24 jam mitra telah terlewati tanpa jawaban.',
+          timestampLabel: 'Melewati Batas',
+          note: 'Batas waktu respon 3 hari mitra terlewati tanpa jawaban.',
           isCompleted: true,
         ),
         ClaimTimelineStep(
-          title: 'Eskalasi Support',
-          actorLabel: c.escalatedToSupport ? 'CS Prioritas' : 'Pelanggan',
+          title: 'Laporkan ke Support',
+          actorLabel: c.escalatedToSupport ? 'Dukungan Servio' : 'Pelanggan',
           timestampLabel: c.escalatedToSupport
               ? 'Sudah dilaporkan'
-              : 'Menunggu aksi Anda',
+              : 'Menunggu tindakan Anda',
           note: c.escalatedToSupport
               ? (c.supportReportReason ??
                     'Laporan diteruskan ke Pusat Mediasi Servio.')
-              : 'Anda berhak melaporkan keterlambatan ini ke CS Servio.',
+              : 'Anda dapat melaporkan keterlambatan ini ke Dukungan Servio.',
           isCompleted: c.escalatedToSupport,
           isCurrent: !c.escalatedToSupport,
         ),
@@ -300,14 +264,14 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           actorLabel: c.partnerName,
           timestampLabel: isApproved ? 'Disetujui' : 'Menunggu',
           note: c.status == AfterSalesMainStatus.awaitingReturn
-              ? 'Disetujui dengan retur fisik ke Gudang QC.'
-              : 'Persetujuan refund dana pelanggan.',
+              ? 'Disetujui dengan pengiriman balik barang untuk verifikasi.'
+              : 'Persetujuan pengembalian dana pelanggan.',
           isCompleted: isProcessing || isCompleted,
           isCurrent: c.status == AfterSalesMainStatus.awaitingReturn,
         ),
         ClaimTimelineStep(
           title: 'Refund Diproses',
-          actorLabel: 'Finance Servio',
+          actorLabel: 'Keuangan Servio',
           timestampLabel: isCompleted
               ? 'Selesai'
               : (isProcessing ? 'Diproses' : 'Menunggu'),
@@ -318,7 +282,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
         ),
         ClaimTimelineStep(
           title: 'Dana di S-Pay',
-          actorLabel: 'S-Pay Escrow',
+          actorLabel: 'Saldo S-Pay',
           timestampLabel: isCompleted ? 'Masuk S-Pay' : 'Menunggu',
           note: 'Dana refund tersedia di saldo Dompet Refund S-Pay.',
           isCompleted: isCompleted,
@@ -363,10 +327,10 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           isCurrent: isAssigned && !isAccepted,
         ),
         ClaimTimelineStep(
-          title: 'Teknisi OTW',
+          title: 'Teknisi Menuju Lokasi',
           actorLabel: tech,
           timestampLabel: isOtw ? 'Dalam perjalanan' : 'Menunggu',
-          note: 'Teknisi menuju lokasi pelanggan.',
+          note: 'Teknisi sedang menuju lokasi pelanggan.',
           isCompleted: isOtw && op != 'OTW',
           isCurrent: op == 'OTW',
         ),
@@ -376,7 +340,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           timestampLabel: isCompleted
               ? 'Tuntas'
               : (op == 'IN_PROGRESS' ? 'Berlangsung' : 'Menunggu'),
-          note: 'Perbaikan ulang garansi tanpa biaya tambahan.',
+          note: 'Perbaikan ulang garansi tanpa biaya jasa.',
           isCompleted: isCompleted || op == 'DONE',
           isCurrent: op == 'IN_PROGRESS',
         ),
@@ -414,7 +378,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           title: 'Alamat Terbit',
           actorLabel: c.partnerName,
           timestampLabel: addressIssued ? 'Terbit' : 'Menunggu',
-          note: 'Alamat retur Gudang QC diterbitkan.',
+          note: 'Alamat pengembalian barang toko telah diterbitkan.',
           isCompleted: addressIssued,
           isCurrent: !addressIssued,
         ),
@@ -424,15 +388,15 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           timestampLabel: returnShipped ? 'Dikirim' : 'Menunggu resi',
           note: returnShipped
               ? 'Resi retur: ${c.returnTrackingNumber ?? "-"}'
-              : 'Kirim barang rusak dan isi formulir retur 6-field.',
+              : 'Kirim barang rusak dan isi data pengiriman retur.',
           isCompleted: returnShipped,
           isCurrent: addressIssued && !returnShipped,
         ),
         ClaimTimelineStep(
-          title: 'Toko QC',
+          title: 'Pemeriksaan Toko',
           actorLabel: c.partnerName,
-          timestampLabel: qcDone ? 'Lolos QC' : 'Menunggu QC',
-          note: 'Pemeriksaan fisik unit retur di Gudang QC.',
+          timestampLabel: qcDone ? 'Terverifikasi' : 'Menunggu pemeriksaan',
+          note: 'Pemeriksaan kondisi barang retur oleh toko.',
           isCompleted: qcDone,
           isCurrent: returnShipped && !qcDone,
         ),
@@ -440,8 +404,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
           title: 'Kirim Unit Baru',
           actorLabel: rep?.courierName ?? 'Kurir Pengganti',
           timestampLabel: isShipped ? 'Dikirim' : 'Menunggu',
-          note:
-              'Unit pengganti baru dikirim gratis (Ongkir Rp 0).',
+          note: 'Unit pengganti baru dikirim gratis (Ongkir Rp 0).',
           isCompleted: isCompleted || rep?.shippingStatus == 'DELIVERED',
           isCurrent: isShipped && !isCompleted,
         ),
@@ -462,7 +425,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
         title: 'Diajukan',
         actorLabel: 'Pelanggan',
         timestampLabel: 'Tercatat',
-        note: 'Klaim penggantian unit tanpa retur fisik.',
+        note: 'Klaim penggantian unit tanpa pengiriman balik.',
         isCompleted: true,
       ),
       ClaimTimelineStep(
@@ -476,7 +439,7 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
       ClaimTimelineStep(
         title: 'Disetujui',
         actorLabel: c.partnerName,
-        timestampLabel: isReviewed ? 'Tanpa Retur Fisik' : 'Menunggu',
+        timestampLabel: isReviewed ? 'Tanpa Kirim Balik' : 'Menunggu',
         note: 'Penggantian unit disetujui tanpa pengiriman balik.',
         isCompleted: isShipped,
       ),
@@ -499,64 +462,113 @@ class _ClaimProgressTimelineState extends State<ClaimProgressTimeline> {
   }
 }
 
-class _TimelineStepPill extends StatelessWidget {
-  const _TimelineStepPill({
-    required this.index,
+class _VerticalTimelineStepRow extends StatelessWidget {
+  const _VerticalTimelineStepRow({
     required this.step,
-    required this.isSelected,
+    required this.isLast,
+    required this.isExpanded,
     required this.onTap,
   });
 
-  final int index;
   final ClaimTimelineStep step;
-  final bool isSelected;
+  final bool isLast;
+  final bool isExpanded;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final bg = isSelected
-        ? colors.primary
-        : (step.isCompleted ? colors.successSubtle : colors.surfaceSoft);
-    final fg = isSelected
-        ? ServioColorTokens.onPrimary
-        : (step.isCompleted ? colors.success : colors.textSecondary);
+    final nodeColor = step.isCompleted
+        ? colors.success
+        : (step.isCurrent ? colors.primaryBright : colors.textMuted);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: AppRadius.pillAll,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(
-            color: isSelected
-                ? colors.primary
-                : (step.isCurrent ? colors.primaryBright : colors.border),
-          ),
-        ),
+      borderRadius: AppRadius.inputAll,
+      child: IntrinsicHeight(
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              step.isCompleted
-                  ? PhosphorIconsFill.checkCircle
-                  : PhosphorIconsRegular.circle,
-              size: 16,
-              color: fg,
+            SizedBox(
+              width: 24,
+              child: Column(
+                children: [
+                  const SizedBox(height: 2),
+                  Icon(
+                    step.isCompleted
+                        ? PhosphorIconsFill.checkCircle
+                        : (step.isCurrent
+                              ? PhosphorIconsFill.dotOutline
+                              : PhosphorIconsRegular.circle),
+                    size: 18,
+                    color: nodeColor,
+                  ),
+                  if (!isLast)
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        color: step.isCompleted ? colors.success : colors.border,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              '$index. ${step.title}',
-              style: textTheme.caption.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w600,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          Text(
+                            step.title,
+                            style: textTheme.bodyPrimary.copyWith(
+                              color: step.isCurrent || step.isCompleted
+                                  ? colors.textPrimary
+                                  : colors.textMuted,
+                              fontWeight: step.isCurrent
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            step.timestampLabel,
+                            style: textTheme.microLabel.copyWith(
+                              color: step.isCurrent
+                                  ? colors.primaryBright
+                                  : colors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      step.actorLabel,
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    if (isExpanded && step.note.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        step.note,
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],

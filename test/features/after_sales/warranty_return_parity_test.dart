@@ -275,6 +275,7 @@ void main() {
         expect(find.text('Perbaikan Ulang Teknisi'), findsNothing);
         expect(find.text('Order & Masa Aktif'), findsOneWidget);
         expect(find.text('Cakupan Garansi'), findsOneWidget);
+        expect(find.text('foto_sampel_kendala.jpg'), findsNothing);
       },
     );
   });
@@ -364,19 +365,19 @@ void main() {
 
         expect(find.text('RMA-2026-0202'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('Penerimaan Gudang QC'),
+          find.text('Penerimaan Barang Retur'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Penerimaan Gudang QC'), findsOneWidget);
+        expect(find.text('Penerimaan Barang Retur'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('Hasil Inspeksi QC Merchant'),
+          find.text('Hasil Pemeriksaan Toko'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Hasil Inspeksi QC Merchant'), findsOneWidget);
-        expect(find.text('MATCHED'), findsOneWidget);
-        expect(find.text('RESTOCK'), findsWidgets);
+        expect(find.text('Hasil Pemeriksaan Toko'), findsOneWidget);
+        expect(find.text('Sesuai Klaim'), findsOneWidget);
+        expect(find.text('Dikembalikan ke Stok Toko'), findsWidgets);
         await tester.scrollUntilVisible(
           find.text('Rincian Biaya Pengiriman (3 Komponen)'),
           200,
@@ -405,13 +406,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Pengajuan Retur Ditolak QC'), findsOneWidget);
+        expect(find.text('Pengajuan Retur Ditolak Toko'), findsOneWidget);
         await tester.scrollUntilVisible(
-          find.text('MISMATCH'),
+          find.text('Tidak Sesuai'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('MISMATCH'), findsOneWidget);
+        expect(find.text('Tidak Sesuai'), findsOneWidget);
       },
     );
   });
@@ -423,7 +424,7 @@ void main() {
         final controller = AfterSalesController();
         addTearDown(controller.dispose);
 
-        // 1. No-claim warranty detail shows 3 SLA explainer cards
+        // 1. No-claim warranty detail shows 3 guarantee explainer cards
         await tester.pumpWidget(
           _wrap(
             child: WarrantyDetailScreen(
@@ -434,13 +435,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
-          find.text('72 Jam SLA Respons'),
+          find.text('Respon Mitra Maks. 3 Hari'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('72 Jam SLA Respons'), findsOneWidget);
-        expect(find.text('Biaya Customer Rp 0'), findsOneWidget);
-        expect(find.text('Proteksi Escrow S-Pay'), findsOneWidget);
+        expect(find.text('Respon Mitra Maks. 3 Hari'), findsOneWidget);
+        expect(find.text('Biaya Pelanggan Rp 0'), findsOneWidget);
+        expect(find.text('Jaminan Dana S-Pay'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text('Buka Pesanan Asal'),
           -200,
@@ -520,7 +521,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Pengajuan Klaim Ditolak Mitra'), findsOneWidget);
-        await tester.tap(find.text('Laporkan Masalah'));
+        expect(find.text('Konfirmasi Selesai'), findsNothing);
+        await tester.tap(find.text('Laporkan Masalah').first);
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('report_issue_reason_field')),
@@ -553,13 +555,13 @@ void main() {
 
         // 6-step rework
         await tester.pumpWidget(
-          _wrap(child: Scaffold(body: ClaimProgressTimeline(claimCase: rework))),
+          _wrap(child: Scaffold(body: SingleChildScrollView(child: ClaimProgressTimeline(claimCase: rework)))),
         );
-        expect(find.textContaining('Teknisi OTW'), findsOneWidget);
+        expect(find.textContaining('Teknisi Menuju Lokasi'), findsOneWidget);
 
         // 5-step refund
         await tester.pumpWidget(
-          _wrap(child: Scaffold(body: ClaimProgressTimeline(claimCase: refund))),
+          _wrap(child: Scaffold(body: SingleChildScrollView(child: ClaimProgressTimeline(claimCase: refund)))),
         );
         expect(find.textContaining('Dana di S-Pay'), findsOneWidget);
 
@@ -567,19 +569,40 @@ void main() {
         await tester.pumpWidget(
           _wrap(
             child: Scaffold(
-              body: ClaimProgressTimeline(claimCase: replaceWithReturn),
+              body: SingleChildScrollView(
+                child: ClaimProgressTimeline(claimCase: replaceWithReturn),
+              ),
             ),
           ),
         );
-        expect(find.textContaining('Toko QC'), findsOneWidget);
+        expect(find.textContaining('Pemeriksaan Toko'), findsOneWidget);
 
-        // 3-step rejected
+        // 3-step rejected + dynamic evidence step merge
         await tester.pumpWidget(
           _wrap(
-            child: Scaffold(body: ClaimProgressTimeline(claimCase: rejected)),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ClaimProgressTimeline(claimCase: rejected),
+              ),
+            ),
           ),
         );
-        expect(find.textContaining('3. Ditolak'), findsOneWidget);
+        expect(find.text('Ditolak'), findsOneWidget);
+
+        final withEvidence = controller.addAdditionalEvidence(
+          'case-wrm-01',
+          note: 'Foto tambahan sambungan hisap terlampir.',
+        )!;
+        await tester.pumpWidget(
+          _wrap(
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ClaimProgressTimeline(claimCase: withEvidence),
+              ),
+            ),
+          ),
+        );
+        expect(find.text('Bukti Tambahan Dikirim'), findsOneWidget);
       },
     );
 

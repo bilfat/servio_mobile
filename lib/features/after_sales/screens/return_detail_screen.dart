@@ -151,10 +151,10 @@ class _ReturnDetailScreenState extends State<ReturnDetailScreen> {
             children: [
               if (item.status == ReturnShipmentStatus.rejected) ...[
                 ReturnRejectedBannerCard(
-                  title: 'Pengajuan Retur Ditolak QC',
+                  title: 'Pengajuan Retur Ditolak Toko',
                   rejectionReason:
                       item.rejectionReason ??
-                      'Klaim tidak memenuhi syarat verifikasi gudang.',
+                      'Klaim tidak memenuhi syarat verifikasi penerimaan.',
                 ),
                 const SizedBox(height: AppSpacing.md),
               ],
