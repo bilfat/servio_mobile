@@ -7,7 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_after_sales.dart';
+import '../models/after_sales_constants.dart';
 
 /// Interactive 1–5 star rating row with `48dp` minimum touch targets.
 class ReviewStarRow extends StatelessWidget {
@@ -99,7 +99,7 @@ class ReviewPresetTagSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final tags = readOnly ? selectedTags : MockAfterSales.reviewPresetTags;
+    final tags = readOnly ? selectedTags : AfterSalesConstants.reviewPresetTags;
     if (tags.isEmpty) return const SizedBox.shrink();
 
     return Wrap(

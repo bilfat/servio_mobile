@@ -21,10 +21,14 @@ class PaymentInstructionPanel extends StatelessWidget {
     super.key,
     required this.checkout,
     required this.onRegenerateQr,
+    this.qrStringOverride,
+    this.vaNumberOverride,
   });
 
   final CheckoutGroupModel checkout;
   final VoidCallback onRegenerateQr;
+  final String? qrStringOverride;
+  final String? vaNumberOverride;
 
   static const String _mandiriBillerCode = '70012';
   static const String _mandiriBillerName = 'SERVIO_MANDIRI_BILL';
@@ -35,6 +39,10 @@ class PaymentInstructionPanel extends StatelessWidget {
   }
 
   String _vaNumberFor(ProductPaymentChannel channel) {
+    final liveVa = vaNumberOverride?.trim();
+    if (liveVa != null && liveVa.isNotEmpty) {
+      return liveVa;
+    }
     final digits = _numericDigits();
     final prefix = switch (channel) {
       ProductPaymentChannel.vaBca => '8801',
@@ -47,7 +55,13 @@ class PaymentInstructionPanel extends StatelessWidget {
     return '$prefix 0812 $digits';
   }
 
-  String _mandiriBillKey() => '8902${_numericDigits()}';
+  String _mandiriBillKey() {
+    final liveVa = vaNumberOverride?.trim();
+    if (liveVa != null && liveVa.isNotEmpty) {
+      return liveVa;
+    }
+    return '8902${_numericDigits()}';
+  }
 
   Future<void> _copyToClipboard(
     BuildContext context, {
@@ -95,6 +109,7 @@ class PaymentInstructionPanel extends StatelessWidget {
           if (channel == ProductPaymentChannel.qris)
             _QrisInstructionBody(
               checkout: checkout,
+              qrStringOverride: qrStringOverride,
               onRegenerateQr: onRegenerateQr,
             )
           else if (channel.isMandiriBill)
@@ -133,10 +148,12 @@ class _QrisInstructionBody extends StatelessWidget {
   const _QrisInstructionBody({
     required this.checkout,
     required this.onRegenerateQr,
+    this.qrStringOverride,
   });
 
   final CheckoutGroupModel checkout;
   final VoidCallback onRegenerateQr;
+  final String? qrStringOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -182,9 +199,15 @@ class _QrisInstructionBody extends StatelessWidget {
               Center(
                 child: QrMatrixPreview(
                   key: const ValueKey('product_qris_matrix_preview'),
-                  seed: '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
+                  seed: (qrStringOverride != null &&
+                          qrStringOverride!.trim().isNotEmpty)
+                      ? qrStringOverride!.trim()
+                      : '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
                   size: 132,
-                  caption: '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
+                  caption: (qrStringOverride != null &&
+                          qrStringOverride!.trim().isNotEmpty)
+                      ? 'QRIS SERVIO Escrow'
+                      : '${checkout.checkoutNumber}-V${checkout.qrSeedVersion}',
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),

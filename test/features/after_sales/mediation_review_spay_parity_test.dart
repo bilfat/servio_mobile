@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/mock_spay_wallet.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_after_sales.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a_extra.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
+import 'package:servio_mobile/features/after_sales/models/after_sales_constants.dart';
+import '../../fixtures/mock_product_orders_05a_extra.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/screens/complaint_mediation_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/order_review_screen.dart';
@@ -15,7 +16,6 @@ import 'package:servio_mobile/features/product_orders/controllers/product_order_
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_after_sales_sheets.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_review_warranty_sheets.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
@@ -142,7 +142,7 @@ void main() {
     testWidgets(
       'supports orderItemId, default hasUnboxingVideo=true, Policy Source, 4-card quota grid, and Step 12 handoff',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         final pushedRoutes = <String>[];
         addTearDown(controller.dispose);
 
@@ -222,8 +222,8 @@ void main() {
     testWidgets(
       'displays reason/parties cards, attaches photo evidence in reply, and escalates appeal to Supervisor (2x24 jam)',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -300,9 +300,9 @@ void main() {
     testWidgets(
       'OrderReviewScreen renders 7 preset tags and orderedAt/submittedAt timestamps',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
-        expect(MockAfterSales.reviewPresetTags.length, 7);
+        expect(AfterSalesConstants.reviewPresetTags.length, 7);
 
         await tester.pumpWidget(
           _buildHarness(
@@ -312,7 +312,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Tanggal Order: 18 Nov 2026'), findsOneWidget);
-        for (final tag in MockAfterSales.reviewPresetTags) {
+        for (final tag in AfterSalesConstants.reviewPresetTags) {
           expect(find.text(tag), findsOneWidget);
         }
 
@@ -391,7 +391,7 @@ void main() {
     testWidgets(
       '05B OrderReviewSheet shows Service + Provider + Technician ratings and read-only Business Reply for ord-101',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -445,7 +445,7 @@ void main() {
     testWidgets(
       'shows Refresh, tab counts (N), RefundDetailSheet 4 CTAs & Finance-06 timestamps, Tab 2 direction filter/search/detail modal, and isReversed strikethrough',
       (tester) async {
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
         controller.creditRefund(
           amount: 45000,
@@ -523,7 +523,14 @@ void main() {
     testWidgets(
       'SPayWithdrawSheet handles empty verifiedBanks with inline Add Bank + auto-verify, and Simulasi Gagal mode',
       (tester) async {
-        final controller = SPayWalletController(initialBanks: const []);
+        final controller = SPayWalletController(
+          initialAvailableBalance: MockSpayWallet.initialAvailableBalance,
+          initialWithdrawalLocked: MockSpayWallet.initialWithdrawalLocked,
+          initialRefunds: MockSpayWallet.createInitialRefunds(),
+          initialMovements: MockSpayWallet.createInitialMovements(),
+          initialBanks: const [],
+          initialWithdrawals: MockSpayWallet.createInitialWithdrawals(),
+        );
         addTearDown(controller.dispose);
         final beforeBalance = controller.availableBalance;
 
@@ -591,10 +598,10 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(360, 780));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final afterSales = AfterSalesController();
-      final spay = SPayWalletController();
-      final prodCtrl = ProductOrderController();
-      final srvCtrl = ServiceOrderController();
+      final afterSales = createSeededAfterSalesController();
+      final spay = createSeededSPayWalletController();
+      final prodCtrl = createSeededProductOrderController();
+      final srvCtrl = createSeededServiceOrderController();
       addTearDown(() {
         afterSales.dispose();
         spay.dispose();

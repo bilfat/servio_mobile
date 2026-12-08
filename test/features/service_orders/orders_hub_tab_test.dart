@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
@@ -67,7 +67,7 @@ void main() {
       'shows Guest gate for Guest and transitions reactively to order hub after Customer login',
       (tester) async {
         final session = AppSessionController();
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -115,7 +115,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -255,7 +255,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -384,9 +384,9 @@ void main() {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         final themeController = ThemeController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
-        final orderController = ServiceOrderController();
+        final orderController = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           themeController.dispose();
@@ -480,9 +480,9 @@ void main() {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         final themeController = ThemeController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
-        final orderController = ServiceOrderController();
+        final orderController = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           themeController.dispose();

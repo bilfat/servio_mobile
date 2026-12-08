@@ -6,7 +6,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_after_sales.dart';
+import '../models/after_sales_constants.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
@@ -55,8 +55,8 @@ class _WarrantyClaimSheetState extends State<WarrantyClaimSheet> {
 
   List<String> get _reasons =>
       widget.warranty.category == AfterSalesCategory.service
-      ? MockAfterSales.serviceClaimReasons
-      : MockAfterSales.productClaimReasons;
+      ? AfterSalesConstants.serviceClaimReasons
+      : AfterSalesConstants.productClaimReasons;
 
   List<ClaimSolutionType> get _availableSolutions =>
       widget.warranty.category == AfterSalesCategory.product

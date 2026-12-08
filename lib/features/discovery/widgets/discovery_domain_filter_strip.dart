@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_spacing.dart';
-import '../../../data/mock/mock_categories_domains.dart';
+import '../models/category_domain_model.dart';
 import 'catalog_hero_visual.dart';
 import 'discovery_filter_pill.dart';
 
@@ -30,7 +30,7 @@ class DiscoveryDomainFilterStrip extends StatelessWidget {
             selected: selectedDomainId == null,
             onTap: () => onDomainSelected(null),
           ),
-          for (final domain in MockCategoriesDomains.bigDomains) ...[
+          for (final domain in ServioBigDomains.all) ...[
             const SizedBox(width: AppSpacing.xs),
             DiscoveryFilterPill(
               key: ValueKey('${keyPrefix}_${domain.id}'),

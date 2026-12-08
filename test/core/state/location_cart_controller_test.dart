@@ -4,6 +4,7 @@ import 'package:servio_mobile/core/constants/indonesia_regions_mock.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/features/location/models/saved_address.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   group('IndonesiaRegionsMock', () {
@@ -40,8 +41,12 @@ void main() {
   });
 
   group('LocationController', () {
-    test('seeds default addresses and updates active location across actions', () {
-      final controller = LocationController();
+    test('starts cleanly empty by default and seeded fixture updates active location across actions', () {
+      final clean = LocationController();
+      addTearDown(clean.dispose);
+      expect(clean.savedAddresses, isEmpty);
+
+      final controller = createSeededLocationController();
       addTearDown(controller.dispose);
 
       var notifyCount = 0;

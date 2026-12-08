@@ -52,6 +52,18 @@ class _ProofReviewScreenState extends State<ProofReviewScreen> {
       (_ownedController ??= ServiceOrderController());
 
   @override
+  void initState() {
+    super.initState();
+    if (_controller.hasRemoteSupport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _controller.syncOrderDetailRemote(widget.orderId);
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _ownedController?.dispose();
     super.dispose();

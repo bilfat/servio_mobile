@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
 import 'package:servio_mobile/features/product_orders/widgets/pod_gallery_card.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_actions_section.dart';
@@ -17,7 +17,6 @@ import 'package:servio_mobile/features/product_orders/widgets/product_order_stat
 import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_timeline_address_section.dart';
 import 'package:servio_mobile/features/product_orders/widgets/shipment_manifest_timeline.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_info_cards.dart';
@@ -71,7 +70,7 @@ void main() {
     testWidgets(
       'enforces exact vertical order Card1 -> Worker -> Layanan -> Diagnosa -> Bukti -> Pembayaran, unified Divider, and > Full Timeline sheet',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -149,7 +148,7 @@ void main() {
     testWidgets(
       'PaymentBreakdownCard aligns all ShopeePriceRow values flush-right',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -201,7 +200,7 @@ void main() {
     testWidgets(
       'ServiceOrderStickyBar is pinned in bottomBar (>= 48dp, visible without scrolling) across statuses',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         final cases = <({String orderId, List<String> expectedLabels})>[
@@ -303,7 +302,7 @@ void main() {
     testWidgets(
       'enforces exact vertical order Card1 -> POD -> Items -> FeeBreakdown -> Actions, unified Divider, and > Full Timeline sheet',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -384,7 +383,7 @@ void main() {
     testWidgets(
       'ProductOrderFeeBreakdownCard and ProductOrderItemsCard align prices flush-right',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -453,7 +452,7 @@ void main() {
     testWidgets(
       'ProductOrderStickyBar is pinned in bottomBar (>= 48dp, visible without scrolling) across statuses',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         final cases = <({String orderId, List<String> expectedLabels})>[
@@ -517,8 +516,8 @@ void main() {
     testWidgets(
       '05B & 05A detail screens and Full Timeline sheets render with zero overflow in Light & Dark at 360x780 1.3x',
       (tester) async {
-        final serviceController = ServiceOrderController();
-        final productController = ProductOrderController();
+        final serviceController = createSeededServiceOrderController();
+        final productController = createSeededProductOrderController();
         addTearDown(() {
           serviceController.dispose();
           productController.dispose();
@@ -581,8 +580,8 @@ void main() {
     testWidgets(
       'Dark Mode WCAG AA contrast >= 4.5:1 on ServiceStageBanner, ServiceTimelineCard, and ProductOrderStatusStepper dots',
       (tester) async {
-        final serviceController = ServiceOrderController();
-        final productController = ProductOrderController();
+        final serviceController = createSeededServiceOrderController();
+        final productController = createSeededProductOrderController();
         addTearDown(() {
           serviceController.dispose();
           productController.dispose();

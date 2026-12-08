@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_guards.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_products.dart';
-import 'package:servio_mobile/data/mock/mock_providers_merchants.dart';
-import 'package:servio_mobile/features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
+import '../../fixtures/mock_categories_domains.dart';
+import '../../fixtures/mock_products.dart';
+import '../../fixtures/mock_providers_merchants.dart';
 import 'package:servio_mobile/features/ai_diagnosis/models/ai_diagnosis_models.dart';
 import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
@@ -193,7 +193,7 @@ void main() {
       'Home Tab renders Guest popular search pills + GPS activation, Authenticated Active Warranty & Aset Rumah Saya tiles, & banner-free Home without AI Sandbox',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
         final pushed = <String>[];
         addTearDown(() {
@@ -207,7 +207,7 @@ void main() {
             tester,
             pushedRoutes: pushed,
             child: Scaffold(
-              body: CustomerHomeTab(
+              body: CustomerHomeTab(catalogController: createSeededDiscoveryController(), spayWalletController: createSeededSPayWalletController(), serviceOrderController: createSeededServiceOrderController(), afterSalesController: createSeededAfterSalesController(), accountHubController: createSeededAccountHubController(), 
                 session: session,
                 locationController: location,
                 cartController: cart,
@@ -241,9 +241,9 @@ void main() {
       'Discovery, Storefront, AI & Cart parity: Quick sort, Subcategory filter, Chat Toko & Qty stepper, Toko Ini vs Merchant Lain, Etalase filters, AI persistence, & Cart clickable items',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
-        final aiCtrl = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final aiCtrl = createSeededAiController(thinkingDelay: Duration.zero);
         final pushed = <String>[];
         await session.loginDemoRole(ServioRole.customer);
 
@@ -271,7 +271,7 @@ void main() {
         await tester.pumpWidget(
           wrapHost(
             tester,
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
             ),
@@ -300,6 +300,7 @@ void main() {
               body: SingleChildScrollView(
                 child: ProductFilterSheet(
                   initialCriteria: ProductFilterCriteria.empty,
+                  categories: MockCategoriesDomains.productCategories,
                   onCriteriaChanged: (_) {},
                 ),
               ),
@@ -318,7 +319,7 @@ void main() {
             tester,
             pushedRoutes: pushed,
             textScale: 1.3,
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: firstProd.id,
               session: session,
               locationController: location,
@@ -347,7 +348,7 @@ void main() {
         await tester.pumpWidget(
           wrapHost(
             tester,
-            child: ProviderStorefrontScreen(
+            child: ProviderStorefrontScreen(catalogController: createSeededDiscoveryController(), 
               providerId: MockProvidersMerchants.providers.first.id,
               session: session,
               locationController: location,
@@ -360,7 +361,7 @@ void main() {
         await tester.pumpWidget(
           wrapHost(
             tester,
-            child: MerchantStorefrontScreen(
+            child: MerchantStorefrontScreen(catalogController: createSeededDiscoveryController(), 
               merchantId: firstProd.merchantId,
               session: session,
               locationController: location,
@@ -379,7 +380,7 @@ void main() {
             tester,
             pushedRoutes: pushed,
             child: Scaffold(
-              body: AiDiscoveryTab(session: session, controller: aiCtrl),
+              body: AiDiscoveryTab(catalogController: createSeededDiscoveryController(), session: session, controller: aiCtrl),
             ),
           ),
         );
@@ -403,7 +404,7 @@ void main() {
         );
         expect(aiBookBtn, findsOneWidget);
 
-        final restoredCtrl = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final restoredCtrl = createSeededAiController(thinkingDelay: Duration.zero);
         addTearDown(restoredCtrl.dispose);
         await restoredCtrl.restoreSession();
         expect(restoredCtrl.messages.length, greaterThan(1));

@@ -16,25 +16,20 @@ class AfterSalesController extends ChangeNotifier {
     SPayWalletController? spayWalletController,
     AfterSalesApiService? apiService,
     bool Function()? canUseRemote,
+    List<WarrantyCardModel>? initialWarranties,
     List<WarrantyClaimCaseModel>? initialCases,
+    List<ReturnShipmentModel>? initialReturns,
+    List<OrderReviewRecordModel>? initialReviews,
   }) : _spayWalletController = spayWalletController,
        _apiService = apiService,
        _canUseRemote = canUseRemote,
-       _warranties = List<WarrantyCardModel>.of(
-         MockAfterSales.createInitialWarranties(),
+       _warranties = List<WarrantyCardModel>.of(initialWarranties ?? const []),
+       _cases = List<WarrantyClaimCaseModel>.of(initialCases ?? const []),
+       _returns = List<ReturnShipmentModel>.of(initialReturns ?? const []),
+       _disputes = List<DisputeCaseModel>.of(
+         MockAfterSales.createInitialDisputes(),
        ),
-       _cases = List<WarrantyClaimCaseModel>.of(
-         initialCases ?? MockAfterSales.createInitialCases(),
-       ),
-      _returns = List<ReturnShipmentModel>.of(
-        MockAfterSales.createInitialReturns(),
-      ),
-      _disputes = List<DisputeCaseModel>.of(
-        MockAfterSales.createInitialDisputes(),
-      ),
-      _reviews = List<OrderReviewRecordModel>.of(
-        MockAfterSales.createInitialReviews(),
-      );
+       _reviews = List<OrderReviewRecordModel>.of(initialReviews ?? const []);
 
   final SPayWalletController? _spayWalletController;
   final AfterSalesApiService? _apiService;
@@ -55,6 +50,7 @@ class AfterSalesController extends ChangeNotifier {
       _apiService != null && (_canUseRemote?.call() ?? true);
   bool get isSyncing => _isSyncing;
   String? get syncError => _syncError;
+  bool get hasSyncedRemote => _hasSyncedRemote;
 
   void _safeNotify() {
     if (!_disposed) {
@@ -949,30 +945,15 @@ class AfterSalesController extends ChangeNotifier {
     );
   }
 
-  /// Restores seeded state on customer logout.
+  /// Clears remote-synced after-sales data while retaining Section 3 mock disputes on logout.
   void resetForLogout() {
     _isSyncing = false;
     _syncError = null;
-    if (_hasSyncedRemote) {
-      _hasSyncedRemote = false;
-      _warranties = <WarrantyCardModel>[];
-      _cases = <WarrantyClaimCaseModel>[];
-      _returns = <ReturnShipmentModel>[];
-      _reviews = <OrderReviewRecordModel>[];
-    } else {
-      _warranties = List<WarrantyCardModel>.of(
-        MockAfterSales.createInitialWarranties(),
-      );
-      _cases = List<WarrantyClaimCaseModel>.of(
-        MockAfterSales.createInitialCases(),
-      );
-      _returns = List<ReturnShipmentModel>.of(
-        MockAfterSales.createInitialReturns(),
-      );
-      _reviews = List<OrderReviewRecordModel>.of(
-        MockAfterSales.createInitialReviews(),
-      );
-    }
+    _hasSyncedRemote = false;
+    _warranties = <WarrantyCardModel>[];
+    _cases = <WarrantyClaimCaseModel>[];
+    _returns = <ReturnShipmentModel>[];
+    _reviews = <OrderReviewRecordModel>[];
     _disputes = List<DisputeCaseModel>.of(
       MockAfterSales.createInitialDisputes(),
     );

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
-import 'package:servio_mobile/data/mock/mock_chat_conversations.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
 import 'package:servio_mobile/features/chat/services/chat_api_service.dart';
 import 'package:servio_mobile/features/chat/services/chat_json_mappers.dart';
 import 'package:servio_mobile/features/chat/services/reverb_socket_client.dart';
+
+List<ChatConversationModel> _emptyConversationsSeed() =>
+    const <ChatConversationModel>[];
 
 /// State manager for Customer & Worker realtime chat (`CUST-23` / `WORK-04`).
 class ChatController extends ChangeNotifier {
@@ -17,14 +19,13 @@ class ChatController extends ChangeNotifier {
     ReverbSocketClient? reverbClient,
     bool Function()? canUseRemote,
     String? Function()? currentUserIdProvider,
-  }) : _seedFactory =
-           seedFactory ?? MockChatConversations.createInitialConversations,
+  }) : _seedFactory = seedFactory ?? _emptyConversationsSeed,
        _apiService = apiService,
        _reverbClient = reverbClient,
        _canUseRemote = canUseRemote,
        _currentUserIdProvider = currentUserIdProvider,
        _conversations = List<ChatConversationModel>.of(
-         (seedFactory ?? MockChatConversations.createInitialConversations)(),
+         (seedFactory ?? _emptyConversationsSeed)(),
        ) {
     if (_reverbClient != null) {
       _reverbMessageSub = _reverbClient.onMessage.listen(_onReverbMessage);

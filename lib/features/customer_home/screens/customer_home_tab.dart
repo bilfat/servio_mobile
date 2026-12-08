@@ -9,7 +9,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_after_sales.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -215,7 +214,7 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
                 builder: (context, _) => HomeWalletLoyaltyStrip(
                   user: user,
                   spayBalance:
-                      widget.spayWalletController?.availableBalance ?? 125000,
+                      widget.spayWalletController?.availableBalance ?? 0,
                   loyaltyPoints:
                       widget.accountHubController?.loyaltyWallet.coins ?? 4250,
                   onSpayTap: () => _pushNamed(RouteNames.spay),
@@ -227,8 +226,7 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
               HomeWalletLoyaltyStrip(
                 user: user,
                 spayBalance:
-                    widget.spayWalletController?.availableBalance ??
-                    (widget.session.isLiveAuth ? 0 : 125000),
+                    widget.spayWalletController?.availableBalance ?? 0,
                 loyaltyPoints:
                     widget.accountHubController?.loyaltyWallet.coins ?? 4250,
                 onSpayTap: () => _pushNamed(RouteNames.spay),
@@ -314,8 +312,7 @@ class _HomeWarrantyAndAssetsStrip extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final source =
-        afterSalesController?.allWarranties ??
-        MockAfterSales.createInitialWarranties();
+        afterSalesController?.allWarranties ?? const <WarrantyCardModel>[];
     final activeList = source
         .where((WarrantyCardModel w) => w.isActive && !w.needsActivation)
         .toList(growable: false);

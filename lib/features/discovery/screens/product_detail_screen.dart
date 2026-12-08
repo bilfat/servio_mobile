@@ -10,8 +10,6 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
@@ -19,6 +17,7 @@ import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../account/controllers/account_hub_controller.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
+import '../models/review_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/product_delivery_status_box.dart';
 import '../widgets/product_detail_sections.dart';
@@ -338,9 +337,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         if (catalog != null) catalog,
       ]),
       builder: (context, _) {
-        final product =
-            catalog?.findProductById(widget.productId) ??
-            MockProducts.findById(widget.productId);
+        final product = catalog?.findProductById(widget.productId);
 
         if (product == null) {
           return FocusedPageScaffold(
@@ -360,15 +357,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         final selectedVariant = product.variants.isNotEmpty
             ? product.variants[safeVariantIdx]
             : null;
-        final merchant =
-            catalog?.findMerchantById(product.merchantId) ??
-            MockProvidersMerchants.findMerchantById(product.merchantId);
+        final merchant = catalog?.findMerchantById(product.merchantId);
         final reviews =
             catalog?.reviewsForProduct(product.id) ??
-            MockProvidersMerchants.reviewsForProduct(product.id);
+            const <ReviewItemModel>[];
         final summary =
             catalog?.ratingSummaryForProduct(product.id) ??
-            MockProvidersMerchants.ratingSummaryForProduct(product.id);
+            const RatingDistributionSummary(
+              average: 0,
+              totalCount: 0,
+              starCounts: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
+            );
         final deliveryCheck = catalog?.cachedDeliveryForMerchant(
           product.merchantId,
         );

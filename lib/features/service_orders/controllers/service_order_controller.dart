@@ -3,8 +3,6 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/utils/date_formatter.dart';
-import 'package:servio_mobile/data/mock/mock_service_cycle_docs.dart';
-import 'package:servio_mobile/data/mock/mock_service_orders.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_booking_factory.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_doc_helpers.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
@@ -12,34 +10,47 @@ import 'package:servio_mobile/features/service_orders/models/product_order_summa
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_json_mappers.dart';
 import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
 
-/// Deterministic frontend state manager for `05B` Service Orders, Quotations, Proofs, and Product Summaries.
+/// Cached live gateway payment metadata for a `05B` service order.
+typedef ServicePaymentMeta = ({
+  String? obligationId,
+  String? financePaymentId,
+  String? vaNumber,
+  String? qrString,
+  DateTime? expiresAt,
+  ServicePaymentMethod? method,
+  bool isOverdue,
+});
+
+/// Frontend state manager for `05B` Service Orders, Quotations, Proofs, and Product Summaries.
 class ServiceOrderController extends ChangeNotifier {
   ServiceOrderController({
     OrderJasaApiService? apiService,
     FinanceApiService? financeApiService,
     bool Function()? canUseRemote,
     List<ServiceOrderModel>? initialOrders,
+    List<QuotationModel>? initialQuotations,
+    List<ProofReviewModel>? initialProofReviews,
+    List<ProductOrderSummaryModel>? initialProductOrders,
   }) : _apiService = apiService,
        _financeApiService = financeApiService,
        _canUseRemote = canUseRemote,
-       _orders = List<ServiceOrderModel>.of(
-         initialOrders ?? MockServiceOrders.createInitialOrders(),
-       ),
-       _quotations = List<QuotationModel>.of(
-         MockServiceCycleDocs.createInitialQuotations(),
-       ),
+       _orders = List<ServiceOrderModel>.of(initialOrders ?? const []),
+       _quotations = List<QuotationModel>.of(initialQuotations ?? const []),
        _proofReviews = List<ProofReviewModel>.of(
-         MockServiceCycleDocs.createInitialProofReviews(),
+         initialProofReviews ?? const [],
        ),
        _productOrders = List<ProductOrderSummaryModel>.of(
-         MockServiceCycleDocs.createInitialProductOrders(),
+         initialProductOrders ?? const [],
        );
 
   final OrderJasaApiService? _apiService;
   final FinanceApiService? _financeApiService;
   final bool Function()? _canUseRemote;
+  final Map<String, ServicePaymentMeta> _paymentMetaByOrder =
+      <String, ServicePaymentMeta>{};
   List<ServiceOrderModel> _orders;
   List<QuotationModel> _quotations;
   List<ProofReviewModel> _proofReviews;
@@ -54,6 +65,12 @@ class ServiceOrderController extends ChangeNotifier {
       _apiService != null && (_canUseRemote?.call() ?? true);
   bool get isSyncing => _isSyncing;
   String? get syncError => _syncError;
+  bool get hasSyncedRemote => _hasSyncedRemote;
+
+  ServicePaymentMeta? paymentMetaFor(String orderId) {
+    final resolved = findOrderById(orderId)?.id ?? orderId.trim();
+    return _paymentMetaByOrder[resolved];
+  }
 
   void _safeNotify() {
     if (!_disposed) {
@@ -92,11 +109,14 @@ class ServiceOrderController extends ChangeNotifier {
     return idx < 0 ? null : _orders[idx];
   }
 
-  /// Looks up a quotation by [id] or [orderId].
+  /// Looks up a quotation by [id], [orderId], or [orderNumber].
   QuotationModel? findQuotationById(String id) {
     final normalized = id.trim();
     for (final qt in _quotations) {
-      if (qt.id == normalized || qt.orderId == normalized) {
+      if (qt.id == normalized ||
+          qt.orderId == normalized ||
+          qt.orderNumber == normalized ||
+          qt.orderNumber.replaceFirst('#', '') == normalized) {
         return qt;
       }
     }
@@ -517,6 +537,13 @@ class ServiceOrderController extends ChangeNotifier {
     try {
       final fetched = await api.fetchOrders();
       _orders = List<ServiceOrderModel>.of(fetched);
+      for (final ord in fetched) {
+        ServiceOrderDocHelpers.upsertDocsFromOrder(
+          quotations: _quotations,
+          proofReviews: _proofReviews,
+          order: ord,
+        );
+      }
       _hasSyncedRemote = true;
     } catch (error) {
       _syncError = error.toString();
@@ -577,6 +604,146 @@ class ServiceOrderController extends ChangeNotifier {
     }
   }
 
+  Map<String, dynamic>? _findPendingObligation(
+    List<Map<String, dynamic>> obligations,
+  ) {
+    for (final obl in obligations) {
+      final state = (obl['state'] ?? obl['status'] ?? '')
+          .toString()
+          .trim()
+          .toUpperCase();
+      if (state != 'PAID' && state != 'NOT_REQUIRED') {
+        return obl;
+      }
+    }
+    return null;
+  }
+
+  String? _extractFinancePaymentId(
+    Map<String, dynamic>? obl, {
+    Map<String, dynamic>? switched,
+  }) {
+    final switchedId =
+        (switched?['payment_id'] ?? switched?['finance_payment_id'])?.toString();
+    if (switchedId != null && switchedId.isNotEmpty) return switchedId;
+    final direct =
+        (obl?['active_finance_payment_id'] ?? obl?['finance_payment_id'])
+            ?.toString();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final attempts = asJasaList(obl?['attempts']);
+    for (final att in attempts) {
+      if (att['is_current'] == true) {
+        final fid = att['finance_payment_id']?.toString();
+        if (fid != null && fid.isNotEmpty) return fid;
+      }
+    }
+    return attempts.isNotEmpty
+        ? attempts.last['finance_payment_id']?.toString()
+        : null;
+  }
+
+  /// Loads active payment instructions & gateway VA/QR details for [orderId].
+  Future<ServicePaymentMeta?> syncPaymentDetailsRemote(
+    String orderId, {
+    ServicePaymentMethod? switchToMethod,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return null;
+    try {
+      final resolvedOrderId = findOrderById(orderId)?.id ?? orderId.trim();
+      final obligations = await api.fetchOrderPayments(resolvedOrderId);
+      final pending = _findPendingObligation(obligations);
+      if (pending == null) return null;
+
+      final oblId = pending['id']?.toString();
+      final state = (pending['state'] ?? pending['status'] ?? '')
+          .toString()
+          .trim()
+          .toUpperCase();
+      final attempts = asJasaList(pending['attempts']);
+      final currentAttempt = attempts.cast<Map<String, dynamic>?>().firstWhere(
+            (a) => a?['is_current'] == true,
+            orElse: () => attempts.isNotEmpty ? attempts.last : null,
+          );
+      final currentMethodStr =
+          (pending['payment_method'] ?? currentAttempt?['method'])?.toString();
+
+      Map<String, dynamic>? switched;
+      if (switchToMethod != null &&
+          oblId != null &&
+          oblId.isNotEmpty &&
+          currentMethodStr?.toUpperCase() != switchToMethod.code) {
+        switched = await api.switchPaymentMethod(
+          orderId: resolvedOrderId,
+          obligationId: oblId,
+          paymentMethod: switchToMethod.code,
+        );
+      }
+
+      final financeId = _extractFinancePaymentId(pending, switched: switched);
+      String? vaNumber = switched?['va_number']?.toString();
+      String? qrString = switched?['qr_string']?.toString();
+      DateTime? expiresAt = asJasaDateTime(
+        switched?['expires_at'] ??
+            currentAttempt?['expires_at'] ??
+            pending['payment_due_at'],
+      );
+      var parsedMethod = parseServicePaymentMethod(
+        (switched?['method'] ?? switched?['channel_code'] ?? currentMethodStr)
+            ?.toString(),
+      );
+
+      if (_financeApiService != null &&
+          financeId != null &&
+          financeId.isNotEmpty) {
+        try {
+          final dto = await _financeApiService.fetchPayment(financeId);
+          vaNumber = dto.vaNumber ?? vaNumber;
+          qrString = dto.qrString ?? qrString;
+          expiresAt = dto.expiresAt ?? expiresAt;
+          parsedMethod = parseServicePaymentMethod(dto.channelCode) ??
+              parseServicePaymentMethod(dto.method) ??
+              parsedMethod;
+        } catch (_) {
+          // Best-effort instruction enrichment.
+        }
+      }
+
+      final meta = (
+        obligationId: oblId,
+        financePaymentId: financeId,
+        vaNumber: vaNumber,
+        qrString: qrString,
+        expiresAt: expiresAt,
+        method: switchToMethod ?? parsedMethod,
+        isOverdue: state == 'OVERDUE' || state == 'EXPIRED',
+      );
+      _paymentMetaByOrder[resolvedOrderId] = meta;
+      _safeNotify();
+      return meta;
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
+  /// Requests a replacement execution payment invoice via `:8007` `POST /orders/{id}/payments/retry`.
+  Future<ServiceOrderModel?> retryPaymentRemote(String orderId) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return null;
+    try {
+      final resolvedOrderId = findOrderById(orderId)?.id ?? orderId.trim();
+      await api.retryPayment(resolvedOrderId);
+      await syncPaymentDetailsRemote(resolvedOrderId);
+      return await syncOrderDetailRemote(resolvedOrderId);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
   /// Syncs payment status for an order via `:8007 /payments` & `:8006 /sync-status`.
   Future<ServiceOrderModel?> syncOrderPaymentRemote(
     String orderId, {
@@ -587,34 +754,27 @@ class ServiceOrderController extends ChangeNotifier {
       return method == null ? findOrderById(orderId) : payOrder(orderId, method: method);
     }
     try {
-      final obligations = await api.fetchOrderPayments(orderId);
-      Map<String, dynamic>? pendingObligation;
-      for (final obl in obligations) {
-        if ((obl['status'] ?? '').toString().toUpperCase() != 'PAID') {
-          pendingObligation = obl;
-          break;
-        }
-      }
-      if (pendingObligation != null && method != null) {
-        final currentMethod = (pendingObligation['payment_method'] ?? '')
-            .toString()
-            .toUpperCase();
-        if (currentMethod != method.code &&
-            pendingObligation['id'] != null) {
-          pendingObligation = await api.switchPaymentMethod(
-            orderId: orderId,
-            obligationId: pendingObligation['id'].toString(),
-            paymentMethod: method.code,
-          );
-        }
-      }
-      final financeId = pendingObligation?['finance_payment_id']?.toString();
+      final resolvedOrderId = findOrderById(orderId)?.id ?? orderId.trim();
+      final meta = await syncPaymentDetailsRemote(
+        resolvedOrderId,
+        switchToMethod: method,
+      );
+      final financeId = meta?.financePaymentId;
       if (_financeApiService != null &&
           financeId != null &&
           financeId.isNotEmpty) {
-        await _financeApiService.syncPaymentStatus(financeId);
+        final dto = await _financeApiService.syncPaymentStatus(financeId);
+        _paymentMetaByOrder[resolvedOrderId] = (
+          obligationId: meta?.obligationId,
+          financePaymentId: financeId,
+          vaNumber: dto.vaNumber ?? meta?.vaNumber,
+          qrString: dto.qrString ?? meta?.qrString,
+          expiresAt: dto.expiresAt ?? meta?.expiresAt,
+          method: method ?? meta?.method,
+          isOverdue: meta?.isOverdue ?? false,
+        );
       }
-      return await syncOrderDetailRemote(orderId);
+      return await syncOrderDetailRemote(resolvedOrderId);
     } catch (error) {
       _syncError = error.toString();
       _safeNotify();
@@ -744,32 +904,23 @@ class ServiceOrderController extends ChangeNotifier {
     } else {
       _orders.insert(0, order);
     }
+    ServiceOrderDocHelpers.upsertDocsFromOrder(
+      quotations: _quotations,
+      proofReviews: _proofReviews,
+      order: order,
+    );
   }
 
-  /// Restores seeded mock state when the user logs out.
+  /// Clears live `05B` state when the user logs out.
   void resetForLogout() {
     _isSyncing = false;
     _syncError = null;
-    if (_hasSyncedRemote) {
-      _hasSyncedRemote = false;
-      _orders = <ServiceOrderModel>[];
-      _quotations = <QuotationModel>[];
-      _proofReviews = <ProofReviewModel>[];
-      _productOrders = <ProductOrderSummaryModel>[];
-    } else {
-      _orders = List<ServiceOrderModel>.of(
-        MockServiceOrders.createInitialOrders(),
-      );
-      _quotations = List<QuotationModel>.of(
-        MockServiceCycleDocs.createInitialQuotations(),
-      );
-      _proofReviews = List<ProofReviewModel>.of(
-        MockServiceCycleDocs.createInitialProofReviews(),
-      );
-      _productOrders = List<ProductOrderSummaryModel>.of(
-        MockServiceCycleDocs.createInitialProductOrders(),
-      );
-    }
+    _hasSyncedRemote = false;
+    _paymentMetaByOrder.clear();
+    _orders = <ServiceOrderModel>[];
+    _quotations = <QuotationModel>[];
+    _proofReviews = <ProofReviewModel>[];
+    _productOrders = <ProductOrderSummaryModel>[];
     _nextSequence = 110;
     _safeNotify();
   }

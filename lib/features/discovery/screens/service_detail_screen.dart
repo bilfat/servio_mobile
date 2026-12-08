@@ -11,15 +11,13 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../account/controllers/account_hub_controller.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
+import '../models/review_model.dart';
 import '../models/service_model.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/discovery_two_column_grid.dart';
@@ -245,7 +243,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     ServiceItemModel service,
     DiscoveryCatalogController? catalog,
   ) {
-    final all = catalog?.services ?? MockServices.all;
+    final all = catalog?.services ?? const <ServiceItemModel>[];
     final sameDomain = all
         .where((s) => s.domainId == service.domainId && s.id != service.id)
         .toList(growable: false);
@@ -273,9 +271,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
         if (catalog != null) catalog,
       ]),
       builder: (context, _) {
-        final service =
-            catalog?.findServiceById(widget.serviceId) ??
-            MockServices.findById(widget.serviceId);
+        final service = catalog?.findServiceById(widget.serviceId);
 
         if (service == null) {
           return FocusedPageScaffold(
@@ -289,19 +285,21 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
           );
         }
 
-        final provider =
-            catalog?.findProviderById(service.providerId) ??
-            MockProvidersMerchants.findProviderById(service.providerId);
+        final provider = catalog?.findProviderById(service.providerId);
         final similarServices = _similarServices(service, catalog);
         final relatedProducts =
             catalog?.relatedProductsForService(service) ??
-            MockProducts.relatedToService(service);
+            const <ProductItemModel>[];
         final reviews =
             catalog?.reviewsForService(service.id) ??
-            MockProvidersMerchants.reviewsForService(service.id);
+            const <ReviewItemModel>[];
         final summary =
             catalog?.ratingSummaryForService(service.id) ??
-            MockProvidersMerchants.ratingSummaryForService(service.id);
+            const RatingDistributionSummary(
+              average: 0,
+              totalCount: 0,
+              starCounts: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
+            );
         final isCovered = service.supportsCity(_selectedCityCode);
         final active = _location.activeLocation;
         final isFavorite = _isGuestFavoriteBlocked

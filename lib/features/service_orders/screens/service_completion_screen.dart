@@ -56,6 +56,13 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
   @override
   void initState() {
     super.initState();
+    if (_controller.hasRemoteSupport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_controller.syncOrderDetailRemote(widget.orderId));
+        }
+      });
+    }
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -126,6 +133,83 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
 
   Future<void> _openComplaintDialog(ServiceOrderModel order) async {
     AppMotion.lightHaptic();
+    if (_controller.hasRemoteSupport) {
+      final issueCtrl = TextEditingController();
+      final issueText = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          final colors = dialogContext.servioColors;
+          final textTheme = dialogContext.servioText;
+          return AlertDialog(
+            title: Text(
+              'Laporkan Kendala Pekerjaan',
+              style: textTheme.h3.copyWith(color: colors.textPrimary),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dana penyelesaian untuk ${order.orderNumber} akan ditahan hingga kendala diselesaikan.',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: issueCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: 'Jelaskan kendala hasil pengerjaan...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () {
+                  final text = issueCtrl.text.trim();
+                  if (text.length < 5) return;
+                  Navigator.of(dialogContext).pop(text);
+                },
+                child: Text(
+                  'Kirim Laporan',
+                  style: textTheme.bodySecondary.copyWith(
+                    color: colors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+      issueCtrl.dispose();
+      if (!mounted || issueText == null) return;
+      final ok = await _controller.raiseIssueRemote(
+        orderId: order.id,
+        issueKind: 'COMPLETION_DISPUTE',
+        description: issueText,
+      );
+      if (!mounted) return;
+      if (ok) {
+        setState(() => _disputeSubmitted = true);
+      }
+      FloatingToast.show(
+        context,
+        message: ok
+            ? 'Laporan kendala dikirim ke tim operasional SERVIO.'
+            : (_controller.syncError ?? 'Gagal mengirim laporan kendala.'),
+        type: ok ? ToastType.warning : ToastType.error,
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {

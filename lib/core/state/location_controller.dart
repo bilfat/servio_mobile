@@ -68,52 +68,24 @@ class LocationController extends ChangeNotifier {
   LocationController({
     AddressApiService? addressService,
     bool Function()? canUseRemote,
+    List<SavedAddress>? initialSavedAddresses,
   }) : _addressService = addressService,
-       _canUseRemote = canUseRemote {
-    _resetAddressesToSeeded();
+       _canUseRemote = canUseRemote,
+       _initialSavedAddresses = initialSavedAddresses ?? const <SavedAddress>[] {
+    _resetAddressesToEmptyOrInitial();
   }
 
   final AddressApiService? _addressService;
   final bool Function()? _canUseRemote;
+  final List<SavedAddress> _initialSavedAddresses;
 
-  static const List<SavedAddress> _seededAddresses = [
-    SavedAddress(
-      id: 'addr-jaksel-1',
-      label: 'Rumah',
-      recipientName: 'Nadia Putri',
-      phone: '081298765432',
-      province: 'DKI Jakarta',
-      city: 'Jakarta Selatan',
-      district: 'Kebayoran Baru',
-      village: 'Melawai',
-      postalCode: '12160',
-      streetAddress: 'Jl. Dharmawangsa Raya No. 18',
-      rtRw: '003/005',
-      landmark: 'Sebelah Apotek Dharmawangsa',
-      latitude: -6.2442,
-      longitude: 106.7988,
-      isDefault: true,
-      cityCode: 'JKT-SELATAN',
-    ),
-    SavedAddress(
-      id: 'addr-jakbar-2',
-      label: 'Kantor',
-      recipientName: 'Nadia Putri',
-      phone: '081298765432',
-      province: 'DKI Jakarta',
-      city: 'Jakarta Barat',
-      district: 'Palmerah',
-      village: 'Kemanggisan',
-      postalCode: '11480',
-      streetAddress: 'Jl. Kemanggisan Raya No. 45',
-      rtRw: '004/002',
-      landmark: 'Gedung Graha Tekno Lt. 3',
-      latitude: -6.2019,
-      longitude: 106.7815,
-      isDefault: false,
-      cityCode: 'JKT-BARAT',
-    ),
-  ];
+  static const ActiveLocation _defaultCityLocation = ActiveLocation(
+    label: 'Jakarta Selatan',
+    cityCode: 'JKT-SELATAN',
+    latitude: -6.2615,
+    longitude: 106.8106,
+    isGpsActive: false,
+  );
 
   final List<SavedAddress> _savedAddresses = <SavedAddress>[];
   late ActiveLocation _activeLocation;
@@ -128,28 +100,32 @@ class LocationController extends ChangeNotifier {
   bool get isRemoteEnabled =>
       _addressService != null && (_canUseRemote?.call() ?? true);
 
-  void _resetAddressesToSeeded() {
+  void _resetAddressesToEmptyOrInitial() {
     _savedAddresses
       ..clear()
-      ..addAll(_seededAddresses);
-    final initial = _savedAddresses.firstWhere(
-      (addr) => addr.isDefault,
-      orElse: () => _savedAddresses.first,
-    );
-    _activeLocation = ActiveLocation(
-      label: initial.shortLabel,
-      cityCode: initial.resolvedCityCode,
-      latitude: initial.latitude,
-      longitude: initial.longitude,
-      isGpsActive: false,
-      selectedAddressId: initial.id,
-    );
+      ..addAll(_initialSavedAddresses);
+    if (_savedAddresses.isNotEmpty) {
+      final initial = _savedAddresses.firstWhere(
+        (addr) => addr.isDefault,
+        orElse: () => _savedAddresses.first,
+      );
+      _activeLocation = ActiveLocation(
+        label: initial.shortLabel,
+        cityCode: initial.resolvedCityCode,
+        latitude: initial.latitude,
+        longitude: initial.longitude,
+        isGpsActive: false,
+        selectedAddressId: initial.id,
+      );
+    } else {
+      _activeLocation = _defaultCityLocation;
+    }
     _addressError = null;
   }
 
-  /// Restores seeded addresses when logging out of a live backend session.
+  /// Clears saved addresses and resets active city location on logout.
   void resetToSeeded() {
-    _resetAddressesToSeeded();
+    _resetAddressesToEmptyOrInitial();
     notifyListeners();
   }
 

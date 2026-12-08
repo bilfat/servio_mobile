@@ -64,7 +64,7 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
     });
   }
 
-  void _confirm() {
+  Future<void> _confirm() async {
     if (!_allChecked) {
       AppMotion.lightHaptic();
       setState(() => _showValidation = true);
@@ -72,19 +72,23 @@ class _ConfirmCompletionSheetState extends State<ConfirmCompletionSheet> {
     }
 
     AppMotion.mediumHaptic();
-    final updated = widget.controller.confirmCompletion(widget.orderId);
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.completeOrderRemote(widget.orderId)
+        : widget.controller.confirmCompletion(widget.orderId);
     if (!mounted) return;
     if (updated == null) {
       FloatingToast.show(
         context,
-        message: 'Konfirmasi selesai tidak tersedia untuk status saat ini.',
+        message:
+            widget.controller.syncError ??
+            'Konfirmasi selesai tidak tersedia untuk status saat ini.',
         type: ToastType.error,
       );
       return;
     }
     FloatingToast.show(
       context,
-      message: 'Pekerjaan selesai! Dana Escrow dilepas & garansi aktif.',
+      message: 'Pekerjaan selesai! Garansi & penyelesaian layanan tercatat.',
       type: ToastType.success,
     );
     Navigator.of(context).pop(true);

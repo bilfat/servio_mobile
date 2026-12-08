@@ -9,14 +9,12 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../controllers/discovery_catalog_controller.dart';
+import '../models/review_model.dart';
 import '../models/service_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
@@ -94,8 +92,9 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
 
   List<ServiceItemModel> _filteredServices(String providerId) {
     final q = _query.trim().toLowerCase();
-    final source = (widget.catalogController?.services ?? MockServices.all)
-        .where((s) => s.providerId == providerId);
+    final source =
+        (widget.catalogController?.services ?? const <ServiceItemModel>[])
+            .where((s) => s.providerId == providerId);
     final list = source.where((s) {
       if (_activeServicesOnly && !s.isActive) return false;
       if (_selectedCategoryId != null && s.categoryId != _selectedCategoryId) {
@@ -167,9 +166,7 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
         if (catalog != null) catalog,
       ]),
       builder: (context, _) {
-        final provider =
-            catalog?.findProviderById(widget.providerId) ??
-            MockProvidersMerchants.findProviderById(widget.providerId);
+        final provider = catalog?.findProviderById(widget.providerId);
 
         if (provider == null) {
           return FocusedPageScaffold(
@@ -185,10 +182,14 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
 
         final reviews =
             catalog?.reviewsForBusiness(provider.id) ??
-            MockProvidersMerchants.reviewsForBusiness(provider.id);
+            const <ReviewItemModel>[];
         final summary =
             catalog?.ratingSummaryForBusiness(provider.id) ??
-            MockProvidersMerchants.ratingSummaryForBusiness(provider.id);
+            const RatingDistributionSummary(
+              average: 0,
+              totalCount: 0,
+              starCounts: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
+            );
         final active = _location.activeLocation;
         final distanceKm = DistanceCalculator.calculateKm(
           active.latitude,
@@ -302,12 +303,14 @@ class _ProviderStorefrontScreenState extends State<ProviderStorefrontScreen> {
                         onTap: () =>
                             setState(() => _selectedCategoryId = null),
                       ),
-                      for (final cat
-                          in (catalog?.serviceCategories ??
-                                  MockCategoriesDomains.serviceCategories)
-                              .where(
-                                (c) => provider.domainIds.contains(c.domainId),
-                              )) ...[
+                      for (final cat in (catalog?.serviceCategories ?? const [])
+                          .where((c) {
+                            final ownedCatIds = services
+                                .map((s) => s.categoryId)
+                                .toSet();
+                            return ownedCatIds.contains(c.id) ||
+                                provider.domainIds.contains(c.domainId);
+                          })) ...[
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: ValueKey('provider_cat_${cat.id}'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
@@ -9,7 +10,7 @@ import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
-import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
+import '../../fixtures/mock_categories_domains.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_home_tab.dart';
 import 'package:servio_mobile/features/customer_home/screens/customer_phase1_shell_screen.dart';
@@ -65,7 +66,7 @@ void main() {
           );
         },
         home: Scaffold(
-          body: CustomerHomeTab(
+          body: CustomerHomeTab(catalogController: createSeededDiscoveryController(), spayWalletController: createSeededSPayWalletController(), serviceOrderController: createSeededServiceOrderController(), afterSalesController: createSeededAfterSalesController(), accountHubController: createSeededAccountHubController(), 
             session: session,
             locationController: locationController,
             cartController: cartController,
@@ -84,7 +85,7 @@ void main() {
       'renders GuestHomeHeroCard for Guest and hides wallet & active order banner',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -130,7 +131,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -157,7 +158,7 @@ void main() {
         expect(find.byType(ActiveOrderBanner), findsOneWidget);
 
         // S-Pay balance displays with tabular figures
-        final balanceFinder = find.text('Rp 125.000');
+        final balanceFinder = find.text('Rp 285.000');
         expect(balanceFinder, findsOneWidget);
         final balanceText = tester.widget<Text>(balanceFinder);
         expect(
@@ -168,12 +169,12 @@ void main() {
         // Toggle eye masks and unmasks balance
         await tester.tap(find.byKey(const ValueKey('spay_eye_toggle')));
         await tester.pumpAndSettle();
-        expect(find.text('Rp 125.000'), findsNothing);
+        expect(find.text('Rp 285.000'), findsNothing);
         expect(find.text('Rp ••••••'), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('spay_eye_toggle')));
         await tester.pumpAndSettle();
-        expect(find.text('Rp 125.000'), findsOneWidget);
+        expect(find.text('Rp 285.000'), findsOneWidget);
 
         // Active order banner tap opens orders tab
         await tester.tap(find.byType(ActiveOrderBanner));
@@ -193,7 +194,7 @@ void main() {
       'displays 2x4 Big Category Grid (6 domains + Sparepart Asli + Semua Kategori) and handles taps',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -277,7 +278,7 @@ void main() {
 
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -317,7 +318,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -388,7 +389,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -466,7 +467,7 @@ void main() {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         final themeController = ThemeController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -491,7 +492,7 @@ void main() {
                 ),
               );
             },
-            home: CustomerPhase1ShellScreen(
+            home: CustomerPhase1ShellScreen(catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
               session: session,
               themeController: themeController,
               locationController: locationController,
@@ -560,7 +561,7 @@ void main() {
 
         final session = AppSessionController();
         final themeController = ThemeController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -577,7 +578,7 @@ void main() {
             ),
             child: MaterialApp(
               theme: AppTheme.dark(),
-              home: CustomerPhase1ShellScreen(
+              home: CustomerPhase1ShellScreen(catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
                 session: session,
                 themeController: themeController,
                 locationController: locationController,

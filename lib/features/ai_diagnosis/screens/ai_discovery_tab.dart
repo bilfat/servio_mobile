@@ -8,7 +8,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_ai_diagnosis.dart';
+import '../models/ai_diagnosis_constants.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../discovery/controllers/discovery_catalog_controller.dart';
@@ -197,11 +197,11 @@ class _AiDiscoveryTabState extends State<AiDiscoveryTab> {
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
                     ),
-                    itemCount: MockAiDiagnosis.quickSymptomChips.length,
+                    itemCount: AiDiagnosisConstants.quickSymptomChips.length,
                     separatorBuilder: (_, _) =>
                         const SizedBox(width: AppSpacing.xs),
                     itemBuilder: (context, index) {
-                      final chip = MockAiDiagnosis.quickSymptomChips[index];
+                      final chip = AiDiagnosisConstants.quickSymptomChips[index];
                       return _QuickSymptomChip(
                         key: ValueKey('ai_quick_chip_$index'),
                         label: chip,

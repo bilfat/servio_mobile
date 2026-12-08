@@ -4,7 +4,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../data/mock/mock_categories_domains.dart';
+import '../models/category_domain_model.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../models/discovery_filter_models.dart';
@@ -84,7 +84,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final domains = MockCategoriesDomains.bigDomains;
+    final domains = ServioBigDomains.all;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

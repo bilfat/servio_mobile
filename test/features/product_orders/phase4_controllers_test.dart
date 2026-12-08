@@ -1,19 +1,20 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/data/mock/mock_spay_wallet.dart';
+import '../../fixtures/mock_spay_wallet.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/models/spay_models.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   group('SPayWalletController (Refund-Only Ledger & 2-Stage Withdrawals)', () {
     late SPayWalletController wallet;
 
     setUp(() {
-      wallet = SPayWalletController();
+      wallet = createSeededSPayWalletController();
     });
 
     tearDown(() {
@@ -147,9 +148,9 @@ void main() {
       );
 
       wallet.resetForLogout();
-      expect(wallet.availableBalance, MockSpayWallet.initialAvailableBalance);
-      expect(wallet.withdrawalLocked, MockSpayWallet.initialWithdrawalLocked);
-      expect(wallet.withdrawals.length, 2);
+      expect(wallet.availableBalance, 0);
+      expect(wallet.withdrawalLocked, 0);
+      expect(wallet.withdrawals, isEmpty);
     });
 
     test('quoteWithdrawal returns null when verifiedBanks is empty or bankId is unverified', () {
@@ -177,8 +178,8 @@ void main() {
     late CartController cart;
 
     setUp(() {
-      wallet = SPayWalletController();
-      orders = ProductOrderController(spayWalletController: wallet);
+      wallet = createSeededSPayWalletController();
+      orders = createSeededProductOrderController(spayWalletController: wallet);
       cart = CartController();
     });
 
@@ -451,7 +452,7 @@ void main() {
       expect(arrived, isNotNull);
       expect(arrived!.canonicalStatus, CanonicalOrderStatus.delivered);
       expect(arrived.pod, isNotNull);
-      expect(arrived.pod!.photos.length, 4);
+      expect(arrived.pod!.notes, isNotEmpty);
 
       final completed = orders.confirmDelivered('prd-ord-203');
       expect(completed, isNotNull);
@@ -546,8 +547,8 @@ void main() {
       expect(orders.findOrderById('prd-ord-207')!.customerRating, 5);
 
       orders.resetForLogout();
-      expect(orders.orders.length, 7);
-      expect(orders.checkouts.length, 9);
+      expect(orders.orders, isEmpty);
+      expect(orders.checkouts, isEmpty);
     });
 
     test('switchPaymentChannel(qris <-> vaBca) keeps checkout/order total invariant and cancelConfirmedOrder refunds updated total', () {

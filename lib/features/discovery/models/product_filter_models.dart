@@ -1,7 +1,4 @@
 import '../../../core/constants/app_constants.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
 import 'category_domain_model.dart';
 import 'product_model.dart';
 import 'storefront_model.dart';
@@ -108,7 +105,7 @@ class ProductsCatalogEngine {
     List<ServiceCategoryModel>? categories,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
-    final filtered = (sourceProducts ?? MockProducts.all).where((product) {
+    final filtered = (sourceProducts ?? const <ProductItemModel>[]).where((product) {
       if (merchantId != null &&
           merchantId.isNotEmpty &&
           product.merchantId != merchantId) {
@@ -130,13 +127,9 @@ class ProductsCatalogEngine {
         if (!criteria.categoryIds.contains(product.categoryId)) {
           return false;
         }
-        final catSubIds = (categories != null
-                ? categories
-                      .where((c) => c.id == product.categoryId)
-                      .expand((c) => c.subcategories)
-                : MockCategoriesDomains.subcategoriesForCategory(
-                    product.categoryId,
-                  ))
+        final catSubIds = (categories ?? const <ServiceCategoryModel>[])
+            .where((c) => c.id == product.categoryId)
+            .expand((c) => c.subcategories)
             .map((s) => s.id)
             .toSet();
         final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);
@@ -183,7 +176,7 @@ class ProductsCatalogEngine {
     List<MerchantStorefrontModel>? sourceMerchants,
   }) {
     final q = query.trim().toLowerCase();
-    final list = (sourceMerchants ?? MockProvidersMerchants.merchants).where((m) {
+    final list = (sourceMerchants ?? const <MerchantStorefrontModel>[]).where((m) {
       if (withinRadiusOnly &&
           distanceTo(m) > AppConstants.maxCoverageRadiusKm) {
         return false;

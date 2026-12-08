@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import '../../data/mock/mock_providers_merchants.dart';
-import '../../data/mock/mock_services.dart';
 import '../../features/account/controllers/account_hub_controller.dart';
 import '../../features/account/services/favorites_api_service.dart';
 import '../../features/after_sales/controllers/after_sales_controller.dart';
@@ -40,6 +38,16 @@ class AppControllerRegistry {
     AiApiService? injectedAiService,
     ApiClient? injectedApiClient,
     TokenStorage? injectedTokenStorage,
+    LocationController? injectedLocationController,
+    CartController? injectedCartController,
+    AiDiagnosisController? injectedAiController,
+    ServiceOrderController? injectedServiceOrderController,
+    SPayWalletController? injectedSpayWalletController,
+    AfterSalesController? injectedAfterSalesController,
+    ProductOrderController? injectedProductOrderController,
+    CustomerNotificationController? injectedNotificationController,
+    ChatController? injectedChatController,
+    AccountHubController? injectedAccountHubController,
   }) : _ownsSessionController = injectedSessionController == null,
        _ownsDiscoveryController = injectedDiscoveryController == null,
        _ownsFavoritesService = injectedFavoritesService == null,
@@ -60,7 +68,7 @@ class AppControllerRegistry {
             tokenStorage: tokenStorage,
           ),
           tokenStorage: tokenStorage,
-          enableLocalDemoFallback: true,
+          enableLocalDemoFallback: false,
         );
     _wasAuthenticated = sessionController.isAuthenticated;
 
@@ -81,60 +89,80 @@ class AppControllerRegistry {
           useRemoteApi: sessionController.isLiveAuth,
         );
 
-    locationController = LocationController(
-      addressService: AddressApiService(
-        client: apiClient,
-        tokenStorage: tokenStorage,
-      ),
-      canUseRemote: () => hasLiveSession,
-    );
-    cartController = CartController(
-      apiService: orderBarangService,
-      canUseRemote: () => hasLiveSession,
-    );
-    aiController = AiDiagnosisController(
-      aiService: aiService,
-      canUseRemote: () => hasLiveSession,
-      customerIdProvider: () => sessionController.currentUser?.id,
-    );
-    serviceOrderController = ServiceOrderController(
-      apiService: orderJasaService,
-      financeApiService: financeService,
-      canUseRemote: () => hasLiveSession,
-    );
-    spayWalletController = SPayWalletController(
-      apiService: financeService,
-      canUseRemote: () => hasLiveSession,
-    );
-    afterSalesController = AfterSalesController(
-      spayWalletController: spayWalletController,
-      apiService: afterSalesService,
-      canUseRemote: () => hasLiveSession,
-    );
-    productOrderController = ProductOrderController(
-      spayWalletController: spayWalletController,
-      afterSalesController: afterSalesController,
-      apiService: orderBarangService,
-      financeApiService: financeService,
-      canUseRemote: () => hasLiveSession,
-    );
-    notificationController = CustomerNotificationController(
-      apiService: notificationService,
-      canUseRemote: () => hasLiveSession,
-    );
-    chatController = ChatController(
-      apiService: chatService,
-      reverbClient: reverbClient,
-      canUseRemote: () => hasLiveSession,
-      currentUserIdProvider: () => sessionController.currentUser?.id,
-    );
-    accountHubController = AccountHubController(
-      authService: sessionController.authService,
-      aiService: aiService,
-      favoritesService: favoritesService,
-      orderJasaApiService: orderJasaService,
-      canUseRemote: () => hasLiveSession,
-    );
+    locationController =
+        injectedLocationController ??
+        LocationController(
+          addressService: AddressApiService(
+            client: apiClient,
+            tokenStorage: tokenStorage,
+          ),
+          canUseRemote: () => hasLiveSession,
+        );
+    cartController =
+        injectedCartController ??
+        CartController(
+          apiService: orderBarangService,
+          canUseRemote: () => hasLiveSession,
+        );
+    aiController =
+        injectedAiController ??
+        AiDiagnosisController(
+          aiService: aiService,
+          canUseRemote: () => hasLiveSession,
+          customerIdProvider: () => sessionController.currentUser?.id,
+        );
+    serviceOrderController =
+        injectedServiceOrderController ??
+        ServiceOrderController(
+          apiService: orderJasaService,
+          financeApiService: financeService,
+          canUseRemote: () => hasLiveSession,
+        );
+    spayWalletController =
+        injectedSpayWalletController ??
+        SPayWalletController(
+          apiService: financeService,
+          canUseRemote: () => hasLiveSession,
+        );
+    afterSalesController =
+        injectedAfterSalesController ??
+        AfterSalesController(
+          spayWalletController: spayWalletController,
+          apiService: afterSalesService,
+          canUseRemote: () => hasLiveSession,
+        );
+    productOrderController =
+        injectedProductOrderController ??
+        ProductOrderController(
+          spayWalletController: spayWalletController,
+          afterSalesController: afterSalesController,
+          apiService: orderBarangService,
+          financeApiService: financeService,
+          canUseRemote: () => hasLiveSession,
+        );
+    notificationController =
+        injectedNotificationController ??
+        CustomerNotificationController(
+          apiService: notificationService,
+          canUseRemote: () => hasLiveSession,
+        );
+    chatController =
+        injectedChatController ??
+        ChatController(
+          apiService: chatService,
+          reverbClient: reverbClient,
+          canUseRemote: () => hasLiveSession,
+          currentUserIdProvider: () => sessionController.currentUser?.id,
+        );
+    accountHubController =
+        injectedAccountHubController ??
+        AccountHubController(
+          authService: sessionController.authService,
+          aiService: aiService,
+          favoritesService: favoritesService,
+          orderJasaApiService: orderJasaService,
+          canUseRemote: () => hasLiveSession,
+        );
     workerPortalController = WorkerPortalController();
     workerNotifController = WorkerNotificationController(
       apiService: notificationService,
@@ -204,12 +232,7 @@ class AppControllerRegistry {
     if (!sessionController.isAuthenticated) {
       if (_wasAuthenticated) {
         _wasAuthenticated = false;
-        hasLiveSession = false;
-        _syncedUserId = null;
-        locationController.resetToSeeded();
-        notificationController.resetForLogout();
-        workerNotifController.resetForLogout();
-        accountHubController.resetForLogout();
+        resetForLogout();
       }
       return;
     }
@@ -282,11 +305,9 @@ class AppControllerRegistry {
 
     if (extra is String && extra.trim().isNotEmpty) {
       final rawExtra = extra.trim();
-      if (discoveryController.findServiceById(rawExtra) != null ||
-          MockServices.findById(rawExtra) != null) {
+      if (discoveryController.findServiceById(rawExtra) != null) {
         serviceId ??= rawExtra;
       } else if (discoveryController.findProviderById(rawExtra) != null ||
-          MockProvidersMerchants.findProviderById(rawExtra) != null ||
           rawExtra.startsWith('prv-')) {
         providerId ??= rawExtra;
       } else if (rawExtra.startsWith('ord-')) {

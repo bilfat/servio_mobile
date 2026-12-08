@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
-import 'package:servio_mobile/data/mock/mock_ai_diagnosis.dart';
+import '../../fixtures/mock_ai_diagnosis.dart';
 import 'package:servio_mobile/features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'package:servio_mobile/features/ai_diagnosis/models/ai_diagnosis_models.dart';
 import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dart';
@@ -63,7 +64,7 @@ void main() {
           );
         },
         home: Scaffold(
-          body: AiDiscoveryTab(
+          body: AiDiscoveryTab(catalogController: createSeededDiscoveryController(), 
             session: session,
             controller: controller,
             onBackToHome: onBackToHome,
@@ -149,7 +150,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final controller = createSeededAiController(thinkingDelay: Duration.zero);
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -243,7 +244,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final controller = createSeededAiController(thinkingDelay: Duration.zero);
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -331,7 +332,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final controller = createSeededAiController(thinkingDelay: Duration.zero);
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -436,7 +437,7 @@ void main() {
             ),
             child: MaterialApp(
               theme: AppTheme.dark(),
-              home: CustomerPhase1ShellScreen(
+              home: CustomerPhase1ShellScreen(locationController: createSeededLocationController(), catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
                 session: session,
                 themeController: themeController,
                 initialTabIndex: 2,
@@ -489,7 +490,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light(),
-            home: CustomerPhase1ShellScreen(
+            home: CustomerPhase1ShellScreen(locationController: createSeededLocationController(), catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
               session: session,
               themeController: themeController,
               initialTabIndex: 2,
@@ -530,7 +531,7 @@ void main() {
         expect(revisitedComposer.controller.text, isEmpty);
 
         // Also verify thinkingDelay controller cancels safely on reset & dispose mid-turn
-        final timedController = AiDiagnosisController(
+        final timedController = createSeededAiController(
           thinkingDelay: const Duration(milliseconds: 500),
         );
         final resetFuture = timedController.sendMessage('AC bocor');

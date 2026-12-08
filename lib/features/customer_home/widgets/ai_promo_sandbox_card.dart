@@ -5,7 +5,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_ai_diagnosis.dart';
+import '../../../features/ai_diagnosis/models/ai_diagnosis_constants.dart';
 import '../../../features/ai_diagnosis/models/ai_diagnosis_models.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
@@ -41,17 +41,15 @@ class _AiPromoSandboxCardState extends State<AiPromoSandboxCard> {
   void _analyzeText(String rawQuery) {
     final trimmed = rawQuery.trim();
     if (trimmed.isEmpty) return;
-    setState(() {
-      _diagnosis = MockAiDiagnosis.analyzeSymptom(trimmed);
-    });
+    widget.onOpenFullAi(trimmed);
   }
 
   void _onChipTap(String chip) {
     _queryController.text = chip;
     setState(() {
       _selectedChip = chip;
-      _diagnosis = MockAiDiagnosis.analyzeSymptom(chip);
     });
+    widget.onOpenFullAi(chip);
   }
 
   @override
@@ -100,7 +98,7 @@ class _AiPromoSandboxCardState extends State<AiPromoSandboxCard> {
           Wrap(
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
-            children: MockAiDiagnosis.quickSymptomChips
+            children: AiDiagnosisConstants.quickSymptomChips
                 .map(
                   (chip) => _QuickSymptomPill(
                     label: chip,

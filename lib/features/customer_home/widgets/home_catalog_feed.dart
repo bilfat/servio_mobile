@@ -9,9 +9,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../../features/discovery/models/product_model.dart';
 import '../../../features/discovery/models/service_model.dart';
@@ -198,7 +195,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
     switch (_selectedTab) {
       case HomeFeedTab.services:
         final services = _nearestEntries<ServiceItemModel>(
-          catalog?.services ?? MockServices.all,
+          catalog?.services ?? const <ServiceItemModel>[],
           loc,
           (s) => s.latitude,
           (s) => s.longitude,
@@ -215,40 +212,35 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
             onTap: () => widget.onServiceTap(entry.item),
             onProviderTap: () => widget.onProviderTap(
               catalog?.findProviderById(entry.item.providerId) ??
-                  (catalog != null && catalog.useRemoteApi
-                      ? ProviderStorefrontModel(
-                          id: entry.item.providerId,
-                          name: entry.item.providerName,
-                          avatarInitials: entry.item.providerName.isNotEmpty
-                              ? entry.item.providerName[0].toUpperCase()
-                              : 'M',
-                          cityCode: entry.item.supportedCities.isNotEmpty
-                              ? entry.item.supportedCities.first
-                              : loc.cityCode,
-                          city: entry.item.providerCity,
-                          address: entry.item.providerCity,
-                          operatingHours: '08:00 - 17:00 WIB',
-                          rating: entry.item.rating,
-                          reviewCount: entry.item.completedJobs,
-                          completedJobs: entry.item.completedJobs,
-                          workRadiusKm: 25,
-                          latitude: entry.item.latitude,
-                          longitude: entry.item.longitude,
-                          specialties: <String>[entry.item.domainId],
-                          phoneDisplay: '-',
-                          description: entry.item.description,
-                          domainIds: <String>[entry.item.domainId],
-                        )
-                      : MockProvidersMerchants.findProviderById(
-                            entry.item.providerId,
-                          ) ??
-                          MockProvidersMerchants.providers.first),
+                  ProviderStorefrontModel(
+                    id: entry.item.providerId,
+                    name: entry.item.providerName,
+                    avatarInitials: entry.item.providerName.isNotEmpty
+                        ? entry.item.providerName[0].toUpperCase()
+                        : 'M',
+                    cityCode: entry.item.supportedCities.isNotEmpty
+                        ? entry.item.supportedCities.first
+                        : loc.cityCode,
+                    city: entry.item.providerCity,
+                    address: entry.item.providerCity,
+                    operatingHours: '08:00 - 17:00 WIB',
+                    rating: entry.item.rating,
+                    reviewCount: entry.item.completedJobs,
+                    completedJobs: entry.item.completedJobs,
+                    workRadiusKm: 25,
+                    latitude: entry.item.latitude,
+                    longitude: entry.item.longitude,
+                    specialties: <String>[entry.item.domainId],
+                    phoneDisplay: '-',
+                    description: entry.item.description,
+                    domainIds: <String>[entry.item.domainId],
+                  ),
             ),
           ),
         );
       case HomeFeedTab.products:
         final products = _nearestEntries<ProductItemModel>(
-          catalog?.products ?? MockProducts.all,
+          catalog?.products ?? const <ProductItemModel>[],
           loc,
           (p) => p.latitude,
           (p) => p.longitude,
@@ -271,7 +263,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
         );
       case HomeFeedTab.providers:
         final providers = _nearestEntries<ProviderStorefrontModel>(
-          catalog?.providers ?? MockProvidersMerchants.providers,
+          catalog?.providers ?? const <ProviderStorefrontModel>[],
           loc,
           (p) => p.latitude,
           (p) => p.longitude,

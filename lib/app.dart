@@ -89,6 +89,7 @@ class ServioApp extends StatefulWidget {
     this.aiService,
     this.apiClient,
     this.tokenStorage,
+    this.controllerRegistry,
   });
 
   final ThemeController? themeController;
@@ -98,6 +99,7 @@ class ServioApp extends StatefulWidget {
   final AiApiService? aiService;
   final ApiClient? apiClient;
   final TokenStorage? tokenStorage;
+  final AppControllerRegistry? controllerRegistry;
 
   @override
   State<ServioApp> createState() => _ServioAppState();
@@ -114,14 +116,16 @@ class _ServioAppState extends State<ServioApp> {
     super.initState();
     _ownsThemeController = widget.themeController == null;
     _themeController = widget.themeController ?? ThemeController();
-    _reg = AppControllerRegistry(
-      injectedSessionController: widget.sessionController,
-      injectedDiscoveryController: widget.discoveryController,
-      injectedFavoritesService: widget.favoritesService,
-      injectedAiService: widget.aiService,
-      injectedApiClient: widget.apiClient,
-      injectedTokenStorage: widget.tokenStorage,
-    )..init();
+    _reg = (widget.controllerRegistry ??
+        AppControllerRegistry(
+          injectedSessionController: widget.sessionController,
+          injectedDiscoveryController: widget.discoveryController,
+          injectedFavoritesService: widget.favoritesService,
+          injectedAiService: widget.aiService,
+          injectedApiClient: widget.apiClient,
+          injectedTokenStorage: widget.tokenStorage,
+        ))
+      ..init();
 
     if (_ownsThemeController) {
       _themeController.load();

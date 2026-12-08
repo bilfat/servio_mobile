@@ -6,8 +6,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_services.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../models/service_model.dart';
@@ -46,32 +44,36 @@ class _ProductRelatedSectionState extends State<ProductRelatedSection> {
 
   List<ServiceItemModel> get _relatedServices {
     final catalog = widget.catalogController;
-    if (catalog != null) {
-      return catalog.relatedServicesForProduct(widget.product);
-    }
-    final matching = MockServices.byDomain(widget.product.domainId);
-    return (matching.isNotEmpty ? matching : MockServices.all)
-        .take(4)
-        .toList(growable: false);
+    if (catalog == null) return const <ServiceItemModel>[];
+    return catalog.relatedServicesForProduct(widget.product);
   }
 
   List<ProductItemModel> get _relatedProducts {
-    final source = widget.catalogController?.products ?? MockProducts.all;
-    final base = source.where((p) => p.id != widget.product.id);
+    final catalog = widget.catalogController;
+    if (catalog == null) return const <ProductItemModel>[];
+    final source = [
+      ...catalog.relatedProductsForProduct(widget.product),
+      ...catalog.products,
+    ];
+    final seen = <String>{widget.product.id};
+    final deduped = <ProductItemModel>[];
+    for (final p in source) {
+      if (seen.add(p.id)) deduped.add(p);
+    }
     final scoped = switch (_merchantScope) {
-      _MerchantScope.sameMerchant => base.where(
+      _MerchantScope.sameMerchant => deduped.where(
         (p) => p.merchantId == widget.product.merchantId,
       ),
-      _MerchantScope.otherMerchants => base.where(
+      _MerchantScope.otherMerchants => deduped.where(
         (p) => p.merchantId != widget.product.merchantId,
       ),
-      _MerchantScope.all => base.where(
+      _MerchantScope.all => deduped.where(
         (p) => p.domainId == widget.product.domainId,
       ),
     }.toList(growable: false);
     if (scoped.isNotEmpty) return scoped.take(4).toList(growable: false);
     if (_merchantScope == _MerchantScope.all) {
-      return base.take(4).toList(growable: false);
+      return deduped.take(4).toList(growable: false);
     }
     return const [];
   }

@@ -1,4 +1,4 @@
-import 'package:servio_mobile/data/mock/mock_services_extra.dart';
+import 'mock_services_extra.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
 
 /// Mock catalog repository of verified Servio services across all 6 big domains.

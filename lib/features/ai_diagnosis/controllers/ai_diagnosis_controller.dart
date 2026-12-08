@@ -6,9 +6,17 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
-import '../../../data/mock/mock_ai_diagnosis.dart';
+import '../models/ai_diagnosis_constants.dart';
 import '../models/ai_diagnosis_models.dart';
 import '../services/ai_api_service.dart';
+
+/// Signature for an optional injected offline analyzer (used in unit tests).
+typedef OfflineAiAnalyzer = AiStructuredDiagnosis Function(
+  String query, {
+  List<AiAttachmentItem> attachments,
+  String? deviceContext,
+  bool forceKeepContext,
+});
 
 /// State controller for Smart Discovery AI multimodal diagnosis chat (`CUST-10`).
 class AiDiagnosisController extends ChangeNotifier {
@@ -18,14 +26,16 @@ class AiDiagnosisController extends ChangeNotifier {
     String? Function()? customerIdProvider,
     SharedPreferences? prefs,
     this.thinkingDelay = const Duration(milliseconds: 180),
+    OfflineAiAnalyzer? offlineAnalyzer,
   }) : _aiService = aiService,
        _canUseRemote = canUseRemote,
        _customerIdProvider = customerIdProvider,
-       _prefs = prefs {
+       _prefs = prefs,
+       _offlineAnalyzer = offlineAnalyzer {
     _resetWelcomeThread();
   }
 
-  static const int maxAttachments = MockAiDiagnosis.maxAttachmentsPerTurn;
+  static const int maxAttachments = AiDiagnosisConstants.maxAttachmentsPerTurn;
   static const String storageKey = 'servio_ai_diagnosis_queries_v1';
 
   final AiApiService? _aiService;
@@ -33,6 +43,7 @@ class AiDiagnosisController extends ChangeNotifier {
   final String? Function()? _customerIdProvider;
   final SharedPreferences? _prefs;
   final Duration thinkingDelay;
+  final OfflineAiAnalyzer? _offlineAnalyzer;
 
   final List<AiChatMessage> _messages = <AiChatMessage>[];
   final List<AiAttachmentItem> _pendingAttachments = <AiAttachmentItem>[];
@@ -340,10 +351,10 @@ class AiDiagnosisController extends ChangeNotifier {
       if (_disposed || turnEpoch != _consultationEpoch) return;
       _isThinking = false;
       _remoteErrorMessage = (error is ApiException && error.isNetworkError)
-          ? 'Koneksi ke server AI terputus — menampilkan analisa offline sementara.'
+          ? 'Koneksi ke server AI terputus. Periksa jaringan dan coba lagi.'
           : (error is ApiException
-                ? '${error.message} (Menampilkan analisa offline.)'
-                : 'Server AI sedang sibuk — menampilkan analisa offline.');
+                ? error.message
+                : 'Server AI sedang sibuk. Silakan coba lagi beberapa saat.');
       _appendDiagnosisReply(
         effectiveText,
         attached: attached,
@@ -391,7 +402,23 @@ class AiDiagnosisController extends ChangeNotifier {
     required List<AiAttachmentItem> attached,
     required bool isQuickReply,
   }) {
-    final diagnosis = MockAiDiagnosis.analyzeSymptom(
+    final analyzer = _offlineAnalyzer;
+    if (analyzer == null) {
+      _idCounter += 1;
+      _messages.add(
+        AiChatMessage(
+          id: 'msg-ai-$_idCounter',
+          sender: AiChatSender.assistant,
+          text: _remoteErrorMessage ??
+              'Layanan Tanya AI membutuhkan koneksi ke server SERVIO.',
+          timestamp: DateTime.now(),
+        ),
+      );
+      _safeNotify();
+      return;
+    }
+
+    final diagnosis = analyzer(
       effectiveText,
       attachments: attached,
       deviceContext: _activeDeviceCategory,

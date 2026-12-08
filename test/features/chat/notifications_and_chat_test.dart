@@ -4,15 +4,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
-import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/screens/chat_inbox_screen.dart';
 import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
 import 'package:servio_mobile/features/chat/widgets/camera_capture_sheet.dart';
 import 'package:servio_mobile/features/chat/widgets/chat_context_card.dart';
-import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/features/notifications/screens/customer_notifications_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _wrapTest({
   required Widget child,
@@ -47,7 +46,7 @@ void main() {
       'filters by 4 pills, marks single & all read, and shows Guest gate when logged out',
       (tester) async {
         final session = AppSessionController();
-        final notifController = CustomerNotificationController();
+        final notifController = createSeededNotificationController();
         addTearDown(() {
           session.dispose();
           notifController.dispose();
@@ -96,7 +95,7 @@ void main() {
     testWidgets(
       'filters inbox by search & category tabs, opens room, sends context card, quick chip, and camera capture',
       (tester) async {
-        final chat = ChatController();
+        final chat = createSeededChatController();
         addTearDown(chat.dispose);
 
         await tester.pumpWidget(
@@ -177,8 +176,8 @@ void main() {
 
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final notif = CustomerNotificationController();
-        final chat = ChatController();
+        final notif = createSeededNotificationController();
+        final chat = createSeededChatController();
         addTearDown(() {
           session.dispose();
           notif.dispose();

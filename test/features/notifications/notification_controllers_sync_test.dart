@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:servio_mobile/core/network/api_client.dart';
 import 'package:servio_mobile/core/network/token_storage.dart';
-import 'package:servio_mobile/data/mock/mock_notifications.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/features/notifications/models/notification_models.dart';
@@ -23,9 +22,9 @@ void main() {
   });
 
   group('CustomerNotificationController remote sync', () {
-    test('zero-arg and disabled remote constructors preserve seeded mocks', () async {
+    test('zero-arg and disabled remote constructors start cleanly empty for customer', () async {
       final zeroArg = CustomerNotificationController();
-      expect(zeroArg.notifications, hasLength(MockNotifications.createInitialNotifications().length));
+      expect(zeroArg.notifications, isEmpty);
       expect(zeroArg.hasSyncedRemote, isFalse);
       expect(zeroArg.isLoading, isFalse);
       expect(zeroArg.errorMessage, isNull);
@@ -41,7 +40,7 @@ void main() {
         ),
         canUseRemote: () => false,
       );
-      expect(disabled.notifications, hasLength(MockNotifications.createInitialNotifications().length));
+      expect(disabled.notifications, isEmpty);
       await disabled.syncRemote();
       expect(called, isFalse);
     });
@@ -175,15 +174,12 @@ void main() {
       expect(controller.unreadCount, 0);
       expect(controller.errorMessage, isNull);
 
-      // Logout resets to seeded mocks
+      // Logout clears customer notifications cleanly without falling back to mocks
       controller.resetForLogout();
       expect(controller.hasSyncedRemote, isFalse);
       expect(controller.isLoading, isFalse);
       expect(controller.errorMessage, isNull);
-      expect(
-        controller.notifications,
-        hasLength(MockNotifications.createInitialNotifications().length),
-      );
+      expect(controller.notifications, isEmpty);
       expect(apiCalls, contains('POST /api/v1/notifications/cust-r1/read'));
       expect(apiCalls, contains('POST /api/v1/notifications/read-all'));
     });
@@ -383,10 +379,7 @@ void main() {
       await workerSync;
 
       expect(custController.hasSyncedRemote, isFalse);
-      expect(
-        custController.notifications,
-        hasLength(MockNotifications.createInitialNotifications().length),
-      );
+      expect(custController.notifications, isEmpty);
       expect(workerController.hasSyncedRemote, isFalse);
       expect(
         workerController.notifications,

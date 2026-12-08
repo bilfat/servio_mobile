@@ -57,14 +57,21 @@ class _DiagnosisReviewSheetState extends State<DiagnosisReviewSheet> {
     super.dispose();
   }
 
-  void _handleApprove(ServiceOrderModel order) {
+  Future<void> _handleApprove(ServiceOrderModel order) async {
     AppMotion.mediumHaptic();
-    final updated = widget.controller.approveDiagnosis(order.id);
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.submitConsentRemote(
+            orderId: order.id,
+            decision: 'APPROVED',
+          )
+        : widget.controller.approveDiagnosis(order.id);
     if (!mounted) return;
     if (updated == null) {
       FloatingToast.show(
         context,
-        message: 'Diagnosa tidak dapat disetujui pada status saat ini.',
+        message:
+            widget.controller.syncError ??
+            'Diagnosa tidak dapat disetujui pada status saat ini.',
         type: ToastType.error,
       );
       return;
@@ -79,7 +86,7 @@ class _DiagnosisReviewSheetState extends State<DiagnosisReviewSheet> {
     Navigator.of(context).pop();
   }
 
-  void _handleReject(ServiceOrderModel order) {
+  Future<void> _handleReject(ServiceOrderModel order) async {
     final reason = _rejectController.text.trim();
     if (reason.length < 5) {
       setState(() {
@@ -88,15 +95,22 @@ class _DiagnosisReviewSheetState extends State<DiagnosisReviewSheet> {
       return;
     }
     AppMotion.mediumHaptic();
-    final updated = widget.controller.rejectDiagnosis(
-      order.id,
-      rejectReason: reason,
-    );
+    final updated = widget.controller.hasRemoteSupport
+        ? await widget.controller.submitConsentRemote(
+            orderId: order.id,
+            decision: 'REJECTED',
+          )
+        : widget.controller.rejectDiagnosis(
+            order.id,
+            rejectReason: reason,
+          );
     if (!mounted) return;
     if (updated == null) {
       FloatingToast.show(
         context,
-        message: 'Penolakan diagnosa tidak tersedia untuk status saat ini.',
+        message:
+            widget.controller.syncError ??
+            'Penolakan diagnosa tidak tersedia untuk status saat ini.',
         type: ToastType.error,
       );
       return;
@@ -162,16 +176,18 @@ class _DiagnosisReviewSheetState extends State<DiagnosisReviewSheet> {
               icon: PhosphorIconsRegular.checkCircle,
               onPressed: () => _handleApprove(order),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            ServioButton.outline(
-              label: 'Ubah Sumber Sparepart',
-              icon: PhosphorIconsRegular.package,
-              onPressed: () => showSparepartSourceSheet(
-                context,
-                controller: widget.controller,
-                orderId: order.id,
+            if (!widget.controller.hasRemoteSupport) ...[
+              const SizedBox(height: AppSpacing.sm),
+              ServioButton.outline(
+                label: 'Ubah Sumber Sparepart',
+                icon: PhosphorIconsRegular.package,
+                onPressed: () => showSparepartSourceSheet(
+                  context,
+                  controller: widget.controller,
+                  orderId: order.id,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             ServioButton.secondary(
               label: _showRejectForm ? 'Batal Tolak' : 'Tolak Diagnosa',

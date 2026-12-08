@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,7 +62,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         final theme = ThemeController();
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(() {
           session.dispose();
           theme.dispose();
@@ -118,7 +119,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final location = LocationController();
+        final location = createSeededLocationController();
         addTearDown(() {
           session.dispose();
           location.dispose();
@@ -205,7 +206,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(() {
           session.dispose();
           account.dispose();
@@ -259,8 +260,8 @@ void main() {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         final theme = ThemeController();
-        final location = LocationController();
-        final account = AccountHubController();
+        final location = createSeededLocationController();
+        final account = createSeededAccountHubController();
         addTearDown(() {
           session.dispose();
           theme.dispose();

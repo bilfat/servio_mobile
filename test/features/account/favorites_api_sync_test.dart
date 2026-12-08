@@ -12,7 +12,6 @@ import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/account/controllers/account_hub_controller.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
@@ -24,6 +23,8 @@ import 'package:servio_mobile/features/discovery/screens/product_detail_screen.d
 import 'package:servio_mobile/features/discovery/screens/service_detail_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_account_features.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 http.Response _jsonResponse(Map<String, dynamic> body, {int status = 200}) {
   return http.Response(
@@ -721,13 +722,15 @@ void main() {
 
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
+        final catalog = createSeededDiscoveryController();
         addTearDown(() {
           accountController.dispose();
           session.dispose();
           location.dispose();
           cart.dispose();
+          catalog.dispose();
         });
 
         // 1) Toggle heart on ServiceDetailScreen
@@ -738,6 +741,7 @@ void main() {
               session: session,
               locationController: location,
               cartController: cart,
+              catalogController: catalog,
               accountController: accountController,
               isGuest: false,
             ),
@@ -762,6 +766,7 @@ void main() {
               session: session,
               locationController: location,
               cartController: cart,
+              catalogController: catalog,
               accountController: accountController,
               isGuest: false,
             ),
@@ -808,7 +813,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final accountController = AccountHubController();
+        final accountController = createSeededAccountHubController();
         addTearDown(accountController.dispose);
         final pushedRoutes = <String>[];
 
@@ -856,15 +861,18 @@ void main() {
         final accountController = AccountHubController(
           favoritesService: FavoritesApiService(httpClient: mockClient),
           canUseRemote: () => false,
+          initialFavorites: TestAccountFeatures.createInitialFavorites(),
         );
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
+        final catalog = createSeededDiscoveryController();
         addTearDown(() {
           accountController.dispose();
           session.dispose();
           location.dispose();
           cart.dispose();
+          catalog.dispose();
         });
 
         var authPrompts = 0;
@@ -876,6 +884,7 @@ void main() {
               session: session,
               locationController: location,
               cartController: cart,
+              catalogController: catalog,
               accountController: accountController,
               isGuest: true,
               onRequireAuth: () => authPrompts++,
@@ -900,6 +909,7 @@ void main() {
               session: session,
               locationController: location,
               cartController: cart,
+              catalogController: catalog,
               accountController: accountController,
               isGuest: true,
               onRequireAuth: () => authPrompts++,

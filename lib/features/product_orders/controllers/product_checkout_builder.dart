@@ -1,6 +1,5 @@
 import 'package:servio_mobile/core/state/cart_controller.dart';
 import 'package:servio_mobile/core/utils/distance_calculator.dart';
-import 'package:servio_mobile/data/mock/mock_providers_merchants.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
@@ -32,22 +31,23 @@ class ProductCheckoutBuilder {
 
   static int taxForServiceFee(int serviceFee) => (serviceFee * 0.11).round();
 
-  /// Computes realistic distance-tiered shipping fee from merchant coordinates.
+  /// Computes realistic distance-tiered shipping fee from optional merchant coordinates.
   static MerchantShippingQuote computeMerchantShippingQuote({
     required String merchantId,
     required DeliveryCourierOption courier,
     required double customerLatitude,
     required double customerLongitude,
+    double? merchantLatitude,
+    double? merchantLongitude,
   }) {
-    final merchant = MockProvidersMerchants.findMerchantById(merchantId);
-    final rawKm = merchant == null
-        ? 3.5
-        : DistanceCalculator.calculateKm(
+    final rawKm = (merchantLatitude != null && merchantLongitude != null)
+        ? DistanceCalculator.calculateKm(
             customerLatitude,
             customerLongitude,
-            merchant.latitude,
-            merchant.longitude,
-          );
+            merchantLatitude,
+            merchantLongitude,
+          )
+        : 3.5;
     final distanceKm = ((rawKm * 10).round() / 10.0).clamp(0.5, 100.0);
     final extraKm = distanceKm > 3.0 ? (distanceKm - 3.0).ceil() : 0;
 

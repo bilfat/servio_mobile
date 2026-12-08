@@ -23,7 +23,7 @@ Future<void> main() async {
       tokenStorage: tokenStorage,
     ),
     tokenStorage: tokenStorage,
-    enableLocalDemoFallback: true,
+    enableLocalDemoFallback: false,
   );
 
   runApp(

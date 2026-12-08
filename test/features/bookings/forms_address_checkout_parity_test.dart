@@ -3,22 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_products.dart';
+import '../../fixtures/mock_products.dart';
 import 'package:servio_mobile/features/account/widgets/address_book_section.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_checkout_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_payment_screen.dart';
 import 'package:servio_mobile/features/checkout/widgets/payment_success_view.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/qr_matrix_preview.dart';
@@ -78,7 +76,7 @@ void main() {
     testWidgets(
       'AddressBookSection pre-fills initialAddress on Ubah, enforces recipient & phone, saves RT/RW, Kode Pos, & Lainnya label',
       (tester) async {
-        final location = LocationController();
+        final location = createSeededLocationController();
         addTearDown(location.dispose);
 
         await tester.pumpWidget(
@@ -163,9 +161,9 @@ void main() {
       'ProductCheckoutScreen supports 9-field recipient sync to LocationController, Buku Alamat link, and quote error recovery',
       (tester) async {
         final cart = CartController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final session = AppSessionController();
-        final orders = ProductOrderController();
+        final orders = createSeededProductOrderController();
         final pushed = <String>[];
         await session.loginDemoRole(ServioRole.customer);
         final prod = MockProducts.all.first;
@@ -250,8 +248,8 @@ void main() {
     testWidgets(
       'BookingWizard renders media thumbnails, per-address coverage badge, serviceMode, 7 quick dates, 4 policy SLA cards, and routes paid survey to /payments/:id',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         final pushed = <String>[];
         addTearDown(() {
           orderCtrl.dispose();
@@ -262,7 +260,7 @@ void main() {
           wrapHost(
             tester: tester,
             pushedRoutes: pushed,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-perbaikan-ac',
@@ -349,7 +347,7 @@ void main() {
     testWidgets(
       'Payment screens render QrMatrixPreview, 6s auto-check toggle, Email Receipt resend, Mandiri Bill Biller Code 70012, & Fee Breakdown',
       (tester) async {
-        final productOrders = ProductOrderController();
+        final productOrders = createSeededProductOrderController();
         final cart = CartController();
         final prod = MockProducts.all.first;
         final v = prod.variants.first;
@@ -371,7 +369,7 @@ void main() {
           cityLabel: 'Jakarta Selatan',
           paymentChannel: ProductPaymentChannel.qris,
         )!;
-        final serviceOrders = ServiceOrderController();
+        final serviceOrders = createSeededServiceOrderController();
         addTearDown(() {
           productOrders.dispose();
           cart.dispose();

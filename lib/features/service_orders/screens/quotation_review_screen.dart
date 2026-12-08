@@ -50,6 +50,15 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
   void initState() {
     super.initState();
     _syncRemainingSeconds();
+    if (_controller.hasRemoteSupport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _controller.syncOrderDetailRemote(widget.quotationId);
+        if (mounted) {
+          setState(_syncRemainingSeconds);
+        }
+      });
+    }
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) {
         timer.cancel();
@@ -108,14 +117,21 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
         );
         return;
       }
+      final needsExecutionPay =
+          updated.subStatus == ServiceOrderSubStatus.executionPending ||
+          updated.subStatus == ServiceOrderSubStatus.paymentOverdue;
       FloatingToast.show(
         context,
-        message: 'Kuotasi disetujui! Melanjutkan ke pembayaran jasa.',
+        message: needsExecutionPay
+            ? 'Kuotasi disetujui! Melanjutkan ke pembayaran jasa.'
+            : 'Kuotasi disetujui! Teknisi segera melanjutkan pengerjaan.',
         type: ToastType.success,
       );
-      Navigator.of(
-        context,
-      ).pushReplacementNamed(RouteNames.servicePayment(quotation.orderId));
+      Navigator.of(context).pushReplacementNamed(
+        needsExecutionPay
+            ? RouteNames.servicePayment(quotation.orderId)
+            : RouteNames.orderDetail(quotation.orderId),
+      );
       return;
     }
 
@@ -148,6 +164,23 @@ class _QuotationReviewScreenState extends State<QuotationReviewScreen> {
       child: const NegotiationNoteSheet(),
     );
     if (!mounted || note == null) return;
+
+    if (_controller.hasRemoteSupport) {
+      final raised = await _controller.raiseIssueRemote(
+        orderId: quotation.orderId,
+        issueKind: 'QUOTATION_NEGOTIATION',
+        description: note,
+      );
+      if (!mounted) return;
+      FloatingToast.show(
+        context,
+        message: raised
+            ? 'Catatan revisi dikirim ke ${quotation.providerName}.'
+            : (_controller.syncError ?? 'Catatan revisi gagal dikirim.'),
+        type: raised ? ToastType.info : ToastType.error,
+      );
+      return;
+    }
 
     final updated = _controller.negotiateQuotation(quotation.id, negoNote: note);
     if (!mounted) return;

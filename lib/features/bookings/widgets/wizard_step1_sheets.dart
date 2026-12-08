@@ -5,7 +5,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../features/discovery/models/service_model.dart';
 import '../models/booking_wizard_state.dart';
 
@@ -26,7 +25,7 @@ class ServicePickerSheetContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final services = availableServices ?? MockServices.all;
+    final services = availableServices ?? const <ServiceItemModel>[];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

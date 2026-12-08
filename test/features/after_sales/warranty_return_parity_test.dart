@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/screens/return_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
@@ -12,9 +11,9 @@ import 'package:servio_mobile/features/after_sales/widgets/claim_progress_timeli
 import 'package:servio_mobile/features/after_sales/widgets/return_shipping_form_sheet.dart';
 import 'package:servio_mobile/features/after_sales/widgets/warranty_certificate_sheet.dart';
 import 'package:servio_mobile/features/after_sales/widgets/warranty_claim_sheet.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _wrap({
   required Widget child,
@@ -60,8 +59,8 @@ void main() {
     test(
       'activateProductWarranty, approvePaidWorkQuote, confirmReplacementReceived, escalateOrReportRejectedClaim & optional tracking 6-field return shipping',
       () {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -123,7 +122,7 @@ void main() {
     testWidgets(
       'supports Menunggu Konfirmasi activation, WarrantyCertificateSheet, Garansi Jasa/Barang tabs, subtab actions & Riwayat filter',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -250,7 +249,7 @@ void main() {
     testWidgets(
       'WarrantyClaimSheet filters Product solutions to Replacement & Refund only',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
         final productWarranty = controller.activeWarranties.firstWhere(
           (w) => w.category == AfterSalesCategory.product,
@@ -284,7 +283,7 @@ void main() {
     testWidgets(
       'ReturnShippingFormSheet submits 6 fields with optional trackingNumber',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
         final c = controller.resolveWarrantyOrCase('case-wrm-02').claimCase!;
 
@@ -348,7 +347,7 @@ void main() {
     testWidgets(
       'ReturnDetailScreen renders WarehouseReceipt, QC Inspection, 3-Component Shipping, Finance S-Pay & Rejected banner',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -421,7 +420,7 @@ void main() {
     testWidgets(
       'renders PaidWorkQuote approval, ReworkJobTracker, Evidence Lightbox, Reason-Input Report Modal & no-claim SLA cards',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         // 1. No-claim warranty detail shows 3 guarantee explainer cards
@@ -578,7 +577,7 @@ void main() {
     testWidgets(
       'ClaimProgressTimeline builds adaptive 3/5/6 steps per branch',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         final rework = controller.resolveWarrantyOrCase('case-wrm-01').claimCase!;
@@ -646,7 +645,7 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 780));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         for (final screen in [

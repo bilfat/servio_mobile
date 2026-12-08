@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
-import '../../../data/mock/mock_services.dart';
 import 'category_domain_model.dart';
 import 'product_model.dart';
 import 'service_model.dart';
@@ -195,16 +191,15 @@ class UnifiedSearchEngine {
     List<ServiceItemModel>? sourceServices,
   }) {
     final q = query.trim().toLowerCase();
-    final candidates = sourceServices != null
-        ? (q.isEmpty
-              ? sourceServices
-              : sourceServices.where((s) {
-                  return s.title.toLowerCase().contains(q) ||
-                      s.description.toLowerCase().contains(q) ||
-                      s.providerName.toLowerCase().contains(q) ||
-                      s.domainId.toLowerCase().contains(q);
-                }))
-        : MockServices.search(query);
+    final source = sourceServices ?? const <ServiceItemModel>[];
+    final candidates = q.isEmpty
+        ? source
+        : source.where((s) {
+            return s.title.toLowerCase().contains(q) ||
+                s.description.toLowerCase().contains(q) ||
+                s.providerName.toLowerCase().contains(q) ||
+                s.domainId.toLowerCase().contains(q);
+          });
     final base = candidates.where((s) {
       if (criteria.domainId != null && s.domainId != criteria.domainId) {
         return false;
@@ -247,16 +242,15 @@ class UnifiedSearchEngine {
     List<ProductItemModel>? sourceProducts,
   }) {
     final q = query.trim().toLowerCase();
-    final candidates = sourceProducts != null
-        ? (q.isEmpty
-              ? sourceProducts
-              : sourceProducts.where((p) {
-                  return p.title.toLowerCase().contains(q) ||
-                      p.brandName.toLowerCase().contains(q) ||
-                      p.merchantName.toLowerCase().contains(q) ||
-                      p.description.toLowerCase().contains(q);
-                }))
-        : MockProducts.search(query);
+    final source = sourceProducts ?? const <ProductItemModel>[];
+    final candidates = q.isEmpty
+        ? source
+        : source.where((p) {
+            return p.title.toLowerCase().contains(q) ||
+                p.brandName.toLowerCase().contains(q) ||
+                p.merchantName.toLowerCase().contains(q) ||
+                p.description.toLowerCase().contains(q);
+          });
     final base = candidates.where((p) {
       if (criteria.domainId != null && p.domainId != criteria.domainId) {
         return false;
@@ -295,7 +289,7 @@ class UnifiedSearchEngine {
     List<ProviderStorefrontModel>? sourceProviders,
   }) {
     final q = query.trim().toLowerCase();
-    final base = (sourceProviders ?? MockProvidersMerchants.providers).where((p) {
+    final base = (sourceProviders ?? const <ProviderStorefrontModel>[]).where((p) {
       if (q.isNotEmpty) {
         final match =
             p.name.toLowerCase().contains(q) ||
@@ -337,7 +331,7 @@ class ServicesCatalogEngine {
     List<ServiceCategoryModel>? categories,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
-    final filtered = (sourceServices ?? MockServices.all).where((service) {
+    final filtered = (sourceServices ?? const <ServiceItemModel>[]).where((service) {
       if (normalizedQuery.isNotEmpty) {
         final matchesText =
             service.title.toLowerCase().contains(normalizedQuery) ||
@@ -349,13 +343,9 @@ class ServicesCatalogEngine {
         if (!criteria.categoryIds.contains(service.categoryId)) {
           return false;
         }
-        final catSubIds = (categories != null
-                ? categories
-                      .where((c) => c.id == service.categoryId)
-                      .expand((c) => c.subcategories)
-                : MockCategoriesDomains.subcategoriesForCategory(
-                    service.categoryId,
-                  ))
+        final catSubIds = (categories ?? const <ServiceCategoryModel>[])
+            .where((c) => c.id == service.categoryId)
+            .expand((c) => c.subcategories)
             .map((s) => s.id)
             .toSet();
         final pickedForCat = criteria.subcategoryIds.intersection(catSubIds);

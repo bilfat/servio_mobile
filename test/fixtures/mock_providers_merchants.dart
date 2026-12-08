@@ -1,4 +1,4 @@
-import 'package:servio_mobile/data/mock/mock_reviews_seed.dart';
+import 'mock_reviews_seed.dart';
 import 'package:servio_mobile/features/discovery/models/review_model.dart';
 import 'package:servio_mobile/features/discovery/models/storefront_model.dart';
 

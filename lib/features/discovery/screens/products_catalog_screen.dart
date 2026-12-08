@@ -12,8 +12,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
@@ -173,15 +171,9 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
   }
 
   List<String>? get _availableBrands {
-    final products = widget.catalogController?.products;
-    if (products == null || products.isEmpty) return null;
-    final brands = products
-        .map((p) => p.brandName)
-        .where((b) => b.trim().isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
-    return brands.isEmpty ? null : brands;
+    final brands = widget.catalogController?.availableBrands;
+    if (brands != null && brands.isNotEmpty) return brands;
+    return null;
   }
 
   Future<void> _openFilterSheet() async {
@@ -261,9 +253,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       );
     }
     for (final catId in _criteria.categoryIds) {
-      final cat =
-          widget.catalogController?.findCategoryById(catId) ??
-          MockCategoriesDomains.findById(catId);
+      final cat = widget.catalogController?.findCategoryById(catId);
       if (cat != null) {
         items.add(
           _ProductBadge(
@@ -279,9 +269,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       }
     }
     for (final subId in _criteria.subcategoryIds) {
-      final sub =
-          widget.catalogController?.findSubcategoryById(subId) ??
-          MockCategoriesDomains.findSubcategoryById(subId);
+      final sub = widget.catalogController?.findSubcategoryById(subId);
       if (sub != null) {
         items.add(
           _ProductBadge(
@@ -378,8 +366,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
               )
             : const <MerchantStorefrontModel>[];
         final selectedMerchant = _selectedMerchantId != null
-            ? (catalog?.findMerchantById(_selectedMerchantId!) ??
-                  MockProvidersMerchants.findMerchantById(_selectedMerchantId!))
+            ? catalog?.findMerchantById(_selectedMerchantId!)
             : null;
         final activeBadges = _activeBadges;
 

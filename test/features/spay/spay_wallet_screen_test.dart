@@ -8,6 +8,7 @@ import 'package:servio_mobile/features/spay/screens/spay_wallet_screen.dart';
 import 'package:servio_mobile/features/spay/widgets/add_bank_account_sheet.dart';
 import 'package:servio_mobile/features/spay/widgets/refund_detail_sheet.dart';
 import 'package:servio_mobile/features/spay/widgets/spay_withdraw_sheet.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _buildTestApp({
   required SPayWalletController controller,
@@ -34,7 +35,7 @@ void main() {
     testWidgets(
       'displays REFUND_ONLY disclaimer, logo, 3 KPIs, eye mask, and zero Top-Up UI',
       (tester) async {
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(_buildTestApp(controller: controller));
@@ -73,7 +74,7 @@ void main() {
     testWidgets(
       'disables Tarik ke Rekening Bank when available balance is below Rp 20.000',
       (tester) async {
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
         // Bring available balance down to Rp 15.000 (< Rp 20.000 minimum)
         controller.submitWithdrawal(amount: 270000, bankId: 'bnk-bca-1');
@@ -96,7 +97,7 @@ void main() {
     testWidgets(
       'switches across 4 tabs, opens RefundDetailSheet, adds digits-only bank, and verifies demo bank',
       (tester) async {
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(_buildTestApp(controller: controller));
@@ -192,7 +193,7 @@ void main() {
     testWidgets(
       'executes 2-stage SPayWithdrawSheet (50rb chip -> BI-FAST quote -> submit) and updates ledger',
       (tester) async {
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(_buildTestApp(controller: controller));
@@ -241,7 +242,7 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 780));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final controller = SPayWalletController();
+        final controller = createSeededSPayWalletController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(

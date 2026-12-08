@@ -9,6 +9,7 @@ import 'package:servio_mobile/data/mock/mock_auth_users.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/models/worker_invitation_preview.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
+import 'package:servio_mobile/features/auth/utils/invitation_token_helper.dart';
 
 export 'package:servio_mobile/core/state/local_mock_auth_delegate.dart'
     show AuthActionResult;
@@ -419,7 +420,7 @@ class AppSessionController extends ChangeNotifier {
   Future<WorkerInvitationPreview?> previewWorkerInvitationAsync(
     String rawToken,
   ) async {
-    final extracted = MockAuthUsers.extractInvitationToken(rawToken);
+    final extracted = InvitationTokenHelper.extractInvitationToken(rawToken);
     if (extracted == null || extracted.isEmpty) return null;
 
     if (_authService != null) {
@@ -451,7 +452,7 @@ class AppSessionController extends ChangeNotifier {
     if (_authService != null) {
       try {
         final cleanToken =
-            MockAuthUsers.extractInvitationToken(token) ?? token.trim();
+            InvitationTokenHelper.extractInvitationToken(token) ?? token.trim();
         var preview = _cachedInvitationPreviews[cleanToken];
         preview ??= await previewWorkerInvitationAsync(cleanToken);
         final isStaff = preview?.isStaff ?? false;
@@ -459,7 +460,7 @@ class AppSessionController extends ChangeNotifier {
             ? (preview?.phone ?? '')
             : phone.trim();
         final validationError =
-            LocalMockAuthDelegate.validateWorkerInvitationInput(
+            InvitationTokenHelper.validateWorkerInvitationInput(
               isStaff: isStaff,
               password: password,
               displayName: displayName,

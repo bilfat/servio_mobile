@@ -65,6 +65,7 @@ class DiscoveryApiService {
     List<String>? categoryIds,
     List<String>? subcategoryIds,
     String? priceModel,
+    String? surveyRequirement,
     int? minPrice,
     int? maxPrice,
     double? lat,
@@ -79,6 +80,9 @@ class DiscoveryApiService {
     if (categoryIds != null && categoryIds.isNotEmpty) query['categories'] = categoryIds.join(',');
     if (subcategoryIds != null && subcategoryIds.isNotEmpty) query['subcategories'] = subcategoryIds.join(',');
     if (priceModel != null && priceModel.trim().isNotEmpty) query['price_model'] = priceModel.trim().toUpperCase();
+    if (surveyRequirement != null && surveyRequirement.trim().isNotEmpty) {
+      query['survey_requirement'] = surveyRequirement.trim().toUpperCase();
+    }
     if (minPrice != null) query['price_min'] = '$minPrice';
     if (maxPrice != null) query['price_max'] = '$maxPrice';
     if (lat != null) query['lat'] = '$lat';
@@ -238,8 +242,9 @@ class DiscoveryApiService {
     );
   }
 
-  /// Fetches `:8003 /products` and enriches items with `:8008` batch ratings best-effort.
-  Future<List<ProductItemModel>> fetchProducts({
+  /// Fetches `:8003 /products` together with optional live brand facets.
+  Future<({List<ProductItemModel> products, List<String> brandFacets})>
+  fetchProductsWithFacets({
     String? search,
     List<String>? categoryIds,
     List<String>? subcategoryIds,
@@ -251,8 +256,12 @@ class DiscoveryApiService {
     String? sort,
     int limit = 40,
     bool enrichRatings = true,
+    bool includeFacets = true,
   }) async {
-    final query = <String, String>{'limit': '$limit'};
+    final query = <String, String>{
+      'limit': '$limit',
+      if (includeFacets) 'include_facets': '1',
+    };
     if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
     if (categoryIds != null && categoryIds.isNotEmpty) query['categories'] = categoryIds.join(',');
     if (subcategoryIds != null && subcategoryIds.isNotEmpty) query['subcategories'] = subcategoryIds.join(',');
@@ -269,17 +278,64 @@ class DiscoveryApiService {
       authenticated: false,
     );
     final rawItems = DiscoveryReviewMappers.asList(response['data'] ?? response['items']);
-    final parsed = rawItems
+    var parsed = rawItems
         .map((e) => DiscoveryReviewMappers.asMap(e))
         .where((m) => m.isNotEmpty)
         .map((m) => DiscoveryJsonMappers.mapProduct(m, productBaseUrl: _productBaseUrl))
         .toList(growable: false);
 
-    if (!enrichRatings || parsed.isEmpty) return parsed;
-    final ratings = await _safeBatchRatings('PRODUCT', parsed.map((p) => p.id).toList());
-    return parsed
-        .map((p) => DiscoveryJsonMappers.mergeProductRating(p, ratings[p.id]))
-        .toList(growable: false);
+    final meta = DiscoveryReviewMappers.asMap(response['meta']);
+    final facets = DiscoveryReviewMappers.asMap(meta['facets']);
+    final brandFacets = DiscoveryReviewMappers.asList(facets['brands'])
+        .map((e) {
+          if (e is Map) {
+            return (e['value'] ?? e['label'] ?? e['name'] ?? '').toString().trim();
+          }
+          return e.toString().trim();
+        })
+        .where((b) => b.isNotEmpty)
+        .toSet()
+        .toList(growable: false)
+      ..sort();
+
+    if (enrichRatings && parsed.isNotEmpty) {
+      final ratings = await _safeBatchRatings('PRODUCT', parsed.map((p) => p.id).toList());
+      parsed = parsed
+          .map((p) => DiscoveryJsonMappers.mergeProductRating(p, ratings[p.id]))
+          .toList(growable: false);
+    }
+    return (products: parsed, brandFacets: brandFacets);
+  }
+
+  /// Fetches `:8003 /products` and enriches items with `:8008` batch ratings best-effort.
+  Future<List<ProductItemModel>> fetchProducts({
+    String? search,
+    List<String>? categoryIds,
+    List<String>? subcategoryIds,
+    List<String>? brands,
+    int? priceMin,
+    int? priceMax,
+    String? merchantId,
+    String? availability,
+    String? sort,
+    int limit = 40,
+    bool enrichRatings = true,
+  }) async {
+    final result = await fetchProductsWithFacets(
+      search: search,
+      categoryIds: categoryIds,
+      subcategoryIds: subcategoryIds,
+      brands: brands,
+      priceMin: priceMin,
+      priceMax: priceMax,
+      merchantId: merchantId,
+      availability: availability,
+      sort: sort,
+      limit: limit,
+      enrichRatings: enrichRatings,
+      includeFacets: false,
+    );
+    return result.products;
   }
 
   /// Fetches `:8003 /products/{id}` + best-effort `:8008` reviews & merchant reputation.

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a.dart';
-import 'package:servio_mobile/data/mock/mock_service_cycle_docs.dart';
-import 'package:servio_mobile/data/mock/mock_spay_wallet.dart';
+import '../../fixtures/mock_product_orders_05a.dart';
+import '../../fixtures/mock_service_cycle_docs.dart';
+import '../../fixtures/mock_spay_wallet.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';

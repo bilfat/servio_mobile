@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/account/controllers/account_hub_controller.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
 import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
 import 'package:servio_mobile/features/account/screens/faq_screen.dart';
@@ -16,6 +15,7 @@ import 'package:servio_mobile/features/account/screens/service_logbook_screen.da
 import 'package:servio_mobile/features/account/screens/support_hub_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _wrapTest({
   required Widget child,
@@ -49,7 +49,7 @@ void main() {
     testWidgets(
       'MaintenanceListScreen & MaintenanceDetailScreen snooze, update frequency, and mark self-service done',
       (tester) async {
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(account.dispose);
 
         await tester.pumpWidget(
@@ -99,7 +99,7 @@ void main() {
     testWidgets(
       'LoyaltyWalletScreen claims auto-uppercased promo code and copies voucher code',
       (tester) async {
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(account.dispose);
 
         await tester.pumpWidget(
@@ -124,7 +124,7 @@ void main() {
     testWidgets(
       'Logbook, Favorites & Recommendations support PDF toast, removal & thumbs feedback',
       (tester) async {
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(account.dispose);
 
         await tester.pumpWidget(
@@ -157,7 +157,7 @@ void main() {
     testWidgets(
       'SupportHub, FAQ 12 items, HowItWorks & ContactUs submit ticket SRV-TCK-*',
       (tester) async {
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(account.dispose);
 
         await tester.pumpWidget(_wrapTest(child: const SupportHubScreen()));
@@ -220,7 +220,7 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 780));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(account.dispose);
 
         for (final screen in [

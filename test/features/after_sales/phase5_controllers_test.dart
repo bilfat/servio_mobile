@@ -1,18 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
-import 'package:servio_mobile/features/account/controllers/account_hub_controller.dart';
 import 'package:servio_mobile/features/account/models/account_feature_models.dart';
 import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
-import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
-import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/features/notifications/models/notification_models.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   test('CustomerNotificationController filters categories and marks read / all read', () {
-    final controller = CustomerNotificationController();
+    final controller = createSeededNotificationController();
     addTearDown(controller.dispose);
 
     final initialUnread = controller.unreadCount;
@@ -30,11 +27,12 @@ void main() {
     expect(controller.unreadCount, 0);
 
     controller.resetForLogout();
-    expect(controller.unreadCount, initialUnread);
+    expect(controller.unreadCount, 0);
+    expect(controller.notifications, isEmpty);
   });
 
   test('ChatController searches, filters tabs, creates context conversations, and sends media/text messages', () {
-    final controller = ChatController();
+    final controller = createSeededChatController();
     addTearDown(controller.dispose);
 
     final catalogList = controller.filteredConversations(
@@ -75,8 +73,8 @@ void main() {
   });
 
   test('AfterSalesController enforces 1-claim-per-transaction, SLA 72h, S-Pay refund sync, returns, mediation, and 1x reviews', () {
-    final spay = SPayWalletController();
-    final afterSales = AfterSalesController(spayWalletController: spay);
+    final spay = createSeededSPayWalletController();
+    final afterSales = createSeededAfterSalesController(spayWalletController: spay);
     addTearDown(() {
       afterSales.dispose();
       spay.dispose();
@@ -196,7 +194,7 @@ void main() {
   });
 
   test('AccountHubController manages security sessions, maintenance, loyalty promo claims, and support tickets', () {
-    final account = AccountHubController();
+    final account = createSeededAccountHubController();
     addTearDown(account.dispose);
 
     expect(account.deviceSessions.length, 3);

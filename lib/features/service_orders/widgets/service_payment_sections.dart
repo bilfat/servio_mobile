@@ -199,12 +199,14 @@ class PaymentInstructionCard extends StatelessWidget {
     required this.vaNumber,
     required this.onCopyVa,
     this.onCopyValue,
+    this.qrStringOverride,
   });
 
   final ServicePaymentMethod method;
   final String vaNumber;
   final VoidCallback onCopyVa;
   final void Function(String value, String label)? onCopyValue;
+  final String? qrStringOverride;
 
   static const String _mandiriBillerCode = '70012';
 
@@ -316,7 +318,10 @@ class PaymentInstructionCard extends StatelessWidget {
                 Center(
                   child: QrMatrixPreview(
                     key: const ValueKey('service_qris_matrix_preview'),
-                    seed: 'SVC-$vaNumber',
+                    seed: (qrStringOverride != null &&
+                            qrStringOverride!.trim().isNotEmpty)
+                        ? qrStringOverride!.trim()
+                        : 'SVC-$vaNumber',
                     size: 112,
                     caption: 'QRIS SERVIO Escrow',
                   ),

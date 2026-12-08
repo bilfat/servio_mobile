@@ -60,7 +60,7 @@ void main() {
   );
 
   testWidgets(
-    'LoginScreen shows inline error on invalid password and logs in Demo Customer',
+    'LoginScreen shows inline error on invalid password, hides Customer demo button, and logs in Customer via form',
     (tester) async {
       final session = AppSessionController();
       String? destination;
@@ -78,6 +78,9 @@ void main() {
         ),
       );
 
+      expect(find.text('Masuk sebagai Pelanggan Demo'), findsNothing);
+      expect(find.text('Masuk sebagai Teknisi Demo'), findsOneWidget);
+
       await tester.enterText(
         find.byType(TextFormField).at(0),
         MockAuthUsers.demoCustomerEmail,
@@ -89,9 +92,11 @@ void main() {
       expect(find.text('Email atau kata sandi tidak sesuai'), findsOneWidget);
       expect(destination, isNull);
 
-      final demoCustomerBtn = find.text('Masuk sebagai Pelanggan Demo');
-      await tester.ensureVisible(demoCustomerBtn);
-      await tester.tap(demoCustomerBtn);
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        MockAuthUsers.demoPassword,
+      );
+      await tester.tap(find.text('Masuk').last);
       await tester.pumpAndSettle();
 
       expect(destination, RouteNames.customerShell);

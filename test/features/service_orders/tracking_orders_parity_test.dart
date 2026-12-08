@@ -3,20 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/utils/date_formatter.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
+import '../../fixtures/mock_product_orders_05a.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
 import 'package:servio_mobile/features/product_orders/screens/shipment_tracking_screen.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
@@ -105,7 +104,7 @@ void main() {
     testWidgets(
       'supports Refresh button, status & timeline sync without live GPS map, and 10s auto-refresh toggle',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -150,7 +149,7 @@ void main() {
     testWidgets(
       'GoSend shp-203 opens Gojek preview sheet & copies URL; shp-207 shows fallback warning',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -202,7 +201,7 @@ void main() {
     testWidgets(
       'Kurir Toko shp-204 renders No-GPS notice, Telepon/WA Driver dialogs, Failed Attempts & PhotoArt',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -254,8 +253,8 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final serviceController = ServiceOrderController();
-        final productController = ProductOrderController();
+        final serviceController = createSeededServiceOrderController();
+        final productController = createSeededProductOrderController();
         addTearDown(() {
           session.dispose();
           serviceController.dispose();
@@ -344,7 +343,7 @@ void main() {
     testWidgets(
       'CompleteSummarySheet renders Section I Pembatalan & Refund 100% S-Pay on cancelled order',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final cancelledOrder = controller.findOrderById('ord-103')!;
 
@@ -391,7 +390,7 @@ void main() {
     testWidgets(
       'QuotationReviewScreen exposes separate Tolak Kuotasi rejecting quotation & order',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -446,7 +445,7 @@ void main() {
     testWidgets(
       'RESCHEDULE_PROPOSED supports interactive Customer Accept & Reject Reschedule',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         controller.proposeReschedule(
           'ord-107',
@@ -499,7 +498,7 @@ void main() {
     testWidgets(
       'Legacy SRV- banner opens PriceAdjustment, Sparepart Recommendation, Invoice, 6-cat Dispute, and Rebook',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -589,7 +588,7 @@ void main() {
     testWidgets(
       'ProductOrderDetailScreen renders 12h SLA deadline, Chat Toko, and mediation/return banner',
       (tester) async {
-        final afterSales = AfterSalesController();
+        final afterSales = createSeededAfterSalesController();
         final baseList = MockProductOrders05a.createInitialOrders();
         final processingPending = baseList
             .firstWhere((o) => o.id == 'prd-ord-202')
@@ -688,8 +687,8 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final serviceController = ServiceOrderController();
-        final productController = ProductOrderController();
+        final serviceController = createSeededServiceOrderController();
+        final productController = createSeededProductOrderController();
         addTearDown(() {
           session.dispose();
           serviceController.dispose();

@@ -10,7 +10,7 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
+import '../models/category_domain_model.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
@@ -96,7 +96,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       _activeTab = UnifiedSearchTab.providers;
       _criteria = SearchFilterCriteria.empty;
     } else if (catParam != null &&
-        MockCategoriesDomains.findDomainById(catParam) != null) {
+        ServioBigDomains.findById(catParam) != null) {
       _activeTab = UnifiedSearchTab.all;
       _criteria = SearchFilterCriteria(domainId: catParam);
     } else {

@@ -5,7 +5,7 @@ import 'package:servio_mobile/app.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_service_orders.dart';
+import '../../fixtures/mock_service_orders.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';

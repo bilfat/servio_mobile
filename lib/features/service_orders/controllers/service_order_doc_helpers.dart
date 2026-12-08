@@ -241,4 +241,99 @@ class ServiceOrderDocHelpers {
       }
     }
   }
+
+  /// Derives or updates [QuotationModel] and [ProofReviewModel] projections from a fetched [ServiceOrderModel].
+  static void upsertDocsFromOrder({
+    required List<QuotationModel> quotations,
+    required List<ProofReviewModel> proofReviews,
+    required ServiceOrderModel order,
+  }) {
+    final diagnosis = order.diagnosis;
+    if (diagnosis != null) {
+      final QuotationStatus qtStatus = switch (order.subStatus) {
+        ServiceOrderSubStatus.waitingCustomerConsent =>
+          QuotationStatus.pendingCustomer,
+        ServiceOrderSubStatus.cancelledPriceRejected =>
+          QuotationStatus.rejected,
+        ServiceOrderSubStatus.cancelledRemoteTimeout =>
+          QuotationStatus.expired,
+        ServiceOrderSubStatus.priceApproved ||
+        ServiceOrderSubStatus.inPersonConsentRecorded ||
+        ServiceOrderSubStatus.executing ||
+        ServiceOrderSubStatus.executionPending ||
+        ServiceOrderSubStatus.workFinished ||
+        ServiceOrderSubStatus.waitingWorkerCloseVisit ||
+        ServiceOrderSubStatus.visitClosed ||
+        ServiceOrderSubStatus.awaitingCustomerConfirmation ||
+        ServiceOrderSubStatus.completedNormal ||
+        ServiceOrderSubStatus.autoCompleted72h => QuotationStatus.accepted,
+        _ => QuotationStatus.pendingCustomer,
+      };
+      final items = List<QuotationLineItem>.unmodifiable([
+        for (final work in diagnosis.workItems)
+          QuotationLineItem(
+            label: work.title,
+            category: 'Tenaga Kerja',
+            quantity: work.quantity,
+            unitPrice: work.price,
+          ),
+        for (final part in diagnosis.spareparts)
+          QuotationLineItem(
+            label: part.name,
+            category: 'Material',
+            quantity: part.quantity,
+            unitPrice: part.effectiveUnitPrice,
+          ),
+      ]);
+      final derivedQt = QuotationModel(
+        id: 'qt-${order.id}',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        serviceTitle: order.serviceTitle,
+        providerName: order.providerName,
+        surveySummary: diagnosis.findings,
+        laborCost: diagnosis.workSubtotal,
+        materialCost: diagnosis.sparepartSubtotal,
+        surveyFee: order.surveyFee,
+        surveyFeeDeduction: order.surveyDeduction,
+        status: qtStatus,
+        validUntil: order.paymentDeadline ??
+            DateTime.now().add(const Duration(hours: 2)),
+        items: items,
+        rejectReason: diagnosis.rejectReason,
+      );
+      final qtIdx = quotations.indexWhere(
+        (q) => q.orderId == order.id || q.id == derivedQt.id,
+      );
+      if (qtIdx >= 0) {
+        quotations[qtIdx] = derivedQt.copyWith(
+          negoNote: quotations[qtIdx].negoNote,
+          rejectReason: derivedQt.rejectReason ?? quotations[qtIdx].rejectReason,
+        );
+      } else {
+        quotations.insert(0, derivedQt);
+      }
+    }
+
+    final proof = order.proof;
+    if (proof != null) {
+      final derivedProof = ProofReviewModel(
+        id: 'prf-${order.id}',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        serviceTitle: order.serviceTitle,
+        workerName: order.workerName ?? 'Teknisi SERVIO',
+        providerName: order.providerName,
+        proof: proof,
+      );
+      final prfIdx = proofReviews.indexWhere(
+        (p) => p.orderId == order.id || p.id == derivedProof.id,
+      );
+      if (prfIdx >= 0) {
+        proofReviews[prfIdx] = derivedProof;
+      } else {
+        proofReviews.insert(0, derivedProof);
+      }
+    }
+  }
 }

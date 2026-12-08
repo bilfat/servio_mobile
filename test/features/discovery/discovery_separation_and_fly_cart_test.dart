@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
-import 'package:servio_mobile/data/mock/mock_products.dart';
+import '../../fixtures/mock_categories_domains.dart';
+import '../../fixtures/mock_products.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_catalog_feed.dart';
 import 'package:servio_mobile/features/discovery/screens/categories_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
@@ -79,10 +79,10 @@ void main() {
     });
 
     testWidgets(
-      'ServicesCatalogScreen(embeddedInShell: true) vs ProductsCatalogScreen(embeddedInShell: true) show distinct Jasa & Produk indicators',
+      'ServicesCatalogScreen(embeddedInShell: true) vs ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), embeddedInShell: true) show distinct Jasa & Produk indicators',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
         addTearDown(() {
           session.dispose();
@@ -92,7 +92,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapApp(
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               embeddedInShell: true,
@@ -109,7 +109,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapApp(
-            child: ProductsCatalogScreen(
+            child: ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               cartController: cart,
@@ -131,7 +131,7 @@ void main() {
       'CategoriesScreen toggles Layanan Jasa vs Suku Cadang & Produk and filters by domain pills',
       (tester) async {
         await tester.pumpWidget(
-          wrapApp(child: const CategoriesScreen()),
+          wrapApp(child: CategoriesScreen(catalogController: createSeededDiscoveryController())),
         );
         await tester.pumpAndSettle();
 
@@ -170,7 +170,7 @@ void main() {
       'UnifiedSearchScreen filters across Semua, Jasa Teknisi, Barang & Sparepart, Mitra with active count & bounce Cart button',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
         addTearDown(() {
           session.dispose();
@@ -180,7 +180,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapApp(
-            child: UnifiedSearchScreen(
+            child: UnifiedSearchScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               cartController: cart,
@@ -265,7 +265,7 @@ void main() {
     testWidgets(
       'HomeCatalogFeed passes cartTargetKey into ProductCard and launches FlyToCartOverlay',
       (tester) async {
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
         final cartTargetKey = GlobalKey();
         addTearDown(() {
@@ -287,7 +287,7 @@ void main() {
                 ],
               ),
               body: SingleChildScrollView(
-                child: HomeCatalogFeed(
+                child: HomeCatalogFeed(catalogController: createSeededDiscoveryController(), 
                   locationController: location,
                   cartController: cart,
                   cartTargetKey: cartTargetKey,
@@ -324,7 +324,7 @@ void main() {
       'ProductDetailScreen launches FlyToCartOverlay into _cartActionKey and updates cart badge + bounce tick',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final cart = CartController();
         addTearDown(() {
           session.dispose();
@@ -335,7 +335,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapApp(
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: MockProducts.all.first.id,
               session: session,
               locationController: location,
@@ -378,7 +378,7 @@ void main() {
           addTearDown(tester.view.reset);
 
           final session = AppSessionController();
-          final location = LocationController();
+          final location = createSeededLocationController();
           final cart = CartController();
           addTearDown(() {
             session.dispose();
@@ -387,19 +387,19 @@ void main() {
           });
 
           final screens = <Widget>[
-            ServicesCatalogScreen(
+            ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               embeddedInShell: true,
             ),
-            ProductsCatalogScreen(
+            ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               cartController: cart,
               embeddedInShell: true,
             ),
-            const CategoriesScreen(),
-            UnifiedSearchScreen(
+            CategoriesScreen(catalogController: createSeededDiscoveryController()),
+            UnifiedSearchScreen(catalogController: createSeededDiscoveryController(), 
               session: session,
               locationController: location,
               cartController: cart,

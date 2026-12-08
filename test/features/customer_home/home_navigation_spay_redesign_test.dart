@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_radius.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
@@ -21,13 +20,13 @@ import 'package:servio_mobile/features/customer_home/widgets/big_category_grid.d
 import 'package:servio_mobile/features/customer_home/widgets/home_wallet_loyalty_strip.dart';
 import 'package:servio_mobile/features/discovery/screens/products_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
-import 'package:servio_mobile/features/notifications/controllers/customer_notification_controller.dart';
 import 'package:servio_mobile/shared/layouts/worker_shell_scaffold.dart';
 import 'package:servio_mobile/shared/widgets/worker_top_header.dart';
 import 'package:servio_mobile/shared/widgets/fly_to_cart_overlay.dart';
 import 'package:servio_mobile/shared/widgets/servio_count_badge.dart';
 import 'package:servio_mobile/shared/widgets/shopee_top_header.dart';
 import 'package:servio_mobile/shared/widgets/telegram_bottom_bar.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   setUp(() {
@@ -41,13 +40,13 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final notifController = CustomerNotificationController();
+        final notifController = createSeededNotificationController();
         expect(notifController.unreadCount, greaterThan(0));
 
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light(),
-            home: CustomerPhase1ShellScreen(
+            home: CustomerPhase1ShellScreen(locationController: createSeededLocationController(), catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
               session: session,
               themeController: ThemeController(),
               notificationController: notifController,
@@ -161,7 +160,7 @@ void main() {
                 builder: (_) => Scaffold(body: Text(settings.name ?? '')),
               );
             },
-            home: CustomerPhase1ShellScreen(
+            home: CustomerPhase1ShellScreen(locationController: createSeededLocationController(), catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
               session: session,
               themeController: ThemeController(),
             ),
@@ -286,9 +285,9 @@ void main() {
           MaterialApp(
             theme: AppTheme.light(),
             home: Scaffold(
-              body: CustomerHomeTab(
+              body: CustomerHomeTab(catalogController: createSeededDiscoveryController(), spayWalletController: createSeededSPayWalletController(), serviceOrderController: createSeededServiceOrderController(), afterSalesController: createSeededAfterSalesController(), accountHubController: createSeededAccountHubController(), 
                 session: session,
-                locationController: LocationController(),
+                locationController: createSeededLocationController(),
                 cartController: CartController(),
                 onOpenAiTab: () {},
                 onOpenOrdersTab: () {},
@@ -324,16 +323,16 @@ void main() {
         expect(find.text('3. Rilis/Refund'), findsOneWidget);
         expect(find.text('Mutasi S-Pay'), findsOneWidget);
         expect(find.text('Garansi'), findsOneWidget);
-        expect(find.text('Rp 125.000'), findsOneWidget);
+        expect(find.text('Rp 285.000'), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('spay_eye_toggle')));
         await tester.pumpAndSettle();
         expect(find.text('Rp ••••••'), findsOneWidget);
-        expect(find.text('Rp 125.000'), findsNothing);
+        expect(find.text('Rp 285.000'), findsNothing);
 
         await tester.tap(find.byKey(const ValueKey('spay_eye_toggle')));
         await tester.pumpAndSettle();
-        expect(find.text('Rp 125.000'), findsOneWidget);
+        expect(find.text('Rp 285.000'), findsOneWidget);
       },
     );
 
@@ -427,7 +426,7 @@ void main() {
                 ),
                 child: child!,
               ),
-              home: CustomerPhase1ShellScreen(
+              home: CustomerPhase1ShellScreen(locationController: createSeededLocationController(), catalogController: createSeededDiscoveryController(), serviceOrderController: createSeededServiceOrderController(), productOrderController: createSeededProductOrderController(), spayWalletController: createSeededSPayWalletController(), afterSalesController: createSeededAfterSalesController(), notificationController: createSeededNotificationController(), chatController: createSeededChatController(), accountHubController: createSeededAccountHubController(), aiController: createSeededAiController(thinkingDelay: Duration.zero), 
                 session: session,
                 themeController: ThemeController(),
               ),

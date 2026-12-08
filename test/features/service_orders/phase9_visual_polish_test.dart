@@ -5,18 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_ai_diagnosis.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
+import '../../fixtures/mock_ai_diagnosis.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
-import 'package:servio_mobile/features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import 'package:servio_mobile/features/ai_diagnosis/screens/ai_discovery_tab.dart';
 import 'package:servio_mobile/features/ai_diagnosis/widgets/ai_header_bar.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
@@ -24,7 +22,6 @@ import 'package:servio_mobile/features/service_orders/widgets/order_mini_progres
 import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.dart';
 import 'package:servio_mobile/features/service_orders/widgets/product_order_card.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_card.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/widgets/spay_balance_hero_card.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/status_badge.dart';
@@ -65,7 +62,7 @@ void main() {
     testWidgets(
       'ServiceOrderCard & ProductOrderCard render OrderMiniProgressBar, semantic icon well, and full status-tinted border',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         final serviceInProgress = controller.orders.firstWhere(
@@ -184,7 +181,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -241,7 +238,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final controller = AiDiagnosisController(thinkingDelay: Duration.zero);
+        final controller = createSeededAiController(thinkingDelay: Duration.zero);
         addTearDown(() {
           session.dispose();
           controller.dispose();
@@ -358,8 +355,8 @@ void main() {
     testWidgets(
       'WarrantiesHubScreen displays Barang/Jasa top tabs & conditional Butuh Respon banner',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -401,12 +398,12 @@ void main() {
               mode == ThemeMode.dark ? AppTheme.dark() : AppTheme.light();
           final session = AppSessionController();
           await session.loginDemoRole(ServioRole.customer);
-          final orderController = ServiceOrderController();
-          final aiController = AiDiagnosisController(
+          final orderController = createSeededServiceOrderController();
+          final aiController = createSeededAiController(
             thinkingDelay: Duration.zero,
           );
-          final spay = SPayWalletController();
-          final afterSales = AfterSalesController(spayWalletController: spay);
+          final spay = createSeededSPayWalletController();
+          final afterSales = createSeededAfterSalesController(spayWalletController: spay);
           addTearDown(() {
             session.dispose();
             orderController.dispose();

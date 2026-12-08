@@ -5,6 +5,7 @@ import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/location/widgets/location_picker_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   setUp(() {
@@ -47,7 +48,7 @@ void main() {
     testWidgets(
       'displays 80 km coverage banner, simulates GPS detect, and selects saved address for customer',
       (tester) async {
-        final controller = LocationController();
+        final controller = createSeededLocationController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -80,7 +81,7 @@ void main() {
     testWidgets(
       'guest mode shows guest hint and allows quick-picking an official city',
       (tester) async {
-        final controller = LocationController();
+        final controller = createSeededLocationController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -110,7 +111,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final controller = LocationController();
+        final controller = createSeededLocationController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(

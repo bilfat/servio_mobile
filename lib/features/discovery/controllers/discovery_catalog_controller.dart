@@ -2,10 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
-import '../../../data/mock/mock_services.dart';
 import '../models/category_domain_model.dart';
 import '../models/product_model.dart';
 import '../models/review_model.dart';
@@ -15,14 +11,40 @@ import '../services/discovery_api_service.dart';
 import '../services/discovery_json_mappers.dart';
 
 /// Shared state controller for Discovery catalogs, storefronts, reviews, and delivery checks.
-///
-/// Serves seeded mock data synchronously when [useRemoteApi] is `false`, and falls
-/// back gracefully to cached/mock data if live microservices fail offline.
 class DiscoveryCatalogController extends ChangeNotifier {
   DiscoveryCatalogController({
     DiscoveryApiService? apiService,
     this.useRemoteApi = false,
-  }) : _apiService = apiService;
+    List<ServiceCategoryModel>? initialCategories,
+    List<ServiceItemModel>? initialServices,
+    List<ProductItemModel>? initialProducts,
+    List<ProviderStorefrontModel>? initialProviders,
+    List<MerchantStorefrontModel>? initialMerchants,
+    Map<String, List<ReviewItemModel>>? initialServiceReviews,
+    Map<String, List<ReviewItemModel>>? initialProductReviews,
+    Map<String, List<ReviewItemModel>>? initialBusinessReviews,
+  }) : _apiService = apiService,
+       _categories = List<ServiceCategoryModel>.of(
+         initialCategories ?? const [],
+       ),
+       _services = List<ServiceItemModel>.of(initialServices ?? const []),
+       _products = List<ProductItemModel>.of(initialProducts ?? const []),
+       _providers = List<ProviderStorefrontModel>.of(
+         initialProviders ?? const [],
+       ),
+       _merchants = List<MerchantStorefrontModel>.of(
+         initialMerchants ?? const [],
+       ) {
+    if (initialServiceReviews != null) {
+      _serviceReviews.addAll(initialServiceReviews);
+    }
+    if (initialProductReviews != null) {
+      _productReviews.addAll(initialProductReviews);
+    }
+    if (initialBusinessReviews != null) {
+      _businessReviews.addAll(initialBusinessReviews);
+    }
+  }
 
   final DiscoveryApiService? _apiService;
   final bool useRemoteApi;
@@ -43,11 +65,12 @@ class DiscoveryCatalogController extends ChangeNotifier {
   int _productsReqId = 0;
   int _detailReqId = 0;
 
-  List<ServiceCategoryModel> _categories = MockCategoriesDomains.allCategories;
-  List<ServiceItemModel> _services = MockServices.all;
-  List<ProductItemModel> _products = MockProducts.all;
-  List<ProviderStorefrontModel> _providers = MockProvidersMerchants.providers;
-  List<MerchantStorefrontModel> _merchants = MockProvidersMerchants.merchants;
+  List<ServiceCategoryModel> _categories;
+  List<ServiceItemModel> _services;
+  List<ProductItemModel> _products;
+  List<ProviderStorefrontModel> _providers;
+  List<MerchantStorefrontModel> _merchants;
+  List<String> _brandFacets = const [];
 
   final Map<String, ServiceItemModel> _serviceDetailsById = {};
   final Map<String, ProductItemModel> _productDetailsById = {};
@@ -61,6 +84,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
   final Map<String, RatingDistributionSummary> _businessRatings = {};
   final Map<String, List<ProductItemModel>> _relatedProductsByService = {};
   final Map<String, List<ServiceItemModel>> _relatedServicesByProduct = {};
+  final Map<String, List<ProductItemModel>> _relatedProductsByProduct = {};
+  final Map<String, List<ServiceItemModel>> _relatedServicesByService = {};
   final Map<String, DeliveryCheckResult> _deliveryChecksByMerchant = {};
 
   bool get isLoading => _isLoading;
@@ -69,7 +94,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
   bool get hasLoadedInitial => _hasLoadedInitial;
   String? get errorMessage => _errorMessage;
 
-  List<BigDomainModel> get bigDomains => MockCategoriesDomains.bigDomains;
+  List<BigDomainModel> get bigDomains => ServioBigDomains.all;
   List<ServiceCategoryModel> get categories => _categories;
   List<ServiceCategoryModel> get serviceCategories =>
       _categories.where((c) => c.masterCode == 'JASA').toList(growable: false);
@@ -79,6 +104,16 @@ class DiscoveryCatalogController extends ChangeNotifier {
   List<ProductItemModel> get products => _products;
   List<ProviderStorefrontModel> get providers => _providers;
   List<MerchantStorefrontModel> get merchants => _merchants;
+  List<String> get availableBrands {
+    if (_brandFacets.isNotEmpty) return _brandFacets;
+    final set = _products
+        .map((p) => p.brandName.trim())
+        .where((b) => b.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return List<String>.unmodifiable(set);
+  }
 
   void _safeNotify() {
     if (!_disposed) {
@@ -114,6 +149,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     List<ServiceCategoryModel>? nextCategories;
     List<ServiceItemModel>? nextServices;
     List<ProductItemModel>? nextProducts;
+    List<String>? nextBrands;
 
     await Future.wait([
       _service.fetchCategoryTree().then((value) {
@@ -128,8 +164,9 @@ class DiscoveryCatalogController extends ChangeNotifier {
       }).catchError((Object err) {
         firstError ??= _extractErrorMessage(err);
       }),
-      _service.fetchProducts().then((value) {
-        nextProducts = value;
+      _service.fetchProductsWithFacets().then((value) {
+        nextProducts = value.products;
+        nextBrands = value.brandFacets;
       }).catchError((Object err) {
         firstError ??= _extractErrorMessage(err);
       }),
@@ -137,16 +174,19 @@ class DiscoveryCatalogController extends ChangeNotifier {
 
     if (_disposed || reqId != _catalogReqId) return;
 
-    if (nextCategories != null && nextCategories!.isNotEmpty) {
+    if (nextCategories != null) {
       _categories = nextCategories!;
     }
     if (nextServices != null) {
-      _services = nextServices!.isNotEmpty ? nextServices! : _services;
-      _syncProvidersFromServices(nextServices!);
+      _services = nextServices!;
+      _syncProvidersFromServices(nextServices!, replaceExisting: true);
     }
     if (nextProducts != null) {
-      _products = nextProducts!.isNotEmpty ? nextProducts! : _products;
-      _syncMerchantsFromProducts(nextProducts!);
+      _products = nextProducts!;
+      if (nextBrands != null && nextBrands!.isNotEmpty) {
+        _brandFacets = nextBrands!;
+      }
+      _syncMerchantsFromProducts(nextProducts!, replaceExisting: true);
     }
 
     _errorMessage = (nextCategories == null && nextServices == null && nextProducts == null)
@@ -170,6 +210,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     List<String>? categoryIds,
     List<String>? subcategoryIds,
     String? priceModel,
+    String? surveyRequirement,
     int? minPrice,
     int? maxPrice,
     double? lat,
@@ -203,7 +244,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
     try {
       final items = await _service.fetchServices(
         search: search, categoryIds: categoryIds, subcategoryIds: subcategoryIds,
-        priceModel: priceModel, minPrice: minPrice, maxPrice: maxPrice,
+        priceModel: priceModel, surveyRequirement: surveyRequirement,
+        minPrice: minPrice, maxPrice: maxPrice,
         lat: lat, lng: lng, cityCode: cityCode, sort: sort, limit: limit,
       );
       if (_disposed || reqId != _servicesReqId) return const [];
@@ -254,17 +296,20 @@ class DiscoveryCatalogController extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final items = await _service.fetchProducts(
+      final res = await _service.fetchProductsWithFacets(
         search: search, categoryIds: categoryIds, subcategoryIds: subcategoryIds,
         brands: brands, priceMin: priceMin, priceMax: priceMax,
         merchantId: merchantId, availability: availability, sort: sort, limit: limit,
       );
       if (_disposed || reqId != _productsReqId) return const [];
-      for (final item in items) {
+      if (res.brandFacets.isNotEmpty) {
+        _brandFacets = res.brandFacets;
+      }
+      for (final item in res.products) {
         _filteredProductsById[item.id] = item;
       }
-      _syncMerchantsFromProducts(items);
-      return items;
+      _syncMerchantsFromProducts(res.products);
+      return res.products;
     } catch (err) {
       if (!_disposed && reqId == _productsReqId) {
         _errorMessage = _extractErrorMessage(err);
@@ -288,10 +333,15 @@ class DiscoveryCatalogController extends ChangeNotifier {
       _serviceDetailsById[id] = result.service;
       _serviceReviews[id] = result.reviews;
       _serviceRatings[id] = result.ratingSummary;
+      _relatedServicesByService[id] = [
+        ...result.relatedServices,
+        ...result.sameProviderServices,
+      ];
       if (result.providerReputation != null && result.service.providerId.isNotEmpty) {
         _businessRatings[result.service.providerId] = result.providerReputation!;
       }
       _services = _upsertById(_services, result.service, (s) => s.id);
+      _syncProvidersFromServices([result.service, ...result.relatedServices, ...result.sameProviderServices]);
       return result.service;
     },
     fallback: () => findServiceById(id),
@@ -305,10 +355,15 @@ class DiscoveryCatalogController extends ChangeNotifier {
           _productDetailsById[id] = result.product;
           _productReviews[id] = result.reviews;
           _productRatings[id] = result.ratingSummary;
+          _relatedProductsByProduct[id] = [
+            ...result.relatedProducts,
+            ...result.sameStoreProducts,
+          ];
           if (result.merchantReputation != null && result.product.merchantId.isNotEmpty) {
             _businessRatings[result.product.merchantId] = result.merchantReputation!;
           }
           _products = _upsertById(_products, result.product, (p) => p.id);
+          _syncMerchantsFromProducts([result.product, ...result.relatedProducts, ...result.sameStoreProducts]);
           return result.product;
         },
         fallback: () => findProductById(id),
@@ -435,9 +490,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     for (final s in _services) {
       if (s.id == id) return s;
     }
-    final filtered = _filteredServicesById[id];
-    if (filtered != null) return filtered;
-    return MockServices.findById(id);
+    return _filteredServicesById[id];
   }
 
   ProductItemModel? findProductById(String id) {
@@ -446,33 +499,31 @@ class DiscoveryCatalogController extends ChangeNotifier {
     for (final p in _products) {
       if (p.id == id) return p;
     }
-    final filtered = _filteredProductsById[id];
-    if (filtered != null) return filtered;
-    return MockProducts.findById(id);
+    return _filteredProductsById[id];
   }
 
   ProviderStorefrontModel? findProviderById(String id) {
     for (final p in _providers) {
       if (p.id == id) return p;
     }
-    return MockProvidersMerchants.findProviderById(id);
+    return null;
   }
 
   MerchantStorefrontModel? findMerchantById(String id) {
     for (final m in _merchants) {
       if (m.id == id) return m;
     }
-    return MockProvidersMerchants.findMerchantById(id);
+    return null;
   }
 
   List<ReviewItemModel> reviewsForService(String serviceId) =>
-      _serviceReviews[serviceId] ?? MockProvidersMerchants.reviewsForService(serviceId);
+      _serviceReviews[serviceId] ?? const <ReviewItemModel>[];
 
   List<ReviewItemModel> reviewsForProduct(String productId) =>
-      _productReviews[productId] ?? MockProvidersMerchants.reviewsForProduct(productId);
+      _productReviews[productId] ?? const <ReviewItemModel>[];
 
   List<ReviewItemModel> reviewsForBusiness(String businessId) =>
-      _businessReviews[businessId] ?? MockProvidersMerchants.reviewsForBusiness(businessId);
+      _businessReviews[businessId] ?? const <ReviewItemModel>[];
 
   RatingDistributionSummary ratingSummaryForService(String serviceId) =>
       _serviceRatings[serviceId] ??
@@ -489,21 +540,37 @@ class DiscoveryCatalogController extends ChangeNotifier {
   List<ProductItemModel> relatedProductsForService(ServiceItemModel service) {
     final cached = _relatedProductsByService[service.id];
     if (cached != null && cached.isNotEmpty) return cached;
-    final matches = _products
+    return _products
         .where((p) => p.domainId == service.domainId)
         .take(4)
         .toList(growable: false);
-    return matches.isNotEmpty ? matches : MockProducts.relatedToService(service);
   }
 
   List<ServiceItemModel> relatedServicesForProduct(ProductItemModel product) {
     final cached = _relatedServicesByProduct[product.id];
     if (cached != null && cached.isNotEmpty) return cached;
-    final matches = _services
+    return _services
         .where((s) => s.domainId == product.domainId)
         .take(4)
         .toList(growable: false);
-    return matches.isNotEmpty ? matches : MockServices.byDomain(product.domainId);
+  }
+
+  List<ProductItemModel> relatedProductsForProduct(ProductItemModel product) {
+    final cached = _relatedProductsByProduct[product.id];
+    if (cached != null && cached.isNotEmpty) return cached;
+    return _products
+        .where((p) => p.id != product.id && p.categoryId == product.categoryId)
+        .take(4)
+        .toList(growable: false);
+  }
+
+  List<ServiceItemModel> relatedServicesForService(ServiceItemModel service) {
+    final cached = _relatedServicesByService[service.id];
+    if (cached != null && cached.isNotEmpty) return cached;
+    return _services
+        .where((s) => s.id != service.id && s.categoryId == service.categoryId)
+        .take(4)
+        .toList(growable: false);
   }
 
   List<ServiceCategoryModel> categoriesForMaster(String masterCode) {
@@ -527,7 +594,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
     for (final c in _categories) {
       if (c.id == id) return c;
     }
-    return MockCategoriesDomains.findById(id);
+    return null;
   }
 
   ServiceSubcategoryModel? findSubcategoryById(String id) {
@@ -536,7 +603,7 @@ class DiscoveryCatalogController extends ChangeNotifier {
         if (s.id == id) return s;
       }
     }
-    return MockCategoriesDomains.findSubcategoryById(id);
+    return null;
   }
 
   List<T> _upsertById<T>(List<T> current, T item, String Function(T) idOf) {
@@ -551,10 +618,42 @@ class DiscoveryCatalogController extends ChangeNotifier {
     return list;
   }
 
-  void _syncProvidersFromServices(List<ServiceItemModel> items) {
-    final existing = {for (final p in _providers) p.id: p};
+  void _syncProvidersFromServices(
+    List<ServiceItemModel> items, {
+    bool replaceExisting = false,
+  }) {
+    final existing = replaceExisting
+        ? <String, ProviderStorefrontModel>{}
+        : {for (final p in _providers) p.id: p};
     for (final s in items) {
-      if (s.providerId.isEmpty || existing.containsKey(s.providerId)) continue;
+      if (s.providerId.isEmpty) continue;
+      final prev = existing[s.providerId];
+      if (prev != null) {
+        if (!prev.domainIds.contains(s.domainId)) {
+          existing[s.providerId] = ProviderStorefrontModel(
+            id: prev.id,
+            name: prev.name,
+            avatarInitials: prev.avatarInitials,
+            cityCode: prev.cityCode,
+            city: prev.city,
+            address: prev.address,
+            operatingHours: prev.operatingHours,
+            isOpenNow: prev.isOpenNow,
+            isVerified: prev.isVerified,
+            rating: prev.rating,
+            reviewCount: prev.reviewCount,
+            completedJobs: prev.completedJobs,
+            workRadiusKm: prev.workRadiusKm,
+            latitude: prev.latitude,
+            longitude: prev.longitude,
+            specialties: prev.specialties,
+            phoneDisplay: prev.phoneDisplay,
+            description: prev.description,
+            domainIds: [...prev.domainIds, s.domainId],
+          );
+        }
+        continue;
+      }
       existing[s.providerId] = ProviderStorefrontModel(
         id: s.providerId, name: s.providerName,
         avatarInitials: DiscoveryReviewMappers.initials(s.providerName),
@@ -569,8 +668,13 @@ class DiscoveryCatalogController extends ChangeNotifier {
     _providers = existing.values.toList(growable: false);
   }
 
-  void _syncMerchantsFromProducts(List<ProductItemModel> items) {
-    final existing = {for (final m in _merchants) m.id: m};
+  void _syncMerchantsFromProducts(
+    List<ProductItemModel> items, {
+    bool replaceExisting = false,
+  }) {
+    final existing = replaceExisting
+        ? <String, MerchantStorefrontModel>{}
+        : {for (final m in _merchants) m.id: m};
     for (final p in items) {
       if (p.merchantId.isEmpty || existing.containsKey(p.merchantId)) continue;
       existing[p.merchantId] = MerchantStorefrontModel(

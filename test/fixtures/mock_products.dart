@@ -1,4 +1,4 @@
-import 'package:servio_mobile/data/mock/mock_products_extra.dart';
+import 'mock_products_extra.dart';
 import 'package:servio_mobile/features/discovery/models/product_model.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
 

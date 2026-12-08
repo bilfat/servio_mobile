@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
@@ -10,7 +11,6 @@ import 'package:servio_mobile/core/utils/currency_formatter.dart';
 import 'package:servio_mobile/features/checkout/screens/product_payment_screen.dart';
 import 'package:servio_mobile/features/checkout/widgets/payment_instruction_panel.dart';
 import 'package:servio_mobile/features/checkout/widgets/payment_success_view.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
@@ -102,7 +102,7 @@ void main() {
     testWidgets('shows EmptyStateView when paymentId is unknown', (
       tester,
     ) async {
-      final controller = ProductOrderController();
+      final controller = createSeededProductOrderController();
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
@@ -123,7 +123,7 @@ void main() {
     testWidgets(
       'PENDING chk-201: dual countdowns, QRIS + Buat Ulang QR, switch to vaMandiri & vaBca, and Cek Status Pembayaran -> PAID -> PaymentSuccessView & receipt',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -279,7 +279,7 @@ void main() {
     testWidgets(
       'Batalkan Pesanan validates reason >= 5 chars and cancels checkout & orders',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -340,7 +340,7 @@ void main() {
     testWidgets(
       'renders dedicated terminal views for EXPIRED (chk-exp-901), CANCELLED (chk-206), and FAILED (chk-fail-902) without Lunas or instructions',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -392,7 +392,7 @@ void main() {
     testWidgets(
       'disposes safely mid-verification with 0 pending timers and no exceptions',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -423,7 +423,7 @@ void main() {
     testWidgets(
       '360px + 1.3x textScaler Dark Mode zero-overflow across PENDING, PAID, and EXPIRED states',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         for (final id in ['chk-201', 'chk-202', 'chk-exp-901']) {

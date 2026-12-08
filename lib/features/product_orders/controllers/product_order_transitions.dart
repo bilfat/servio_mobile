@@ -1,4 +1,3 @@
-import 'package:servio_mobile/data/mock/mock_product_orders_05a_extra.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
@@ -303,10 +302,11 @@ class ProductOrderTransitions {
         deliveredAt: DateTime.now(),
         pod:
             current.pod ??
-            MockProductOrders05aExtra.buildDeliveredPod(
-              prefix: current.id,
+            PodEvidence(
+              recipientName: current.recipientName,
+              notes: 'Paket diterima dengan baik sesuai konfirmasi pengiriman.',
               deliveredAtLabel: 'Baru saja',
-              notes: 'Paket diterima dengan baik sesuai foto POD kurir.',
+              photos: const <PodPhotoItem>[],
             ),
         checkpoints: appendCheckpoint(
           current.checkpoints,

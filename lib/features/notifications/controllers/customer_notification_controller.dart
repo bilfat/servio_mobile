@@ -4,22 +4,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/network/api_exception.dart';
-import 'package:servio_mobile/data/mock/mock_notifications.dart';
 import 'package:servio_mobile/features/notifications/models/notification_models.dart';
 import 'package:servio_mobile/features/notifications/services/notifications_api_service.dart';
 
-/// State manager for Customer notifications (`CUST-22`), supporting seeded mocks & `:8010` remote sync.
+/// State manager for Customer notifications (`CUST-22`), powered by `:8010`.
 class CustomerNotificationController extends ChangeNotifier {
   CustomerNotificationController({
     NotificationsApiService? apiService,
     bool Function()? canUseRemote,
+    List<CustomerNotificationItem>? initialNotifications,
   }) : _apiService = apiService,
        _canUseRemote = canUseRemote,
-       _notifications = (apiService != null && (canUseRemote?.call() == true))
-           ? <CustomerNotificationItem>[]
-           : List<CustomerNotificationItem>.of(
-               MockNotifications.createInitialNotifications(),
-             );
+       _notifications = List<CustomerNotificationItem>.of(
+         initialNotifications ?? const [],
+       );
 
   final NotificationsApiService? _apiService;
   final bool Function()? _canUseRemote;
@@ -280,7 +278,7 @@ class CustomerNotificationController extends ChangeNotifier {
     }
   }
 
-  /// Restores seeded notifications and clears remote sync flags on customer logout.
+  /// Clears customer notifications and resets remote sync flags on customer logout.
   void resetForLogout() {
     _resetEpoch++;
     _syncSeq++;
@@ -291,9 +289,7 @@ class CustomerNotificationController extends ChangeNotifier {
     _markAllSucceededAfterSeq = 0;
     _remoteUnreadCount = null;
     _optimisticReadSeqById.clear();
-    _notifications = List<CustomerNotificationItem>.of(
-      MockNotifications.createInitialNotifications(),
-    );
+    _notifications = <CustomerNotificationItem>[];
     _isLoading = false;
     _errorMessage = null;
     _hasSyncedRemote = false;

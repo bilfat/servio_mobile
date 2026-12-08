@@ -10,6 +10,8 @@ import 'package:servio_mobile/features/discovery/models/product_model.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
 import 'package:servio_mobile/features/discovery/services/discovery_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/mock_providers_merchants.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -705,18 +707,22 @@ void main() {
   });
 
   group('DiscoveryCatalogController', () {
-    test('serves seeded mock data synchronously when useRemoteApi is false', () async {
-      final controller = DiscoveryCatalogController(useRemoteApi: false);
+    test('starts cleanly empty by default and accepts test-injected initial fixtures', () async {
+      final clean = DiscoveryCatalogController(useRemoteApi: false);
+      expect(clean.services, isEmpty);
+      expect(clean.products, isEmpty);
+      expect(clean.categories, isEmpty);
 
-      expect(controller.services, isNotEmpty);
-      expect(controller.products, isNotEmpty);
-      expect(controller.categories, isNotEmpty);
-      expect(controller.findServiceById('srv-cuci-ac'), isNotNull);
-      expect(controller.findProductById('prd-freon-r32'), isNotNull);
-      expect(controller.reviewsForService('srv-cuci-ac'), isNotEmpty);
+      final seeded = createSeededDiscoveryController(useRemoteApi: false);
+      expect(seeded.services, isNotEmpty);
+      expect(seeded.products, isNotEmpty);
+      expect(seeded.categories, isNotEmpty);
+      expect(seeded.findServiceById('srv-cuci-ac'), isNotNull);
+      expect(seeded.findProductById('prd-freon-r32'), isNotNull);
+      expect(seeded.reviewsForService('srv-cuci-ac'), isNotEmpty);
 
-      await controller.loadInitialCatalog();
-      expect(controller.errorMessage, isNull);
+      await seeded.loadInitialCatalog();
+      expect(seeded.errorMessage, isNull);
     });
 
     test('protects against out-of-order async filter responses without mutating global services list', () async {
@@ -781,7 +787,7 @@ void main() {
       expect(controller.services.map((s) => s.id).toList(), initialServiceIds);
     });
 
-    test('preserves mock fallback catalog when remote endpoints fail offline', () async {
+    test('surfaces errorMessage without injecting mock fallback catalog when remote endpoints fail', () async {
       final mockClient = MockClient((request) async {
         return http.Response('Service Unavailable', 503);
       });
@@ -795,10 +801,10 @@ void main() {
 
       expect(controller.isLoading, isFalse);
       expect(controller.errorMessage, isNotNull);
-      expect(controller.services, isNotEmpty);
-      expect(controller.products, isNotEmpty);
-      expect(controller.findServiceById('srv-cuci-ac'), isNotNull);
-      expect(controller.findProductById('prd-freon-r32'), isNotNull);
+      expect(controller.services, isEmpty);
+      expect(controller.products, isEmpty);
+      expect(controller.findServiceById('srv-cuci-ac'), isNull);
+      expect(controller.findProductById('prd-freon-r32'), isNull);
     });
 
     test('protects products filter against out-of-order responses and supports offline delivery fallback', () async {
@@ -817,8 +823,8 @@ void main() {
       final controller = DiscoveryCatalogController(
         apiService: _createService(mockClient),
         useRemoteApi: true,
+        initialMerchants: MockProvidersMerchants.merchants,
       );
-      final initialProductIds = controller.products.map((p) => p.id).toList();
 
       final slowFuture = controller.loadProductsFiltered(search: 'slow');
       final fastFuture = controller.loadProductsFiltered(search: 'fast');
@@ -842,7 +848,7 @@ void main() {
       final fastItems = await fastFuture;
       expect(fastItems.map((p) => p.id), ['prd-fast']);
       expect(controller.findProductById('prd-fast')?.title, 'Produk Fast');
-      expect(controller.products.map((p) => p.id).toList(), initialProductIds);
+      expect(controller.products, isEmpty);
 
       slowCompleter.complete(
         http.Response(
@@ -864,7 +870,7 @@ void main() {
       expect(slowItems, isEmpty);
       expect(controller.findProductById('prd-slow'), isNull);
       expect(controller.findProductById('prd-fast')?.title, 'Produk Fast');
-      expect(controller.products.map((p) => p.id).toList(), initialProductIds);
+      expect(controller.products, isEmpty);
 
       // Offline delivery check falls back cleanly to Haversine calculation for mock merchant
       final delivery = await controller.checkDelivery(

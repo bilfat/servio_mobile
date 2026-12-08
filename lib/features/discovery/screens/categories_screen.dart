@@ -8,7 +8,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
@@ -60,7 +59,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   List<ServiceCategoryModel> get _visibleCategories {
     final base =
         widget.catalogController?.categoriesForMaster(_selectedMasterCode) ??
-        MockCategoriesDomains.categoriesForMaster(_selectedMasterCode);
+        const <ServiceCategoryModel>[];
     if (_selectedDomainId == null) return base;
     return base
         .where((c) => c.domainId == _selectedDomainId)
@@ -93,11 +92,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       builder: (context, _) {
         final categories = _visibleCategories;
         final serviceCatsCount =
-            widget.catalogController?.serviceCategories.length ??
-            MockCategoriesDomains.serviceCategories.length;
+            widget.catalogController?.serviceCategories.length ?? 0;
         final productCatsCount =
-            widget.catalogController?.productCategories.length ??
-            MockCategoriesDomains.productCategories.length;
+            widget.catalogController?.productCategories.length ?? 0;
 
         return FocusedPageScaffold(
       title: 'Semua Kategori',

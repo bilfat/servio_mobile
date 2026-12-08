@@ -1,7 +1,5 @@
 import 'package:servio_mobile/core/constants/app_constants.dart';
 import 'package:servio_mobile/core/utils/distance_calculator.dart';
-import 'package:servio_mobile/data/mock/mock_providers_merchants.dart';
-import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/discovery/models/service_model.dart';
 import 'package:servio_mobile/features/discovery/models/storefront_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
@@ -145,14 +143,11 @@ class BookingWizardState {
     List<ServiceItemModel>? catalogServices,
   ) {
     final normalized = id.trim();
-    if (normalized.isEmpty) return null;
-    if (catalogServices != null) {
-      for (final item in catalogServices) {
-        if (item.id == normalized) return item;
-      }
-      return null;
+    if (normalized.isEmpty || catalogServices == null) return null;
+    for (final item in catalogServices) {
+      if (item.id == normalized) return item;
     }
-    return MockServices.findById(normalized);
+    return null;
   }
 
   ServiceItemModel? get selectedService {
@@ -164,15 +159,14 @@ class BookingWizardState {
 
   ProviderStorefrontModel? get selectedProvider {
     final pid = selectedProviderId ?? selectedService?.providerId;
-    if (pid == null || pid.trim().isEmpty) return null;
-    final normalized = pid.trim();
-    if (catalogProviders != null) {
-      for (final p in catalogProviders!) {
-        if (p.id == normalized) return p;
-      }
+    if (pid == null || pid.trim().isEmpty || catalogProviders == null) {
       return null;
     }
-    return MockProvidersMerchants.findProviderById(normalized);
+    final normalized = pid.trim();
+    for (final p in catalogProviders!) {
+      if (p.id == normalized) return p;
+    }
+    return null;
   }
 
   /// Survey/diagnosis fee (`Rp 0` when gratis, else `service.surveyFee` or fallback `50000`).

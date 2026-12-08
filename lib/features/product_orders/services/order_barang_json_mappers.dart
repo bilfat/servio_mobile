@@ -310,6 +310,43 @@ ProductOrderModel mapProductOrder(Map<String, dynamic> raw) {
     );
   }).toList(growable: false);
 
+  PodEvidence? pod;
+  final proofRef = (delivery['proof_reference'] ?? raw['proof_reference'] ?? '')
+      .toString()
+      .trim();
+  final podRecipient = (delivery['recipient_name'] ??
+          address['recipient_name'] ??
+          raw['recipient_name'] ??
+          '')
+      .toString()
+      .trim();
+  final deliveredAtDt = asDateTime(
+    delivery['delivered_at'] ?? raw['delivered_at'],
+  );
+  if (proofRef.isNotEmpty || deliveredAtDt != null) {
+    final deliveredLabel = deliveredAtDt != null
+        ? formatReadableTimestamp(deliveredAtDt)
+        : 'Terkonfirmasi';
+    pod = PodEvidence(
+      recipientName: podRecipient.isNotEmpty ? podRecipient : 'Pelanggan SERVIO',
+      notes: (delivery['delivery_notes'] ??
+              raw['delivery_notes'] ??
+              'Paket telah diterima oleh penerima.')
+          .toString(),
+      deliveredAtLabel: deliveredLabel,
+      photos: proofRef.isNotEmpty
+          ? <PodPhotoItem>[
+              PodPhotoItem(
+                id: 'pod-${raw['id'] ?? 'delivery'}',
+                label: proofRef,
+                caption: 'Bukti Serah Terima (POD)',
+                capturedAtLabel: deliveredLabel,
+              ),
+            ]
+          : const <PodPhotoItem>[],
+    );
+  }
+
   return ProductOrderModel(
     id: (raw['id'] ?? '').toString(),
     orderNumber: (raw['order_no'] ?? raw['order_number'] ?? raw['id'] ?? '').toString(),
@@ -358,6 +395,7 @@ ProductOrderModel mapProductOrder(Map<String, dynamic> raw) {
     refundStatus: raw['refund_status']?.toString(),
     refundAmount: raw['refund_amount_idr'] == null ? null : asInt(raw['refund_amount_idr']),
     checkpoints: checkpoints,
+    pod: pod,
     cancellationRequestPending:
         (raw['cancellation_request_pending'] as bool?) ?? false,
     cancellationSlaNote: raw['cancellation_sla_note']?.toString(),

@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/widgets/return_shipping_form_sheet.dart';
 import 'package:servio_mobile/features/after_sales/widgets/warranty_claim_sheet.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _wrapTest({
   required Widget child,
@@ -44,8 +43,8 @@ void main() {
     testWidgets(
       'displays Barang/Jasa top tabs, 4 sub-tabs, conditional Butuh Respon banner, and submits WarrantyClaimSheet moving item out of Active',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -152,8 +151,8 @@ void main() {
     testWidgets(
       'resolves caseId, supports interactive timeline node popover, SLA 72h escalation, ReturnShippingFormSheet & completion refund',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -239,7 +238,7 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 780));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(

@@ -24,6 +24,7 @@ import 'package:servio_mobile/features/discovery/models/service_model.dart';
 import 'package:servio_mobile/features/discovery/services/discovery_api_service.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 http.Response _jsonResponse(Map<String, dynamic> body, {int status = 200}) {
   return http.Response(
@@ -362,7 +363,8 @@ void main() {
         shouldFail = true;
         await controller.sendMessage('AC tidak dingin');
         expect(controller.remoteErrorMessage, isNotNull);
-        expect(controller.messages.last.diagnosis, isNotNull);
+        expect(controller.messages.last.diagnosis, isNull);
+        expect(controller.messages.last.text, contains('server AI terputus'));
       },
     );
 
@@ -561,7 +563,7 @@ void main() {
     );
 
     testWidgets(
-      'RecommendationsScreen displays retry banner on live error while keeping fallback cards',
+      'RecommendationsScreen displays retry banner on live error without injecting mock recommendations',
       (tester) async {
         final mockClient = MockClient((_) async {
           return http.Response('{"message":"Server AI sibuk"}', 503);
@@ -583,8 +585,7 @@ void main() {
 
         expect(accountController.recommendationsError, isNotNull);
         expect(find.text('Coba Lagi'), findsOneWidget);
-        // Existing fallback recommendations remain visible
-        expect(find.textContaining('Cuci AC'), findsWidgets);
+        expect(accountController.recommendations, isEmpty);
       },
     );
 
@@ -693,7 +694,7 @@ void main() {
           canUseRemote: () => true,
           thinkingDelay: Duration.zero,
         );
-        final catalogController = DiscoveryCatalogController();
+        final catalogController = createSeededDiscoveryController();
         addTearDown(() {
           session.dispose();
           aiController.dispose();

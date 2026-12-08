@@ -6,8 +6,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../models/category_domain_model.dart';
@@ -125,12 +123,10 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
 
   void _toggleCategory(String categoryId) {
     if (_criteria.categoryIds.contains(categoryId)) {
-      final subs = widget.categories != null
-          ? widget.categories!
-                .where((c) => c.id == categoryId)
-                .expand((c) => c.subcategories)
-                .toList(growable: false)
-          : MockCategoriesDomains.subcategoriesForCategory(categoryId);
+      final subs = (widget.categories ?? const <ServiceCategoryModel>[])
+          .where((c) => c.id == categoryId)
+          .expand((c) => c.subcategories)
+          .toList(growable: false);
       _update(_criteria.withoutCategory(categoryId, subs.map((s) => s.id)));
       return;
     }
@@ -182,9 +178,8 @@ class _ProductFilterSheetState extends State<ProductFilterSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final categories =
-        widget.categories ?? MockCategoriesDomains.productCategories;
-    final brands = widget.availableBrands ?? MockProducts.availableBrands;
+    final categories = widget.categories ?? const <ServiceCategoryModel>[];
+    final brands = widget.availableBrands ?? const <String>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

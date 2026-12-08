@@ -38,6 +38,13 @@ class ServicePaymentScreen extends StatefulWidget {
 
 class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
   static const int _initialPaymentSeconds = 1800; // 30 menit
+  static const List<ServicePaymentMethod> _remoteSupportedMethods = [
+    ServicePaymentMethod.qris,
+    ServicePaymentMethod.bcaVa,
+    ServicePaymentMethod.mandiriVa,
+    ServicePaymentMethod.briVa,
+    ServicePaymentMethod.bniVa,
+  ];
   static const List<ServicePaymentMethod> _supportedMethods = [
     ServicePaymentMethod.qris,
     ServicePaymentMethod.bcaVa,
@@ -53,19 +60,38 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
   int _remainingSeconds = _initialPaymentSeconds;
   late ServicePaymentMethod _selectedMethod;
   bool _isVerifying = false;
+  bool _isSwitchingChannel = false;
 
   ServiceOrderController get _controller =>
       widget.serviceOrderController ??
       (_ownedController ??= ServiceOrderController());
+
+  List<ServicePaymentMethod> get _availableMethods =>
+      _controller.hasRemoteSupport ? _remoteSupportedMethods : _supportedMethods;
 
   @override
   void initState() {
     super.initState();
     final order = _controller.findOrderById(widget.paymentId);
     final initial = order?.paymentMethod;
-    _selectedMethod = _supportedMethods.contains(initial)
+    _selectedMethod = _availableMethods.contains(initial)
         ? initial!
         : ServicePaymentMethod.qris;
+    _syncExpiryFromState();
+    if (_controller.hasRemoteSupport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _controller.syncOrderDetailRemote(widget.paymentId);
+        final meta = await _controller.syncPaymentDetailsRemote(widget.paymentId);
+        if (!mounted) return;
+        setState(() {
+          if (meta?.method != null && _availableMethods.contains(meta!.method)) {
+            _selectedMethod = meta.method!;
+          }
+          _syncExpiryFromState();
+        });
+      });
+    }
     if (order != null && _isPayable(order)) {
       _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (!mounted) {
@@ -84,6 +110,16 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
         });
       });
     }
+  }
+
+  void _syncExpiryFromState() {
+    final meta = _controller.paymentMetaFor(widget.paymentId);
+    if (!_controller.hasRemoteSupport && meta?.expiresAt == null) return;
+    final order = _controller.findOrderById(widget.paymentId);
+    final expiresAt = meta?.expiresAt ?? order?.paymentDeadline;
+    if (expiresAt == null) return;
+    final diff = expiresAt.difference(DateTime.now()).inSeconds;
+    _remainingSeconds = diff < 0 ? 0 : diff;
   }
 
   @override
@@ -109,7 +145,11 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
         order.subStatus == ServiceOrderSubStatus.paymentOverdue;
   }
 
-  String _vaNumberFor(ServiceOrderModel order) {
+  String _vaNumberFor(ServiceOrderModel order, ServicePaymentMeta? meta) {
+    final liveVa = meta?.vaNumber?.trim();
+    if (liveVa != null && liveVa.isNotEmpty) {
+      return liveVa;
+    }
     final digits = order.id.replaceAll(RegExp(r'[^0-9]'), '').padLeft(4, '0');
     final prefix = switch (_selectedMethod) {
       ServicePaymentMethod.bcaVa => '8801',
@@ -119,6 +159,44 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
       _ => '8800',
     };
     return '$prefix 0812 $digits';
+  }
+
+  Future<void> _selectMethod(
+    ServiceOrderModel order,
+    ServicePaymentMethod method,
+  ) async {
+    AppMotion.selectionHaptic();
+    setState(() => _selectedMethod = method);
+    if (!_controller.hasRemoteSupport || _isSwitchingChannel) return;
+    setState(() => _isSwitchingChannel = true);
+    await _controller.syncPaymentDetailsRemote(
+      order.id,
+      switchToMethod: method,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isSwitchingChannel = false;
+      _syncExpiryFromState();
+    });
+  }
+
+  Future<void> _retryOverduePayment(ServiceOrderModel order) async {
+    if (_isVerifying) return;
+    AppMotion.mediumHaptic();
+    setState(() => _isVerifying = true);
+    final updated = await _controller.retryPaymentRemote(order.id);
+    if (!mounted) return;
+    setState(() {
+      _isVerifying = false;
+      _syncExpiryFromState();
+    });
+    FloatingToast.show(
+      context,
+      message: updated != null
+          ? 'Tagihan baru diterbitkan! Silakan selesaikan pembayaran.'
+          : (_controller.syncError ?? 'Gagal menerbitkan tagihan baru.'),
+      type: updated != null ? ToastType.success : ToastType.error,
+    );
   }
 
   Future<void> _copyValue(String value, String label) async {
@@ -229,7 +307,10 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
             order.mainStatus == ServiceOrderMainStatus.cancelled;
         final isPayable = !isCancelled && _isPayable(order);
         final payableAmount = _payableAmount(order);
-        final vaNumber = _vaNumberFor(order);
+        final paymentMeta = _controller.paymentMetaFor(order.id);
+        final vaNumber = _vaNumberFor(order, paymentMeta);
+        final isOverdue = order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
+            (paymentMeta?.isOverdue ?? false);
 
         return FocusedPageScaffold(
           title: 'Pembayaran Jasa',
@@ -260,17 +341,15 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
                   if (isPayable) ...[
                     const SizedBox(height: AppSpacing.md),
                     PaymentChannelSelectorCard(
-                      methods: _supportedMethods,
+                      methods: _availableMethods,
                       selected: _selectedMethod,
-                      onSelect: (method) {
-                        AppMotion.selectionHaptic();
-                        setState(() => _selectedMethod = method);
-                      },
+                      onSelect: (method) => _selectMethod(order, method),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     PaymentInstructionCard(
                       method: _selectedMethod,
                       vaNumber: vaNumber,
+                      qrStringOverride: paymentMeta?.qrString,
                       onCopyVa: () =>
                           _copyValue(vaNumber.replaceAll(' ', ''), 'Nomor VA'),
                       onCopyValue: _copyValue,
@@ -279,6 +358,16 @@ class _ServicePaymentScreenState extends State<ServicePaymentScreen> {
                   const SizedBox(height: AppSpacing.md),
                   PaymentBreakdownCard(order: order),
                   const SizedBox(height: AppSpacing.lg),
+                  if (_controller.hasRemoteSupport && isOverdue && !isCancelled) ...[
+                    ServioButton.outline(
+                      label: 'Terbitkan Tagihan Baru',
+                      icon: PhosphorIconsRegular.arrowsClockwise,
+                      onPressed: _isVerifying
+                          ? null
+                          : () => _retryOverduePayment(order),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   ServioButton.primary(
                     label: isCancelled
                         ? 'Pesanan Dibatalkan'

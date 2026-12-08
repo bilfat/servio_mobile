@@ -59,6 +59,12 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
     super.initState();
     _controller.addListener(_handleControllerUpdate);
     _syncCountdownState(startIfPending: true);
+    if (_controller.hasRemoteSupport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(_controller.loadCheckoutPaymentMetaRemote(widget.paymentId));
+      });
+    }
   }
 
   @override
@@ -375,6 +381,8 @@ class _ProductPaymentScreenState extends State<ProductPaymentScreen> {
             const SizedBox(height: AppSpacing.md),
             PaymentInstructionPanel(
               checkout: checkout,
+              qrStringOverride: _controller.paymentIntentFor(checkout.id)?.qrString,
+              vaNumberOverride: _controller.paymentIntentFor(checkout.id)?.vaNumber,
               onRegenerateQr: () => _regenerateQr(checkout),
             ),
             if (orders.isNotEmpty) ...[

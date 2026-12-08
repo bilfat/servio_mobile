@@ -5,31 +5,27 @@ import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/theme/theme_controller.dart';
-import 'package:servio_mobile/features/account/controllers/account_hub_controller.dart';
 import 'package:servio_mobile/features/account/screens/customer_account_hub_tab.dart';
 import 'package:servio_mobile/features/account/screens/support_hub_screen.dart';
 import 'package:servio_mobile/features/account/widgets/customer_footer_trust_card.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/screens/return_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_actions_section.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_order_after_sales_sheets.dart';
 import 'package:servio_mobile/features/product_orders/widgets/product_return_sheet.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/screens/orders_hub_tab.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_completion_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_review_warranty_sheets.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _buildHarness(
   WidgetTester tester, {
@@ -103,9 +99,9 @@ void main() {
     testWidgets(
       'ProductOrderDetailScreen return submission syncs to AfterSalesController, WarrantiesHubScreen & ReturnDetailScreen',
       (tester) async {
-        final spay = SPayWalletController();
-        final afterSales = AfterSalesController(spayWalletController: spay);
-        final productCtrl = ProductOrderController(
+        final spay = createSeededSPayWalletController();
+        final afterSales = createSeededAfterSalesController(spayWalletController: spay);
+        final productCtrl = createSeededProductOrderController(
           spayWalletController: spay,
           afterSalesController: afterSales,
         );
@@ -186,8 +182,8 @@ void main() {
     testWidgets(
       'ProductOrderDetailScreen warranty claim submission syncs to AfterSalesController & WarrantiesHubScreen',
       (tester) async {
-        final afterSales = AfterSalesController();
-        final productCtrl = ProductOrderController(
+        final afterSales = createSeededAfterSalesController();
+        final productCtrl = createSeededProductOrderController(
           afterSalesController: afterSales,
         );
         addTearDown(() {
@@ -244,8 +240,8 @@ void main() {
     testWidgets(
       'WarrantyClaimQuickSheet on ServiceOrderDetailScreen persists claim in AfterSalesController',
       (tester) async {
-        final serviceCtrl = ServiceOrderController();
-        final afterSales = AfterSalesController();
+        final serviceCtrl = createSeededServiceOrderController();
+        final afterSales = createSeededAfterSalesController();
         addTearDown(() {
           serviceCtrl.dispose();
           afterSales.dispose();
@@ -301,7 +297,7 @@ void main() {
     testWidgets(
       'WarrantiesHubScreen & WarrantyDetailScreen push /returns/new, /returns/:id & /complaints/:id',
       (tester) async {
-        final afterSales = AfterSalesController();
+        final afterSales = createSeededAfterSalesController();
         addTearDown(afterSales.dispose);
         final pushedRoutes = <String>[];
 
@@ -359,8 +355,8 @@ void main() {
     testWidgets(
       'ProductOrderDetailScreen pushes /returns/new, /returns/:id, /complaints/:id & /reviews/:id',
       (tester) async {
-        final afterSales = AfterSalesController();
-        final productCtrl = ProductOrderController(
+        final afterSales = createSeededAfterSalesController();
+        final productCtrl = createSeededProductOrderController(
           afterSalesController: afterSales,
         );
         addTearDown(() {
@@ -421,8 +417,8 @@ void main() {
     testWidgets(
       'ServiceCompletionScreen, ServiceOrderDetailScreen, SupportHubScreen & OrdersHubTab push /complaints/:id and /reviews/:id',
       (tester) async {
-        final serviceCtrl = ServiceOrderController();
-        final afterSales = AfterSalesController();
+        final serviceCtrl = createSeededServiceOrderController();
+        final afterSales = createSeededAfterSalesController();
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         addTearDown(() {
@@ -517,7 +513,7 @@ void main() {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
         final theme = ThemeController();
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         addTearDown(() {
           session.dispose();
           theme.dispose();

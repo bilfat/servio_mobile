@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/core/utils/currency_formatter.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
@@ -14,7 +14,6 @@ import 'package:servio_mobile/features/cart/screens/cart_screen.dart';
 import 'package:servio_mobile/features/checkout/screens/product_checkout_screen.dart';
 import 'package:servio_mobile/features/checkout/widgets/payment_channel_selector_sheet.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_checkout_builder.dart';
-import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 
@@ -286,9 +285,9 @@ void main() {
       tester,
     ) async {
       final cart = CartController();
-      final location = LocationController();
+      final location = createSeededLocationController();
       final session = AppSessionController();
-      final orderController = ProductOrderController();
+      final orderController = createSeededProductOrderController();
       addTearDown(() {
         cart.dispose();
         location.dispose();
@@ -317,9 +316,9 @@ void main() {
       'switches courier, captures merchant notes, switches payment channel (no S-Pay), and submits checkout preserving unselected items',
       (tester) async {
         final cart = CartController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final session = AppSessionController();
-        final orderController = ProductOrderController();
+        final orderController = createSeededProductOrderController();
         final routes = <String>[];
         await session.loginDemoRole(ServioRole.customer);
         seedMultiMerchantCart(cart);
@@ -484,9 +483,9 @@ void main() {
       'supports recipient editor sheet and safely disposes merchant controllers when merchant is removed',
       (tester) async {
         final cart = CartController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final session = AppSessionController();
-        final orderController = ProductOrderController();
+        final orderController = createSeededProductOrderController();
         await session.loginDemoRole(ServioRole.customer);
         seedMultiMerchantCart(cart);
 
@@ -536,9 +535,9 @@ void main() {
       'CartScreen, ProductCheckoutScreen, and PaymentChannelSelectorSheet render with zero overflow',
       (tester) async {
         final cart = CartController();
-        final location = LocationController();
+        final location = createSeededLocationController();
         final session = AppSessionController();
-        final orderController = ProductOrderController();
+        final orderController = createSeededProductOrderController();
         await session.loginDemoRole(ServioRole.customer);
         seedMultiMerchantCart(cart);
 

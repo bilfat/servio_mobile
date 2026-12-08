@@ -5,8 +5,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../models/category_domain_model.dart';
 
 /// Resolves icon, semantic accent palette, and visual hero container for catalog cards.
 class CatalogHeroVisual extends StatelessWidget {
@@ -54,7 +54,7 @@ class CatalogHeroVisual extends StatelessWidget {
 
   /// Resolves short Indonesian domain label from [domainId].
   static String domainLabel(String domainId) {
-    final domain = MockCategoriesDomains.findDomainById(domainId);
+    final domain = ServioBigDomains.findById(domainId);
     if (domain != null) return domain.shortLabel;
     final key = domainId.trim().toLowerCase();
     if (key == 'sparepart' ||

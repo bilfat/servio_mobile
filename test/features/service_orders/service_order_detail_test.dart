@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
@@ -74,7 +75,7 @@ void main() {
     testWidgets(
       'expands 14-stage stepper and 8-step vertical timeline audit log',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         var historyModalOpened = false;
@@ -169,7 +170,7 @@ void main() {
     testWidgets('PENDING_PAYMENT (ord-105) shows countdown & Bayar Sekarang route', (
       tester,
     ) async {
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
       final pushedRoutes = <String>[];
 
@@ -207,7 +208,7 @@ void main() {
     testWidgets('SCHEDULED (ord-107) shows worker card and scheduled status', (
       tester,
     ) async {
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
@@ -227,7 +228,7 @@ void main() {
     testWidgets('IN_PROGRESS tracking (ord-104) navigates to live tracking', (
       tester,
     ) async {
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
       final pushedRoutes = <String>[];
 
@@ -251,7 +252,7 @@ void main() {
     testWidgets(
       'IN_PROGRESS consent (ord-108) shows diagnosis summary & modal hooks',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         var diagnosisOpened = false;
         var sparepartOpened = false;
@@ -312,7 +313,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         var confirmOpened = false;
 
@@ -362,7 +363,7 @@ void main() {
     testWidgets('COMPLETED (ord-102) shows Beri Ulasan & Ajukan Garansi', (
       tester,
     ) async {
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
@@ -390,7 +391,7 @@ void main() {
     testWidgets(
       'CANCELLED_SPAREPART_UNAVAILABLE (ord-103) shows warning banner & Pesan Ulang Bebas Survei',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -429,7 +430,7 @@ void main() {
 
   group('ServiceOrderDetailScreen - Exhaustive SubStatus, Legacy & Empty State', () {
     test('OrderStatusHeroConfig covers all 27 ServiceOrderSubStatus values', () {
-      final base = ServiceOrderController().findOrderById('ord-104')!;
+      final base = createSeededServiceOrderController().findOrderById('ord-104')!;
       for (final subStatus in ServiceOrderSubStatus.values) {
         final sample = base.copyWith(
           mainStatus: subStatus.mainStatus,
@@ -445,7 +446,7 @@ void main() {
     testWidgets(
       'resolves SRV- legacy ID with badge and shows EmptyStateView for unknown ID',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -476,7 +477,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         for (final id in const ['ord-108', 'ord-109']) {

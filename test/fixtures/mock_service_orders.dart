@@ -1,4 +1,4 @@
-import 'package:servio_mobile/data/mock/mock_service_orders_extra.dart';
+import 'mock_service_orders_extra.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';

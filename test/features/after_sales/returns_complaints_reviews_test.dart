@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/screens/complaint_mediation_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/order_review_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/return_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/screens/return_eligibility_screen.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 Widget _wrapTest({
   required Widget child,
@@ -44,7 +43,7 @@ void main() {
     testWidgets(
       'ReturnEligibilityScreen evaluates eligible return & ReturnDetailScreen submits return resi',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -107,8 +106,8 @@ void main() {
     testWidgets(
       'ComplaintMediationScreen appends customer reply and appeals full refund to S-Pay',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = AfterSalesController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededAfterSalesController(spayWalletController: spay);
         addTearDown(() {
           controller.dispose();
           spay.dispose();
@@ -181,7 +180,7 @@ void main() {
     testWidgets(
       'OrderReviewScreen enforces 1x permanent multi-target submission with preset tags and 3-photo cap',
       (tester) async {
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -236,7 +235,7 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(360, 780));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final controller = AfterSalesController();
+        final controller = createSeededAfterSalesController();
         addTearDown(controller.dispose);
 
         for (final screen in [

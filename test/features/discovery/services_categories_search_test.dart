@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_categories_domains.dart';
-import 'package:servio_mobile/data/mock/mock_services.dart';
+import '../../fixtures/mock_categories_domains.dart';
+import '../../fixtures/mock_services.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/discovery/models/discovery_filter_models.dart';
 import 'package:servio_mobile/features/discovery/models/review_model.dart';
@@ -73,7 +73,7 @@ void main() {
     testWidgets(
       'displays 6 big domains, switches Jasa/Produk categories, and navigates to CategoryDetailScreen',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           locationController.dispose();
@@ -88,7 +88,7 @@ void main() {
                 final id = path.replaceFirst('/categories/', '');
                 return MaterialPageRoute<void>(
                   settings: settings,
-                  builder: (_) => CategoryDetailScreen(
+                  builder: (_) => CategoryDetailScreen(catalogController: createSeededDiscoveryController(), 
                     categoryId: id,
                     locationController: locationController,
                     cartController: cartController,
@@ -100,7 +100,7 @@ void main() {
                 builder: (_) => Scaffold(body: Text('Route: ${settings.name}')),
               );
             },
-            child: const CategoriesScreen(),
+            child: CategoriesScreen(catalogController: createSeededDiscoveryController()),
           ),
         );
         await tester.pumpAndSettle();
@@ -147,12 +147,12 @@ void main() {
     testWidgets(
       'filters services using ServiceFilterSheet and shows EmptyStateView with reset when 0 matches',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         addTearDown(locationController.dispose);
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
             ),
           ),
@@ -231,12 +231,12 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         addTearDown(locationController.dispose);
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
             ),
           ),
@@ -313,13 +313,13 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         addTearDown(locationController.dispose);
         final initialCityCode = locationController.activeLocation.cityCode;
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
             ),
           ),
@@ -367,6 +367,8 @@ void main() {
         final results = ServicesCatalogEngine.filterServices(
           query: '',
           criteria: scopedCriteria,
+          sourceServices: MockServices.all,
+          categories: MockCategoriesDomains.serviceCategories,
           distanceTo: (_) => 5.0,
         );
         expect(results.any((s) => s.subcategoryId == 'sub-ac-cuci'), isTrue);
@@ -378,11 +380,11 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         addTearDown(locationController.dispose);
         await tester.pumpWidget(
           wrapScreen(
-            child: ServicesCatalogScreen(
+            child: ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
             ),
           ),
@@ -432,7 +434,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -445,7 +447,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             pushedRoutes: pushedRoutes,
-            child: ServiceDetailScreen(
+            child: ServiceDetailScreen(catalogController: createSeededDiscoveryController(), 
               serviceId: 'srv-bandung-ac',
               session: session,
               locationController: locationController,
@@ -497,7 +499,7 @@ void main() {
       (tester) async {
         final session = AppSessionController();
         await session.loginDemoRole(ServioRole.customer);
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -510,7 +512,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             pushedRoutes: pushedRoutes,
-            child: ServiceDetailScreen(
+            child: ServiceDetailScreen(catalogController: createSeededDiscoveryController(), 
               serviceId: 'srv-cuci-ac',
               session: session,
               locationController: locationController,
@@ -706,7 +708,7 @@ void main() {
     testWidgets(
       'switches segmented tabs Semua|Jasa|Produk|Mitra and applies SearchFilterSheet price slider 50rb-3jt',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           locationController.dispose();
@@ -715,7 +717,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: UnifiedSearchScreen(
+            child: UnifiedSearchScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
               cartController: cartController,
             ),
@@ -794,7 +796,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -803,22 +805,22 @@ void main() {
         });
 
         final screens = <Widget>[
-          const CategoriesScreen(),
-          CategoryDetailScreen(
+          CategoriesScreen(catalogController: createSeededDiscoveryController()),
+          CategoryDetailScreen(catalogController: createSeededDiscoveryController(), 
             categoryId: 'cat-rep-ac',
             locationController: locationController,
             cartController: cartController,
           ),
-          ServicesCatalogScreen(
+          ServicesCatalogScreen(catalogController: createSeededDiscoveryController(), 
             locationController: locationController,
           ),
-          ServiceDetailScreen(
+          ServiceDetailScreen(catalogController: createSeededDiscoveryController(), 
             serviceId: 'srv-cuci-ac',
             session: session,
             locationController: locationController,
             cartController: cartController,
           ),
-          UnifiedSearchScreen(
+          UnifiedSearchScreen(catalogController: createSeededDiscoveryController(), 
             locationController: locationController,
             cartController: cartController,
           ),

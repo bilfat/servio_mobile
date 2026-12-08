@@ -2,10 +2,10 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/token_storage.dart';
-import '../../../data/mock/mock_auth_users.dart';
 import '../../account/models/account_feature_models.dart';
 import '../models/app_user.dart';
 import '../models/worker_invitation_preview.dart';
+import '../utils/invitation_token_helper.dart';
 
 /// Payload returned after a successful login or worker activation auto-login.
 class AuthLoginPayload {
@@ -276,7 +276,7 @@ class AuthApiService {
   /// Previews a Worker or Staff invitation via `GET /invitations/{token}/preview`.
   Future<WorkerInvitationPreview> previewInvitation(String token) async {
     final cleanToken =
-        MockAuthUsers.extractInvitationToken(token) ?? token.trim();
+        InvitationTokenHelper.extractInvitationToken(token) ?? token.trim();
     if (cleanToken.isEmpty) {
       throw const ApiException(
         statusCode: 422,
@@ -313,7 +313,7 @@ class AuthApiService {
     bool autoLogin = true,
   }) async {
     final cleanToken =
-        MockAuthUsers.extractInvitationToken(token) ?? token.trim();
+        InvitationTokenHelper.extractInvitationToken(token) ?? token.trim();
     final response = await _client.post(
       '$_baseUrl/invitations/${Uri.encodeComponent(cleanToken)}/accept',
       authenticated: false,

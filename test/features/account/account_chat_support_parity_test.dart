@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/account/controllers/account_hub_controller.dart';
 import 'package:servio_mobile/features/account/screens/contact_us_screen.dart';
 import 'package:servio_mobile/features/account/screens/faq_screen.dart';
 import 'package:servio_mobile/features/account/screens/favorites_screen.dart';
@@ -20,7 +19,6 @@ import 'package:servio_mobile/features/account/screens/security_screen.dart';
 import 'package:servio_mobile/features/account/screens/service_logbook_screen.dart';
 import 'package:servio_mobile/features/account/screens/support_hub_screen.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
-import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
 import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
@@ -77,7 +75,7 @@ void main() {
     testWidgets(
       'ChatRoomScreen & ChatContextCard: photo preview, Phone dialog, 3-dot Options -> Mediation, Detail shortcut & dismissible safety banner',
       (tester) async {
-        final chat = ChatController();
+        final chat = createSeededChatController();
         final pushed = <String>[];
         addTearDown(chat.dispose);
 
@@ -137,8 +135,8 @@ void main() {
       'ProfileDetailScreen, EditProfileSheet & SecurityScreen: avatar picker, Account ID, e-KTP modal, birthdate picker, Google SSO toggle & confirm revoke',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
-        final account = AccountHubController();
+        final location = createSeededLocationController();
+        final account = createSeededAccountHubController();
         await session.loginDemoRole(ServioRole.customer);
         addTearDown(() {
           session.dispose();
@@ -238,7 +236,7 @@ void main() {
     testWidgets(
       'Ecosystem & Support parity: Maintenance ID/channels, Loyalty coin redeem, Logbook rebookOrderId, Favorites toast, Recommendations source, Support/FAQ/HowItWorks/ContactUs',
       (tester) async {
-        final account = AccountHubController();
+        final account = createSeededAccountHubController();
         final pushed = <String>[];
         addTearDown(account.dispose);
 
@@ -376,9 +374,9 @@ void main() {
       '360px + 1.3x textScaler Dark Mode Zero Overflow across all Task 7 parity screens',
       (tester) async {
         final session = AppSessionController();
-        final location = LocationController();
-        final account = AccountHubController();
-        final chat = ChatController();
+        final location = createSeededLocationController();
+        final account = createSeededAccountHubController();
+        final chat = createSeededChatController();
         await session.loginDemoRole(ServioRole.customer);
         addTearDown(() {
           session.dispose();

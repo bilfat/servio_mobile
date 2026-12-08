@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:servio_mobile/data/mock/mock_service_cycle_docs.dart';
-import 'package:servio_mobile/data/mock/mock_service_orders.dart';
+import '../../fixtures/mock_service_cycle_docs.dart';
+import '../../fixtures/mock_service_orders.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 void main() {
   group('ServiceOrderEnums & 14-Stage Resolver', () {
@@ -125,7 +126,7 @@ void main() {
     late ServiceOrderController controller;
 
     setUp(() {
-      controller = ServiceOrderController();
+      controller = createSeededServiceOrderController();
     });
 
     test('createBooking sets diagnosisPending when surveyFee > 0 and unpaid, or unassigned when free', () {
@@ -232,7 +233,7 @@ void main() {
       expect(approved!.mainStatus, ServiceOrderMainStatus.pendingPayment);
       expect(approved.subStatus, ServiceOrderSubStatus.executionPending);
 
-      final freshController = ServiceOrderController();
+      final freshController = createSeededServiceOrderController();
       expect(
         () => freshController.rejectDiagnosis(
           waitingOrder.id,
@@ -337,14 +338,9 @@ void main() {
       expect(reviewed?.isReviewed, isTrue);
 
       controller.resetForLogout();
-      expect(
-        controller.findOrderById(completedUnreviewed.id)?.customerRating,
-        isNull,
-      );
-      expect(
-        controller.findOrderById('ord-104')?.trackingStatus,
-        TrackingStatus.departed,
-      );
+      expect(controller.orders, isEmpty);
+      expect(controller.findOrderById(completedUnreviewed.id), isNull);
+      expect(controller.findOrderById('ord-104'), isNull);
     });
 
     test('blocked transitions return null without mutating terminal or ineligible orders', () {
@@ -479,12 +475,12 @@ void main() {
       expect(orderAfterAccept.subStatus, ServiceOrderSubStatus.executionPending);
 
       // 4. approveDiagnosis on a fresh controller marks linked quotation accepted
-      final c2 = ServiceOrderController();
+      final c2 = createSeededServiceOrderController();
       c2.approveDiagnosis('ord-108');
       expect(c2.findQuotationById('qt-108')?.status, QuotationStatus.accepted);
 
       // 5. rejectDiagnosis on a fresh controller marks linked quotation rejected
-      final c3 = ServiceOrderController();
+      final c3 = createSeededServiceOrderController();
       c3.rejectDiagnosis('ord-108', rejectReason: 'Terlalu mahal');
       expect(c3.findQuotationById('qt-108')?.status, QuotationStatus.rejected);
     });

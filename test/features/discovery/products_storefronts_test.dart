@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_products.dart';
+import '../../fixtures/mock_products.dart';
 import 'package:servio_mobile/features/discovery/screens/merchant_storefront_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/product_detail_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/products_catalog_screen.dart';
@@ -63,7 +63,7 @@ void main() {
     testWidgets(
       'enforces 80 km radius filter by default, reveals out-of-range badge when disabled, and adds to CartController',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           locationController.dispose();
@@ -72,7 +72,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductsCatalogScreen(
+            child: ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
               cartController: cartController,
             ),
@@ -136,7 +136,7 @@ void main() {
     testWidgets(
       'shows merchant filter banner with clear action and filters via ProductFilterSheet',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           locationController.dispose();
@@ -145,7 +145,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductsCatalogScreen(
+            child: ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
               cartController: cartController,
               initialMerchantId: 'mrc-sentra-hvac',
@@ -205,7 +205,7 @@ void main() {
     testWidgets(
       'preserves merchant withinRadiusOnly=false on ProductFilterSheet Reset and ignores uncommitted location draft',
       (tester) async {
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           locationController.dispose();
@@ -215,7 +215,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductsCatalogScreen(
+            child: ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
               locationController: locationController,
               cartController: cartController,
               initialMerchantId: 'mrc-bandung-sanitasi',
@@ -256,7 +256,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -268,7 +268,7 @@ void main() {
           wrapScreen(
             width: 360,
             textScale: 1.0,
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: 'prd-freon-r32',
               session: session,
               locationController: locationController,
@@ -294,7 +294,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -304,7 +304,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: 'prd-freon-r32',
               session: session,
               locationController: locationController,
@@ -458,7 +458,7 @@ void main() {
       'disables Add-to-Cart and Buy Now CTA when product is out of delivery range',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -468,7 +468,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: 'prd-seal-pipa',
               session: session,
               locationController: locationController,
@@ -505,7 +505,7 @@ void main() {
       'gates Guest Beli Sekarang via Guest booking gate sheet when eligible',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -515,7 +515,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProductDetailScreen(
+            child: ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
               productId: 'prd-freon-r32',
               session: session,
               locationController: locationController,
@@ -537,7 +537,7 @@ void main() {
       'ProviderStorefrontScreen switches Katalog Jasa & Reputasi tabs and opens Share/Contact sheets',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         addTearDown(() {
           session.dispose();
           locationController.dispose();
@@ -545,7 +545,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: ProviderStorefrontScreen(
+            child: ProviderStorefrontScreen(catalogController: createSeededDiscoveryController(), 
               providerId: 'prv-sejuk-jaya',
               session: session,
               locationController: locationController,
@@ -601,7 +601,7 @@ void main() {
       'MerchantStorefrontScreen switches Katalog Produk & Reputasi tabs and wires CartController',
       (tester) async {
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -611,7 +611,7 @@ void main() {
 
         await tester.pumpWidget(
           wrapScreen(
-            child: MerchantStorefrontScreen(
+            child: MerchantStorefrontScreen(catalogController: createSeededDiscoveryController(), 
               merchantId: 'mrc-sentra-hvac',
               session: session,
               locationController: locationController,
@@ -666,7 +666,7 @@ void main() {
         addTearDown(tester.view.reset);
 
         final session = AppSessionController();
-        final locationController = LocationController();
+        final locationController = createSeededLocationController();
         final cartController = CartController();
         addTearDown(() {
           session.dispose();
@@ -675,22 +675,22 @@ void main() {
         });
 
         final screens = <Widget>[
-          ProductsCatalogScreen(
+          ProductsCatalogScreen(catalogController: createSeededDiscoveryController(), 
             locationController: locationController,
             cartController: cartController,
           ),
-          ProductDetailScreen(
+          ProductDetailScreen(catalogController: createSeededDiscoveryController(), 
             productId: 'prd-freon-r32',
             session: session,
             locationController: locationController,
             cartController: cartController,
           ),
-          ProviderStorefrontScreen(
+          ProviderStorefrontScreen(catalogController: createSeededDiscoveryController(), 
             providerId: 'prv-sejuk-jaya',
             session: session,
             locationController: locationController,
           ),
-          MerchantStorefrontScreen(
+          MerchantStorefrontScreen(catalogController: createSeededDiscoveryController(), 
             merchantId: 'mrc-sentra-hvac',
             session: session,
             locationController: locationController,

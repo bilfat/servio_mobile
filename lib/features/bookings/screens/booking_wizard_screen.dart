@@ -6,7 +6,6 @@ import '../../../core/constants/indonesia_regions_mock.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../features/discovery/controllers/discovery_catalog_controller.dart';
 import '../../../features/discovery/models/service_model.dart';
 import '../../../features/location/models/saved_address.dart';
@@ -197,8 +196,7 @@ class _BookingWizardScreenState extends State<BookingWizardScreen> {
     if (service == null) return;
     final provider =
         _state.selectedProvider ??
-        (widget.catalogController?.findProviderById(service.providerId) ??
-            MockProvidersMerchants.findProviderById(service.providerId));
+        widget.catalogController?.findProviderById(service.providerId);
 
     if (_orderController.hasRemoteSupport) {
       final addressId =

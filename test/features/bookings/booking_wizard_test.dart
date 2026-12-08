@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/mock_providers_merchants.dart';
+import '../../fixtures/mock_services.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/constants/indonesia_regions_mock.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
-import 'package:servio_mobile/core/state/location_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/bookings/models/booking_wizard_prefill.dart';
 import 'package:servio_mobile/features/bookings/models/booking_wizard_state.dart';
 import 'package:servio_mobile/features/bookings/screens/booking_wizard_screen.dart';
 import 'package:servio_mobile/features/bookings/screens/bookings_list_screen.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
@@ -68,7 +69,11 @@ void main() {
 
   group('BookingWizardState validation & coverage logic', () {
     test('enforces step validations, 5-attachment cap, and >10MB rejection', () {
-      var state = BookingWizardState.initial(serviceId: 'srv-perbaikan-ac');
+      var state = BookingWizardState.initial(
+        serviceId: 'srv-perbaikan-ac',
+        catalogServices: MockServices.all,
+        catalogProviders: MockProvidersMerchants.providers,
+      );
       expect(state.isStep1Valid, isFalse);
 
       state = state.copyWith(brand: 'D', issueDetails: 'AC');
@@ -139,6 +144,8 @@ void main() {
     test('evaluates TERJANGKAU vs DI LUAR AREA accurately', () {
       final coveredState = BookingWizardState.initial(
         serviceId: 'srv-cuci-ac',
+        catalogServices: MockServices.all,
+        catalogProviders: MockProvidersMerchants.providers,
         cityCode: 'JKT-SELATAN',
         cityLabel: 'Jakarta Selatan',
         latitude: -6.2442,
@@ -151,6 +158,8 @@ void main() {
 
       final outOfAreaState = BookingWizardState.initial(
         serviceId: 'srv-bandung-ac',
+        catalogServices: MockServices.all,
+        catalogProviders: MockProvidersMerchants.providers,
         cityCode: 'JKT-SELATAN',
         cityLabel: 'Jakarta Selatan',
         latitude: -6.2442,
@@ -172,8 +181,8 @@ void main() {
     test(
       'BookingWizardPrefill clears addressId and syncs coordinates when rebookOrderId or cityCode overrides activeLocation',
       () {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -184,7 +193,7 @@ void main() {
 
         // 1. Rebook order in TANGSEL (ord-107) while activeLocation is JKT-SELATAN
         final tangselCity = IndonesiaRegionsMock.findCityByCode('TANGSEL')!;
-        final rebookState = BookingWizardPrefill.build(
+        final rebookState = BookingWizardPrefill.build(catalogController: createSeededDiscoveryController(), 
           orderController: orderCtrl,
           locationController: locationCtrl,
           rebookOrderId: 'ord-107',
@@ -197,7 +206,7 @@ void main() {
 
         // 2. Explicit cityCode BANDUNG overrides JKT-SELATAN activeLocation
         final bandungCity = IndonesiaRegionsMock.findCityByCode('BANDUNG')!;
-        final bandungState = BookingWizardPrefill.build(
+        final bandungState = BookingWizardPrefill.build(catalogController: createSeededDiscoveryController(), 
           orderController: orderCtrl,
           locationController: locationCtrl,
           serviceId: 'srv-bandung-ac',
@@ -217,8 +226,8 @@ void main() {
     testWidgets(
       'validates Step 1 fields, enforces 5-attachment cap & >10MB rejection',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -227,7 +236,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-perbaikan-ac',
@@ -314,8 +323,8 @@ void main() {
     testWidgets(
       'Step 2 validates street >= 5, selects from Buku Alamat, and displays TERJANGKAU vs DI LUAR AREA',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -325,7 +334,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-bandung-ac',
@@ -352,7 +361,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-cuci-ac',
@@ -413,8 +422,8 @@ void main() {
     testWidgets(
       'completes 4-step paid booking flow (NANTI + 12 chips + payment + terms) and routes to /orders/:id',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         final pushedRoutes = <String>[];
         addTearDown(() {
           orderCtrl.dispose();
@@ -427,7 +436,7 @@ void main() {
           wrapScreen(
             tester: tester,
             pushedRoutes: pushedRoutes,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-perbaikan-ac',
@@ -514,8 +523,8 @@ void main() {
     testWidgets(
       'Step 4 hides payment selector when diagnosisFee is Rp 0 and supports rebookOrderId prefill',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         final pushedRoutes = <String>[];
         addTearDown(() {
           orderCtrl.dispose();
@@ -527,7 +536,7 @@ void main() {
           wrapScreen(
             tester: tester,
             pushedRoutes: pushedRoutes,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               rebookOrderId: 'ord-104',
@@ -574,8 +583,8 @@ void main() {
     testWidgets(
       'supports fallback service picker without serviceId, attachment removal, and providerId prefill',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -585,7 +594,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
             ),
@@ -617,7 +626,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               providerId: 'prv-kilat-listrik',
@@ -635,8 +644,8 @@ void main() {
     testWidgets(
       'Step 2 blocks Lanjut when DI LUAR AREA and unblocks after switching city to Bandung via Ubah Kota / GPS',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -645,7 +654,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-bandung-ac',
@@ -749,8 +758,8 @@ void main() {
     testWidgets(
       'Step 3 wizard_hour_dropdown & wizard_minute_dropdown update scheduled time',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -759,7 +768,7 @@ void main() {
         await tester.pumpWidget(
           wrapScreen(
             tester: tester,
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-cuci-ac',
@@ -843,7 +852,7 @@ void main() {
     testWidgets(
       'filters across 4 tabs, navigates to Booking Baru & Order Detail, and shows EmptyStateView',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
+        final orderCtrl = createSeededServiceOrderController();
         final pushedRoutes = <String>[];
         addTearDown(orderCtrl.dispose);
 
@@ -911,8 +920,8 @@ void main() {
     testWidgets(
       'renders BookingsListScreen and all 4 BookingWizardScreen steps without overflow',
       (tester) async {
-        final orderCtrl = ServiceOrderController();
-        final locationCtrl = LocationController();
+        final orderCtrl = createSeededServiceOrderController();
+        final locationCtrl = createSeededLocationController();
         addTearDown(() {
           orderCtrl.dispose();
           locationCtrl.dispose();
@@ -938,7 +947,7 @@ void main() {
             width: 360,
             textScale: 1.3,
             theme: AppTheme.dark(),
-            child: BookingWizardScreen(
+            child: BookingWizardScreen(catalogController: createSeededDiscoveryController(), 
               serviceOrderController: orderCtrl,
               locationController: locationCtrl,
               serviceId: 'srv-perbaikan-ac',

@@ -6,8 +6,6 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../discovery/controllers/discovery_catalog_controller.dart';
@@ -36,14 +34,12 @@ class AiStructuredResultCard extends StatelessWidget {
 
   ServiceItemModel? _resolveService(String id) {
     return catalogController?.findServiceById(id) ??
-        diagnosis.findEmbeddedServiceById(id) ??
-        MockServices.findById(id);
+        diagnosis.findEmbeddedServiceById(id);
   }
 
   ProductItemModel? _resolveProduct(String id) {
     return catalogController?.findProductById(id) ??
-        diagnosis.findEmbeddedProductById(id) ??
-        MockProducts.findById(id);
+        diagnosis.findEmbeddedProductById(id);
   }
 
   StatusBadgeTone _urgencyTone(AiDiagnosisUrgency urgency) => switch (urgency) {

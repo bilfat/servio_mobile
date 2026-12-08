@@ -9,7 +9,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../models/app_user.dart';
 
-/// Quick 1-tap demo role switcher card for prototype Customer and Worker testing.
+/// Quick 1-tap demo role card for prototype Worker testing.
 class DemoRoleQuickAccess extends StatefulWidget {
   const DemoRoleQuickAccess({
     super.key,
@@ -72,22 +72,12 @@ class _DemoRoleQuickAccessState extends State<DemoRoleQuickAccess> {
           if (_expanded) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Uji langsung alur Pelanggan (${MockAuthUsers.demoCustomerEmail}) '
-              'atau Teknisi (${MockAuthUsers.demoWorkerEmail}).',
+              'Uji langsung alur Teknisi (${MockAuthUsers.demoWorkerEmail}).',
               style: context.servioText.caption.copyWith(
                 color: colors.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            ServioButton.outline(
-              label: 'Masuk sebagai Pelanggan Demo',
-              icon: PhosphorIconsRegular.user,
-              isLoading: widget.isLoading,
-              onPressed: widget.isLoading
-                  ? null
-                  : () => widget.onSelectRole(ServioRole.customer),
-            ),
-            const SizedBox(height: AppSpacing.sm),
             ServioButton.outline(
               label: 'Masuk sebagai Teknisi Demo',
               icon: PhosphorIconsRegular.wrench,

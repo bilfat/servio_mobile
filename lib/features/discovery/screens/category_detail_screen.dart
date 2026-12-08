@@ -11,9 +11,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_services.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
@@ -64,11 +61,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       widget.cartController ?? (_ownedCartController ??= CartController());
 
   ServiceCategoryModel? get _category =>
-      widget.catalogController?.findCategoryById(widget.categoryId) ??
-      MockCategoriesDomains.findById(widget.categoryId);
+      widget.catalogController?.findCategoryById(widget.categoryId);
 
-  BigDomainModel? get _domain =>
-      MockCategoriesDomains.findDomainById(widget.categoryId);
+  BigDomainModel? get _domain => ServioBigDomains.findById(widget.categoryId);
 
   @override
   void initState() {
@@ -124,7 +119,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     final dom = _domain;
     if (dom == null) return const [];
     return (widget.catalogController?.categories ??
-            MockCategoriesDomains.allCategories)
+            const <ServiceCategoryModel>[])
         .where((c) => c.domainId == dom.id)
         .expand((c) => c.subcategories)
         .toList(growable: false);
@@ -143,7 +138,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   List<ServiceItemModel> get _filteredServices {
     final cat = _category;
     final dom = _domain;
-    final source = widget.catalogController?.services ?? MockServices.all;
+    final source =
+        widget.catalogController?.services ?? const <ServiceItemModel>[];
     final list = source.where((s) {
       if (cat != null && cat.masterCode == 'JASA' && s.categoryId != cat.id) {
         return false;
@@ -170,7 +166,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   List<ProductItemModel> get _filteredProducts {
     final cat = _category;
     final dom = _domain;
-    final source = widget.catalogController?.products ?? MockProducts.all;
+    final source =
+        widget.catalogController?.products ?? const <ProductItemModel>[];
     final list = source.where((p) {
       if (cat != null && cat.masterCode == 'PRODUK' && p.categoryId != cat.id) {
         return false;

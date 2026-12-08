@@ -1,6 +1,5 @@
 import 'package:servio_mobile/core/constants/indonesia_regions_mock.dart';
 import 'package:servio_mobile/core/state/location_controller.dart';
-import 'package:servio_mobile/data/mock/mock_services.dart';
 import 'package:servio_mobile/features/bookings/models/booking_wizard_state.dart';
 import 'package:servio_mobile/features/discovery/controllers/discovery_catalog_controller.dart';
 import 'package:servio_mobile/features/location/models/saved_address.dart';
@@ -69,15 +68,10 @@ class BookingWizardPrefill {
     }
 
     if (resolvedServiceId == null && resolvedProviderId != null) {
-      if (catalogController != null && catalogController.useRemoteApi) {
+      if (catalogController != null) {
         final byProvider = catalogController.services
             .where((s) => s.providerId == resolvedProviderId)
             .toList(growable: false);
-        if (byProvider.isNotEmpty) {
-          resolvedServiceId = byProvider.first.id;
-        }
-      } else {
-        final byProvider = MockServices.byProvider(resolvedProviderId);
         if (byProvider.isNotEmpty) {
           resolvedServiceId = byProvider.first.id;
         }
@@ -97,14 +91,11 @@ class BookingWizardPrefill {
       }
     }
 
-    final useCatalog =
-        catalogController != null && catalogController.useRemoteApi;
-
     return BookingWizardState.initial(
       serviceId: resolvedServiceId,
       providerId: resolvedProviderId,
-      catalogServices: useCatalog ? catalogController.services : null,
-      catalogProviders: useCatalog ? catalogController.providers : null,
+      catalogServices: catalogController?.services,
+      catalogProviders: catalogController?.providers,
       selectedAddressId: addressId,
       street: street,
       notes: notes,

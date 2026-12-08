@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/complete_summary_sheet.dart';
@@ -65,7 +65,7 @@ void main() {
     testWidgets(
       'SparepartSourceSheet recalculates customerOwn to Rp 0 and increments diagnosis version',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -110,7 +110,7 @@ void main() {
     testWidgets(
       'DiagnosisReviewSheet supports approving diagnosis and live sparepart update',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -158,7 +158,7 @@ void main() {
     testWidgets(
       'DiagnosisReviewSheet validates rejectReason >= 5 chars before rejecting',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -211,7 +211,7 @@ void main() {
     testWidgets(
       'ConfirmCompletionSheet gates completion until all 3 checkboxes are checked',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -258,7 +258,7 @@ void main() {
     testWidgets(
       'CompleteSummarySheet switches tabs across Semua and Bagian A..I',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final order = controller.findOrderById('ord-109')!;
 
@@ -306,7 +306,7 @@ void main() {
     testWidgets(
       'FollowUpBookingSheet creates Rp 0 survey-free follow-up order and navigates to detail',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
         final sourceOrder = controller.findOrderById('ord-103')!;
@@ -362,7 +362,7 @@ void main() {
     testWidgets(
       'ServicePaymentSheet switches payment method, copies VA, and executes payOrder',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -407,7 +407,7 @@ void main() {
     testWidgets(
       'CancelOrderSheet validates reason >= 5 chars and cancels order',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -449,7 +449,7 @@ void main() {
     testWidgets(
       'OrderActivityHistorySheet displays chronological audit log and upcoming milestones',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final order = controller.findOrderById('ord-104')!;
 
@@ -470,7 +470,7 @@ void main() {
     testWidgets(
       'OrderReviewSheet submits 1-5 star rating and review via submitOrderReview',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -508,7 +508,7 @@ void main() {
     testWidgets(
       'WarrantyClaimQuickSheet validates reason and navigates to warranties center',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
         final order = controller.findOrderById('ord-102')!;
@@ -548,7 +548,7 @@ void main() {
     testWidgets(
       'ServiceOrderDetailScreen opens real modals by default when callbacks are omitted',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -582,7 +582,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
 
       final launchers = <void Function(BuildContext)>[

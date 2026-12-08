@@ -11,7 +11,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
 import '../../../shared/widgets/servio_text_field.dart';
@@ -134,6 +133,12 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     };
     final seq = ++_remoteFilterSeq;
     final hasFilter = _hasRemoteQueryOrFilter;
+    final surveyReqParam = switch (_criteria.surveyRequirement) {
+      SurveyRequirement.gratis => 'NONE',
+      SurveyRequirement.required => 'REQUIRED',
+      SurveyRequirement.optional => 'OPTIONAL',
+      null => null,
+    };
     final items = await catalog.loadServicesFiltered(
       search: _query.trim().isEmpty ? null : _query.trim(),
       categoryIds: _criteria.categoryIds.isEmpty
@@ -142,6 +147,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       subcategoryIds: _criteria.subcategoryIds.isEmpty
           ? null
           : _criteria.subcategoryIds.toList(growable: false),
+      surveyRequirement: surveyReqParam,
       maxPrice: _criteria.maxPrice < ServiceFilterCriteria.defaultMaxPrice
           ? _criteria.maxPrice.round()
           : null,
@@ -212,9 +218,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       );
     }
     for (final catId in _criteria.categoryIds) {
-      final cat =
-          widget.catalogController?.findCategoryById(catId) ??
-          MockCategoriesDomains.findById(catId);
+      final cat = widget.catalogController?.findCategoryById(catId);
       if (cat != null) {
         items.add(
           _ActiveFilterBadge(
@@ -230,9 +234,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
       }
     }
     for (final subId in _criteria.subcategoryIds) {
-      final sub =
-          widget.catalogController?.findSubcategoryById(subId) ??
-          MockCategoriesDomains.findSubcategoryById(subId);
+      final sub = widget.catalogController?.findSubcategoryById(subId);
       if (sub != null) {
         items.add(
           _ActiveFilterBadge(

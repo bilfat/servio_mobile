@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
@@ -85,7 +85,7 @@ void main() {
     testWidgets(
       'advances ord-104 OTW -> Dekat Lokasi -> Tiba, copies link, and opens chat',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -154,7 +154,7 @@ void main() {
     testWidgets(
       'shows inactive telemetry warning on non-tracking order and EmptyStateView on unknown id',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -191,7 +191,7 @@ void main() {
     testWidgets(
       'displays surveyFeeDeduction, validates negoNote >= 5 chars, and negotiates',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -250,7 +250,7 @@ void main() {
     testWidgets(
       'accepts quotation qt-108 and routes to /payments/ord-108',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -280,7 +280,7 @@ void main() {
     testWidgets(
       'resolves by orderId fallback and disables CTAs on non-pending qt-106',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -319,7 +319,7 @@ void main() {
     testWidgets(
       'filters Semua | Before | After, renders testedParameters & SOP, validates revisionNotes, and approves',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -423,7 +423,7 @@ void main() {
     testWidgets(
       'shows 23:41 escrow countdown, handles complaint mediation dialog, and confirms completion',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -460,7 +460,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Confirm completion on a fresh ord-109 state
-        final confirmController = ServiceOrderController();
+        final confirmController = createSeededServiceOrderController();
         addTearDown(confirmController.dispose);
         await tester.pumpWidget(
           buildHarness(
@@ -486,7 +486,7 @@ void main() {
     testWidgets(
       'handles cancelled ord-103 by hiding Auto-Release, hiding Menunggu Konfirmasi, and disabling complaint CTA',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -523,7 +523,7 @@ void main() {
     testWidgets(
       'selects methods, copies VA, runs simulated Cek Status Pembayaran, and updates order',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -572,7 +572,7 @@ void main() {
     testWidgets(
       'disposes safely mid-loading without pending timers or setState exceptions',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -601,7 +601,7 @@ void main() {
     testWidgets(
       'shows cancelled error badge and Pesanan Dibatalkan CTA on cancelled ord-103 without Lunas',
       (tester) async {
-        final controller = ServiceOrderController();
+        final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -634,7 +634,7 @@ void main() {
     testWidgets('all 5 Task 6 screens render cleanly without overflow', (
       tester,
     ) async {
-      final controller = ServiceOrderController();
+      final controller = createSeededServiceOrderController();
       addTearDown(controller.dispose);
 
       final screens = <Widget>[

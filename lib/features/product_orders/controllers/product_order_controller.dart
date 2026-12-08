@@ -3,7 +3,6 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:servio_mobile/core/state/cart_controller.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a.dart';
 import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_enums.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_checkout_builder.dart';
@@ -40,12 +39,8 @@ class ProductOrderController extends ChangeNotifier {
        _apiService = apiService,
        _financeApiService = financeApiService,
        _canUseRemote = canUseRemote,
-       _orders = List<ProductOrderModel>.of(
-         initialOrders ?? MockProductOrders05a.createInitialOrders(),
-       ),
-       _checkouts = List<CheckoutGroupModel>.of(
-         initialCheckouts ?? MockProductOrders05a.createInitialCheckouts(),
-       );
+       _orders = List<ProductOrderModel>.of(initialOrders ?? const []),
+       _checkouts = List<CheckoutGroupModel>.of(initialCheckouts ?? const []);
 
   final SPayWalletController? _spayWalletController;
   final AfterSalesController? _afterSalesController;
@@ -639,6 +634,52 @@ class ProductOrderController extends ChangeNotifier {
     }
   }
 
+  /// Fetches live payment instructions for [checkoutId] via `:8005 /checkouts/{id}/payment`.
+  Future<CheckoutPaymentIntentMeta?> loadCheckoutPaymentMetaRemote(
+    String checkoutId,
+  ) async {
+    if (!hasRemoteSupport || _apiService == null) return null;
+    final resolvedId = findCheckoutById(checkoutId)?.id ?? checkoutId.trim();
+    try {
+      final raw = await _apiService.fetchCheckoutPayment(resolvedId);
+      final instruction = asJsonMap(raw['payment_instruction']);
+      var financeId =
+          (raw['finance_payment_id'] ?? raw['payment_id'])?.toString();
+      var qrString =
+          (instruction['qr_string'] ?? raw['qr_string'])?.toString();
+      var vaNumber = (instruction['va_number'] ??
+              instruction['bill_key'] ??
+              raw['va_number'])
+          ?.toString();
+      var expiresAt = asDateTime(raw['expires_at'] ?? raw['expired_at']);
+
+      if ((vaNumber == null || vaNumber.isEmpty) &&
+          (qrString == null || qrString.isEmpty) &&
+          _financeApiService != null &&
+          financeId != null &&
+          financeId.isNotEmpty) {
+        try {
+          final dto = await _financeApiService.fetchPayment(financeId);
+          qrString = dto.qrString ?? qrString;
+          vaNumber = dto.vaNumber ?? vaNumber;
+          expiresAt = dto.expiresAt ?? expiresAt;
+        } catch (_) {}
+      }
+
+      final meta = (
+        financePaymentId: financeId,
+        qrString: qrString,
+        vaNumber: vaNumber,
+        expiresAt: expiresAt,
+      );
+      _paymentIntents[resolvedId] = meta;
+      _safeNotify();
+      return meta;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Syncs active payment with `:8006` Finance or `:8005` Checkout projection.
   Future<CheckoutGroupModel?> verifyCheckoutPaymentRemote(
     String checkoutId,
@@ -648,7 +689,9 @@ class ProductOrderController extends ChangeNotifier {
     if (idx < 0) return null;
 
     try {
-      final intentMeta = _paymentIntents[checkoutId];
+      final resolvedId = _checkouts[idx].id;
+      var intentMeta = _paymentIntents[resolvedId];
+      intentMeta ??= await loadCheckoutPaymentMetaRemote(resolvedId);
       if (_financeApiService != null &&
           intentMeta?.financePaymentId != null &&
           intentMeta!.financePaymentId!.isNotEmpty) {
@@ -789,23 +832,14 @@ class ProductOrderController extends ChangeNotifier {
     }
   }
 
-  /// Restores seeded mock state on customer logout.
+  /// Clears `05A` checkouts and product orders on customer logout.
   void resetForLogout() {
     _paymentIntents.clear();
     _isSyncing = false;
     _syncError = null;
-    if (_hasSyncedRemote) {
-      _hasSyncedRemote = false;
-      _orders = <ProductOrderModel>[];
-      _checkouts = <CheckoutGroupModel>[];
-    } else {
-      _orders = List<ProductOrderModel>.of(
-        MockProductOrders05a.createInitialOrders(),
-      );
-      _checkouts = List<CheckoutGroupModel>.of(
-        MockProductOrders05a.createInitialCheckouts(),
-      );
-    }
+    _hasSyncedRemote = false;
+    _orders = <ProductOrderModel>[];
+    _checkouts = <CheckoutGroupModel>[];
     _nextCheckoutSeq = 210;
     _nextOrderSeq = 210;
     _nextDocSeq = 300;

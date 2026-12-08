@@ -10,9 +10,6 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/distance_calculator.dart';
-import '../../../data/mock/mock_categories_domains.dart';
-import '../../../data/mock/mock_products.dart';
-import '../../../data/mock/mock_providers_merchants.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
@@ -20,6 +17,7 @@ import '../../../shared/widgets/servio_count_badge.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
+import '../models/review_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/discovery_two_column_grid.dart';
@@ -98,8 +96,9 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
 
   List<ProductItemModel> _filteredProducts(String merchantId) {
     final q = _query.trim().toLowerCase();
-    final source = (widget.catalogController?.products ?? MockProducts.all)
-        .where((p) => p.merchantId == merchantId);
+    final source =
+        (widget.catalogController?.products ?? const <ProductItemModel>[])
+            .where((p) => p.merchantId == merchantId);
     final list = source.where((p) {
       if (_readyStockOnly && !p.hasStock) return false;
       if (_selectedCategoryId != null && p.categoryId != _selectedCategoryId) {
@@ -184,9 +183,7 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
         if (catalog != null) catalog,
       ]),
       builder: (context, _) {
-        final merchant =
-            catalog?.findMerchantById(widget.merchantId) ??
-            MockProvidersMerchants.findMerchantById(widget.merchantId);
+        final merchant = catalog?.findMerchantById(widget.merchantId);
 
         if (merchant == null) {
           return FocusedPageScaffold(
@@ -202,10 +199,14 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
 
         final reviews =
             catalog?.reviewsForBusiness(merchant.id) ??
-            MockProvidersMerchants.reviewsForBusiness(merchant.id);
+            const <ReviewItemModel>[];
         final summary =
             catalog?.ratingSummaryForBusiness(merchant.id) ??
-            MockProvidersMerchants.ratingSummaryForBusiness(merchant.id);
+            const RatingDistributionSummary(
+              average: 0,
+              totalCount: 0,
+              starCounts: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
+            );
         final active = _location.activeLocation;
         final distanceKm = DistanceCalculator.calculateKm(
           active.latitude,
@@ -320,9 +321,9 @@ class _MerchantStorefrontScreenState extends State<MerchantStorefrontScreen> {
                         onTap: () =>
                             setState(() => _selectedCategoryId = null),
                       ),
-                      for (final cat
-                          in (catalog?.productCategories ??
-                              MockCategoriesDomains.productCategories)) ...[
+                      for (final cat in (catalog?.productCategories ?? const [])
+                          .where((c) => products.isEmpty ||
+                              products.any((p) => p.categoryId == c.id))) ...[
                         const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: ValueKey('merchant_cat_${cat.id}'),

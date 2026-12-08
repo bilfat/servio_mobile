@@ -3,11 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../fixtures/test_seeded_controllers.dart';
 
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a.dart';
-import 'package:servio_mobile/data/mock/mock_product_orders_05a_extra.dart';
+import '../../fixtures/mock_product_orders_05a.dart';
+import '../../fixtures/mock_product_orders_05a_extra.dart';
 import 'package:servio_mobile/features/product_orders/controllers/product_order_controller.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_enums.dart';
 import 'package:servio_mobile/features/product_orders/models/product_order_models.dart';
@@ -19,7 +20,6 @@ import 'package:servio_mobile/features/product_orders/widgets/product_order_acti
 import 'package:servio_mobile/features/product_orders/widgets/product_order_sticky_bar.dart';
 import 'package:servio_mobile/features/product_orders/widgets/shipment_manifest_timeline.dart';
 import 'package:servio_mobile/features/service_orders/models/product_order_summary_model.dart';
-import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
@@ -171,7 +171,7 @@ void main() {
 
   group('ProductOrderDetailScreen 05A status rules & modals', () {
     testWidgets('shows EmptyStateView for unknown orderId', (tester) async {
-      final controller = ProductOrderController();
+      final controller = createSeededProductOrderController();
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
@@ -192,7 +192,7 @@ void main() {
     testWidgets(
       'PAYMENT_PENDING shows 6h timer, pay CTA, and CancelUnpaidCheckoutModal cancels checkout',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -269,8 +269,8 @@ void main() {
     testWidgets(
       'CONFIRMED order CancelConfirmedModal credits 100% refund to SPayWalletController',
       (tester) async {
-        final spay = SPayWalletController();
-        final controller = ProductOrderController(spayWalletController: spay);
+        final spay = createSeededSPayWalletController();
+        final controller = createSeededProductOrderController(spayWalletController: spay);
         addTearDown(controller.dispose);
         addTearDown(spay.dispose);
 
@@ -312,7 +312,7 @@ void main() {
     testWidgets(
       'PROCESSING order RequestCancellationModal displays 12h SLA and flags request pending',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -347,7 +347,7 @@ void main() {
     testWidgets(
       'DELIVERING order closes cancellation and TrackingModal navigates to ShipmentTrackingScreen',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -395,7 +395,7 @@ void main() {
     testWidgets(
       'DELIVERED order shows 48h timer, 4-photo POD Lightbox viewer, and ConfirmDeliveredModal -> COMPLETED',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -458,7 +458,7 @@ void main() {
     testWidgets(
       'COMPLETED order supports OrderReviewModal (48dp stars), ReceiptModal, and WarrantyClaimModal',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
         final pushedRoutes = <String>[];
 
@@ -540,7 +540,7 @@ void main() {
     testWidgets(
       'enforces item selection, quantity clamping, >=10 char description, 3-photo cap, and REFUND submission',
       (tester) async {
-        final spay = SPayWalletController();
+        final spay = createSeededSPayWalletController();
         final order = buildDeliveredMultiQtyOrder();
         final controller = ProductOrderController(
           spayWalletController: spay,
@@ -619,7 +619,7 @@ void main() {
     testWidgets(
       'displays courier, copyable tracking code, manifest timeline, simulates step advance to POD, and handles unknown ID',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
@@ -671,7 +671,7 @@ void main() {
     testWidgets(
       'renders ProductOrderDetailScreen, Lightbox, ProductReturnModal, and ShipmentTrackingScreen with zero overflow',
       (tester) async {
-        final controller = ProductOrderController();
+        final controller = createSeededProductOrderController();
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(

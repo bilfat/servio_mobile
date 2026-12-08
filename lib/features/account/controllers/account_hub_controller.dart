@@ -18,27 +18,26 @@ class AccountHubController extends ChangeNotifier {
     FavoritesApiService? favoritesService,
     OrderJasaApiService? orderJasaApiService,
     bool Function()? canUseRemote,
+    List<DeviceSessionModel>? initialDeviceSessions,
     List<ServiceLogbookEntry>? initialLogbook,
+    List<FavoriteItemModel>? initialFavorites,
+    List<SmartRecommendationModel>? initialRecommendations,
   }) : _authService = authService,
        _aiService = aiService,
        _favoritesService = favoritesService,
        _orderJasaApiService = orderJasaApiService,
        _canUseRemote = canUseRemote,
        _deviceSessions = List<DeviceSessionModel>.of(
-         MockAccountFeatures.createInitialDeviceSessions(),
+         initialDeviceSessions ?? const [],
        ),
        _maintenancePlans = List<MaintenancePlanModel>.of(
          MockAccountFeatures.createInitialMaintenancePlans(),
        ),
        _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet(),
-       _logbook = List<ServiceLogbookEntry>.of(
-         initialLogbook ?? MockAccountFeatures.createInitialLogbook(),
-       ),
-       _favorites = List<FavoriteItemModel>.of(
-         MockAccountFeatures.createInitialFavorites(),
-       ),
+       _logbook = List<ServiceLogbookEntry>.of(initialLogbook ?? const []),
+       _favorites = List<FavoriteItemModel>.of(initialFavorites ?? const []),
        _recommendations = List<SmartRecommendationModel>.of(
-         MockAccountFeatures.createInitialRecommendations(),
+         initialRecommendations ?? const [],
        );
 
   final AuthApiService? _authService;
@@ -806,22 +805,14 @@ class AccountHubController extends ChangeNotifier {
     _isLoadingRecommendations = false;
     _recommendationsError = null;
     _recommendationProviderMode = null;
-    _deviceSessions = List<DeviceSessionModel>.of(
-      MockAccountFeatures.createInitialDeviceSessions(),
-    );
+    _deviceSessions = <DeviceSessionModel>[];
     _maintenancePlans = List<MaintenancePlanModel>.of(
       MockAccountFeatures.createInitialMaintenancePlans(),
     );
     _loyaltyWallet = MockAccountFeatures.createInitialLoyaltyWallet();
-    _logbook = List<ServiceLogbookEntry>.of(
-      MockAccountFeatures.createInitialLogbook(),
-    );
-    _favorites = List<FavoriteItemModel>.of(
-      MockAccountFeatures.createInitialFavorites(),
-    );
-    _recommendations = List<SmartRecommendationModel>.of(
-      MockAccountFeatures.createInitialRecommendations(),
-    );
+    _logbook = <ServiceLogbookEntry>[];
+    _favorites = <FavoriteItemModel>[];
+    _recommendations = <SmartRecommendationModel>[];
     _submittedTickets.clear();
     _safeNotify();
   }

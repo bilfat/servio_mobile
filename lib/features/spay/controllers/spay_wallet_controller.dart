@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
-import 'package:servio_mobile/data/mock/mock_spay_wallet.dart';
 import 'package:servio_mobile/features/spay/models/spay_models.dart';
 import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
 
@@ -22,21 +21,13 @@ class SPayWalletController extends ChangeNotifier {
     List<WithdrawalRequestModel>? initialWithdrawals,
   }) : _apiService = apiService,
        _canUseRemote = canUseRemote,
-       _availableBalance =
-           initialAvailableBalance ?? MockSpayWallet.initialAvailableBalance,
-       _withdrawalLocked =
-           initialWithdrawalLocked ?? MockSpayWallet.initialWithdrawalLocked,
-       _refunds = List<SPayRefundItem>.of(
-         initialRefunds ?? MockSpayWallet.createInitialRefunds(),
-       ),
-       _movements = List<SPayMovementItem>.of(
-         initialMovements ?? MockSpayWallet.createInitialMovements(),
-       ),
-       _banks = List<BankDestinationModel>.of(
-         initialBanks ?? MockSpayWallet.createInitialBanks(),
-       ),
+       _availableBalance = initialAvailableBalance ?? 0,
+       _withdrawalLocked = initialWithdrawalLocked ?? 0,
+       _refunds = List<SPayRefundItem>.of(initialRefunds ?? const []),
+       _movements = List<SPayMovementItem>.of(initialMovements ?? const []),
+       _banks = List<BankDestinationModel>.of(initialBanks ?? const []),
        _withdrawals = List<WithdrawalRequestModel>.of(
-         initialWithdrawals ?? MockSpayWallet.createInitialWithdrawals(),
+         initialWithdrawals ?? const [],
        );
 
   static const String sourceLabel = 'REFUND_ONLY';
@@ -62,6 +53,7 @@ class SPayWalletController extends ChangeNotifier {
       _apiService != null && (_canUseRemote?.call() ?? true);
   bool get isSyncing => _isSyncing;
   String? get syncError => _syncError;
+  bool get hasSyncedRemote => _hasSyncedRemote;
 
   void _safeNotify() {
     if (!_disposed) {
@@ -439,32 +431,17 @@ class SPayWalletController extends ChangeNotifier {
     return request;
   }
 
-  /// Restores seeded mock wallet state on customer logout.
+  /// Clears S-Pay wallet state on customer logout.
   void resetForLogout() {
     _isSyncing = false;
     _syncError = null;
-    if (_hasSyncedRemote) {
-      _hasSyncedRemote = false;
-      _availableBalance = 0;
-      _withdrawalLocked = 0;
-      _refunds = <SPayRefundItem>[];
-      _movements = <SPayMovementItem>[];
-      _banks = <BankDestinationModel>[];
-      _withdrawals = <WithdrawalRequestModel>[];
-    } else {
-      _availableBalance = MockSpayWallet.initialAvailableBalance;
-      _withdrawalLocked = MockSpayWallet.initialWithdrawalLocked;
-      _refunds = List<SPayRefundItem>.of(MockSpayWallet.createInitialRefunds());
-      _movements = List<SPayMovementItem>.of(
-        MockSpayWallet.createInitialMovements(),
-      );
-      _banks = List<BankDestinationModel>.of(
-        MockSpayWallet.createInitialBanks(),
-      );
-      _withdrawals = List<WithdrawalRequestModel>.of(
-        MockSpayWallet.createInitialWithdrawals(),
-      );
-    }
+    _hasSyncedRemote = false;
+    _availableBalance = 0;
+    _withdrawalLocked = 0;
+    _refunds = <SPayRefundItem>[];
+    _movements = <SPayMovementItem>[];
+    _banks = <BankDestinationModel>[];
+    _withdrawals = <WithdrawalRequestModel>[];
     _nextSequence = 200;
     _safeNotify();
   }
