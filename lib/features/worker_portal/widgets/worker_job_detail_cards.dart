@@ -228,6 +228,7 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final draftStatus = (draft?.status ?? 'DRAFT').toUpperCase();
+    final isDraft = draftStatus == 'DRAFT';
     final isActivated = draftStatus == 'ACTIVATED';
     final isExpired = draftStatus == 'EXPIRED';
     final hasDate = draft?.recommendedDate?.trim().isNotEmpty == true;
@@ -295,7 +296,14 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (isActivated || isExpired)
+              if (isDraft)
+                ServioButton.workerHighContrast(
+                  label: 'Lanjutkan Perbaikan',
+                  workerTone: WorkerButtonTone.warning,
+                  isExpanded: false,
+                  onPressed: onOpenFollowUp,
+                )
+              else
                 StatusBadge(
                   label: isActivated
                       ? (hasActivatedId
@@ -305,13 +313,6 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
                   tone: isActivated
                       ? StatusBadgeTone.success
                       : StatusBadgeTone.neutral,
-                )
-              else
-                ServioButton.workerHighContrast(
-                  label: 'Lanjutkan Perbaikan',
-                  workerTone: WorkerButtonTone.warning,
-                  isExpanded: false,
-                  onPressed: onOpenFollowUp,
                 ),
             ],
           ),
@@ -324,7 +325,7 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
                     : 'Menunggu konfirmasi pelanggan. Hasil pemeriksaan sebelumnya tersimpan dan kunjungan lanjutan bebas biaya diagnosa kedua (Rp 0).',
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
-          if (!isActivated && !isExpired && (hasNotes || hasDate || hasSlot)) ...[
+          if (isDraft && (hasNotes || hasDate || hasSlot)) ...[
             const SizedBox(height: AppSpacing.xs),
             if (hasNotes)
               Text(

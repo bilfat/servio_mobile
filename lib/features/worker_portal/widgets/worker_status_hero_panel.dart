@@ -321,7 +321,10 @@ class WorkerJobStickyFooter extends StatelessWidget {
   Widget _buildStageControl(BuildContext context) {
     if (order.mainStatus == ServiceOrderMainStatus.cancelled ||
         order.assignmentStatus == 'REJECTED') {
-      if (order.followUpDraft != null && onOpenFollowUpDraft != null) {
+      final draft = order.followUpDraft;
+      final isDraft =
+          draft != null && (draft.status ?? 'DRAFT').toUpperCase() == 'DRAFT';
+      if (isDraft && onOpenFollowUpDraft != null) {
         return ServioButton.workerHighContrast(
           label: 'Ajukan Jadwal Lanjutan Rp 0',
           icon: PhosphorIconsBold.arrowClockwise,

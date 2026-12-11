@@ -797,6 +797,58 @@ void main() {
       );
       expect(find.text('Draft Follow-Up Kedaluwarsa'), findsOneWidget);
       expect(find.text('Lanjutkan Perbaikan'), findsNothing);
+
+      // 5. WorkerJobStickyFooter shows follow-up CTA only for DRAFT on cancelled/rejected orders
+      const pendingDraft = WorkerFollowUpDraftModel(
+        originalOrderId: 'ord-1',
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis AC',
+        providerId: 'prv-1',
+        providerName: 'Mitra',
+        complaintSummary: 'AC mati',
+        diagnosisSummary: 'Kompresor lemah',
+        status: 'DRAFT',
+      );
+      for (final entry in <(WorkerFollowUpDraftModel, bool)>[
+        (pendingDraft, true),
+        (activatedDraft, false),
+        (expiredDraft, false),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              bottomNavigationBar: WorkerJobStickyFooter(
+                order: baseOrder.copyWith(
+                  mainStatus: ServiceOrderMainStatus.cancelled,
+                  subStatus: ServiceOrderSubStatus.cancelledProviderRejected,
+                  assignmentStatus: 'REJECTED',
+                  followUpDraft: entry.$1,
+                ),
+                onAccept: () {},
+                onReject: () {},
+                onStartTrip: () {},
+                onArrive: () {},
+                onOpenDiagnosis: () {},
+                onOpenInPersonConsent: () {},
+                onStartExecution: () {},
+                onOpenFinishWork: () {},
+                onCloseVisit: () {},
+                onReportIssue: () {},
+                onOpenFollowUpDraft: () {},
+              ),
+            ),
+          ),
+        );
+        expect(
+          find.text('Ajukan Jadwal Lanjutan Rp 0'),
+          entry.$2 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('Penugasan Ditutup / Dibatalkan'),
+          entry.$2 ? findsNothing : findsOneWidget,
+        );
+      }
     },
   );
 }

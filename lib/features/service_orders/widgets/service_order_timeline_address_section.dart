@@ -642,6 +642,7 @@ class _FollowUpDraftNotice extends StatelessWidget {
     final textTheme = context.servioText;
     final draft = order.followUpDraft!;
     final draftStatus = (draft.status ?? 'DRAFT').toUpperCase();
+    final isDraft = draftStatus == 'DRAFT';
     final isActivated = draftStatus == 'ACTIVATED';
     final isExpired = draftStatus == 'EXPIRED';
     final hasNotes = draft.notes?.trim().isNotEmpty == true;
@@ -722,7 +723,7 @@ class _FollowUpDraftNotice extends StatelessWidget {
                     : (hasNotes ? draft.notes!.trim() : draft.diagnosisSummary),
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
-          if (!isActivated && !isExpired) ...[
+          if (isDraft) ...[
             if (hasDate || hasSlot) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
