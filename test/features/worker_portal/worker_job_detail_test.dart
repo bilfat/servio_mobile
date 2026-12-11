@@ -1,8 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_diagnosis_sheet.dart';
@@ -11,10 +18,12 @@ import 'package:servio_mobile/features/worker_portal/widgets/worker_job_detail_c
 import 'package:servio_mobile/features/worker_portal/widgets/worker_photo_gallery_field.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_report_delay_sheet.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets(
@@ -445,6 +454,216 @@ void main() {
       await tester.pumpAndSettle();
       FloatingToast.dismiss();
       expect(uploadedUrls, ['DIAGNOSIS:kompresor_rusak.jpg:3']);
+    },
+  );
+
+  testWidgets(
+    'WorkerCustomerLocationCard surfaces warning/info FloatingToast after modal closes on missing phone or failed launchUrl',
+    (tester) async {
+      final baseOrder = WorkerPortalController().findJobById('ord-w12')!;
+
+      // Missing phone -> warning toast appears on root overlay after modal closes
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WorkerCustomerLocationCard(
+                order: baseOrder.copyWith(customerPhone: ''),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Hubungi Pelanggan'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('worker_contact_tel_btn')),
+          matching: find.byType(InkWell),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nomor kontak pelanggan tidak tersedia.'), findsOneWidget);
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      // Failed launchUrl -> info toast appears after modal closes
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: WorkerCustomerLocationCard(
+                order: baseOrder.copyWith(customerPhone: '0812-3456-7890'),
+                urlLauncher: (_) async => false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Hubungi Pelanggan'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('worker_contact_wa_btn')),
+          matching: find.byType(InkWell),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Perangkat tidak dapat membuka WhatsApp (0812-3456-7890).'),
+        findsOneWidget,
+      );
+      FloatingToast.dismiss();
+    },
+  );
+
+  testWidgets(
+    'WorkerJobDetailScreen shows error toast when chained in-person consent or START_EXECUTION fails',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var consentStatusCode = 500;
+      var currentSubStatus = 'DIAGNOSING';
+      final tokenStorage = TokenStorage();
+      await tokenStorage.saveToken('worker-jwt');
+
+      Map<String, dynamic> taskJson(String subStatus) => {
+        'assignment_id': 'ord-w05',
+        'status': 'ACCEPTED',
+        'order': {
+          'id': 'ord-w05',
+          'order_number': '#JSA-W05',
+          'main_status': 'IN_PROGRESS',
+          'status': subStatus,
+          'service_title': 'Servis AC Split',
+          'customer_name': 'Budi Santoso',
+          'address_street': 'Jl. Sudirman No. 5',
+          'city_label': 'Jakarta Selatan',
+        },
+      };
+
+      final mockHttp = MockClient((req) async {
+        final path = req.url.path;
+        if (path.endsWith('/diagnosis')) {
+          currentSubStatus = 'WAITING_CUSTOMER_CONSENT';
+          return http.Response(
+            jsonEncode({'data': taskJson(currentSubStatus)}),
+            200,
+          );
+        }
+        if (path.endsWith('/consent')) {
+          if (consentStatusCode != 200) {
+            return http.Response(
+              jsonEncode({'message': 'Consent server error'}),
+              consentStatusCode,
+            );
+          }
+          currentSubStatus = 'IN_PERSON_CONSENT_RECORDED';
+          return http.Response(
+            jsonEncode({'data': taskJson(currentSubStatus)}),
+            200,
+          );
+        }
+        if (path.endsWith('/visit')) {
+          return http.Response(
+            jsonEncode({'message': 'Start execution rejected'}),
+            500,
+          );
+        }
+        if (path.endsWith('/worker/tasks')) {
+          return http.Response(
+            jsonEncode({'data': [taskJson(currentSubStatus)]}),
+            200,
+          );
+        }
+        if (path.contains('/worker/tasks/')) {
+          return http.Response(
+            jsonEncode({'data': taskJson(currentSubStatus)}),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'data': {}}), 200);
+      });
+
+      final seededOrder = WorkerPortalController()
+          .findJobById('ord-w05')!
+          .copyWith(subStatus: ServiceOrderSubStatus.diagnosing);
+      final controller = WorkerPortalController(
+        initialOrders: [seededOrder],
+        orderJasaApi: OrderJasaApiService(
+          client: ApiClient(httpClient: mockHttp, tokenStorage: tokenStorage),
+        ),
+        canUseRemote: () => true,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: WorkerJobDetailScreen(
+            jobId: 'ord-w05',
+            controller: controller,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Part 1: Diagnosis + in-person consent fails at consent endpoint -> error toast (no false success)
+      await tester.tap(find.text('Buka Form Diagnosis & Harga'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('worker_diagnosis_findings_field')),
+        'Kompresor lemah perlu penanganan lanjut.',
+      );
+      final agreeCb = find.byType(CheckboxListTile);
+      final modalScroll = find
+          .ancestor(
+            of: find.byKey(const Key('diag_add_part_button')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.drag(modalScroll, const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(agreeCb);
+      await tester.pumpAndSettle();
+      if (tester.widget<CheckboxListTile>(agreeCb).value != true) {
+        await tester.tap(agreeCb);
+        await tester.pumpAndSettle();
+      }
+      final submitDiag = find.text('Simpan & Mulai Pengerjaan');
+      await tester.ensureVisible(submitDiag);
+      await tester.pumpAndSettle();
+      await tester.tap(submitDiag);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Diagnosis & persetujuan di lokasi tercatat'),
+        findsNothing,
+      );
+      expect(find.textContaining('Consent server error'), findsOneWidget);
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      // Part 2: In-person consent succeeds, START_EXECUTION fails -> error toast (no false success)
+      consentStatusCode = 200;
+      await tester.tap(find.text('Catat Persetujuan di Lokasi'));
+      await tester.pumpAndSettle();
+      final consentCb = find.byType(CheckboxListTile);
+      await tester.tap(consentCb);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Catat & Mulai Pengerjaan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Persetujuan lisan tercatat'),
+        findsNothing,
+      );
+      expect(find.textContaining('Start execution rejected'), findsOneWidget);
+      FloatingToast.dismiss();
     },
   );
 }

@@ -1,11 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
+import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/screens/chat_inbox_screen.dart';
 import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
+import 'package:servio_mobile/features/chat/services/chat_api_service.dart';
 import 'package:servio_mobile/features/chat/widgets/camera_capture_sheet.dart';
 import 'package:servio_mobile/features/chat/widgets/chat_context_card.dart';
 import 'package:servio_mobile/features/notifications/screens/customer_notifications_screen.dart';
@@ -221,6 +230,83 @@ void main() {
         await tester.tap(find.byTooltip('Kamera Langsung'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ChatGalleryPickerSheet displays feedback when device gallery is unsupported or uploadMediaRemote fails',
+      (tester) async {
+        final tokenStorage = TokenStorage();
+        await tokenStorage.saveToken('chat-jwt');
+        addTearDown(() => CameraCaptureSheet.debugImagePickerOverride = null);
+
+        final mockHttp = MockClient((req) async {
+          if (req.url.path.endsWith('/chat/upload-media')) {
+            return http.Response(
+              jsonEncode({'message': 'Upload media gagal'}),
+              500,
+            );
+          }
+          if (req.url.path.endsWith('/messages')) {
+            return http.Response(jsonEncode({'data': {'messages': []}}), 200);
+          }
+          return http.Response(jsonEncode({'data': {}}), 200);
+        });
+
+        final seeded = createSeededChatController();
+        final remoteChat = ChatController(
+          seedFactory: () => List.of(seeded.conversations),
+          apiService: ChatApiService(
+            client: ApiClient(httpClient: mockHttp, tokenStorage: tokenStorage),
+          ),
+          canUseRemote: () => true,
+          currentUserIdProvider: () => 'user-cust-1',
+        );
+        seeded.dispose();
+        addTearDown(remoteChat.dispose);
+
+        await tester.pumpWidget(
+          _wrapTest(
+            child: ChatRoomScreen(
+              conversationId: 'conv-order-104',
+              controller: remoteChat,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Galeri Foto'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ChatGalleryPickerSheet), findsOneWidget);
+
+        // 1. Unsupported device gallery -> warning toast, sheet stays open
+        CameraCaptureSheet.debugImagePickerOverride = (_) async =>
+            throw MissingPluginException('unsupported');
+        final deviceGalleryInkWell = find.descendant(
+          of: find.byKey(const Key('chat_pick_device_gallery_btn')),
+          matching: find.byType(InkWell),
+        );
+        await tester.tap(deviceGalleryInkWell);
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Galeri perangkat tidak tersedia'),
+          findsOneWidget,
+        );
+        expect(find.byType(ChatGalleryPickerSheet), findsOneWidget);
+        FloatingToast.dismiss();
+        await tester.pumpAndSettle();
+
+        // 2. Upload fails -> error toast, sheet stays open, loading clears
+        CameraCaptureSheet.debugImagePickerOverride = (_) async => (
+          bytes: const [1, 2, 3],
+          name: 'gagal.jpg',
+        );
+        await tester.tap(deviceGalleryInkWell);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Upload media gagal'), findsOneWidget);
+        expect(find.byType(ChatGalleryPickerSheet), findsOneWidget);
+        expect(find.text('Pilih dari Galeri Perangkat'), findsOneWidget);
+        FloatingToast.dismiss();
       },
     );
   });

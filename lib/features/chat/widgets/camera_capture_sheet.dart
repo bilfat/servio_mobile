@@ -10,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 /// Camera & gallery capture modal with `image_picker` upload and offline simulation fallback (`CUST-23`).
@@ -25,15 +26,15 @@ class CameraCaptureSheet extends StatefulWidget {
 
   static Future<({List<int>? bytes, String? name, bool unsupported})>
   pickImageBytes(ImageSource source) async {
-    final override = debugImagePickerOverride;
-    if (override != null) {
-      final picked = await override(source);
-      if (picked == null) {
-        return (bytes: null, name: null, unsupported: false);
-      }
-      return (bytes: picked.bytes, name: picked.name, unsupported: false);
-    }
     try {
+      final override = debugImagePickerOverride;
+      if (override != null) {
+        final picked = await override(source);
+        if (picked == null) {
+          return (bytes: null, name: null, unsupported: false);
+        }
+        return (bytes: picked.bytes, name: picked.name, unsupported: false);
+      }
       final file = await ImagePicker().pickImage(
         source: source,
         imageQuality: 80,
@@ -240,6 +241,152 @@ class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
                   }),
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Multi-photo documentation & device gallery upload sheet (`CUST-23`).
+class ChatGalleryPickerSheet extends StatefulWidget {
+  const ChatGalleryPickerSheet({
+    super.key,
+    required this.samples,
+    required this.onUploadBytes,
+    this.uploadErrorLabel,
+  });
+
+  final List<String> samples;
+  final Future<String?> Function(List<int> bytes, String fileName) onUploadBytes;
+  final String? Function()? uploadErrorLabel;
+
+  static Future<List<String>?> show(
+    BuildContext context, {
+    required List<String> samples,
+    required Future<String?> Function(List<int> bytes, String fileName)
+    onUploadBytes,
+    String? Function()? uploadErrorLabel,
+  }) {
+    return ServioBottomSheet.show<List<String>>(
+      context,
+      title: 'Pilih Foto Galeri (Multi-Foto)',
+      subtitle: 'Pilih 1–3 dokumentasi untuk dikirim sekaligus',
+      child: ChatGalleryPickerSheet(
+        samples: samples,
+        onUploadBytes: onUploadBytes,
+        uploadErrorLabel: uploadErrorLabel,
+      ),
+    );
+  }
+
+  @override
+  State<ChatGalleryPickerSheet> createState() => _ChatGalleryPickerSheetState();
+}
+
+class _ChatGalleryPickerSheetState extends State<ChatGalleryPickerSheet> {
+  late final Set<String> _selected = <String>{
+    if (widget.samples.isNotEmpty) widget.samples.first,
+  };
+  bool _isUploadingDevicePhoto = false;
+
+  Future<void> _pickFromDeviceGallery() async {
+    if (_isUploadingDevicePhoto) return;
+    setState(() => _isUploadingDevicePhoto = true);
+    try {
+      final picked = await CameraCaptureSheet.pickImageBytes(
+        ImageSource.gallery,
+      );
+      if (!mounted) return;
+      if (picked.unsupported) {
+        setState(() => _isUploadingDevicePhoto = false);
+        FloatingToast.show(
+          context,
+          message:
+              'Galeri perangkat tidak tersedia di lingkungan ini. Pilih dokumentasi di atas.',
+          type: ToastType.warning,
+        );
+        return;
+      }
+      if (picked.bytes == null || picked.name == null) {
+        setState(() => _isUploadingDevicePhoto = false);
+        return;
+      }
+      final uploaded = await widget.onUploadBytes(picked.bytes!, picked.name!);
+      if (!mounted) return;
+      setState(() => _isUploadingDevicePhoto = false);
+      if (uploaded == null || uploaded.trim().isEmpty) {
+        FloatingToast.show(
+          context,
+          message:
+              widget.uploadErrorLabel?.call() ??
+              'Gagal mengunggah foto galeri. Silakan coba lagi.',
+          type: ToastType.error,
+        );
+        return;
+      }
+      Navigator.of(context).pop(<String>[uploaded.trim()]);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isUploadingDevicePhoto = false);
+      FloatingToast.show(
+        context,
+        message: 'Gagal memproses foto galeri. Silakan coba lagi.',
+        type: ToastType.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final sample in widget.samples)
+          CheckboxListTile(
+            value: _selected.contains(sample),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(sample),
+            secondary: SizedBox(
+              width: 44,
+              height: 44,
+              child: ServioPhotoPreviewArt(
+                label: sample,
+                kind: ServioPhotoArtKind.after,
+                height: 44,
+              ),
+            ),
+            onChanged: _isUploadingDevicePhoto
+                ? null
+                : (checked) {
+                    setState(() {
+                      if (checked == true) {
+                        _selected.add(sample);
+                      } else {
+                        _selected.remove(sample);
+                      }
+                    });
+                  },
+          ),
+        const SizedBox(height: AppSpacing.md),
+        ServioButton.primary(
+          key: const Key('chat_send_multi_photos_btn'),
+          label: 'Kirim ${_selected.length} Foto Terpilih',
+          icon: PhosphorIconsRegular.images,
+          onPressed: (_selected.isEmpty || _isUploadingDevicePhoto)
+              ? null
+              : () => Navigator.of(context).pop(_selected.toList()),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        ServioButton.outline(
+          key: const Key('chat_pick_device_gallery_btn'),
+          label: _isUploadingDevicePhoto
+              ? 'Mengunggah Foto...'
+              : 'Pilih dari Galeri Perangkat',
+          icon: PhosphorIconsRegular.image,
+          isLoading: _isUploadingDevicePhoto,
+          onPressed: _isUploadingDevicePhoto ? null : _pickFromDeviceGallery,
+        ),
       ],
     );
   }

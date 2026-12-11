@@ -307,13 +307,23 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         decision: 'APPROVED',
       );
       if (!mounted) return;
-      if (updated?.subStatus ==
+      if (updated == null) {
+        _showControllerError('Gagal mencatat persetujuan di lokasi.');
+        return;
+      }
+      if (updated.subStatus ==
           ServiceOrderSubStatus.inPersonConsentRecorded) {
         updated = await _controller.triggerVisitActionAsync(
           order.id,
           action: 'START_EXECUTION',
         );
         if (!mounted) return;
+        if (updated == null) {
+          _showControllerError(
+            'Gagal memulai pengerjaan setelah persetujuan.',
+          );
+          return;
+        }
       }
     }
     FloatingToast.show(
@@ -339,11 +349,15 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
       return;
     }
     if (updated.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded) {
-      await _controller.triggerVisitActionAsync(
+      updated = await _controller.triggerVisitActionAsync(
         order.id,
         action: 'START_EXECUTION',
       );
       if (!mounted) return;
+      if (updated == null) {
+        _showControllerError('Gagal memulai pengerjaan setelah persetujuan.');
+        return;
+      }
     }
     FloatingToast.show(
       context,

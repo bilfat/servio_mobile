@@ -13,6 +13,7 @@ import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
 import 'package:servio_mobile/features/chat/services/chat_api_service.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_jobs_screen.dart';
@@ -248,6 +249,137 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ChatRoomScreen), findsOneWidget);
       expect(initiatedTargets, ['user-customer-uuid-88', 'user-owner-uuid-99']);
+    },
+  );
+
+  testWidgets(
+    'WorkerJobsScreen shows error toast when chained in-person consent or START_EXECUTION fails in remote mode',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      var currentSubStatus = 'WAITING_CUSTOMER_CONSENT';
+      final tokenStorage = TokenStorage();
+      await tokenStorage.saveToken('worker-jwt');
+
+      Map<String, dynamic> taskJson(String subStatus) => {
+        'assignment_id': 'ord-chain-jobs',
+        'status': 'ACCEPTED',
+        'order': {
+          'id': 'ord-chain-jobs',
+          'order_number': '#JSA-CHAIN',
+          'main_status': 'IN_PROGRESS',
+          'status': subStatus,
+          'service_title': 'Servis AC Split',
+          'customer_name': 'Bapak Adi',
+          'address_street': 'Jl. Kemang',
+          'city_label': 'Jakarta Selatan',
+        },
+      };
+
+      final mockHttp = MockClient((req) async {
+        final path = req.url.path;
+        if (path.endsWith('/consent')) {
+          currentSubStatus = 'IN_PERSON_CONSENT_RECORDED';
+          return http.Response(
+            jsonEncode({'data': taskJson(currentSubStatus)}),
+            200,
+          );
+        }
+        if (path.endsWith('/visit')) {
+          return http.Response(
+            jsonEncode({'message': 'Visit start blocked'}),
+            500,
+          );
+        }
+        if (path.endsWith('/worker/tasks')) {
+          return http.Response(
+            jsonEncode({'data': [taskJson(currentSubStatus)]}),
+            200,
+          );
+        }
+        if (path.contains('/worker/tasks/')) {
+          return http.Response(
+            jsonEncode({'data': taskJson(currentSubStatus)}),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'data': {}}), 200);
+      });
+
+      final consentOrder = ServiceOrderModel(
+        id: 'ord-chain-jobs',
+        orderNumber: '#JSA-CHAIN',
+        mainStatus: ServiceOrderMainStatus.inProgress,
+        subStatus: ServiceOrderSubStatus.waitingCustomerConsent,
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis AC Split',
+        providerId: 'org-1',
+        providerName: 'Bengkel Sejuk',
+        customerName: 'Bapak Adi',
+        brand: 'LG',
+        issueDetails: 'Tidak dingin',
+        addressStreet: 'Jl. Kemang',
+        cityCode: 'JKT',
+        cityLabel: 'Jakarta Selatan',
+        scheduleMode: 'SLOT',
+        scheduledDateLabel: 'Hari ini',
+        scheduledTimeLabel: '11:00 WIB',
+        surveyFee: 50000,
+      );
+
+      final controller = WorkerPortalController(
+        initialOrders: [consentOrder],
+        orderJasaApi: OrderJasaApiService(
+          client: ApiClient(httpClient: mockHttp, tokenStorage: tokenStorage),
+        ),
+        canUseRemote: () => true,
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: WorkerJobsScreen(
+              controller: controller,
+              initialTab: WorkerJobTab.ongoing,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final consentBtn = find.text('Persetujuan di Lokasi');
+      await tester.scrollUntilVisible(
+        consentBtn,
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(consentBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(
+            of: consentBtn,
+            matching: find.byType(InkWell),
+          ).first,
+          matching: consentBtn,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Catat & Mulai Pengerjaan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Persetujuan lisan tercatat'),
+        findsNothing,
+      );
+      expect(find.textContaining('Visit start blocked'), findsOneWidget);
+      FloatingToast.dismiss();
     },
   );
 }

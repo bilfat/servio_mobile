@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
@@ -133,85 +132,31 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Future<void> _pickGalleryPhoto() async {
-    final selected = <String>{_gallerySamples.first};
-    final chosen = await ServioBottomSheet.show<List<String>>(
+    final chosen = await ChatGalleryPickerSheet.show(
       context,
-      title: 'Pilih Foto Galeri (Multi-Foto)',
-      subtitle: 'Pilih 1–3 dokumentasi untuk dikirim sekaligus',
-      child: StatefulBuilder(
-        builder: (sheetCtx, setSheetState) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final sample in _gallerySamples)
-              CheckboxListTile(
-                value: selected.contains(sample),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: Text(sample),
-                secondary: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: ServioPhotoPreviewArt(
-                    label: sample,
-                    kind: ServioPhotoArtKind.after,
-                    height: 44,
-                  ),
-                ),
-                onChanged: (checked) {
-                  setSheetState(() {
-                    if (checked == true) {
-                      selected.add(sample);
-                    } else {
-                      selected.remove(sample);
-                    }
-                  });
-                },
-              ),
-            const SizedBox(height: AppSpacing.md),
-            ServioButton.primary(
-              key: const Key('chat_send_multi_photos_btn'),
-              label: 'Kirim ${selected.length} Foto Terpilih',
-              icon: PhosphorIconsRegular.images,
-              onPressed: selected.isEmpty
-                  ? null
-                  : () => Navigator.of(sheetCtx).pop(selected.toList()),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            ServioButton.outline(
-              key: const Key('chat_pick_device_gallery_btn'),
-              label: 'Pilih dari Galeri Perangkat',
-              icon: PhosphorIconsRegular.image,
-              onPressed: () async {
-                final picked = await CameraCaptureSheet.pickImageBytes(
-                  ImageSource.gallery,
-                );
-                if (!sheetCtx.mounted) return;
-                if (picked.unsupported ||
-                    picked.bytes == null ||
-                    picked.name == null) {
-                  return;
-                }
-                final uploaded = await _controller.uploadMediaRemote(
-                  bytes: picked.bytes!,
-                  fileName: picked.name!,
-                );
-                if (sheetCtx.mounted && uploaded != null && uploaded.isNotEmpty) {
-                  Navigator.of(sheetCtx).pop(<String>[uploaded]);
-                }
-              },
-            ),
-          ],
-        ),
-      ),
+      samples: _gallerySamples,
+      onUploadBytes: (bytes, name) =>
+          _controller.uploadMediaRemote(bytes: bytes, fileName: name),
+      uploadErrorLabel: () => _controller.syncError,
     );
     if (chosen == null || chosen.isEmpty || !mounted) return;
     if (_controller.hasRemoteSupport) {
+      var sentCount = 0;
       for (final label in chosen) {
-        await _controller.sendMessageRemote(
+        final sent = await _controller.sendMessageRemote(
           conversationId: widget.conversationId,
           imageLabel: label,
         );
+        if (sent != null) sentCount++;
+      }
+      if (!mounted) return;
+      if (sentCount == 0) {
+        FloatingToast.show(
+          context,
+          message: _controller.syncError ?? 'Gagal mengirim foto galeri.',
+          type: ToastType.error,
+        );
+        return;
       }
     } else {
       _controller.sendMultipleImages(
@@ -238,10 +183,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
     if (captured == null || !mounted) return;
     if (_controller.hasRemoteSupport) {
-      await _controller.sendMessageRemote(
+      final sent = await _controller.sendMessageRemote(
         conversationId: widget.conversationId,
         imageLabel: captured,
       );
+      if (!mounted) return;
+      if (sent == null) {
+        FloatingToast.show(
+          context,
+          message: _controller.syncError ?? 'Gagal mengirim foto kamera.',
+          type: ToastType.error,
+        );
+      }
       return;
     }
     _controller.sendMessage(

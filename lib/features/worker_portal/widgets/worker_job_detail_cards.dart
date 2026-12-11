@@ -445,7 +445,7 @@ class WorkerCustomerLocationCard extends StatelessWidget {
     );
   }
 
-  Future<void> _showContactSheet(BuildContext context) {
+  Future<void> _showContactSheet(BuildContext context) async {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final name = order.customerName?.trim().isNotEmpty == true
@@ -454,83 +454,76 @@ class WorkerCustomerLocationCard extends StatelessWidget {
     final rawPhone = order.customerPhone?.trim() ?? '';
     final phoneDisplay = rawPhone.isNotEmpty ? rawPhone : '-';
 
-    return ServioBottomSheet.show<void>(
+    final isWhatsApp = await ServioBottomSheet.show<bool>(
       context,
       title: 'Hubungi Pelanggan',
       subtitle: '$name · $phoneDisplay',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: AppSpacing.cardPadding,
-            decoration: BoxDecoration(
-              color: colors.surfaceSoft,
-              borderRadius: AppRadius.inputAll,
-              border: Border.all(color: colors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: textTheme.bodyPrimary.copyWith(
-                    color: colors.textPrimary,
-                    fontWeight: FontWeight.w700,
+      child: Builder(
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: AppSpacing.cardPadding,
+              decoration: BoxDecoration(
+                color: colors.surfaceSoft,
+                borderRadius: AppRadius.inputAll,
+                border: Border.all(color: colors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: textTheme.bodyPrimary.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  phoneDisplay,
-                  style: AppTypography.tabularStyle(
-                    textTheme.bodySecondary.copyWith(color: colors.primaryBright),
+                  const SizedBox(height: 2),
+                  Text(
+                    phoneDisplay,
+                    style: AppTypography.tabularStyle(
+                      textTheme.bodySecondary.copyWith(
+                        color: colors.primaryBright,
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${order.addressStreet}, ${order.cityLabel}',
-                  style: textTheme.caption.copyWith(color: colors.textSecondary),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${order.addressStreet}, ${order.cityLabel}',
+                    style: textTheme.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ServioButton.workerHighContrast(
-            key: const Key('worker_contact_tel_btn'),
-            label: 'Telepon Pelanggan',
-            icon: PhosphorIconsFill.phoneCall,
-            workerTone: WorkerButtonTone.success,
-            onPressed: () {
-              final nav = Navigator.of(context);
-              final parentContext = nav.context;
-              nav.pop();
-              _launchContactUri(
-                parentContext,
-                rawPhone: rawPhone,
-                customerName: name,
-                isWhatsApp: false,
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ServioButton.outline(
-            key: const Key('worker_contact_wa_btn'),
-            label: 'WhatsApp Pelanggan',
-            icon: PhosphorIconsRegular.whatsappLogo,
-            onPressed: () {
-              final nav = Navigator.of(context);
-              final parentContext = nav.context;
-              nav.pop();
-              _launchContactUri(
-                parentContext,
-                rawPhone: rawPhone,
-                customerName: name,
-                isWhatsApp: true,
-              );
-            },
-          ),
-        ],
+            const SizedBox(height: AppSpacing.md),
+            ServioButton.workerHighContrast(
+              key: const Key('worker_contact_tel_btn'),
+              label: 'Telepon Pelanggan',
+              icon: PhosphorIconsFill.phoneCall,
+              workerTone: WorkerButtonTone.success,
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.outline(
+              key: const Key('worker_contact_wa_btn'),
+              label: 'WhatsApp Pelanggan',
+              icon: PhosphorIconsRegular.whatsappLogo,
+              onPressed: () => Navigator.of(sheetCtx).pop(true),
+            ),
+          ],
+        ),
       ),
+    );
+    if (isWhatsApp == null || !context.mounted) return;
+    await _launchContactUri(
+      context,
+      rawPhone: rawPhone,
+      customerName: name,
+      isWhatsApp: isWhatsApp,
     );
   }
 
