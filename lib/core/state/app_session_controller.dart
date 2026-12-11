@@ -761,6 +761,7 @@ class AppSessionController extends ChangeNotifier {
     String? emergencyContact,
     String? avatarLabel,
     bool clearAvatarLabel = false,
+    bool clearAvatar = false,
   }) {
     return _runAuthorizedAction(
       unauthenticatedMessage: 'Silakan masuk untuk memperbarui profil.',
@@ -786,6 +787,7 @@ class AppSessionController extends ChangeNotifier {
             gender: gender,
             birthDate: birthDate,
             emergencyContact: emergencyContact,
+            clearAvatar: clearAvatar,
             fallbackRole: user.role,
           );
           final merged = SessionPersistenceStore.mergeRemoteUser(
@@ -793,7 +795,7 @@ class AppSessionController extends ChangeNotifier {
             user,
             avatarLabel: avatarLabel,
             clearAvatarLabel: clearAvatarLabel,
-          );
+          ).copyWith(clearAvatarUrl: clearAvatar);
           await _activateUserSession(merged);
           return AuthActionResult.success(
             role: merged.role,
@@ -812,7 +814,7 @@ class AppSessionController extends ChangeNotifier {
           emergencyContact: emergencyContact,
           avatarLabel: avatarLabel,
           clearAvatarLabel: clearAvatarLabel,
-        );
+        ).copyWith(clearAvatarUrl: clearAvatar);
         await _activateUserSession(updated);
         return AuthActionResult.success(
           role: updated.role,

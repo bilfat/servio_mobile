@@ -6,6 +6,7 @@ import '../../features/after_sales/controllers/after_sales_controller.dart';
 import '../../features/after_sales/services/after_sales_api_service.dart';
 import '../../features/ai_diagnosis/controllers/ai_diagnosis_controller.dart';
 import '../../features/ai_diagnosis/services/ai_api_service.dart';
+import '../../features/auth/models/app_user.dart';
 import '../../features/auth/services/auth_api_service.dart';
 import '../../features/chat/controllers/chat_controller.dart';
 import '../../features/chat/services/chat_api_service.dart';
@@ -23,7 +24,11 @@ import '../../features/spay/controllers/spay_wallet_controller.dart';
 import '../../features/spay/services/finance_api_service.dart';
 import '../../features/worker_portal/controllers/worker_notification_controller.dart';
 import '../../features/worker_portal/controllers/worker_portal_controller.dart';
+import '../../features/worker_portal/services/worker_identity_api_service.dart';
+import '../../features/worker_portal/services/worker_location_sync_helper.dart';
 import '../network/api_client.dart';
+import '../network/api_config.dart';
+import '../network/api_exception.dart';
 import '../network/token_storage.dart';
 import 'app_session_controller.dart';
 import 'cart_controller.dart';
@@ -48,6 +53,8 @@ class AppControllerRegistry {
     CustomerNotificationController? injectedNotificationController,
     ChatController? injectedChatController,
     AccountHubController? injectedAccountHubController,
+    WorkerPortalController? injectedWorkerPortalController,
+    ChatController? injectedWorkerChatController,
   }) : _ownsSessionController = injectedSessionController == null,
        _ownsDiscoveryController = injectedDiscoveryController == null,
        _ownsFavoritesService = injectedFavoritesService == null,
@@ -58,7 +65,7 @@ class AppControllerRegistry {
         injectedApiClient ??
         ApiClient(
           tokenStorage: tokenStorage,
-          onUnauthorized: () => sessionController.handleUnauthorized(),
+          onUnauthorizedUri: _handleApiUnauthorized,
         );
     sessionController =
         injectedSessionController ??
@@ -78,6 +85,11 @@ class AppControllerRegistry {
     orderBarangService = OrderBarangApiService(client: apiClient);
     financeService = FinanceApiService(client: apiClient);
     orderJasaService = OrderJasaApiService(client: apiClient);
+    workerIdentityService = WorkerIdentityApiService(client: apiClient);
+    workerLocationHelper = WorkerLocationSyncHelper(
+      workerIdentityApi: workerIdentityService,
+      orderJasaApi: orderJasaService,
+    );
     afterSalesService = AfterSalesApiService(client: apiClient);
     notificationService = NotificationsApiService(client: apiClient);
     chatService = ChatApiService(client: apiClient);
@@ -163,12 +175,28 @@ class AppControllerRegistry {
           orderJasaApiService: orderJasaService,
           canUseRemote: () => hasLiveSession,
         );
-    workerPortalController = WorkerPortalController();
+    workerPortalController =
+        injectedWorkerPortalController ??
+        WorkerPortalController(
+          orderJasaApi: orderJasaService,
+          workerIdentityApi: workerIdentityService,
+          locationHelper: workerLocationHelper,
+          canUseRemote: () => hasLiveSession && sessionController.isWorker,
+          organizationNameProvider: () =>
+              sessionController.currentUser?.organizationName,
+        );
     workerNotifController = WorkerNotificationController(
       apiService: notificationService,
       canUseRemote: () => hasLiveSession,
     );
-    workerChatController = ChatController.forWorker();
+    workerChatController =
+        injectedWorkerChatController ??
+        ChatController(
+          apiService: chatService,
+          reverbClient: reverbClient,
+          canUseRemote: () => hasLiveSession,
+          currentUserIdProvider: () => sessionController.currentUser?.id,
+        );
   }
 
   final bool _ownsSessionController;
@@ -186,6 +214,8 @@ class AppControllerRegistry {
   late final OrderBarangApiService orderBarangService;
   late final FinanceApiService financeService;
   late final OrderJasaApiService orderJasaService;
+  late final WorkerIdentityApiService workerIdentityService;
+  late final WorkerLocationSyncHelper workerLocationHelper;
   late final AfterSalesApiService afterSalesService;
   late final NotificationsApiService notificationService;
   late final ChatApiService chatService;
@@ -207,6 +237,71 @@ class AppControllerRegistry {
   bool hasLiveSession = false;
   bool _wasAuthenticated = false;
   String? _syncedUserId;
+  Future<void>? _unauthorizedVerification;
+
+  Future<void> _handleApiUnauthorized(Uri uri) async {
+    if (!sessionController.isAuthenticated || !sessionController.isLiveAuth) {
+      return;
+    }
+    final identityUri = Uri.tryParse(ApiConfig.identityBaseUrl);
+    final isIdentityAuthEndpoint =
+        identityUri != null &&
+        uri.host == identityUri.host &&
+        uri.port == identityUri.port &&
+        uri.path.startsWith('/api/v1/auth');
+    if (isIdentityAuthEndpoint) {
+      await sessionController.handleUnauthorized();
+      return;
+    }
+
+    final inFlight = _unauthorizedVerification;
+    if (inFlight != null) {
+      await inFlight;
+      return;
+    }
+
+    final future = () async {
+      final token = await tokenStorage.readToken();
+      if (token == null || token.isEmpty) {
+        await sessionController.handleUnauthorized();
+        return;
+      }
+      final probeClient = ApiClient(
+        tokenStorage: tokenStorage,
+        timeout: const Duration(seconds: 12),
+      );
+      try {
+        final probeAuth = AuthApiService(
+          client: probeClient,
+          tokenStorage: tokenStorage,
+        );
+        final user = await probeAuth.fetchMe();
+        if (user.role == ServioRole.guest) {
+          await sessionController.handleUnauthorized();
+        }
+      } on ApiException catch (e) {
+        if (e.isUnauthorized) {
+          await sessionController.handleUnauthorized();
+        }
+      } catch (_) {
+        // Keep active session when identity check encounters transient errors.
+      } finally {
+        probeClient.close();
+        _unauthorizedVerification = null;
+      }
+    }();
+
+    _unauthorizedVerification = future;
+    await future;
+  }
+
+  Future<void> _runSyncStep(Future<void> Function() task) async {
+    try {
+      await task();
+    } catch (_) {
+      // Individual controllers retain error state; avoid failing sibling waves.
+    }
+  }
 
   /// Attaches session listeners and starts initial live catalog/session sync.
   void init() {
@@ -253,24 +348,48 @@ class AppControllerRegistry {
     if (nextLive && uid != null && _syncedUserId != uid) {
       _syncedUserId = uid;
       if (sessionController.isWorker) {
-        await workerNotifController.syncRemote();
+        await Future.wait(
+          [
+            workerPortalController.syncRemote,
+            workerNotifController.syncRemote,
+            workerChatController.syncInboxRemote,
+          ].map(_runSyncStep),
+        );
         return;
       }
       final activeCity = locationController.activeLocation.label;
-      await Future.wait([
-        locationController.syncAddressesFromBackend(),
-        cartController.syncFromRemote(),
-        productOrderController.syncOrdersFromRemote(),
-        serviceOrderController.syncOrdersFromRemote(),
-        spayWalletController.refreshWalletRemote(),
-        afterSalesController.syncFromRemote(),
-        notificationController.syncRemote(),
-        chatController.syncInboxRemote(),
-        accountHubController.loadDeviceSessions(),
-        accountHubController.loadFavorites(),
-        accountHubController.loadRecommendations(city: activeCity),
-        accountHubController.loadLogbook(),
-      ]);
+      final waves = <List<Future<void> Function()>>[
+        [
+          locationController.syncAddressesFromBackend,
+          cartController.syncFromRemote,
+        ],
+        [
+          serviceOrderController.syncOrdersFromRemote,
+          productOrderController.syncOrdersFromRemote,
+        ],
+        [
+          spayWalletController.refreshWalletRemote,
+          afterSalesController.syncFromRemote,
+        ],
+        [
+          notificationController.syncRemote,
+          chatController.syncInboxRemote,
+        ],
+        [
+          accountHubController.loadDeviceSessions,
+          accountHubController.loadFavorites,
+        ],
+        [
+          accountHubController.loadLogbook,
+          () => accountHubController.loadRecommendations(city: activeCity),
+        ],
+      ];
+      for (final wave in waves) {
+        if (!sessionController.isAuthenticated || _syncedUserId != uid) {
+          return;
+        }
+        await Future.wait(wave.map(_runSyncStep));
+      }
     }
   }
 
@@ -341,8 +460,10 @@ class AppControllerRegistry {
     productOrderController.resetForLogout();
     spayWalletController.resetForLogout();
     notificationController.resetForLogout();
+    workerPortalController.resetForLogout();
     workerNotifController.resetForLogout();
     chatController.resetForLogout();
+    workerChatController.resetForLogout();
     afterSalesController.resetForLogout();
     accountHubController.resetForLogout();
   }
@@ -363,6 +484,7 @@ class AppControllerRegistry {
       discoveryController.dispose();
     }
     unawaited(reverbClient.dispose());
+    unawaited(workerLocationHelper.dispose());
     locationController.dispose();
     cartController.dispose();
     aiController.dispose();

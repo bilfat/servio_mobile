@@ -443,6 +443,44 @@ class WorkerOrderTransitions {
     );
   }
 
+  /// Records trip delay in minutes & optional [reason], updating ETA and delay metadata.
+  static ServiceOrderModel? reportTripDelay(
+    ServiceOrderModel current, {
+    required int delayMinutes,
+    String reason = '',
+    String? delayedAtLabel,
+  }) {
+    if (delayMinutes <= 0) return null;
+    final baseEta = current.trackingEtaMinutes > 0
+        ? current.trackingEtaMinutes
+        : 15;
+    final nextEta = baseEta + delayMinutes;
+    final cleanReason = reason.trim();
+    final wib = DateTime.now().toUtc().add(const Duration(hours: 7));
+    final fallbackLabel =
+        '${wib.hour.toString().padLeft(2, '0')}:${wib.minute.toString().padLeft(2, '0')} WIB';
+    final resolvedDelayedAt = (delayedAtLabel?.trim().isNotEmpty ?? false)
+        ? delayedAtLabel!.trim()
+        : fallbackLabel;
+
+    return current.copyWith(
+      trackingEtaMinutes: nextEta,
+      trackingLastUpdatedLabel: '$resolvedDelayedAt (+${delayMinutes}m)',
+      delayMinutes: delayMinutes,
+      delayReason: cleanReason.isNotEmpty ? cleanReason : current.delayReason,
+      delayedAtLabel: resolvedDelayedAt,
+      timeline: ServiceOrderTransitions.prependEvent(
+        current,
+        title: 'Keterlambatan Dilaporkan (+$delayMinutes Menit)',
+        description: cleanReason.isNotEmpty
+            ? 'Alasan: $cleanReason. Estimasi tiba diperbarui menjadi $nextEta menit.'
+            : 'Estimasi waktu tiba diperbarui menjadi $nextEta menit.',
+        actor: current.workerName ?? 'WORKER',
+        subStatus: current.subStatus,
+      ),
+    );
+  }
+
   /// Resolves the canonical Worker Jobs tab bucket for [order].
   static WorkerJobTab? resolveJobTab(ServiceOrderModel order) {
     final assignmentStatus = order.assignmentStatus?.trim().toUpperCase();

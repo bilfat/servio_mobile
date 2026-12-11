@@ -1,28 +1,102 @@
+import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:servio_mobile/core/network/api_exception.dart';
 import 'package:servio_mobile/data/mock/mock_worker_portal.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_transitions.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_operational_models.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
+import 'package:servio_mobile/features/worker_portal/services/worker_identity_api_service.dart';
+import 'package:servio_mobile/features/worker_portal/services/worker_location_sync_helper.dart';
+
+part 'worker_portal_remote_sync.dart';
+part 'worker_portal_offline_actions.dart';
 
 /// Central Worker Portal state manager (`WORK-01`–`WORK-05`).
 class WorkerPortalController extends ChangeNotifier {
-  WorkerPortalController({List<ServiceOrderModel>? initialOrders})
-    : _orders = List<ServiceOrderModel>.of(
-        initialOrders ?? MockWorkerPortal.createInitialWorkerOrders(),
-      ),
-      _reworks = List<WorkerWarrantyReworkModel>.of(
-        MockWorkerPortal.createInitialReworkJobs(),
+  WorkerPortalController({
+    List<ServiceOrderModel>? initialOrders,
+    OrderJasaApiService? orderJasaApi,
+    WorkerIdentityApiService? workerIdentityApi,
+    bool Function()? canUseRemote,
+    WorkerLocationSyncHelper? locationHelper,
+    String? Function()? organizationNameProvider,
+  }) : _orderJasaApi = orderJasaApi,
+       _workerIdentityApi = workerIdentityApi,
+       _canUseRemote = canUseRemote,
+       _organizationNameProvider = organizationNameProvider,
+       _ownsLocationHelper = locationHelper == null,
+       _locationHelper =
+           locationHelper ??
+           WorkerLocationSyncHelper(
+             workerIdentityApi: workerIdentityApi,
+             orderJasaApi: orderJasaApi,
+           ),
+       _orders = (canUseRemote?.call() == true && initialOrders == null)
+           ? <ServiceOrderModel>[]
+           : List<ServiceOrderModel>.of(
+               initialOrders ?? MockWorkerPortal.createInitialWorkerOrders(),
+             ),
+       _reworks = (canUseRemote?.call() == true && initialOrders == null)
+           ? <WorkerWarrantyReworkModel>[]
+           : List<WorkerWarrantyReworkModel>.of(
+               MockWorkerPortal.createInitialReworkJobs(),
+             ),
+       _gpsTelemetry = (canUseRemote?.call() == true)
+           ? _idleGpsTelemetry(organizationNameProvider?.call())
+           : _defaultOfflineTelemetry;
+
+  static WorkerGpsTelemetryState _idleGpsTelemetry(String? orgName) {
+    final resolvedOrg = (orgName?.trim().isNotEmpty ?? false)
+        ? orgName!.trim()
+        : 'Mitra Penyedia Jasa';
+    return WorkerGpsTelemetryState(
+      isActive: false,
+      coordinateLabel: 'Belum tersedia',
+      accuracyMeters: 0,
+      lastUpdatedLabel: 'Belum diperbarui',
+      statusCode: 'TRACKING_OFF',
+      sharedWithOrgName: resolvedOrg,
+      lastAddress: 'Belum tersedia',
+    );
+  }
+
+  static const WorkerGpsTelemetryState _defaultOfflineTelemetry =
+      WorkerGpsTelemetryState(
+        isActive: true,
+        coordinateLabel: '-6.261493, 106.810600 (Kemang, Jaksel)',
+        accuracyMeters: 12,
+        lastUpdatedLabel: 'Baru saja',
+        statusCode: 'TRACKING_ACTIVE',
+        sharedWithOrgName: 'PT Servio Mandiri Teknik',
       );
+
+  final OrderJasaApiService? _orderJasaApi;
+  final WorkerIdentityApiService? _workerIdentityApi;
+  final bool Function()? _canUseRemote;
+  final String? Function()? _organizationNameProvider;
+  final bool _ownsLocationHelper;
+  final WorkerLocationSyncHelper _locationHelper;
 
   bool _isOnline = true;
   bool _isAvailable = true;
+  bool _isSyncing = false;
+  bool _isSubmitting = false;
+  bool _hasSyncedRemote = false;
+  bool _disposed = false;
+  int _resetEpoch = 0;
   String? _avatarLabel;
+  String? _actionErrorMessage;
+  WorkerCheckInOverview? _checkInOverview;
+  WorkerAvailabilitySnapshot? _availabilitySnapshot;
   List<ServiceOrderModel> _orders;
   List<WorkerWarrantyReworkModel> _reworks;
   final Set<String> _readyConfirmedJobIds = <String>{};
@@ -36,18 +110,28 @@ class WorkerPortalController extends ChangeNotifier {
   String _lastSyncLabel = 'Baru saja';
   WorkerOperationalAlertState _operationalAlert =
       const WorkerOperationalAlertState();
+  WorkerGpsTelemetryState _gpsTelemetry;
 
-  WorkerGpsTelemetryState _gpsTelemetry = const WorkerGpsTelemetryState(
-    isActive: true,
-    coordinateLabel: '-6.261493, 106.810600 (Kemang, Jaksel)',
-    accuracyMeters: 12,
-    lastUpdatedLabel: 'Baru saja',
-    statusCode: 'TRACKING_ACTIVE',
-    sharedWithOrgName: 'PT Servio Mandiri Teknik',
-  );
+  bool get _isRemoteEnabled =>
+      (_canUseRemote?.call() == true) &&
+      (_orderJasaApi != null || _workerIdentityApi != null);
 
   bool get isOnline => _isOnline;
   bool get isAvailable => _isAvailable;
+  bool get isSyncing => _isSyncing;
+  bool get isSubmitting => _isSubmitting;
+  String? get actionErrorMessage => _actionErrorMessage;
+  WorkerCheckInOverview? get checkInOverview => _checkInOverview;
+  WorkerAvailabilitySnapshot? get availabilitySnapshot => _availabilitySnapshot;
+  String? get providerOrganizationName {
+    final fromSnap = _availabilitySnapshot?.organizationName?.trim();
+    if (fromSnap != null && fromSnap.isNotEmpty) return fromSnap;
+    final fromProvider = _organizationNameProvider?.call()?.trim();
+    return (fromProvider != null && fromProvider.isNotEmpty)
+        ? fromProvider
+        : null;
+  }
+
   String? get avatarLabel => _avatarLabel;
   DateTime get lastSyncedAt => _lastSyncedAt;
   String get lastSyncLabel => _lastSyncLabel;
@@ -58,40 +142,62 @@ class WorkerPortalController extends ChangeNotifier {
   List<ServiceOrderModel> get orders => UnmodifiableListView(_orders);
   List<WorkerWarrantyReworkModel> get reworks => UnmodifiableListView(_reworks);
 
-  /// Active KPI orders (`ongoing`).
   List<ServiceOrderModel> get ongoingOrders =>
       jobsForTab(WorkerJobTab.ongoing);
-
-  List<ServiceOrderModel> get todayOrders =>
-      jobsForTab(WorkerJobTab.today);
-
+  List<ServiceOrderModel> get todayOrders => jobsForTab(WorkerJobTab.today);
   List<ServiceOrderModel> get futureOrders =>
       jobsForTab(WorkerJobTab.scheduled);
 
-  int get completedMonthCount =>
-      jobsForTab(WorkerJobTab.completed).length + 17;
+  int get completedMonthCount => jobsForTab(WorkerJobTab.completed).length;
 
-  int get fullRepairCompletedCount => completedMonthCount - 3;
-  int get diagnosisOnlyCompletedCount => 3;
+  int get diagnosisOnlyCompletedCount => jobsForTab(WorkerJobTab.completed)
+      .where(
+        (o) =>
+            o.diagnosis != null && o.proof == null && o.executionGrossTotal == 0,
+      )
+      .length;
+
+  int get fullRepairCompletedCount =>
+      math.max(0, completedMonthCount - diagnosisOnlyCompletedCount);
 
   int get pendingBadgeCount =>
       jobsForTab(WorkerJobTab.incoming).length +
       reworksForTab(WorkerJobTab.incoming).length;
 
-  /// Highest-priority hero active order for Dashboard Tab 1 (`WORK-01`).
-  ServiceOrderModel? get heroActiveJob {
-    final ongoing = ongoingOrders;
-    if (ongoing.isNotEmpty) return ongoing.first;
-    final today = todayOrders;
-    if (today.isNotEmpty) return today.first;
-    final incoming = jobsForTab(WorkerJobTab.incoming);
-    if (incoming.isNotEmpty) return incoming.first;
-    return null;
+  ServiceOrderModel? get heroActiveJob =>
+      ongoingOrders.firstOrNull ??
+      todayOrders.firstOrNull ??
+      jobsForTab(WorkerJobTab.incoming).firstOrNull;
+
+  String get workshopScheduleLabel => _isAvailable
+      ? 'Sen–Sab, 08:30–17:00 WIB (Aktif)'
+      : 'Sen–Sab · Sedang Jeda Tugas';
+
+  double get workerRatingScore => 4.9;
+
+  void _safeNotify() {
+    if (!_disposed) notifyListeners();
   }
 
-  List<ServiceOrderModel> jobsForTab(WorkerJobTab tab) {
-    return UnmodifiableListView(_orders.where((o) => _matchesTab(o, tab)));
+  void clearActionError() {
+    if (_actionErrorMessage == null) return;
+    _actionErrorMessage = null;
+    _safeNotify();
   }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    unawaited(
+      _ownsLocationHelper
+          ? _locationHelper.dispose()
+          : _locationHelper.stopTracking(),
+    );
+    super.dispose();
+  }
+
+  List<ServiceOrderModel> jobsForTab(WorkerJobTab tab) =>
+      UnmodifiableListView(_orders.where((o) => _matchesTab(o, tab)));
 
   List<WorkerWarrantyReworkModel> reworksForTab(WorkerJobTab tab) {
     return UnmodifiableListView(
@@ -137,20 +243,14 @@ class WorkerPortalController extends ChangeNotifier {
     );
   }
 
-  /// Finds a regular service order by id or orderNumber.
   ServiceOrderModel? findJobById(String jobId) {
     final normalized = jobId.trim();
     for (final order in _orders) {
-      if (order.id == normalized ||
-          order.orderNumber == normalized ||
-          order.orderNumber.replaceFirst('#', '') == normalized) {
-        return order;
-      }
+      if (_matchesJobIdentifier(order, normalized)) return order;
     }
     return null;
   }
 
-  /// Finds a Rp 0 warranty rework job by [reworkId] or [caseNumber].
   WorkerWarrantyReworkModel? findReworkById(String reworkId) {
     final normalized = reworkId.trim();
     for (final rework in _reworks) {
@@ -171,410 +271,320 @@ class WorkerPortalController extends ChangeNotifier {
     if (saved == null || saved == _isOnline) return;
     _isOnline = saved;
     _isAvailable = saved;
-    notifyListeners();
+    _safeNotify();
   }
 
-  void toggleReadiness() => _setReadiness(!_isOnline);
+  void toggleReadiness() => _isRemoteEnabled
+      ? unawaited(toggleAvailabilityAsync())
+      : _setReadiness(!_isOnline);
 
-  void toggleAvailability() => _setReadiness(!_isAvailable);
+  void toggleAvailability() => _isRemoteEnabled
+      ? unawaited(toggleAvailabilityAsync())
+      : _setReadiness(!_isAvailable);
 
   void _setReadiness(bool next) {
     _isOnline = next;
     _isAvailable = next;
-    notifyListeners();
+    _safeNotify();
     SharedPreferences.getInstance().then(
       (prefs) => prefs.setBool(readinessPrefKey, next),
     );
   }
 
-  /// Refreshes local job queue state and records the latest sync timestamp.
+  /// Syncs remote tasks, warranty jobs, availability, check-ins & GPS telemetry.
+  Future<void> syncRemote() async {
+    if (!_isRemoteEnabled) {
+      await refreshJobs();
+      return;
+    }
+    final epoch = _resetEpoch;
+    if (!_hasSyncedRemote) {
+      _orders = <ServiceOrderModel>[];
+      _reworks = <WorkerWarrantyReworkModel>[];
+    }
+    _isSyncing = true;
+    _actionErrorMessage = null;
+    _safeNotify();
+
+    try {
+      final snapshot = await WorkerPortalRemoteSync.fetchSnapshot(
+        orderJasaApi: _orderJasaApi,
+        workerIdentityApi: _workerIdentityApi,
+        sharedWithOrgName: providerOrganizationName ?? 'Mitra Penyedia Jasa',
+      );
+      if (_disposed || epoch != _resetEpoch) return;
+
+      if (snapshot.orders != null) {
+        _orders = List<ServiceOrderModel>.of(snapshot.orders!);
+      }
+      if (snapshot.reworks != null) {
+        _reworks = List<WorkerWarrantyReworkModel>.of(snapshot.reworks!);
+      }
+      if (snapshot.availability != null) {
+        _availabilitySnapshot = snapshot.availability;
+        _isAvailable = snapshot.availability!.isAvailable;
+        _isOnline = snapshot.availability!.isAvailable;
+      }
+      if (snapshot.checkInOverview != null) {
+        _checkInOverview = snapshot.checkInOverview;
+        final today = snapshot.checkInOverview!.todayCheckIn;
+        _operationalAlert = today != null
+            ? _operationalAlert.copyWith(
+                lastCheckInLabel: WorkerPortalRemoteSync.formatCheckInLabel(
+                  today,
+                ),
+              )
+            : _operationalAlert.copyWith(clearCheckIn: true);
+      }
+      if (snapshot.gpsTelemetry != null) {
+        _gpsTelemetry = snapshot.gpsTelemetry!;
+      }
+
+      _hasSyncedRemote = true;
+      _actionErrorMessage = snapshot.errorMessage;
+      _lastSyncedAt = DateTime.now();
+      _lastSyncLabel =
+          '${WorkerPortalRemoteSync.formatWibTime(_lastSyncedAt)} WIB';
+      _syncPeriodicTrackingState();
+    } finally {
+      if (!_disposed && epoch == _resetEpoch) {
+        _isSyncing = false;
+        _safeNotify();
+      }
+    }
+  }
+
+  /// Toggles worker readiness via `PATCH /worker/availability` (reverting on error).
+  Future<bool> toggleAvailabilityAsync() async {
+    if (!_isRemoteEnabled || _workerIdentityApi == null) {
+      _setReadiness(!_isAvailable);
+      return true;
+    }
+    final prev = _isAvailable;
+    _isAvailable = !prev;
+    _isOnline = !prev;
+    _actionErrorMessage = null;
+    _safeNotify();
+    try {
+      final snap = await _workerIdentityApi.updateAvailability(
+        isAvailable: !prev,
+      );
+      _availabilitySnapshot = snap;
+      _isAvailable = snap.isAvailable;
+      _isOnline = snap.isAvailable;
+      _safeNotify();
+      return true;
+    } catch (err) {
+      _isAvailable = prev;
+      _isOnline = prev;
+      _actionErrorMessage = WorkerPortalRemoteSync.readableError(
+        err,
+        fallback: 'Gagal memperbarui status kesiapan.',
+      );
+      _safeNotify();
+      return false;
+    }
+  }
+
+  /// Submits daily GPS-backed check-in (`POST /worker/check-in`) or local fallback when offline.
+  Future<({bool success, String message, WorkerCheckInRecord? record})>
+  submitDailyCheckIn({String? locationLabel, String? notes}) async {
+    if (!_isRemoteEnabled || _workerIdentityApi == null) {
+      checkIn(locationLabel: locationLabel ?? 'Kemang, Jakarta Selatan');
+      return (success: true, message: 'Check-in shift tercatat.', record: null);
+    }
+    final res = await _runSubmitting(
+      fallbackError: 'Gagal melakukan check-in shift.',
+      action: () => WorkerPortalRemoteSync.submitRemoteCheckIn(
+        locationHelper: _locationHelper,
+        workerIdentityApi: _workerIdentityApi,
+        previousOverview: _checkInOverview,
+        locationLabel: locationLabel,
+        notes: notes,
+      ),
+    );
+    if (res == null) {
+      return (
+        success: false,
+        message: _actionErrorMessage ?? 'Gagal melakukan check-in shift.',
+        record: null,
+      );
+    }
+    if (!res.success) {
+      _actionErrorMessage = res.message;
+      _safeNotify();
+      return (success: false, message: res.message, record: null);
+    }
+    _checkInOverview = res.overview;
+    if (res.checkInLabel != null) {
+      _operationalAlert = _operationalAlert.copyWith(
+        lastCheckInLabel: res.checkInLabel,
+      );
+    }
+    _safeNotify();
+    return (success: true, message: res.message, record: res.record);
+  }
+
+  /// Loads monthly check-in recap via `GET /worker/check-ins`.
+  Future<void> loadCheckInRecap({int? month, int? year}) async {
+    if (!_isRemoteEnabled || _workerIdentityApi == null) return;
+    _isSyncing = true;
+    _actionErrorMessage = null;
+    _safeNotify();
+    try {
+      final overview = await _workerIdentityApi.fetchCheckIns(
+        month: month,
+        year: year,
+      );
+      _checkInOverview = overview;
+      if (overview.todayCheckIn != null) {
+        _operationalAlert = _operationalAlert.copyWith(
+          lastCheckInLabel: WorkerPortalRemoteSync.formatCheckInLabel(
+            overview.todayCheckIn!,
+          ),
+        );
+      }
+    } catch (err) {
+      _actionErrorMessage = WorkerPortalRemoteSync.readableError(
+        err,
+        fallback: 'Gagal memuat rekap absensi check-in.',
+      );
+    } finally {
+      _isSyncing = false;
+      _safeNotify();
+    }
+  }
+
+  /// Toggles GPS tracking via `POST /worker/location` in live mode or locally offline.
+  Future<bool> toggleGpsTrackingAsync() async {
+    if (!_isRemoteEnabled || _workerIdentityApi == null) {
+      _toggleLocalGps();
+      return true;
+    }
+    _actionErrorMessage = null;
+    try {
+      final res = await WorkerPortalRemoteSync.toggleRemoteGps(
+        targetActive: !_gpsTelemetry.isActive,
+        isOtwActive: _activeTrackingOrder() != null,
+        locationHelper: _locationHelper,
+        workerIdentityApi: _workerIdentityApi,
+        sharedWithOrgName: providerOrganizationName ?? 'Mitra Penyedia Jasa',
+      );
+      if (res.telemetry == null) {
+        _actionErrorMessage = res.errorMessage ?? 'Lokasi GPS tidak tersedia.';
+        _safeNotify();
+        return false;
+      }
+      _gpsTelemetry = res.telemetry!;
+      if (_gpsTelemetry.isActive) _syncPeriodicTrackingState();
+      _safeNotify();
+      return true;
+    } catch (err) {
+      _actionErrorMessage = WorkerPortalRemoteSync.readableError(
+        err,
+        fallback: 'Gagal memperbarui status GPS.',
+      );
+      _safeNotify();
+      return false;
+    }
+  }
+
+  /// Uploads worker evidence photo via `:8007/worker/media` or returns [fileName] offline.
+  Future<String?> uploadMedia({
+    List<int>? fileBytes,
+    String? filePath,
+    required String fileName,
+    String? purpose,
+  }) async {
+    if (!_isRemoteEnabled || _orderJasaApi == null) return fileName;
+    return _runSubmitting(
+      fallbackError: 'Gagal mengunggah foto bukti.',
+      action: () => _orderJasaApi.uploadWorkerMedia(
+        fileBytes: fileBytes,
+        filePath: filePath,
+        fileName: fileName,
+        purpose: purpose,
+      ),
+    );
+  }
+
   Future<void> refreshJobs() async {
     _orders = List<ServiceOrderModel>.of(_orders);
     _reworks = List<WorkerWarrantyReworkModel>.of(_reworks);
     _lastSyncedAt = DateTime.now();
-    _lastSyncLabel = '${_formatWibTime(_lastSyncedAt)} WIB';
-    notifyListeners();
+    _lastSyncLabel =
+        '${WorkerPortalRemoteSync.formatWibTime(_lastSyncedAt)} WIB';
+    _safeNotify();
   }
 
-  /// Records technician operational shift check-in at current location.
   void checkIn({String locationLabel = 'Kemang, Jakarta Selatan'}) {
-    final now = DateTime.now();
     _operationalAlert = _operationalAlert.copyWith(
-      lastCheckInLabel: 'Check-in ${_formatWibTime(now)} WIB · $locationLabel',
+      lastCheckInLabel:
+          'Check-in ${WorkerPortalRemoteSync.formatWibTime(DateTime.now())} WIB · $locationLabel',
     );
-    notifyListeners();
+    _safeNotify();
   }
 
-  String _formatWibTime(DateTime dt) {
-    final wib = dt.toUtc().add(const Duration(hours: 7));
-    final h = wib.hour.toString().padLeft(2, '0');
-    final m = wib.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
+  void toggleGpsTracking() => _isRemoteEnabled
+      ? unawaited(toggleGpsTrackingAsync())
+      : _toggleLocalGps();
 
-  void toggleGpsTracking() {
+  void _toggleLocalGps() {
     final next = !_gpsTelemetry.isActive;
     _gpsTelemetry = _gpsTelemetry.copyWith(
       isActive: next,
       lastUpdatedLabel: next ? 'Baru saja (Sinkron)' : 'Dihentikan manual',
       statusCode: next ? 'TRACKING_ACTIVE' : 'TRACKING_OFF',
     );
-    notifyListeners();
+    _safeNotify();
   }
 
   void setGpsTrackingStatus(String statusCode) {
     final normalized = statusCode.trim().toUpperCase();
-    final active = normalized == 'TRACKING_ACTIVE';
     _gpsTelemetry = _gpsTelemetry.copyWith(
-      isActive: active,
+      isActive: normalized == 'TRACKING_ACTIVE',
       lastUpdatedLabel: 'Baru saja',
       statusCode: normalized,
     );
-    notifyListeners();
+    _safeNotify();
   }
-
-  String get workshopScheduleLabel => _isAvailable
-      ? 'Sen–Sab, 08:30–17:00 WIB (Aktif)'
-      : 'Sen–Sab · Sedang Jeda Tugas';
-
-  double get workerRatingScore => 4.9;
 
   void updateAvatar(String label) {
     _avatarLabel = label;
-    notifyListeners();
+    _safeNotify();
   }
 
   void removeAvatar() {
     _avatarLabel = null;
-    notifyListeners();
-  }
-
-  ServiceOrderModel? acceptAssignment(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.acceptAssignment);
-
-  ServiceOrderModel? rejectAssignment(String jobId, {required String reason}) =>
-      _mutateOrder(
-        jobId,
-        (current) => WorkerOrderTransitions.rejectAssignment(current, reason: reason),
-      );
-
-  ServiceOrderModel? startTrip(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.startTrip);
-
-  ServiceOrderModel? arriveAtLocation(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.arriveAtLocation);
-
-  ServiceOrderModel? beginDiagnosis(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.beginDiagnosis);
-
-  ServiceOrderModel? submitDiagnosis(
-    String jobId, {
-    required String findings,
-    String rootCause = '',
-    List<String> recommendedActions = const <String>[],
-    List<String> damagePhotoLabels = const <String>[],
-    required List<ServiceOrderWorkItem> workItems,
-    required List<ServiceOrderSparepartItem> spareparts,
-    required bool inPersonApproved,
-  }) => _mutateOrder(
-    jobId,
-    (current) => WorkerOrderTransitions.submitDiagnosis(
-      current,
-      findings: findings,
-      rootCause: rootCause,
-      recommendedActions: recommendedActions,
-      damagePhotoLabels: damagePhotoLabels,
-      workItems: workItems,
-      spareparts: spareparts,
-      inPersonApproved: inPersonApproved,
-    ),
-  );
-
-  ServiceOrderModel? recordInPersonConsent(String jobId, {String notes = ''}) =>
-      _mutateOrder(
-        jobId,
-        (current) => WorkerOrderTransitions.recordInPersonConsent(current, notes: notes),
-      );
-
-  ServiceOrderModel? startExecution(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.startExecution);
-
-  ServiceOrderModel? finishExecution(
-    String jobId, {
-    required List<String> beforePhotos,
-    required List<String> afterPhotos,
-    required String workSummary,
-    required String testResults,
-    String notes = '',
-    String voltage = '',
-    String currentAmpere = '',
-    String freonPsi = '',
-    String outputTemp = '',
-  }) {
-    return _mutateOrder(
-      jobId,
-      (current) => WorkerOrderTransitions.finishExecution(
-        current,
-        beforePhotos: beforePhotos,
-        afterPhotos: afterPhotos,
-        workSummary: workSummary,
-        testResults: testResults,
-        notes: notes,
-        voltage: voltage,
-        currentAmpere: currentAmpere,
-        freonPsi: freonPsi,
-        outputTemp: outputTemp,
-      ),
-    );
-  }
-
-  ServiceOrderModel? closeVisit(String jobId) =>
-      _mutateOrder(jobId, WorkerOrderTransitions.closeVisit);
-
-  ServiceOrderModel? reportPaymentIssue(
-    String jobId, {
-    required String issueKind,
-    required String description,
-  }) => _mutateOrder(
-    jobId,
-    (current) => WorkerOrderTransitions.reportPaymentIssue(
-      current,
-      issueKind: issueKind,
-      description: description,
-    ),
-  );
-
-  WorkerWarrantyReworkModel? advanceRework(String reworkId) {
-    final idx = _reworks.indexWhere((r) => r.id == reworkId);
-    if (idx < 0) return null;
-    final current = _reworks[idx];
-    final nextStatus = switch (current.status) {
-      WorkerReworkStatus.assigned => WorkerReworkStatus.accepted,
-      WorkerReworkStatus.accepted => WorkerReworkStatus.otw,
-      WorkerReworkStatus.otw => WorkerReworkStatus.inProgress,
-      WorkerReworkStatus.inProgress || WorkerReworkStatus.done => null,
-    };
-    if (nextStatus == null) return null;
-    final updated = current.copyWith(status: nextStatus);
-    _reworks[idx] = updated;
-    notifyListeners();
-    return updated;
-  }
-
-  WorkerWarrantyReworkModel? completeRework(
-    String reworkId, {
-    String? completionPhoto,
-    required String completionNote,
-  }) {
-    final trimmed = completionNote.trim();
-    if (trimmed.isEmpty) {
-      throw ArgumentError.value(
-        completionNote,
-        'completionNote',
-        'Catatan penyelesaian garansi wajib diisi.',
-      );
-    }
-    final idx = _reworks.indexWhere((r) => r.id == reworkId);
-    if (idx < 0) return null;
-    final updated = _reworks[idx].copyWith(
-      status: WorkerReworkStatus.done,
-      claimMainStatus: 'COMPLETED',
-      completionPhoto: completionPhoto,
-      completionNote: trimmed,
-    );
-    _reworks[idx] = updated;
-    notifyListeners();
-    return updated;
-  }
-
-  bool isJobReadyConfirmed(String jobId) =>
-      _readyConfirmedJobIds.contains(jobId.trim());
-
-  void markJobReady(String jobId) {
-    _readyConfirmedJobIds.add(jobId.trim());
-    notifyListeners();
-  }
-
-  List<WorkerLegacySopStep> sopStepsForJob(String jobId) {
-    final key = jobId.trim();
-    return UnmodifiableListView(
-      _legacySopStepsByJob[key] ??= _defaultLegacySopSteps(key),
-    );
-  }
-
-  void toggleSopStep(String jobId, String stepId) {
-    final key = jobId.trim();
-    final steps = _legacySopStepsByJob[key] ??= _defaultLegacySopSteps(key);
-    final idx = steps.indexWhere((s) => s.id == stepId);
-    if (idx < 0) return;
-    steps[idx] = steps[idx].copyWith(isCompleted: !steps[idx].isCompleted);
-    notifyListeners();
-  }
-
-  List<WorkerLegacySopStep> _defaultLegacySopSteps(String jobId) {
-    final completed = findJobById(jobId)?.mainStatus ==
-        ServiceOrderMainStatus.completed;
-    return [
-      WorkerLegacySopStep(
-        id: 'sop-1',
-        title: 'Verifikasi Tegangan, MCB & APD Kerja',
-        description:
-            'Pastikan sarung tangan isolasi terpasang dan sumber listrik unit aman sebelum pembongkaran.',
-        requiresPhoto: false,
-        isCompleted: completed,
-      ),
-      WorkerLegacySopStep(
-        id: 'sop-2',
-        title: 'Inspeksi Fisik & Dokumentasi Kondisi Awal',
-        description:
-            'Ambil foto kondisi unit sebelum pengerjaan serta catat temuan komponen utama.',
-        requiresPhoto: true,
-        isCompleted: completed,
-      ),
-      WorkerLegacySopStep(
-        id: 'sop-3',
-        title: 'Eksekusi Perbaikan / Penggantian Komponen',
-        description:
-            'Laksanakan tindakan perbaikan dan pemasangan suku cadang sesuai standar pabrikan.',
-        requiresPhoto: true,
-        isCompleted: completed,
-      ),
-      WorkerLegacySopStep(
-        id: 'sop-4',
-        title: 'Pengujian Fungsi, Kebersihan Area & Serah Terima',
-        description:
-            'Pastikan parameter suhu/arus stabil dan area kerja pelanggan bersih kembali.',
-        requiresPhoto: true,
-        isCompleted: completed,
-      ),
-    ];
-  }
-
-  /// Reports a general field issue from any stage without altering `subStatus` or `trackingActive`.
-  bool reportGeneralFieldIssue(
-    String jobId, {
-    required String issueKind,
-    required String description,
-  }) {
-    final kind = issueKind.trim();
-    final desc = description.trim();
-    if (kind.isEmpty || desc.length < 5) return false;
-    final updated = _mutateOrder(jobId, (current) {
-      return current.copyWith(
-        timeline: ServiceOrderTransitions.prependEvent(
-          current,
-          title: 'Kendala Lapangan: $kind',
-          description: desc,
-          actor: 'WORKER',
-          subStatus: current.subStatus,
-        ),
-      );
-    });
-    if (updated == null) return false;
-    _fieldIssuesByJob[updated.id] = WorkerFieldIssueNote(
-      issueKind: kind,
-      description: desc,
-      reportedAtLabel: '${_formatWibTime(DateTime.now())} WIB',
-    );
-    notifyListeners();
-    return true;
-  }
-
-  WorkerFieldIssueNote? fieldIssueForJob(String jobId) {
-    final key = findJobById(jobId)?.id ?? jobId.trim();
-    return _fieldIssuesByJob[key];
-  }
-
-  /// Reports trip delay in minutes, incrementing `trackingEtaMinutes` and adding a timeline event.
-  ServiceOrderModel? reportTripDelay(
-    String jobId, {
-    required int delayMinutes,
-  }) {
-    if (delayMinutes <= 0) return null;
-    return _mutateOrder(jobId, (current) {
-      final baseEta = current.trackingEtaMinutes > 0
-          ? current.trackingEtaMinutes
-          : 15;
-      final nextEta = baseEta + delayMinutes;
-      return current.copyWith(
-        trackingEtaMinutes: nextEta,
-        trackingLastUpdatedLabel:
-            '${_formatWibTime(DateTime.now())} WIB (+${delayMinutes}m)',
-        timeline: ServiceOrderTransitions.prependEvent(
-          current,
-          title: 'Keterlambatan Dilaporkan (+$delayMinutes Menit)',
-          description:
-              'Estimasi waktu tiba diperbarui menjadi $nextEta menit.',
-          actor: 'WORKER',
-          subStatus: current.subStatus,
-        ),
-      );
-    });
-  }
-
-  WorkerLegacyDecisionSnapshot decisionSnapshotForJob(String jobId) {
-    final key = findJobById(jobId)?.id ?? jobId.trim();
-    return _legacyDecisionsByJob[key] ??
-        const WorkerLegacyDecisionSnapshot();
-  }
-
-  void saveLegacyDecision(
-    String jobId,
-    WorkerLegacyDecisionSnapshot snapshot, {
-    String? timelineTitle,
-    String? timelineDescription,
-  }) {
-    final key = findJobById(jobId)?.id ?? jobId.trim();
-    _legacyDecisionsByJob[key] = snapshot;
-    if (timelineTitle != null && timelineTitle.trim().isNotEmpty) {
-      final mutated = _mutateOrder(jobId, (current) {
-        return current.copyWith(
-          timeline: ServiceOrderTransitions.prependEvent(
-            current,
-            title: timelineTitle.trim(),
-            description: timelineDescription?.trim() ?? '',
-            actor: 'WORKER',
-            subStatus: current.subStatus,
-          ),
-        );
-      });
-      if (mutated != null) return;
-    }
-    notifyListeners();
-  }
-
-  /// Records follow-up booking confirmation from a `WorkerFollowUpDraftModel`.
-  ServiceOrderModel? confirmFollowUpDraft(
-    String sourceJobId, {
-    required String dateLabel,
-    required String timeSlot,
-  }) {
-    return _mutateOrder(sourceJobId, (current) {
-      final event = ServiceOrderTimelineEvent(
-        id: 'tl-followup-${DateTime.now().millisecondsSinceEpoch}',
-        title: 'Jadwal Lanjutan Bebas Survei (Rp 0) Diajukan',
-        description:
-            'Kunjungan lanjutan dijadwalkan pada $dateLabel ($timeSlot) tanpa biaya diagnosa ulang.',
-        timestampLabel: '${_formatWibTime(DateTime.now())} WIB',
-        actor: current.workerName ?? 'Teknisi',
-        subStatus: current.subStatus,
-      );
-      return current.copyWith(
-        timeline: [...current.timeline, event],
-      );
-    });
+    _safeNotify();
   }
 
   void resetForLogout() {
+    _resetEpoch++;
+    unawaited(_locationHelper.stopTracking());
     _isOnline = true;
     _isAvailable = true;
+    _isSyncing = false;
+    _isSubmitting = false;
+    _hasSyncedRemote = false;
     _avatarLabel = null;
-    _orders = List<ServiceOrderModel>.of(
-      MockWorkerPortal.createInitialWorkerOrders(),
-    );
-    _reworks = List<WorkerWarrantyReworkModel>.of(
-      MockWorkerPortal.createInitialReworkJobs(),
-    );
+    _actionErrorMessage = null;
+    _checkInOverview = null;
+    _availabilitySnapshot = null;
+    final hasRemoteWiring = _orderJasaApi != null || _workerIdentityApi != null;
+    _orders = hasRemoteWiring
+        ? <ServiceOrderModel>[]
+        : List<ServiceOrderModel>.of(
+            MockWorkerPortal.createInitialWorkerOrders(),
+          );
+    _reworks = hasRemoteWiring
+        ? <WorkerWarrantyReworkModel>[]
+        : List<WorkerWarrantyReworkModel>.of(
+            MockWorkerPortal.createInitialReworkJobs(),
+          );
+    _gpsTelemetry = hasRemoteWiring
+        ? _idleGpsTelemetry(_organizationNameProvider?.call())
+        : _defaultOfflineTelemetry;
     _readyConfirmedJobIds.clear();
     _legacySopStepsByJob.clear();
     _fieldIssuesByJob.clear();
@@ -582,30 +592,136 @@ class WorkerPortalController extends ChangeNotifier {
     _lastSyncedAt = DateTime.now();
     _lastSyncLabel = 'Baru saja';
     _operationalAlert = const WorkerOperationalAlertState();
-    notifyListeners();
+    _safeNotify();
   }
 
-  bool _matchesTab(ServiceOrderModel order, WorkerJobTab tab) {
-    return WorkerOrderTransitions.resolveJobTab(order) == tab;
+  Future<T?> _runSubmitting<T>({
+    required String fallbackError,
+    required Future<T> Function() action,
+  }) async {
+    _isSubmitting = true;
+    _actionErrorMessage = null;
+    _safeNotify();
+    try {
+      return await action();
+    } catch (err) {
+      _actionErrorMessage = WorkerPortalRemoteSync.readableError(
+        err,
+        fallback: fallbackError,
+      );
+      return null;
+    } finally {
+      _isSubmitting = false;
+      _safeNotify();
+    }
   }
+
+  Future<ServiceOrderModel?> _runOrderMutation(
+    String jobId, {
+    required String fallbackError,
+    required Future<void> Function(String assignmentId, String orderId) action,
+  }) {
+    final assignmentId = _resolveAssignmentId(jobId);
+    final orderId = _resolveOrderId(jobId);
+    return _runSubmitting<ServiceOrderModel?>(
+      fallbackError: fallbackError,
+      action: () async {
+        await action(assignmentId, orderId);
+        final refreshed = await WorkerPortalRemoteSync.refreshOrderAfterMutation(
+          orderJasaApi: _orderJasaApi!,
+          assignmentId: assignmentId,
+        );
+        if (refreshed.fullList != null) {
+          _orders = List<ServiceOrderModel>.of(refreshed.fullList!);
+          return findJobById(orderId) ?? findJobById(assignmentId);
+        }
+        if (refreshed.order != null) {
+          _upsertOrder(refreshed.order!);
+          return refreshed.order!;
+        }
+        final found = findJobById(jobId);
+        if (found == null) throw StateError('Order $jobId tidak ditemukan');
+        return found;
+      },
+    );
+  }
+
+  void _upsertOrder(ServiceOrderModel order) {
+    final idx = _orders.indexWhere(
+      (o) =>
+          o.id == order.id ||
+          (order.assignmentId != null && o.assignmentId == order.assignmentId),
+    );
+    if (idx >= 0) {
+      _orders[idx] = order;
+    } else {
+      _orders.insert(0, order);
+    }
+  }
+
+  ServiceOrderModel? _activeTrackingOrder() {
+    for (final o in _orders) {
+      if (o.subStatus == ServiceOrderSubStatus.workerOtw ||
+          o.subStatus == ServiceOrderSubStatus.workerArrived) {
+        return o;
+      }
+    }
+    return null;
+  }
+
+  void _syncPeriodicTrackingState() {
+    final active = _activeTrackingOrder();
+    if (active != null && _gpsTelemetry.isActive) {
+      _startPeriodicTrackingFor(active);
+    } else {
+      unawaited(_locationHelper.stopTracking());
+    }
+  }
+
+  void _startPeriodicTrackingFor(ServiceOrderModel active) {
+    _locationHelper.startPeriodicTracking(
+      isOtwActiveProvider: () =>
+          _activeTrackingOrder()?.subStatus == ServiceOrderSubStatus.workerOtw,
+      activeTaskAssignmentIdProvider: () =>
+          _activeTrackingOrder()?.assignmentId ?? _activeTrackingOrder()?.id,
+      destinationLatProvider: () => _activeTrackingOrder()?.destinationLat,
+      destinationLngProvider: () => _activeTrackingOrder()?.destinationLng,
+      sharedWithOrgName: providerOrganizationName ?? 'Mitra Penyedia Jasa',
+      onTelemetryUpdated: (state) {
+        _gpsTelemetry = state;
+        _safeNotify();
+      },
+    );
+  }
+
+  String _resolveAssignmentId(String jobId) {
+    final order = findJobById(jobId);
+    final asg = order?.assignmentId?.trim();
+    return (asg != null && asg.isNotEmpty) ? asg : (order?.id ?? jobId.trim());
+  }
+
+  String _resolveOrderId(String jobId) => findJobById(jobId)?.id ?? jobId.trim();
+
+  bool _matchesTab(ServiceOrderModel order, WorkerJobTab tab) =>
+      WorkerOrderTransitions.resolveJobTab(order) == tab;
+
+  bool _matchesJobIdentifier(ServiceOrderModel o, String normalized) =>
+      o.id == normalized ||
+      o.orderNumber == normalized ||
+      o.orderNumber.replaceFirst('#', '') == normalized ||
+      (o.assignmentId != null && o.assignmentId == normalized);
 
   ServiceOrderModel? _mutateOrder(
     String jobId,
     ServiceOrderModel? Function(ServiceOrderModel current) transform,
   ) {
     final normalized = jobId.trim();
-    final idx = _orders.indexWhere(
-      (o) =>
-          o.id == normalized ||
-          o.orderNumber == normalized ||
-          o.orderNumber.replaceFirst('#', '') == normalized,
-    );
+    final idx = _orders.indexWhere((o) => _matchesJobIdentifier(o, normalized));
     if (idx < 0) return null;
     final updated = transform(_orders[idx]);
     if (updated == null) return null;
     _orders[idx] = updated;
-    notifyListeners();
+    _safeNotify();
     return updated;
   }
 }
-

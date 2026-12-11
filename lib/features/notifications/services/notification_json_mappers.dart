@@ -34,6 +34,10 @@ class NotificationJsonMappers {
     r'^/worker/jobs/([^/?#]+)',
     caseSensitive: false,
   );
+  static final RegExp _trackingServiceRoutePattern = RegExp(
+    r'^/tracking/service/([^/?#]+)',
+    caseSensitive: false,
+  );
   static final RegExp _orderRoutePattern = RegExp(
     r'^/orders/(?:products/)?([^/?#]+)',
     caseSensitive: false,
@@ -56,7 +60,14 @@ class NotificationJsonMappers {
     final title = (json['title'] ?? '').toString().trim().toLowerCase();
     final combined = '$eventType $title';
 
+    if (eventType.startsWith('visit.delayed') ||
+        eventType.startsWith('followup.proposed') ||
+        eventType.startsWith('worker.availability') ||
+        eventType.startsWith('worker.checkin')) {
+      return WorkerNotificationCategory.assignment;
+    }
     if (category == 'WARRANTY' ||
+        combined.contains('warranty') ||
         combined.contains('garansi') ||
         combined.contains('rework')) {
       return WorkerNotificationCategory.warrantyRework;
@@ -65,6 +76,7 @@ class NotificationJsonMappers {
         combined.contains('bayar') ||
         combined.contains('setuju') ||
         combined.contains('consent') ||
+        combined.contains('payment') ||
         combined.contains('paid') ||
         combined.contains('refund')) {
       return WorkerNotificationCategory.approvalPayment;
@@ -78,6 +90,10 @@ class NotificationJsonMappers {
     final metaJobId = metadata['job_id']?.toString().trim() ?? '';
     if (metaJobId.isNotEmpty) return metaJobId;
 
+    final metaAssignmentId =
+        metadata['assignment_id']?.toString().trim() ?? '';
+    if (metaAssignmentId.isNotEmpty) return metaAssignmentId;
+
     final metaOrderId = metadata['order_id']?.toString().trim() ?? '';
     if (metaOrderId.isNotEmpty) return metaOrderId;
 
@@ -87,6 +103,10 @@ class NotificationJsonMappers {
     final workerMatch = _workerJobRoutePattern.firstMatch(route);
     if (workerMatch != null) {
       return workerMatch.group(1)?.trim() ?? '';
+    }
+    final trackingMatch = _trackingServiceRoutePattern.firstMatch(route);
+    if (trackingMatch != null) {
+      return trackingMatch.group(1)?.trim() ?? '';
     }
     final orderMatch = _orderRoutePattern.firstMatch(route);
     if (orderMatch != null) {
@@ -131,10 +151,36 @@ class NotificationJsonMappers {
   /// Resolves a safe deep-link `targetRoute`, inferring a fallback from `category`.
   static String resolveTargetRoute(Map<String, dynamic> json) {
     final rawRoute = (json['target_route'] ?? '').toString().trim();
-    if (rawRoute.isNotEmpty &&
-        rawRoute.startsWith('/') &&
-        !rawRoute.startsWith('//')) {
-      return rawRoute;
+    final lowerRoute = rawRoute.toLowerCase();
+    final jobId = extractTargetJobId(json);
+
+    if (lowerRoute == 'follow_up' ||
+        lowerRoute == 'follow-up' ||
+        lowerRoute == '/follow_up' ||
+        lowerRoute == '/follow-up' ||
+        lowerRoute.contains('/follow_up') ||
+        lowerRoute.contains('/follow-up')) {
+      return jobId.isNotEmpty ? '/orders/$jobId' : '/orders';
+    }
+
+    if (rawRoute.isNotEmpty) {
+      if (rawRoute.startsWith('/') && !rawRoute.startsWith('//')) {
+        return rawRoute;
+      }
+      if (!rawRoute.contains('://') &&
+          (lowerRoute.startsWith('tracking/service/') ||
+              lowerRoute.startsWith('worker/jobs/') ||
+              lowerRoute.startsWith('orders/'))) {
+        return '/$rawRoute';
+      }
+    }
+
+    final eventType = (json['event_type'] ?? '').toString().trim().toLowerCase();
+    if (eventType.contains('followup') || eventType.contains('follow_up')) {
+      return jobId.isNotEmpty ? '/orders/$jobId' : '/orders';
+    }
+    if (eventType.contains('visit.delayed') && jobId.isNotEmpty) {
+      return '/tracking/service/$jobId';
     }
 
     final category = (json['category'] ?? '').toString().trim().toUpperCase();

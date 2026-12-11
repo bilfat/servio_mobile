@@ -24,6 +24,7 @@ import 'package:servio_mobile/features/service_orders/controllers/service_order_
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/spay/controllers/spay_wallet_controller.dart';
 import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
+import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 
 import 'mock_ai_diagnosis.dart';
 import 'mock_categories_domains.dart';
@@ -256,5 +257,7 @@ AppControllerRegistry createTestSeededRegistry({
     injectedNotificationController: createSeededNotificationController(),
     injectedChatController: createSeededChatController(),
     injectedAccountHubController: createSeededAccountHubController(),
+    injectedWorkerPortalController: WorkerPortalController(),
+    injectedWorkerChatController: ChatController.forWorker(),
   );
 }
