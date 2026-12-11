@@ -14,7 +14,7 @@ void main() {
   });
 
   testWidgets(
-    'WorkerDashboardScreen renders 3 tabs, hero CTA progression, Jadwal search, and K3 checklist',
+    'WorkerDashboardScreen renders 3 tabs, hero CTA progression, Jadwal search, and 14-step SOP performance tab',
     (tester) async {
       final controller = WorkerPortalController();
       var openedGuide = false;
@@ -58,10 +58,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Antrean Jadwal Tugas (1)'), findsOneWidget);
 
-      // Switch to Tab 3: Performa & K3
-      await tester.tap(find.text('Performa & K3'));
+      // Switch to Tab 3: Performa & SOP (APD K3 checklist removed)
+      await tester.tap(find.text('Performa & SOP'));
       await tester.pumpAndSettle();
-      expect(find.text('Checklist APD & Peralatan K3'), findsOneWidget);
+      expect(find.text('Checklist APD & Peralatan K3'), findsNothing);
+      expect(
+        find.text('Alur Layanan Teknisi & Pelanggan (14 Tahap SOP)'),
+        findsOneWidget,
+      );
       final guideBtn = find.text('Buka Buku Saku SOP Lengkap');
       await tester.ensureVisible(guideBtn);
       await tester.pumpAndSettle();

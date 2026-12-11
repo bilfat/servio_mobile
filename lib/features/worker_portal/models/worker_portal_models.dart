@@ -133,30 +133,6 @@ class WorkerWarrantyReworkModel {
   }
 }
 
-/// Interactive APD/K3 checklist item on Dashboard Tab 3 (`WORK-01`).
-class WorkerK3ChecklistItem {
-  const WorkerK3ChecklistItem({
-    required this.id,
-    required this.label,
-    required this.subtitle,
-    this.isChecked = false,
-  });
-
-  final String id;
-  final String label;
-  final String subtitle;
-  final bool isChecked;
-
-  WorkerK3ChecklistItem copyWith({bool? isChecked}) {
-    return WorkerK3ChecklistItem(
-      id: id,
-      label: label,
-      subtitle: subtitle,
-      isChecked: isChecked ?? this.isChecked,
-    );
-  }
-}
-
 /// Notification item inside Worker Notification screen (`WORK-06`).
 class WorkerNotificationItem {
   const WorkerNotificationItem({
@@ -230,27 +206,6 @@ class WorkerSopStepModel {
   final List<String> specialSopRules;
 }
 
-/// Hierarchical Worker service competency tree (`WORK-05`).
-class WorkerCompetencySubNode {
-  const WorkerCompetencySubNode({
-    required this.subcategoryName,
-    required this.serviceTitles,
-  });
-
-  final String subcategoryName;
-  final List<String> serviceTitles;
-}
-
-class WorkerCompetencyNode {
-  const WorkerCompetencyNode({
-    required this.categoryName,
-    required this.subcategories,
-  });
-
-  final String categoryName;
-  final List<WorkerCompetencySubNode> subcategories;
-}
-
 /// GPS telemetry simulation state on Worker Profile Hub (`WORK-05`).
 class WorkerGpsTelemetryState {
   const WorkerGpsTelemetryState({
@@ -291,131 +246,24 @@ class WorkerGpsTelemetryState {
   }
 }
 
-/// Line item inside `/worker/jobs/:id/materials` (`WORK-03`).
-class WorkerMaterialUsageItem {
-  const WorkerMaterialUsageItem({
-    required this.id,
-    required this.jobId,
-    required this.name,
-    required this.quantity,
-    required this.status,
-    this.barcodeNew = '',
-    this.serialOld = '',
-  });
-
-  final String id;
-  final String jobId;
-  final String name;
-  final int quantity;
-  final WorkerMaterialStatus status;
-  final String barcodeNew;
-  final String serialOld;
-
-  WorkerMaterialUsageItem copyWith({
-    WorkerMaterialStatus? status,
-    int? quantity,
-  }) {
-    return WorkerMaterialUsageItem(
-      id: id,
-      jobId: jobId,
-      name: name,
-      quantity: quantity ?? this.quantity,
-      status: status ?? this.status,
-      barcodeNew: barcodeNew,
-      serialOld: serialOld,
-    );
-  }
-}
-
-/// Technical gauge readings & digital handover proof inside `/worker/jobs/:id/proof`.
-class WorkerProofReadings {
-  const WorkerProofReadings({
-    required this.jobId,
-    required this.voltage,
-    required this.currentAmpere,
-    required this.freonPsi,
-    required this.outputTemp,
-    required this.technicianNotes,
-    required this.confirmedAllChecks,
-    required this.isSigned,
-    required this.beforePhotos,
-    required this.afterPhotos,
-    this.submittedAtLabel,
-  });
-
-  final String jobId;
-  final String voltage;
-  final String currentAmpere;
-  final String freonPsi;
-  final String outputTemp;
-  final String technicianNotes;
-  final bool confirmedAllChecks;
-  final bool isSigned;
-  final List<String> beforePhotos;
-  final List<String> afterPhotos;
-  final String? submittedAtLabel;
-
-  WorkerProofReadings copyWith({
-    String? voltage,
-    String? currentAmpere,
-    String? freonPsi,
-    String? outputTemp,
-    String? technicianNotes,
-    bool? confirmedAllChecks,
-    bool? isSigned,
-    List<String>? beforePhotos,
-    List<String>? afterPhotos,
-    String? submittedAtLabel,
-  }) {
-    return WorkerProofReadings(
-      jobId: jobId,
-      voltage: voltage ?? this.voltage,
-      currentAmpere: currentAmpere ?? this.currentAmpere,
-      freonPsi: freonPsi ?? this.freonPsi,
-      outputTemp: outputTemp ?? this.outputTemp,
-      technicianNotes: technicianNotes ?? this.technicianNotes,
-      confirmedAllChecks: confirmedAllChecks ?? this.confirmedAllChecks,
-      isSigned: isSigned ?? this.isSigned,
-      beforePhotos: beforePhotos ?? this.beforePhotos,
-      afterPhotos: afterPhotos ?? this.afterPhotos,
-      submittedAtLabel: submittedAtLabel ?? this.submittedAtLabel,
-    );
-  }
-}
-
-/// Operational shift check-in & emergency SOS state for Worker Portal.
+/// Operational shift check-in state for Worker Portal.
 class WorkerOperationalAlertState {
   const WorkerOperationalAlertState({
     this.lastCheckInLabel,
-    this.sosActive = false,
-    this.sosTriggeredAtLabel,
-    this.sosNotes,
   });
 
   final String? lastCheckInLabel;
-  final bool sosActive;
-  final String? sosTriggeredAtLabel;
-  final String? sosNotes;
 
   bool get isCheckedIn => lastCheckInLabel != null;
 
   WorkerOperationalAlertState copyWith({
     String? lastCheckInLabel,
     bool clearCheckIn = false,
-    bool? sosActive,
-    String? sosTriggeredAtLabel,
-    String? sosNotes,
-    bool clearSos = false,
   }) {
     return WorkerOperationalAlertState(
       lastCheckInLabel: clearCheckIn
           ? null
           : (lastCheckInLabel ?? this.lastCheckInLabel),
-      sosActive: clearSos ? false : (sosActive ?? this.sosActive),
-      sosTriggeredAtLabel: clearSos
-          ? null
-          : (sosTriggeredAtLabel ?? this.sosTriggeredAtLabel),
-      sosNotes: clearSos ? null : (sosNotes ?? this.sosNotes),
     );
   }
 }

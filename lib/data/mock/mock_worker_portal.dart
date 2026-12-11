@@ -669,47 +669,6 @@ class MockWorkerPortal {
   static List<WorkerWarrantyReworkModel> createInitialReworkJobs() =>
       MockWorkerReworkData.createInitialReworkJobs();
 
-  static List<WorkerK3ChecklistItem> createInitialK3Checklist() {
-    return const [
-      WorkerK3ChecklistItem(
-        id: 'helm_apd',
-        label: 'Helm / Pelindung APD & Sepatu Kerja',
-        subtitle: 'Wajib untuk pekerjaan atap, outdoor unit, dan area tangga',
-        isChecked: true,
-      ),
-      WorkerK3ChecklistItem(
-        id: 'sarung_tangan',
-        label: 'Sarung Tangan Kerja Isolasi',
-        subtitle: 'Melindungi tangan dari sengatan listrik & tepian plat tajam',
-        isChecked: true,
-      ),
-      WorkerK3ChecklistItem(
-        id: 'multimeter',
-        label: 'Multimeter Digital & Tang Ampere',
-        subtitle: 'Baterai terisi penuh untuk cek tegangan 220V & arus kompresor',
-        isChecked: true,
-      ),
-      WorkerK3ChecklistItem(
-        id: 'manifold_freon',
-        label: 'Manifold Gauge & Selang Freon R32/R410A',
-        subtitle: 'Karet seal selang utuh tanpa bocor halus',
-        isChecked: false,
-      ),
-      WorkerK3ChecklistItem(
-        id: 'toolkit_lengkap',
-        label: 'Toolkit Standar, Flaring & Terpal Kebersihan',
-        subtitle: 'Menjaga dinding & lantai pelanggan tetap bersih saat bekerja',
-        isChecked: false,
-      ),
-      WorkerK3ChecklistItem(
-        id: 'app_aktif',
-        label: 'Baterai & GPS Ponsel Aktif (>= 30%)',
-        subtitle: 'Diperlukan selama perjalanan dan saat di lokasi pelanggan',
-        isChecked: true,
-      ),
-    ];
-  }
-
   static List<WorkerNotificationItem> createInitialNotifications() {
     return const [
       WorkerNotificationItem(
@@ -753,80 +712,6 @@ class MockWorkerPortal {
         isRead: true,
       ),
     ];
-  }
-
-  static List<WorkerCompetencyNode> createInitialCompetencies() {
-    return const [
-      WorkerCompetencyNode(
-        categoryName: 'Pendingin & Tata Udara (HVAC)',
-        subcategories: [
-          WorkerCompetencySubNode(
-            subcategoryName: 'AC Split & Inverter Residential',
-            serviceTitles: [
-              'Cuci AC Split & Cek Tekanan Refrigeran',
-              'Perbaikan AC Tidak Dingin & Isi Freon R32',
-              'Flaring Pipa & Vakum Sistem Inverter',
-            ],
-          ),
-          WorkerCompetencySubNode(
-            subcategoryName: 'Kulkas & Freezer',
-            serviceTitles: [
-              'Servis Kulkas 2 Pintu & Penggantian Modul PCB',
-              'Perbaikan Sensor Defrost & Bimetal',
-            ],
-          ),
-        ],
-      ),
-      WorkerCompetencyNode(
-        categoryName: 'Kelistrikan & Pompa Rumah Tangga',
-        subcategories: [
-          WorkerCompetencySubNode(
-            subcategoryName: 'Panel MCB & Instalasi Air',
-            serviceTitles: [
-              'Perbaikan Korsleting Jalur & Panel MCB',
-              'Perbaikan Pompa Booster & Seal Mekanis',
-            ],
-          ),
-        ],
-      ),
-    ];
-  }
-
-  static List<WorkerMaterialUsageItem> createInitialMaterials() {
-    return const [
-      WorkerMaterialUsageItem(
-        id: 'mat-01',
-        jobId: 'SRV-2026-001',
-        name: 'Filter Drier Tembaga 1/4 Inch',
-        quantity: 1,
-        status: WorkerMaterialStatus.used,
-        barcodeNew: 'FLT-8841209',
-        serialOld: 'OLD-FLT-2019',
-      ),
-      WorkerMaterialUsageItem(
-        id: 'mat-02',
-        jobId: 'SRV-2026-001',
-        name: 'Selang Tekanan Tinggi Cadangan',
-        quantity: 1,
-        status: WorkerMaterialStatus.returnedToShop,
-        barcodeNew: 'HS-992011',
-      ),
-    ];
-  }
-
-  static WorkerProofReadings createInitialProofReadings(String jobId) {
-    return WorkerProofReadings(
-      jobId: jobId,
-      voltage: '224 V',
-      currentAmpere: '3.8 A',
-      freonPsi: '140 PSI',
-      outputTemp: '13.6 °C',
-      technicianNotes: 'Unit telah diuji minimal 15 menit tanpa kebocoran dan suhu stabil.',
-      confirmedAllChecks: false,
-      isSigned: false,
-      beforePhotos: const ['before_unit_awal.jpg'],
-      afterPhotos: const ['after_unit_bersih.jpg'],
-    );
   }
 
   static List<ChatConversationModel> createWorkerChatConversations() {

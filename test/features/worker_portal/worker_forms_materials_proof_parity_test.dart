@@ -5,12 +5,9 @@ import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_materials_screen.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_proof_readings_screen.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_diagnosis_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_finish_work_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_in_person_consent_sheet.dart';
-import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -248,137 +245,6 @@ void main() {
           'Kapasitor Dual 35uF',
         );
         expect(finished?.usedSpareparts.length, 1);
-      },
-    );
-
-    testWidgets(
-      'WorkerMaterialsScreen runs full 7-tab Sparepart Station flow (D1-D11)',
-      (tester) async {
-        final controller = WorkerPortalController();
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.light(),
-            home: WorkerMaterialsScreen(
-              jobId: 'ord-w05',
-              controller: controller,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Tab 3: Partner Search -> recommend part
-        await tester.tap(find.text('Cari Toko Mitra'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Mitra Aktif: Sejuk Sentra Part AC'), findsOneWidget);
-        await tester.tap(find.text('Rekomendasikan ke Klien').first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Kirim Rekomendasi'));
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-
-        // Auto switched to Rekomendasi tab with Affiliate Points badge
-        expect(find.textContaining('Poin Afiliasi'), findsWidgets);
-
-        // Open Handoff confirmation sheet for first pending recommendation -> SHIPMENT
-        await tester.tap(find.text('Konfirmasi Rekomendasi ke Pelanggan').first);
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Biaya Pengiriman Kurir Instan'), findsOneWidget);
-        await tester.tap(find.text('Pelanggan Setuju & Terbitkan'));
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-
-        // Auto switched to Pengiriman tab -> mark installed
-        expect(find.textContaining('Kurir Instan Servio Mitra'), findsOneWidget);
-        await tester.tap(find.text('Tandai Part Diterima & Terpasang'));
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(find.text('Tandai Part Diterima & Terpasang'), findsNothing);
-
-        // Fallback tab (D11)
-        await tester.tap(find.text('Opsi Alternatif'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Klien Sudah Punya Part'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Simpan Opsi Alternatif'));
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(find.textContaining('CUSTOMER_ALREADY_OWNS'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'WorkerProofReadingsScreen syncs order proof, benchmarks, signature reset, and passes 360px + 1.3x Dark Mode',
-      (tester) async {
-        tester.view.physicalSize = const Size(360, 800);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.reset);
-
-        final controller = WorkerPortalController();
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.dark(),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(1.3),
-              ),
-              child: child!,
-            ),
-            home: WorkerProofReadingsScreen(
-              jobId: 'ord-w05',
-              controller: controller,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('220V ± 10%'), findsOneWidget);
-        expect(find.text('135 - 150 PSI'), findsOneWidget);
-
-        final checkTile = find.byType(CheckboxListTile);
-        await tester.scrollUntilVisible(
-          checkTile,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(checkTile);
-        await tester.pumpAndSettle();
-
-        final signBox = find.byKey(const Key('proof_signature_box'));
-        await tester.scrollUntilVisible(
-          signBox,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(signBox);
-        await tester.pumpAndSettle();
-        expect(find.text('Hapus & Tanda Tangani Ulang'), findsOneWidget);
-
-        // Test signature reset & re-sign
-        await tester.tap(find.text('Hapus & Tanda Tangani Ulang'));
-        await tester.pumpAndSettle();
-        expect(find.text('Hapus & Tanda Tangani Ulang'), findsNothing);
-        await tester.tap(signBox);
-        await tester.pumpAndSettle();
-
-        final saveBtn = find.text('Simpan Bukti & Hasil Uji');
-        await tester.ensureVisible(saveBtn);
-        await tester.pumpAndSettle();
-        await tester.tap(saveBtn);
-        await tester.pumpAndSettle();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-
-        final syncedOrder = controller.findJobById('ord-w05');
-        expect(syncedOrder?.proof, isNotNull);
-        expect(syncedOrder!.proof!.customerSignedName, isNotEmpty);
-        expect(syncedOrder.proof!.benchmarkTable.length, 4);
-        expect(tester.takeException(), isNull);
       },
     );
   });

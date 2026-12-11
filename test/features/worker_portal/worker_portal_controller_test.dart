@@ -137,7 +137,7 @@ void main() {
     );
   });
 
-  test('WorkerPortalController handles rework, K3 checklist, GPS, materials, proof, notifications & Worker chat', () {
+  test('WorkerPortalController handles rework, GPS, notifications & Worker chat', () {
     final controller = WorkerPortalController();
 
     expect(controller.advanceRework('rwk-01')?.status, WorkerReworkStatus.accepted);
@@ -150,41 +150,10 @@ void main() {
     );
     expect(completedRework?.status, WorkerReworkStatus.done);
 
-    final beforeChecked = controller.k3CheckedCount;
-    controller.toggleK3Item('manifold_freon');
-    expect(controller.k3CheckedCount, beforeChecked + 1);
-
     controller.toggleGpsTracking();
     expect(controller.gpsTelemetry.isActive, isFalse);
     controller.toggleGpsTracking();
     expect(controller.gpsTelemetry.isActive, isTrue);
-
-    controller.addMaterialItem(
-      jobId: 'SRV-2026-001',
-      name: 'Kapasitor 25uF',
-      quantity: 1,
-      barcodeNew: 'CAP-2501',
-    );
-    expect(controller.materialsForJob('SRV-2026-001').length, 3);
-    controller.toggleMaterialStatus('mat-01');
-    final toggledMat = controller
-        .materialsForJob('SRV-2026-001')
-        .firstWhere((m) => m.id == 'mat-01');
-    expect(toggledMat.status, WorkerMaterialStatus.returnedToShop);
-
-    controller.submitProofReadings(
-      jobId: 'SRV-2026-001',
-      voltage: '222 V',
-      currentAmpere: '3.4 A',
-      freonPsi: '142 PSI',
-      outputTemp: '13.2 °C',
-      technicianNotes: 'Sudah diuji 15 menit dan berjalan sangat baik.',
-      confirmedAllChecks: true,
-      isSigned: true,
-      beforePhotos: const ['b1.jpg'],
-      afterPhotos: const ['a1.jpg'],
-    );
-    expect(controller.proofForJob('SRV-2026-001').isSigned, isTrue);
 
     final notifs = WorkerNotificationController();
     expect(notifs.unreadCount, 2);

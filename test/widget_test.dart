@@ -87,10 +87,8 @@ import 'package:servio_mobile/features/worker_portal/screens/worker_dashboard_sc
 import 'package:servio_mobile/features/worker_portal/screens/worker_guide_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_jobs_screen.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_materials_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_notifications_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_proof_readings_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/shopee_top_header.dart';
 
@@ -1087,21 +1085,6 @@ void main() {
       expect(find.text('Mulai Perjalanan'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 3. Open Materials & Proof sub-pages (Bottom Bar Hidden)
-      workerNav.pushNamed(RouteNames.workerJobMaterials('SRV-2026-001'));
-      await tester.pumpAndSettle();
-      expect(find.byType(WorkerMaterialsScreen), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      workerNav.pop();
-      await tester.pumpAndSettle();
-
-      workerNav.pushNamed(RouteNames.workerJobProof('SRV-2026-001'));
-      await tester.pumpAndSettle();
-      expect(find.byType(WorkerProofReadingsScreen), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      workerNav.pop();
-      await tester.pumpAndSettle();
-
       // Return to Worker Shell
       workerNav.popUntil((route) => route.isFirst);
       await tester.pumpAndSettle();
@@ -1377,22 +1360,10 @@ void main() {
       nav.pop();
       await tester.pumpAndSettle();
 
-      // 2. /worker/jobs/ord-w03 detail, /materials 7-tab & /proof
+      // 2. /worker/jobs/ord-w03 detail (deprecated /materials & /proof routes removed)
       nav.pushNamed(RouteNames.workerJobDetail('ord-w03'));
       await tester.pumpAndSettle();
       expect(find.byType(WorkerJobDetailScreen), findsOneWidget);
-      nav.pop();
-      await tester.pumpAndSettle();
-
-      nav.pushNamed('${RouteNames.workerJobDetail('ord-w03')}/materials');
-      await tester.pumpAndSettle();
-      expect(find.byType(WorkerMaterialsScreen), findsOneWidget);
-      nav.pop();
-      await tester.pumpAndSettle();
-
-      nav.pushNamed('${RouteNames.workerJobDetail('ord-w03')}/proof');
-      await tester.pumpAndSettle();
-      expect(find.byType(WorkerProofReadingsScreen), findsOneWidget);
       nav.pop();
       await tester.pumpAndSettle();
 

@@ -17,32 +17,21 @@ class WorkerStatusHeroPanel extends StatelessWidget {
   const WorkerStatusHeroPanel({
     super.key,
     required this.order,
-    this.onOpenMaterials,
     this.onOpenSummaryModal,
     this.onOpenActivityHistoryModal,
     this.onOpenFollowUpDraft,
   });
 
   final ServiceOrderModel order;
-  final VoidCallback? onOpenMaterials;
   final VoidCallback? onOpenSummaryModal;
   final VoidCallback? onOpenActivityHistoryModal;
   final VoidCallback? onOpenFollowUpDraft;
-
-  static bool isActiveWorkStage(ServiceOrderModel order) =>
-      order.subStatus == ServiceOrderSubStatus.diagnosing ||
-      order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
-      order.subStatus == ServiceOrderSubStatus.priceApproved ||
-      order.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded ||
-      order.subStatus == ServiceOrderSubStatus.executing;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final spec = _resolveBranch(order);
-    final showMaterialsBtn =
-        onOpenMaterials != null && isActiveWorkStage(order);
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -78,7 +67,7 @@ class WorkerStatusHeroPanel extends StatelessWidget {
             spec.description,
             style: textTheme.bodySecondary.copyWith(color: colors.textSecondary),
           ),
-          if (_hasQuickModalBar || showMaterialsBtn) ...[
+          if (_hasQuickModalBar) ...[
             const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: AppSpacing.xs,
@@ -97,14 +86,6 @@ class WorkerStatusHeroPanel extends StatelessWidget {
                     icon: PhosphorIconsRegular.clockClockwise,
                     isExpanded: false,
                     onPressed: onOpenActivityHistoryModal,
-                  ),
-                if (showMaterialsBtn)
-                  ServioButton.outline(
-                    key: const Key('worker_active_work_materials_btn'),
-                    label: 'Kelola Sparepart & Material',
-                    icon: PhosphorIconsRegular.package,
-                    isExpanded: false,
-                    onPressed: onOpenMaterials,
                   ),
                 if (order.followUpDraft != null &&
                     onOpenFollowUpDraft != null)

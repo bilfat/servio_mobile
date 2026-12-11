@@ -7,7 +7,7 @@ enum WorkerDashboardTab {
   String get labelId => switch (this) {
     operational => 'Operasional',
     schedule => 'Papan Jadwal',
-    performanceSop => 'Performa & K3',
+    performanceSop => 'Performa & SOP',
   };
 }
 
@@ -119,43 +119,6 @@ enum WorkerGuideTab {
     roleLock => 'Batasan Wewenang',
     costMaterial => 'Biaya & Sparepart',
     postService => 'Garansi & Uang Aman',
-  };
-}
-
-/// Usage outcome of technician material items in `/worker/jobs/:id/materials`.
-enum WorkerMaterialStatus {
-  used,
-  returnedToShop;
-
-  String get code => switch (this) {
-    used => 'USED',
-    returnedToShop => 'RETURNED_TO_SHOP',
-  };
-
-  String get labelId => switch (this) {
-    used => 'Terpasang di Unit',
-    returnedToShop => 'Retur ke Bengkel',
-  };
-}
-
-/// Seven sparepart station tabs inside `/worker/jobs/:id/materials`.
-enum WorkerSparepartStationTab {
-  overview,
-  providerPrepared,
-  partnerSearch,
-  recommendation,
-  shipment,
-  usageRecord,
-  fallback;
-
-  String get labelId => switch (this) {
-    overview => 'Ringkasan',
-    providerPrepared => 'Siapan Bengkel',
-    partnerSearch => 'Cari Toko Mitra',
-    recommendation => 'Rekomendasi',
-    shipment => 'Pengiriman',
-    usageRecord => 'Catatan Terpasang',
-    fallback => 'Opsi Alternatif',
   };
 }
 

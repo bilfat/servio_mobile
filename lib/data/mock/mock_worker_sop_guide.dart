@@ -44,6 +44,19 @@ class MockWorkerSopGuide {
   static const String serviceBlockingRuleBody =
       'Jika suku cadang bersifat WAJIB (Mandatory) dan belum tersedia atau belum disetujui pelanggan, pengerjaan servis WAJIB DITAHAN (MANDATORY_PART_BLOCKED). Teknisi dilarang keras memaksakan pengerjaan setengah jadi atau menandai servis selesai!';
 
+  static const List<({String title, String detail})> operationalFieldRules = [
+    (
+      title: 'Absensi Check-In Shift (Wajib GPS)',
+      detail:
+          'Teknisi wajib melakukan Check-In Shift harian di Dashboard dengan GPS aktif agar status ketepatan waktu (Tepat Waktu / Terlambat) dan lokasi tercatat untuk Provider. Bersifat non-blocking sehingga order darurat tetap dapat diproses.',
+    ),
+    (
+      title: 'Lapor Keterlambatan Perjalanan',
+      detail:
+          'Jika order berstatus Diterima atau OTW mengalami kendala di jalan, segera kirim Lapor Keterlambatan (pilih alasan + durasi 5–240 menit) agar ETA terbaru dan notifikasi terkirim otomatis ke Pelanggan dan Provider.',
+    ),
+  ];
+
   static const List<WorkerSopStepModel> sopSteps = [
     WorkerSopStepModel(
       stepNumber: 1,
@@ -80,27 +93,27 @@ class MockWorkerSopGuide {
     WorkerSopStepModel(
       stepNumber: 2,
       stageCode: 'PREPARATION',
-      title: 'Persiapkan APD, K3 & Peralatan',
+      title: 'Check-In Shift (Wajib GPS) & Siapkan Alat',
       purpose:
-          'Menjamin keselamatan teknisi dan standar kebersihan area rumah pelanggan.',
+          'Mencatat kehadiran tepat waktu dengan GPS aktif dan memastikan perlengkapan kerja siap sebelum berangkat.',
       requiredContext:
-          '6 item checklist APD dan peralatan K3 wajib dicek sebelum berangkat.',
+          'Absensi Check-In Shift wajib mengaktifkan izin GPS agar lokasi kehadiran tercatat akurat oleh sistem.',
       realExample:
-          'Memastikan multimeter digital menyala normal dan terpal penampung air AC terbawa.',
+          'Melakukan Check-In Shift pukul 08:15 WIB dengan GPS aktif serta memastikan multimeter dan terpal penampung air AC terbawa.',
       absoluteRule:
-          'Wajib lengkapi checklist K3 dan aktifkan pelacakan GPS sebelum mulai OTW.',
+          'Wajib lakukan Absensi Check-In Shift (Wajib GPS) dan aktifkan pelacakan GPS sebelum mulai OTW.',
       actions: [
-        'Centang 6 item APD K3 di Dashboard',
+        'Tekan Check-In Shift (Wajib GPS) di Dashboard Operasional',
         'Sapa pelanggan singkat via Chat Servio',
       ],
       prohibitions: [
-        'Berangkat tanpa sarung tangan atau alat ukur kelistrikan',
+        'Berangkat tanpa perlengkapan keselamatan kerja atau alat ukur kelistrikan',
       ],
-      dashboardActionLabel: 'Performa & K3',
+      dashboardActionLabel: 'Check-In Shift',
       nextStepHint:
           'Tekan Mulai Perjalanan (OTW) ketika sudah bergerak ke lokasi.',
       aftermath:
-          'Skor kesiapan APD K3 tercatat aktif sebelum sesi keberangkatan.',
+          'Absensi kehadiran dan kesiapan operasional tercatat aktif sebelum sesi keberangkatan.',
       expertTip:
           'Bawa kain lap mikrofiber cadangan untuk melindungi dinding pelanggan.',
     ),
@@ -119,6 +132,7 @@ class MockWorkerSopGuide {
       actions: [
         'Tekan Mulai Perjalanan (OTW)',
         'Pantau rute alamat melalui detail tugas',
+        'Kirim Lapor Keterlambatan Perjalanan jika terjadi kendala di jalan',
       ],
       prohibitions: ['Meminta uang bensin tambahan di luar aplikasi'],
       dashboardActionLabel: 'MULAI PERJALANAN (OTW)',
@@ -127,7 +141,7 @@ class MockWorkerSopGuide {
       aftermath:
           'Radar ETA pelanggan menampilkan posisi teknisi dalam perjalanan secara transparan.',
       expertTip:
-          'Kirim pesan konfirmasi singkat via Chat Servio bila terjebak macet.',
+          'Jika terjebak macet atau hujan deras, segera gunakan Lapor Keterlambatan Perjalanan (alasan + durasi menit) agar pelanggan & Provider menerima ETA terbaru.',
     ),
     WorkerSopStepModel(
       stepNumber: 4,
@@ -178,7 +192,7 @@ class MockWorkerSopGuide {
       nextStepHint:
           'Pilih persetujuan tatap muka (IN_PERSON) atau kirim ke HP pelanggan (REMOTE).',
       aftermath:
-          'Rincian biaya resmi terhubung ke invoice & stasiun suku cadang D1–D11.',
+          'Rincian biaya resmi terhubung ke invoice dan persetujuan pelanggan.',
       expertTip:
           'Jelaskan pilihan part Toko Servio vs Bengkel secara netral.',
       specialSopRules: [

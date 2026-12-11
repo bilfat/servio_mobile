@@ -138,6 +138,39 @@ class _WorkerGuideScreenState extends State<WorkerGuideScreen> {
             ),
             WorkerGuideTab.postService => _buildPostServiceTab(colors, textTheme),
           },
+          const SizedBox(height: AppSpacing.md),
+          GlassContainer(
+            tier: GlassTier.solid,
+            borderRadius: AppRadius.cardAll,
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Aturan Operasional Lapangan',
+                  style: textTheme.h3.copyWith(color: colors.textPrimary),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                for (var i = 0; i < MockWorkerSopGuide.operationalFieldRules.length; i++) ...[
+                  if (i > 0) const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    MockWorkerSopGuide.operationalFieldRules[i].title,
+                    style: textTheme.bodySecondary.copyWith(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    MockWorkerSopGuide.operationalFieldRules[i].detail,
+                    style: textTheme.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           GlassContainer(
             tier: GlassTier.solid,

@@ -7,9 +7,7 @@ import 'package:servio_mobile/core/theme/theme_controller.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_guide_screen.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_materials_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
-import 'package:servio_mobile/features/worker_portal/screens/worker_proof_readings_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,89 +18,7 @@ void main() {
   });
 
   testWidgets(
-    'WorkerMaterialsScreen manages 7 station tabs, add material, and USED/RETURNED_TO_SHOP toggle',
-    (tester) async {
-      final controller = WorkerPortalController();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: WorkerMaterialsScreen(
-            jobId: 'SRV-2026-001',
-            controller: controller,
-          ),
-        ),
-      );
-
-      expect(find.text('Filter Drier Tembaga 1/4 Inch (1x)'), findsOneWidget);
-      await tester.tap(find.text('Cari Toko Mitra'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const Key('materials_add_button')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const Key('material_name_field')),
-        'Kapasitor 30uF',
-      );
-      final addConfirm = find.text('Tambahkan ke Daftar Material');
-      await tester.ensureVisible(addConfirm);
-      await tester.pumpAndSettle();
-      await tester.tap(addConfirm);
-      await tester.pumpAndSettle();
-      FloatingToast.dismiss();
-      await tester.pumpAndSettle();
-
-      expect(find.text('Kapasitor 30uF (1x)'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'WorkerProofReadingsScreen validates notes/checks/signature and saves proof',
-    (tester) async {
-      final controller = WorkerPortalController();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: WorkerProofReadingsScreen(
-            jobId: 'SRV-2026-001',
-            controller: controller,
-          ),
-        ),
-      );
-
-      final checkTile = find.byType(CheckboxListTile);
-      await tester.scrollUntilVisible(
-        checkTile,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(checkTile);
-      await tester.pumpAndSettle();
-
-      final signBox = find.byKey(const Key('proof_signature_box'));
-      await tester.scrollUntilVisible(
-        signBox,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(signBox);
-      await tester.pumpAndSettle();
-
-      final saveBtn = find.text('Simpan Bukti & Hasil Uji');
-      await tester.ensureVisible(saveBtn);
-      await tester.pumpAndSettle();
-      await tester.tap(saveBtn);
-      await tester.pumpAndSettle();
-      FloatingToast.dismiss();
-      await tester.pumpAndSettle();
-
-      expect(controller.proofForJob('SRV-2026-001').isSigned, isTrue);
-    },
-  );
-
-  testWidgets(
-    'WorkerProfileHubScreen toggles availability/GPS and opens WorkerGuideScreen 4 tabs',
+    'WorkerProfileHubScreen toggles availability/GPS, hides competencies, and opens WorkerGuideScreen 4 tabs',
     (tester) async {
       final session = AppSessionController();
       await session.loginDemoRole(ServioRole.worker);
@@ -126,6 +42,7 @@ void main() {
       );
 
       expect(find.text('Ahmad Teknisi'), findsOneWidget);
+      expect(find.textContaining('Layanan Dikuasai'), findsNothing);
       final gpsBtn = find.text('Hentikan Pelacakan');
       await tester.scrollUntilVisible(
         gpsBtn,
@@ -184,6 +101,14 @@ void main() {
       await tester.tap(postServiceTab);
       await tester.pumpAndSettle();
       expect(find.textContaining('Escrow'), findsWidgets);
+      final checkInRule = find.text('Absensi Check-In Shift (Wajib GPS)');
+      await tester.scrollUntilVisible(
+        checkInRule,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(checkInRule, findsOneWidget);
+      expect(find.text('Lapor Keterlambatan Perjalanan'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

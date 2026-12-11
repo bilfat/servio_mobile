@@ -102,7 +102,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Kelola Sparepart & Material'), findsOneWidget);
+      expect(find.text('Kelola Sparepart & Material'), findsNothing);
       // Summary card displays labor + parts without platform fee deduction labels
       final summaryHeading = find.textContaining('Ringkasan Pekerjaan Teknisi');
       await tester.scrollUntilVisible(
@@ -159,10 +159,7 @@ void main() {
       FloatingToast.dismiss();
       await tester.pumpAndSettle();
 
-      // Unified optional readings persisted to both proofForJob and ServiceOrderModel.proof
-      final savedProof = controller.proofForJob('ord-w05');
-      expect(savedProof.voltage, '222');
-      expect(savedProof.currentAmpere, '3.8');
+      // Unified optional readings persisted to ServiceOrderModel.proof
       final orderProofParams =
           controller.findJobById('ord-w05')!.proof!.testedParameters;
       expect(orderProofParams.any((p) => p.value == '222 V'), isTrue);

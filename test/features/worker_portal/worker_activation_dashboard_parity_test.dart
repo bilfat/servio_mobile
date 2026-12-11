@@ -186,7 +186,7 @@ void main() {
     });
 
     testWidgets(
-      'WorkerDashboardScreen Check-In, SOS, Call/WA dialogs, Schedule refresh & K3 ratio pass 360px + 1.3x Dark Mode',
+      'WorkerDashboardScreen Check-In, Call/WA dialogs, Schedule refresh & Performa ratio pass 360px + 1.3x Dark Mode',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -220,30 +220,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.isCheckedIn, isTrue);
         expect(find.text('Siap Bertugas'), findsOneWidget);
-
-        // SOS trigger & cancel
-        final sosBtn = find.byKey(const Key('dashboard_sos_button'));
-        await tester.ensureVisible(sosBtn);
-        await tester.pumpAndSettle();
-        await tester.tap(sosBtn);
-        await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byKey(const Key('dashboard_sos_note_field')),
-          'Kabel utama konslet berat',
-        );
-        await tester.tap(find.text('Kirim Sinyal SOS'));
-        await tester.pump();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(find.text('SOS AKTIF'), findsOneWidget);
-
-        await tester.ensureVisible(find.text('Batalkan SOS'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Batalkan SOS'));
-        await tester.pump();
-        FloatingToast.dismiss();
-        await tester.pumpAndSettle();
-        expect(find.text('SOS AKTIF'), findsNothing);
+        expect(find.byKey(const Key('dashboard_sos_button')), findsNothing);
+        expect(find.text('Darurat SOS'), findsNothing);
 
         // Hero WhatsApp confirmation dialog
         final waBtn = find.text('WhatsApp');
@@ -268,8 +246,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(controller.lastSyncLabel, contains('WIB'));
 
-        // Switch to Tab 3 K3 -> completion formula (20 / 28 = 71% or 20 / (20+ongoing+today+future))
-        await tester.tap(find.text('Performa & K3'));
+        // Switch to Tab 3 Performa & SOP -> completion formula
+        await tester.tap(find.text('Performa & SOP'));
         await tester.pumpAndSettle();
         final expectedTotalAssigned =
             controller.completedMonthCount +

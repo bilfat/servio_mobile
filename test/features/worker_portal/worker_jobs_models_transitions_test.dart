@@ -194,7 +194,7 @@ void main() {
     );
 
     test(
-      'refreshJobs, checkIn, and emergency SOS helpers update state cleanly',
+      'refreshJobs and checkIn helpers update state cleanly',
       () async {
         final controller = WorkerPortalController();
         var notifyCount = 0;
@@ -207,18 +207,11 @@ void main() {
         controller.checkIn(locationLabel: 'Cipete Selatan');
         expect(controller.isCheckedIn, isTrue);
         expect(controller.lastCheckInLabel, contains('Cipete Selatan'));
-
-        controller.triggerEmergencySos(note: 'Korsleting panel tegangan tinggi');
-        expect(controller.sosActive, isTrue);
-        expect(controller.sosNotes, 'Korsleting panel tegangan tinggi');
-
-        controller.clearEmergencySos();
-        expect(controller.sosActive, isFalse);
       },
     );
 
     test(
-      'keeps waitingWorkerCloseVisit/unpaid in ongoing, isolates materialsForJob, syncs online/available, and resolves rwk-01 notification',
+      'keeps waitingWorkerCloseVisit/unpaid in ongoing, syncs online/available, and resolves rwk-01 notification',
       () {
         final controller = WorkerPortalController();
 
@@ -235,10 +228,6 @@ void main() {
               .any((o) => o.id == 'ord-w09'),
           isFalse,
         );
-
-        // materialsForJob must not bleed SRV-2026-001 items into ord-w01
-        expect(controller.materialsForJob('ord-w01'), isEmpty);
-        expect(controller.materialsForJob('SRV-2026-001'), isNotEmpty);
 
         // Readiness & availability stay unified
         controller.toggleReadiness();

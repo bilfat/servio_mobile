@@ -7,10 +7,8 @@ import 'package:servio_mobile/features/service_orders/controllers/service_order_
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_order_transitions.dart';
-import 'package:servio_mobile/features/worker_portal/controllers/worker_sparepart_station_store.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_models.dart';
-import 'package:servio_mobile/features/worker_portal/models/worker_sparepart_models.dart';
 
 /// Central Worker Portal state manager (`WORK-01`–`WORK-05`).
 class WorkerPortalController extends ChangeNotifier {
@@ -20,15 +18,6 @@ class WorkerPortalController extends ChangeNotifier {
       ),
       _reworks = List<WorkerWarrantyReworkModel>.of(
         MockWorkerPortal.createInitialReworkJobs(),
-      ),
-      _k3Checklist = List<WorkerK3ChecklistItem>.of(
-        MockWorkerPortal.createInitialK3Checklist(),
-      ),
-      _competencies = List<WorkerCompetencyNode>.of(
-        MockWorkerPortal.createInitialCompetencies(),
-      ),
-      _materials = List<WorkerMaterialUsageItem>.of(
-        MockWorkerPortal.createInitialMaterials(),
       );
 
   bool _isOnline = true;
@@ -36,10 +25,6 @@ class WorkerPortalController extends ChangeNotifier {
   String? _avatarLabel;
   List<ServiceOrderModel> _orders;
   List<WorkerWarrantyReworkModel> _reworks;
-  List<WorkerK3ChecklistItem> _k3Checklist;
-  final List<WorkerCompetencyNode> _competencies;
-  List<WorkerMaterialUsageItem> _materials;
-  final Map<String, WorkerProofReadings> _proofByJob = <String, WorkerProofReadings>{};
   final Set<String> _readyConfirmedJobIds = <String>{};
   final Map<String, List<WorkerLegacySopStep>> _legacySopStepsByJob =
       <String, List<WorkerLegacySopStep>>{};
@@ -47,9 +32,6 @@ class WorkerPortalController extends ChangeNotifier {
       <String, WorkerFieldIssueNote>{};
   final Map<String, WorkerLegacyDecisionSnapshot> _legacyDecisionsByJob =
       <String, WorkerLegacyDecisionSnapshot>{};
-  final WorkerSparepartStationStore _sparepartStore =
-      WorkerSparepartStationStore();
-  int _nextMaterialSeq = 10;
   DateTime _lastSyncedAt = DateTime.now();
   String _lastSyncLabel = 'Baru saja';
   WorkerOperationalAlertState _operationalAlert =
@@ -72,16 +54,9 @@ class WorkerPortalController extends ChangeNotifier {
   WorkerOperationalAlertState get operationalAlert => _operationalAlert;
   String? get lastCheckInLabel => _operationalAlert.lastCheckInLabel;
   bool get isCheckedIn => _operationalAlert.isCheckedIn;
-  bool get sosActive => _operationalAlert.sosActive;
-  String? get sosTriggeredAtLabel => _operationalAlert.sosTriggeredAtLabel;
-  String? get sosNotes => _operationalAlert.sosNotes;
   WorkerGpsTelemetryState get gpsTelemetry => _gpsTelemetry;
   List<ServiceOrderModel> get orders => UnmodifiableListView(_orders);
   List<WorkerWarrantyReworkModel> get reworks => UnmodifiableListView(_reworks);
-  List<WorkerK3ChecklistItem> get k3Checklist => UnmodifiableListView(_k3Checklist);
-  List<WorkerCompetencyNode> get competencies => UnmodifiableListView(_competencies);
-
-  int get k3CheckedCount => _k3Checklist.where((i) => i.isChecked).length;
 
   /// Active KPI orders (`ongoing`).
   List<ServiceOrderModel> get ongoingOrders =>
@@ -230,41 +205,11 @@ class WorkerPortalController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Activates simulated emergency SOS alert for dispatch & coordinator review.
-  void triggerEmergencySos({
-    String note = 'Memerlukan bantuan darurat di lokasi tugas.',
-  }) {
-    final now = DateTime.now();
-    _operationalAlert = _operationalAlert.copyWith(
-      sosActive: true,
-      sosTriggeredAtLabel: '${_formatWibTime(now)} WIB',
-      sosNotes: note.trim().isEmpty
-          ? 'Memerlukan bantuan darurat di lokasi tugas.'
-          : note.trim(),
-    );
-    notifyListeners();
-  }
-
-  /// Clears active emergency SOS alert after coordinator resolution.
-  void clearEmergencySos() {
-    _operationalAlert = _operationalAlert.copyWith(clearSos: true);
-    notifyListeners();
-  }
-
   String _formatWibTime(DateTime dt) {
     final wib = dt.toUtc().add(const Duration(hours: 7));
     final h = wib.hour.toString().padLeft(2, '0');
     final m = wib.minute.toString().padLeft(2, '0');
     return '$h:$m';
-  }
-
-  void toggleK3Item(String itemId) {
-    final idx = _k3Checklist.indexWhere((i) => i.id == itemId);
-    if (idx < 0) return;
-    _k3Checklist[idx] = _k3Checklist[idx].copyWith(
-      isChecked: !_k3Checklist[idx].isChecked,
-    );
-    notifyListeners();
   }
 
   void toggleGpsTracking() {
@@ -366,7 +311,7 @@ class WorkerPortalController extends ChangeNotifier {
     String freonPsi = '',
     String outputTemp = '',
   }) {
-    final updated = _mutateOrder(
+    return _mutateOrder(
       jobId,
       (current) => WorkerOrderTransitions.finishExecution(
         current,
@@ -381,34 +326,6 @@ class WorkerPortalController extends ChangeNotifier {
         outputTemp: outputTemp,
       ),
     );
-    if (updated != null &&
-        (voltage.trim().isNotEmpty ||
-            currentAmpere.trim().isNotEmpty ||
-            freonPsi.trim().isNotEmpty ||
-            outputTemp.trim().isNotEmpty)) {
-      final cleanNotes = [
-        workSummary.trim(),
-        testResults.trim(),
-        if (notes.trim().isNotEmpty) notes.trim(),
-      ].where((part) => part.isNotEmpty).join(' • ');
-      _proofByJob[updated.id] = WorkerProofReadings(
-        jobId: updated.id,
-        voltage: voltage.trim(),
-        currentAmpere: currentAmpere.trim(),
-        freonPsi: freonPsi.trim(),
-        outputTemp: outputTemp.trim(),
-        technicianNotes: cleanNotes.isNotEmpty
-            ? cleanNotes
-            : 'Pengerjaan selesai dan unit teruji normal.',
-        confirmedAllChecks: true,
-        isSigned: true,
-        beforePhotos: List<String>.unmodifiable(beforePhotos),
-        afterPhotos: List<String>.unmodifiable(afterPhotos),
-        submittedAtLabel: 'Baru saja',
-      );
-      notifyListeners();
-    }
-    return updated;
   }
 
   ServiceOrderModel? closeVisit(String jobId) =>
@@ -469,277 +386,6 @@ class WorkerPortalController extends ChangeNotifier {
     notifyListeners();
     return updated;
   }
-
-  List<WorkerMaterialUsageItem> materialsForJob(String jobId) {
-    final normalized = jobId.trim();
-    return UnmodifiableListView(
-      _materials.where((m) => m.jobId == normalized),
-    );
-  }
-
-  WorkerMaterialUsageItem addMaterialItem({
-    required String jobId,
-    required String name,
-    required int quantity,
-    WorkerMaterialStatus status = WorkerMaterialStatus.used,
-    String barcodeNew = '',
-    String serialOld = '',
-  }) {
-    final seq = _nextMaterialSeq++;
-    final resolvedBarcode = barcodeNew.trim().isEmpty
-        ? 'BC-MANUAL-$seq'
-        : barcodeNew.trim();
-    final item = WorkerMaterialUsageItem(
-      id: 'mat-$seq',
-      jobId: jobId,
-      name: name.trim(),
-      quantity: quantity < 1 ? 1 : quantity,
-      status: status,
-      barcodeNew: resolvedBarcode,
-      serialOld: serialOld.trim(),
-    );
-    _materials.insert(0, item);
-    notifyListeners();
-    return item;
-  }
-
-  List<WorkerPartnerProduct> get partnerCatalog =>
-      UnmodifiableListView(_sparepartStore.partnerCatalog);
-
-  WorkerSparepartStationState stationForJob(String jobId) =>
-      _sparepartStore.stationForJob(jobId);
-
-  void addProviderMaterial(
-    String jobId, {
-    required String partName,
-    required int quantity,
-    required int unitPrice,
-    required String reason,
-  }) {
-    _sparepartStore.addProviderMaterial(
-      jobId,
-      partName: partName,
-      quantity: quantity,
-      unitPrice: unitPrice,
-      reason: reason,
-    );
-    notifyListeners();
-  }
-
-  void submitPartRecommendation(
-    String jobId, {
-    required WorkerPartnerProduct product,
-    required String reason,
-  }) {
-    _sparepartStore.submitPartRecommendation(
-      jobId,
-      product: product,
-      reason: reason,
-    );
-    notifyListeners();
-  }
-
-  void simulateRecommendationDecision(
-    String jobId,
-    String recId, {
-    required bool approved,
-  }) {
-    _sparepartStore.simulateRecommendationDecision(
-      jobId,
-      recId,
-      approved: approved,
-    );
-    notifyListeners();
-  }
-
-  String confirmCustomerHandoff(String jobId, String recId) {
-    final orderId = _sparepartStore.confirmCustomerHandoff(jobId, recId);
-    notifyListeners();
-    return orderId;
-  }
-
-  void markShipmentInstalled(String jobId) {
-    _sparepartStore.markShipmentInstalled(jobId);
-    notifyListeners();
-  }
-
-  WorkerMaterialUsageItem addInstalledUsageRecord({
-    required String jobId,
-    required String name,
-    required int quantity,
-    required SparepartSource source,
-    String barcodeNew = '',
-    String serialOld = '',
-    String notes = '',
-  }) {
-    return addMaterialItem(
-      jobId: jobId,
-      name: '$name [${source.shortLabel}]',
-      quantity: quantity,
-      status: WorkerMaterialStatus.used,
-      barcodeNew: barcodeNew,
-      serialOld: serialOld,
-    );
-  }
-
-  void submitSparepartFallback(
-    String jobId, {
-    required String typeCode,
-    required String title,
-    required String notes,
-    String alternativeProductTitle = '',
-  }) {
-    _sparepartStore.submitSparepartFallback(
-      jobId,
-      typeCode: typeCode,
-      title: title,
-      notes: notes,
-      alternativeProductTitle: alternativeProductTitle,
-    );
-    notifyListeners();
-  }
-
-  void toggleMaterialStatus(String materialId) {
-    final idx = _materials.indexWhere((m) => m.id == materialId);
-    if (idx < 0) return;
-    final next = _materials[idx].status == WorkerMaterialStatus.used
-        ? WorkerMaterialStatus.returnedToShop
-        : WorkerMaterialStatus.used;
-    _materials[idx] = _materials[idx].copyWith(status: next);
-    notifyListeners();
-  }
-
-  void removeMaterialItem(String materialId) {
-    _materials.removeWhere((m) => m.id == materialId);
-    notifyListeners();
-  }
-
-  WorkerProofReadings proofForJob(String jobId) {
-    return _proofByJob[jobId] ??= MockWorkerPortal.createInitialProofReadings(jobId);
-  }
-
-  WorkerProofReadings submitProofReadings({
-    required String jobId,
-    required String voltage,
-    required String currentAmpere,
-    required String freonPsi,
-    required String outputTemp,
-    required String technicianNotes,
-    required bool confirmedAllChecks,
-    required bool isSigned,
-    required List<String> beforePhotos,
-    required List<String> afterPhotos,
-    String? customerSignedName,
-  }) {
-    if (technicianNotes.trim().length < 10 || !confirmedAllChecks || !isSigned) {
-      throw ArgumentError(
-        'Catatan minimal 10 karakter, checklist konfirmasi, dan tanda tangan pelanggan wajib diisi.',
-      );
-    }
-    final saved = WorkerProofReadings(
-      jobId: jobId,
-      voltage: voltage.trim(),
-      currentAmpere: currentAmpere.trim(),
-      freonPsi: freonPsi.trim(),
-      outputTemp: outputTemp.trim(),
-      technicianNotes: technicianNotes.trim(),
-      confirmedAllChecks: confirmedAllChecks,
-      isSigned: isSigned,
-      beforePhotos: List<String>.unmodifiable(beforePhotos),
-      afterPhotos: List<String>.unmodifiable(afterPhotos),
-      submittedAtLabel: 'Baru saja',
-    );
-    _proofByJob[jobId] = saved;
-
-    // Sync Proof data onto ServiceOrderModel.proof when present in _orders.
-    final normalized = jobId.trim();
-    final orderIdx = _orders.indexWhere(
-      (o) =>
-          o.id == normalized ||
-          o.orderNumber == normalized ||
-          o.orderNumber.replaceFirst('#', '') == normalized,
-    );
-    if (orderIdx >= 0) {
-      final order = _orders[orderIdx];
-      final existingProof = order.proof;
-      final signerName = (customerSignedName?.trim().isNotEmpty ?? false)
-          ? customerSignedName!.trim()
-          : (order.customerName ?? 'Pelanggan Servio');
-      final syncedProof = ServiceOrderProof(
-        summary: saved.technicianNotes,
-        testedParameters: [
-          ProofTestedParameter(
-            parameter: 'Tegangan Listrik (Volt)',
-            value: '${saved.voltage} V',
-            standard: '220V ± 10%',
-          ),
-          ProofTestedParameter(
-            parameter: 'Arus Operasional (Ampere)',
-            value: '${saved.currentAmpere} A',
-            standard: '3.5 - 4.2 A',
-          ),
-          ProofTestedParameter(
-            parameter: 'Tekanan Sirkulasi Freon',
-            value: '${saved.freonPsi} PSI',
-            standard: '135 - 150 PSI',
-          ),
-          ProofTestedParameter(
-            parameter: 'Suhu Hembusan Evaporator',
-            value: '${saved.outputTemp} °C',
-            standard: '< 18°C',
-          ),
-        ],
-        beforeLabels: saved.beforePhotos,
-        afterLabels: saved.afterPhotos,
-        sopChecked: const [
-          'Pemeriksaan parameter kelistrikan & pendinginan terukur',
-          'Foto Before–After & tanda tangan pelanggan terverifikasi',
-        ],
-        status: existingProof?.status ?? ProofReviewStatus.verified,
-        usedSpareparts: existingProof?.usedSpareparts.isNotEmpty == true
-            ? existingProof!.usedSpareparts
-            : (order.diagnosis?.spareparts ?? order.usedSpareparts),
-        customerSignedName: signerName,
-        benchmarkTable: const [
-          'Tegangan Listrik: 220V ± 10%',
-          'Arus Operasional: 3.5 - 4.2 A',
-          'Tekanan Freon R32/R410A: 135 - 150 PSI',
-          'Suhu Hembusan Evaporator: < 18°C',
-        ],
-      );
-      _orders[orderIdx] = order.copyWith(proof: syncedProof);
-    }
-
-    notifyListeners();
-    return saved;
-  }
-
-  WorkerProofReadings saveProofWithOrderSync({
-    required String jobId,
-    required String voltage,
-    required String currentAmpere,
-    required String freonPsi,
-    required String outputTemp,
-    required String technicianNotes,
-    required bool confirmedAllChecks,
-    required bool isSigned,
-    required List<String> beforePhotos,
-    required List<String> afterPhotos,
-    String? customerSignedName,
-  }) =>
-      submitProofReadings(
-        jobId: jobId,
-        voltage: voltage,
-        currentAmpere: currentAmpere,
-        freonPsi: freonPsi,
-        outputTemp: outputTemp,
-        technicianNotes: technicianNotes,
-        confirmedAllChecks: confirmedAllChecks,
-        isSigned: isSigned,
-        beforePhotos: beforePhotos,
-        afterPhotos: afterPhotos,
-        customerSignedName: customerSignedName,
-      );
 
   bool isJobReadyConfirmed(String jobId) =>
       _readyConfirmedJobIds.contains(jobId.trim());
@@ -929,18 +575,10 @@ class WorkerPortalController extends ChangeNotifier {
     _reworks = List<WorkerWarrantyReworkModel>.of(
       MockWorkerPortal.createInitialReworkJobs(),
     );
-    _k3Checklist = List<WorkerK3ChecklistItem>.of(
-      MockWorkerPortal.createInitialK3Checklist(),
-    );
-    _materials = List<WorkerMaterialUsageItem>.of(
-      MockWorkerPortal.createInitialMaterials(),
-    );
-    _proofByJob.clear();
     _readyConfirmedJobIds.clear();
     _legacySopStepsByJob.clear();
     _fieldIssuesByJob.clear();
     _legacyDecisionsByJob.clear();
-    _sparepartStore.clear();
     _lastSyncedAt = DateTime.now();
     _lastSyncLabel = 'Baru saja';
     _operationalAlert = const WorkerOperationalAlertState();

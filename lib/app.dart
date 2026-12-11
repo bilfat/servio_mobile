@@ -74,9 +74,7 @@ import 'features/worker_dashboard/screens/worker_phase1_shell_screen.dart';
 import 'features/worker_portal/models/worker_portal_enums.dart';
 import 'features/worker_portal/screens/worker_guide_screen.dart';
 import 'features/worker_portal/screens/worker_job_detail_screen.dart';
-import 'features/worker_portal/screens/worker_materials_screen.dart';
 import 'features/worker_portal/screens/worker_notifications_screen.dart';
-import 'features/worker_portal/screens/worker_proof_readings_screen.dart';
 
 /// Root application widget wiring [ThemeController], [AppSessionController], and [AppRouter].
 class ServioApp extends StatefulWidget {
@@ -331,20 +329,6 @@ class _ServioAppState extends State<ServioApp> {
 
   List<ServioPatternRoute> _buildPatternRoutes() {
     return [
-      ServioPatternRoute(
-        pattern: '/worker/jobs/:jobId/materials',
-        builder: (_, args) => WorkerMaterialsScreen(
-          jobId: args.pathParameters['jobId'] ?? '',
-          controller: _reg.workerPortalController,
-        ),
-      ),
-      ServioPatternRoute(
-        pattern: '/worker/jobs/:jobId/proof',
-        builder: (_, args) => WorkerProofReadingsScreen(
-          jobId: args.pathParameters['jobId'] ?? '',
-          controller: _reg.workerPortalController,
-        ),
-      ),
       ServioPatternRoute(
         pattern: '/worker/jobs/:jobId',
         builder: (_, args) => WorkerJobDetailScreen(

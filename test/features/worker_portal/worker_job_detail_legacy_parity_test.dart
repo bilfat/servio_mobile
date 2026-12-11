@@ -308,7 +308,7 @@ void main() {
 
   group('Phase 13 Task 4 — Web-Parity Detail, Sticky Footer & Rework Detail', () {
     testWidgets(
-      'SRV-2026-001 hides dev legacy wall & duplicate buttons, scopes Kelola Sparepart to active work, and guards rescheduleProposed',
+      'SRV-2026-001 hides dev legacy wall & deprecated materials button and guards rescheduleProposed',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -326,7 +326,7 @@ void main() {
         expect(find.text('Legacy Decision Workspace'), findsNothing);
         expect(find.text('Stasiun Material'), findsNothing);
         expect(find.text('Alat Uji & TTD'), findsNothing);
-        expect(find.text('Kelola Sparepart & Material'), findsOneWidget);
+        expect(find.text('Kelola Sparepart & Material'), findsNothing);
         expect(
           find.byKey(const Key('worker_job_sticky_footer')),
           findsOneWidget,

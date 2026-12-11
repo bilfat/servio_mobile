@@ -11,7 +11,7 @@ import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 
-/// Dashboard Tab 3 (`Performa Bulan Ini`, `Checklist APD K3 6-Item`, `14 Tahap SOP`, `WORK-01`).
+/// Dashboard Tab 3 (`Performa Bulan Ini` & `Alur 14 Tahap SOP`, `WORK-01`).
 class WorkerK3ChecklistTab extends StatelessWidget {
   const WorkerK3ChecklistTab({
     super.key,
@@ -26,8 +26,6 @@ class WorkerK3ChecklistTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final totalK3 = controller.k3Checklist.length;
-    final checkedK3 = controller.k3CheckedCount;
     final totalAssigned =
         controller.completedMonthCount +
         controller.ongoingOrders.length +
@@ -80,60 +78,8 @@ class WorkerK3ChecklistTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Checklist APD & Peralatan K3',
-                      style: textTheme.h3.copyWith(color: colors.textPrimary),
-                    ),
-                  ),
-                  StatusBadge(
-                    label: '$checkedK3/$totalK3 Siap',
-                    tone: checkedK3 == totalK3
-                        ? StatusBadgeTone.success
-                        : StatusBadgeTone.warning,
-                    compact: true,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              for (final item in controller.k3Checklist)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: item.isChecked,
-                  onChanged: (_) => controller.toggleK3Item(item.id),
-                  title: Text(
-                    item.label,
-                    style: textTheme.bodyPrimary.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    item.subtitle,
-                    style: textTheme.caption.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              ServioButton.workerHighContrast(
-                label: 'Buka Buku Saku SOP Lengkap',
-                icon: PhosphorIconsBold.bookOpenText,
-                onPressed: onOpenSopGuide,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        GlassContainer(
-          tier: GlassTier.solid,
-          borderRadius: AppRadius.cardAll,
-          padding: AppSpacing.cardPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
               Text(
-                'Alur Layanan Teknisi & Pelanggan',
+                'Alur Layanan Teknisi & Pelanggan (14 Tahap SOP)',
                 style: textTheme.h3.copyWith(color: colors.textPrimary),
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -148,6 +94,12 @@ class WorkerK3ChecklistTab extends StatelessWidget {
                       compact: true,
                     ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ServioButton.workerHighContrast(
+                label: 'Buka Buku Saku SOP Lengkap',
+                icon: PhosphorIconsBold.bookOpenText,
+                onPressed: onOpenSopGuide,
               ),
             ],
           ),

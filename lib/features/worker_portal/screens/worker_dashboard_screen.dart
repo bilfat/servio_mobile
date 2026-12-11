@@ -9,7 +9,6 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
-import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
@@ -18,7 +17,7 @@ import '../widgets/worker_k3_checklist_tab.dart';
 import '../widgets/worker_kpi_grid.dart';
 import '../widgets/worker_schedule_tab.dart';
 
-/// Complete 3-Tab Worker Dashboard (`Operasional`, `Papan Jadwal`, `Performa & K3`, `WORK-01`).
+/// Complete 3-Tab Worker Dashboard (`Operasional`, `Papan Jadwal`, `Performa & SOP`, `WORK-01`).
 class WorkerDashboardScreen extends StatefulWidget {
   const WorkerDashboardScreen({
     super.key,
@@ -335,26 +334,10 @@ class _OperationalFieldPanel extends StatelessWidget {
 
   final WorkerPortalController controller;
 
-  Future<void> _openSosDialog(BuildContext context) async {
-    final note = await showDialog<String>(
-      context: context,
-      builder: (_) => const _SosPromptDialog(),
-    );
-    if (note != null && context.mounted) {
-      controller.triggerEmergencySos(note: note);
-      FloatingToast.show(
-        context,
-        message: 'Sinyal Darurat SOS dikirim ke pusat kendali bengkel!',
-        type: ToastType.error,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final sosActive = controller.sosActive;
     final checkedIn = controller.isCheckedIn;
 
     return GlassContainer(
@@ -371,18 +354,14 @@ class _OperationalFieldPanel extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                'Operasional Shift & Darurat',
+                'Operasional Shift',
                 style: textTheme.h3.copyWith(color: colors.textPrimary),
               ),
               StatusBadge(
-                label: sosActive
-                    ? 'SOS AKTIF'
-                    : (controller.isOnline ? 'Siap Bertugas' : 'Istirahat'),
-                tone: sosActive
-                    ? StatusBadgeTone.error
-                    : (controller.isOnline
-                          ? StatusBadgeTone.success
-                          : StatusBadgeTone.warning),
+                label: controller.isOnline ? 'Siap Bertugas' : 'Istirahat',
+                tone: controller.isOnline
+                    ? StatusBadgeTone.success
+                    : StatusBadgeTone.warning,
                 compact: true,
               ),
             ],
@@ -392,13 +371,6 @@ class _OperationalFieldPanel extends StatelessWidget {
             Text(
               controller.lastCheckInLabel!,
               style: textTheme.caption.copyWith(color: colors.success),
-            ),
-          ],
-          if (sosActive && controller.sosNotes != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'SOS (${controller.sosTriggeredAtLabel}): ${controller.sosNotes}',
-              style: textTheme.caption.copyWith(color: colors.error),
             ),
           ],
           const SizedBox(height: AppSpacing.sm),
@@ -420,78 +392,10 @@ class _OperationalFieldPanel extends StatelessWidget {
                   );
                 },
               ),
-              ServioButton.outline(
-                key: const Key('dashboard_sos_button'),
-                label: sosActive ? 'Batalkan SOS' : 'Darurat SOS',
-                icon: PhosphorIconsRegular.warningOctagon,
-                isExpanded: false,
-                onPressed: sosActive
-                    ? () {
-                        controller.clearEmergencySos();
-                        FloatingToast.show(
-                          context,
-                          message: 'Status Darurat SOS ditutup.',
-                          type: ToastType.info,
-                        );
-                      }
-                    : () => _openSosDialog(context),
-              ),
             ],
           ),
         ],
       ),
-    );
-  }
-}
-
-class _SosPromptDialog extends StatefulWidget {
-  const _SosPromptDialog();
-
-  @override
-  State<_SosPromptDialog> createState() => _SosPromptDialogState();
-}
-
-class _SosPromptDialogState extends State<_SosPromptDialog> {
-  final TextEditingController _noteController = TextEditingController();
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Aktifkan Sinyal Darurat (SOS)'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Koordinator bengkel akan menerima notifikasi prioritas beserta koordinat shift Anda.',
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ServioTextField(
-              key: const Key('dashboard_sos_note_field'),
-              controller: _noteController,
-              hint: 'Jelaskan kendala darurat di lapangan...',
-              maxLines: 2,
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_noteController.text),
-          child: const Text('Kirim Sinyal SOS'),
-        ),
-      ],
     );
   }
 }

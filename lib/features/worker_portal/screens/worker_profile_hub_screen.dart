@@ -16,7 +16,6 @@ import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/theme_switcher_tile.dart';
 import '../controllers/worker_portal_controller.dart';
-import '../widgets/worker_competency_tree_card.dart';
 import '../widgets/worker_gps_telemetry_card.dart';
 
 /// Complete Shopee-style Worker Profil Hub (`WORK-05`, `/worker/profile`).
@@ -278,8 +277,6 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            WorkerCompetencyTreeCard(competencies: _controller.competencies),
             const SizedBox(height: AppSpacing.md),
             WorkerGpsTelemetryCard(
               telemetry: _controller.gpsTelemetry,

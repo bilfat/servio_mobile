@@ -40,15 +40,11 @@ class WorkerJobDetailScreen extends StatefulWidget {
     required this.jobId,
     this.controller,
     this.chatController,
-    this.onNavigateMaterials,
-    this.onNavigateProof,
   });
 
   final String jobId;
   final WorkerPortalController? controller;
   final ChatController? chatController;
-  final ValueChanged<String>? onNavigateMaterials;
-  final ValueChanged<String>? onNavigateProof;
 
   @override
   State<WorkerJobDetailScreen> createState() => _WorkerJobDetailScreenState();
@@ -69,14 +65,6 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     _ownedController?.dispose();
     _ownedChatController?.dispose();
     super.dispose();
-  }
-
-  void _openMaterials(ServiceOrderModel order) {
-    if (widget.onNavigateMaterials != null) {
-      widget.onNavigateMaterials!(order.id);
-      return;
-    }
-    Navigator.of(context).pushNamed(RouteNames.workerJobMaterials(order.id));
   }
 
   void _openReworkChat(WorkerWarrantyReworkModel rework) {
@@ -439,7 +427,6 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
               const SizedBox(height: AppSpacing.md),
               WorkerStatusHeroPanel(
                 order: order,
-                onOpenMaterials: () => _openMaterials(order),
                 onOpenSummaryModal: () =>
                     WorkerOrderSummarySheet.show(context, order: order),
                 onOpenActivityHistoryModal: () =>
