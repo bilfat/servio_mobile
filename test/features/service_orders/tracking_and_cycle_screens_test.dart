@@ -24,6 +24,7 @@ import 'package:servio_mobile/features/service_orders/screens/quotation_review_s
 import 'package:servio_mobile/features/service_orders/screens/service_completion_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
+import 'package:servio_mobile/features/service_orders/widgets/tracking_status_sections.dart';
 import 'package:servio_mobile/shared/services/osrm_route_service.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
@@ -348,6 +349,50 @@ void main() {
         await tester.pump(const Duration(seconds: 30));
         await tester.pump();
         expect(trackingFetchCount, 2);
+      },
+    );
+
+    testWidgets(
+      'active workerOtw order with trackingLat 0 & trackingLng 0 renders ServioRouteMapCard and waiting GPS banner',
+      (tester) async {
+        final seeded = createSeededServiceOrderController();
+        final baseOrder = seeded.findOrderById('ord-104')!;
+        seeded.dispose();
+
+        final waitingOrder = baseOrder.copyWith(
+          trackingActive: true,
+          trackingStatus: TrackingStatus.departed,
+          trackingLat: 0,
+          trackingLng: 0,
+          destinationLat: -6.2750,
+          destinationLng: 106.8250,
+        );
+        final controller = ServiceOrderController(
+          initialOrders: <ServiceOrderModel>[waitingOrder],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: LiveServiceTrackingScreen(
+              orderId: 'ord-104',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServioRouteMapCard), findsOneWidget);
+        expect(
+          find.byKey(const Key('tracking_waiting_gps_banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Menunggu koordinat GPS'),
+          findsOneWidget,
+        );
+        expect(find.byType(InactiveTelemetryBanner), findsNothing);
       },
     );
   });

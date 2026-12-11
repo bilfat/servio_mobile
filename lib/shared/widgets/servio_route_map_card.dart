@@ -70,8 +70,10 @@ class ServioRouteMapCard extends StatefulWidget {
 }
 
 class _ServioRouteMapCardState extends State<ServioRouteMapCard> {
+  final MapController _mapController = MapController();
   late OsrmRouteResult _route;
   bool _isLoadingRoute = true;
+  LatLngBounds? _lastFittedBounds;
 
   @override
   void initState() {
@@ -80,6 +82,7 @@ class _ServioRouteMapCardState extends State<ServioRouteMapCard> {
       origin: widget.origin,
       destination: widget.destination,
     );
+    _lastFittedBounds = _computeSafeBounds();
     unawaited(_loadRoute());
   }
 
@@ -89,8 +92,15 @@ class _ServioRouteMapCardState extends State<ServioRouteMapCard> {
     if (_coordsChanged(oldWidget.origin, widget.origin) ||
         _coordsChanged(oldWidget.destination, widget.destination) ||
         oldWidget.routeFetcher != widget.routeFetcher) {
+      _scheduleCameraFit();
       unawaited(_loadRoute());
     }
+  }
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
   }
 
   bool _coordsChanged(LatLng a, LatLng b) {
@@ -130,6 +140,36 @@ class _ServioRouteMapCardState extends State<ServioRouteMapCard> {
       _route = result;
       _isLoadingRoute = false;
     });
+    _scheduleCameraFit();
+  }
+
+  void _scheduleCameraFit() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _fitCameraToRoute();
+    });
+  }
+
+  void _fitCameraToRoute() {
+    if (!mounted) return;
+    final bounds = _computeSafeBounds();
+    if (_lastFittedBounds != null &&
+        !_coordsChanged(_lastFittedBounds!.southWest, bounds.southWest) &&
+        !_coordsChanged(_lastFittedBounds!.northEast, bounds.northEast)) {
+      return;
+    }
+    try {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(36),
+          maxZoom: 16.0,
+        ),
+      );
+      _lastFittedBounds = bounds;
+    } catch (_) {
+      // Ignore if FlutterMap has not completed its initial layout pass.
+    }
   }
 
   StatusBadgeTone _statusTone(TrackingStatus status) => switch (status) {
@@ -263,6 +303,7 @@ class _ServioRouteMapCardState extends State<ServioRouteMapCard> {
               child: Stack(
                 children: [
                   FlutterMap(
+                    mapController: _mapController,
                     options: MapOptions(
                       initialCameraFit: CameraFit.bounds(
                         bounds: _computeSafeBounds(),

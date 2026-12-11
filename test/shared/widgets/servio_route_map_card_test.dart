@@ -221,5 +221,90 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      're-fits camera cleanly via MapController when origin or async OSRM route updates',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final routeCompleter = Completer<OsrmRouteResult>();
+        var useExpandedAsync = true;
+        final originNotifier = ValueNotifier<LatLng>(origin);
+        addTearDown(originNotifier.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: ValueListenableBuilder<LatLng>(
+                valueListenable: originNotifier,
+                builder: (context, currentOrigin, _) => ServioRouteMapCard(
+                  origin: currentOrigin,
+                  destination: destination,
+                  trackingStatus: TrackingStatus.departed,
+                  originLabel: 'Sejuk Jaya Teknik',
+                  destinationLabel: 'Jl. Kemang Selatan VIII No. 22',
+                  routeFetcher: (from, to) {
+                    if (useExpandedAsync) {
+                      return routeCompleter.future;
+                    }
+                    return Future<OsrmRouteResult>.value(
+                      OsrmRouteResult(
+                        points: <LatLng>[from, to],
+                        distanceKm: 9.8,
+                        durationMinutes: 24,
+                        isFallbackStraightLine: false,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final flutterMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+        final mapController = flutterMap.mapController;
+        expect(mapController, isNotNull);
+        final initialCenter = mapController!.camera.center;
+
+        // Async OSRM response shifts bounds north-east -> camera re-fits
+        routeCompleter.complete(
+          const OsrmRouteResult(
+            points: <LatLng>[
+              origin,
+              LatLng(-6.2200, 106.8600),
+              destination,
+            ],
+            distanceKm: 6.4,
+            durationMinutes: 17,
+            isFallbackStraightLine: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final afterAsyncCenter = mapController.camera.center;
+        expect(afterAsyncCenter.latitude, greaterThan(initialCenter.latitude));
+        expect(
+          afterAsyncCenter.longitude,
+          greaterThan(initialCenter.longitude),
+        );
+
+        // Rebuild with moved origin -> camera re-fits again cleanly without errors
+        useExpandedAsync = false;
+        originNotifier.value = const LatLng(-6.1800, 106.8900);
+        await tester.pumpAndSettle();
+
+        final afterOriginMoveCenter = mapController.camera.center;
+        expect(
+          afterOriginMoveCenter.latitude,
+          greaterThan(afterAsyncCenter.latitude),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

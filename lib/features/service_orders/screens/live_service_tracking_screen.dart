@@ -253,6 +253,7 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
             order.trackingStatus == TrackingStatus.inactive ||
             order.subStatus.isTerminal;
         final canAdvance = _canAdvanceTracking(order);
+        final routeCoords = _resolveTrackingRouteCoords(order);
 
         return FocusedPageScaffold(
           title: 'Status Perjalanan Teknisi',
@@ -295,19 +296,14 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
               if (isInactive) ...[
                 InactiveTelemetryBanner(order: order),
                 const SizedBox(height: AppSpacing.md),
-              ] else if (order.trackingLat != 0) ...[
+              ] else ...[
+                if (routeCoords.isWaitingGps) ...[
+                  const _WaitingGpsBanner(),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 ServioRouteMapCard(
-                  origin: LatLng(order.trackingLat, order.trackingLng),
-                  destination: LatLng(
-                    order.destinationLat ??
-                        (order.trackingLat != 0
-                            ? order.trackingLat - 0.0135
-                            : -6.2750),
-                    order.destinationLng ??
-                        (order.trackingLng != 0
-                            ? order.trackingLng + 0.0144
-                            : 106.8250),
-                  ),
+                  origin: routeCoords.origin,
+                  destination: routeCoords.destination,
                   trackingStatus: order.trackingStatus,
                   originLabel: order.providerName,
                   destinationLabel: '${order.addressStreet}, ${order.cityLabel}',
@@ -358,6 +354,70 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+({LatLng origin, LatLng destination, bool isWaitingGps})
+_resolveTrackingRouteCoords(ServiceOrderModel order) {
+  final isWaitingGps = order.trackingLat == 0 && order.trackingLng == 0;
+  final destLat =
+      order.destinationLat ??
+      (order.trackingLat != 0 ? order.trackingLat - 0.0135 : -6.2750);
+  final destLng =
+      order.destinationLng ??
+      (order.trackingLng != 0 ? order.trackingLng + 0.0144 : 106.8250);
+  var origLat = order.trackingLat != 0 ? order.trackingLat : -6.2615;
+  var origLng = order.trackingLng != 0 ? order.trackingLng : 106.8106;
+  if ((origLat - destLat).abs() < 0.0001 &&
+      (origLng - destLng).abs() < 0.0001) {
+    origLat = destLat - 0.012;
+    origLng = destLng - 0.012;
+  }
+  return (
+    origin: LatLng(origLat, origLng),
+    destination: LatLng(destLat, destLng),
+    isWaitingGps: isWaitingGps,
+  );
+}
+
+class _WaitingGpsBanner extends StatelessWidget {
+  const _WaitingGpsBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    return Container(
+      key: const Key('tracking_waiting_gps_banner'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: colors.skyLight,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: colors.primaryBright.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            PhosphorIconsRegular.crosshair,
+            size: 18,
+            color: colors.primaryBright,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Menunggu koordinat GPS langsung teknisi...',
+              style: textTheme.caption.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
