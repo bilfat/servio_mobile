@@ -155,13 +155,18 @@ WarrantyClaimCaseModel mapAfterSalesCase(Map<String, dynamic> raw) {
   final returnInstr = asAsMap(raw['return_instruction']);
   final resolution = asAsMap(raw['resolution']);
   final shippingExp = asAsMap(raw['shipping_expenses']);
+  final warrantyJobMap = asAsMap(raw['warranty_job']);
+  final externalRefs = asAsList(raw['external_refs']).isNotEmpty
+      ? asAsList(raw['external_refs'])
+      : asAsList(raw['externalRefs']);
+  final eventsList = asAsList(raw['events']);
 
   final evidencePhotos = asAsList(raw['evidence'])
       .map((e) => (e['media_ref'] ?? '').toString())
       .where((s) => s.isNotEmpty)
       .toList(growable: false);
 
-  final timelineSteps = asAsList(raw['events']).map((ev) {
+  final timelineSteps = eventsList.map((ev) {
     return ClaimTimelineStep(
       title: (ev['event_type'] ?? 'Pembaruan Kasus').toString(),
       actorLabel: (ev['actor_kind'] ?? 'Sistem').toString(),
@@ -205,6 +210,125 @@ WarrantyClaimCaseModel mapAfterSalesCase(Map<String, dynamic> raw) {
     0,
     (sum, item) => sum + asAsInt(item['quantity_requested'], 1),
   );
+  final itemTitle =
+      (catalogSnap['title'] ?? catalogSnap['name'] ?? raw['case_type'] ?? 'Kasus Purnajual')
+          .toString();
+
+  final warrantyRef = externalRefs.cast<Map<String, dynamic>?>().firstWhere(
+        (r) => (r?['purpose'] ?? '').toString().trim().toUpperCase() == 'WARRANTY_JOB',
+        orElse: () => null,
+      );
+  final agreedSolution = (raw['agreed_solution'] ?? '').toString().trim().toUpperCase();
+  final resolutionSolution = (resolution['solution_code'] ?? '').toString().trim().toUpperCase();
+  final isReworkCase = warrantyJobMap.isNotEmpty ||
+      agreedSolution == 'REWORK' ||
+      resolutionSolution == 'REWORK' ||
+      warrantyRef != null;
+
+  ReworkJobTrackerModel? reworkJobInfo;
+  if (isReworkCase) {
+    final acceptEvent = eventsList.cast<Map<String, dynamic>?>().firstWhere(
+          (ev) {
+            final t = (ev?['event_type'] ?? '').toString().trim().toUpperCase();
+            return t == 'DECISION_ACCEPT_INITIAL' || t == 'ACCEPT_INITIAL';
+          },
+          orElse: () => null,
+        );
+    final acceptReason = (acceptEvent?['reason'] ?? raw['reject_reason'] ?? '').toString();
+    var extractedWorker =
+        (warrantyJobMap['worker_name'] ?? 'Teknisi Resmi Mitra').toString();
+    var extractedSchedule =
+        (warrantyJobMap['scheduled_date'] ?? 'Sesuai jadwal perbaikan garansi').toString();
+    var extractedNotes = (warrantyJobMap['notes'] ?? '').toString().trim();
+
+    if (acceptReason.contains('dijadwalkan pada')) {
+      final match = RegExp(
+        r'dijadwalkan pada (.*?)\s*\((.*?)\)(?:\.\s*Catatan:\s*(.*))?',
+        caseSensitive: false,
+      ).firstMatch(acceptReason);
+      if (match != null) {
+        final sched = match.group(1)?.trim() ?? '';
+        final wrk = match.group(2)?.trim() ?? '';
+        final note = match.group(3)?.trim() ?? '';
+        if (sched.isNotEmpty) extractedSchedule = sched;
+        if (wrk.isNotEmpty) extractedWorker = wrk;
+        if (extractedNotes.isEmpty && note.isNotEmpty && note != '-') {
+          extractedNotes = note;
+        }
+      }
+    }
+
+    final extStatus = (warrantyJobMap['operational_status'] ??
+            warrantyJobMap['status'] ??
+            warrantyRef?['external_status'] ??
+            '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    final mainStatusUpper = (raw['main_status'] ?? '').toString().trim().toUpperCase();
+    final mappedStatus = (extStatus == 'DONE' ||
+            extStatus == 'COMPLETED' ||
+            mainStatusUpper == 'COMPLETED')
+        ? 'DONE'
+        : (extStatus == 'IN_PROGRESS' ||
+                extStatus == 'OTW' ||
+                extStatus == 'ACCEPTED')
+            ? extStatus
+            : 'ASSIGNED';
+
+    String? rawEvidence;
+    final fromWarrantyJob =
+        (warrantyJobMap['completion_evidence'] ?? '').toString().trim();
+    final fromResolution =
+        (resolution['evidence_ref'] ?? resolution['completion_evidence_ref'] ?? '')
+            .toString()
+            .trim();
+    if (fromWarrantyJob.isNotEmpty) {
+      rawEvidence = fromWarrantyJob;
+    } else if (fromResolution.isNotEmpty) {
+      rawEvidence = fromResolution;
+    } else {
+      for (final ev in eventsList) {
+        final evType = (ev['event_type'] ?? '').toString().trim().toUpperCase();
+        final dataJson = asAsMap(ev['data_json']);
+        final evEvidence =
+            (dataJson['completion_evidence'] ?? dataJson['evidence_ref'] ?? '')
+                .toString()
+                .trim();
+        if (evEvidence.isNotEmpty &&
+            (evType == 'EXTERNAL_STATUS_UPDATED' || evType.contains('COMPLETE') || true)) {
+          rawEvidence = evEvidence;
+          break;
+        }
+      }
+    }
+
+    String? completionPhotoRef;
+    String? completionNote = extractedNotes.isNotEmpty ? extractedNotes : null;
+    if (rawEvidence != null && rawEvidence.isNotEmpty) {
+      final parsed = _parseReworkEvidence(rawEvidence);
+      if (parsed.$1 != null) {
+        completionPhotoRef = parsed.$1;
+      }
+      if (parsed.$2 != null &&
+          parsed.$2!.isNotEmpty &&
+          parsed.$2 != 'CUSTOMER_VERIFIED_COMPLETION') {
+        completionNote = parsed.$2;
+      }
+    }
+
+    reworkJobInfo = ReworkJobTrackerModel(
+      status: mappedStatus,
+      schedule: extractedSchedule,
+      technicianName: extractedWorker,
+      technicianPhone:
+          (warrantyJobMap['worker_phone'] ?? '+62 819-6677-889').toString(),
+      completionNote: completionNote,
+      completionPhotoRef: completionPhotoRef,
+      jobTitle:
+          (warrantyJobMap['job_title'] ?? 'Klaim Garansi — $itemTitle').toString(),
+    );
+  }
 
   return WarrantyClaimCaseModel(
     id: (raw['id'] ?? '').toString(),
@@ -212,8 +336,7 @@ WarrantyClaimCaseModel mapAfterSalesCase(Map<String, dynamic> raw) {
     warrantyId: raw['entitlement_id']?.toString(),
     orderId: (raw['source_order_id'] ?? '').toString(),
     orderNumber: (raw['source_order_number'] ?? raw['source_order_id'] ?? '-').toString(),
-    itemTitle: (catalogSnap['title'] ?? catalogSnap['name'] ?? raw['case_type'] ?? 'Kasus Purnajual')
-        .toString(),
+    itemTitle: itemTitle,
     partnerName: (raw['organization_name'] ?? raw['owner_org_id'] ?? 'Mitra SERVIO').toString(),
     category: parseAsCategory(
       raw['source_order_kind']?.toString(),
@@ -244,8 +367,35 @@ WarrantyClaimCaseModel mapAfterSalesCase(Map<String, dynamic> raw) {
     returnShippingReceiptRef: returnShip['shipping_receipt_ref']?.toString(),
     returnFeeProofRef: returnShip['fee_payment_proof_ref']?.toString(),
     returnCustomerNotes: returnShip['customer_notes']?.toString(),
+    reworkJobInfo: reworkJobInfo,
     physicalReturnInfo: physicalReturn,
   );
+}
+
+(String?, String?) _parseReworkEvidence(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return (null, null);
+  bool isMediaRef(String s) {
+    final lower = s.toLowerCase();
+    return lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('/storage/') ||
+        lower.startsWith('/api/') ||
+        lower.startsWith('data:image/');
+  }
+
+  if (trimmed.contains(' | ')) {
+    final parts = trimmed.split(' | ');
+    final candidate = parts.first.trim();
+    if (isMediaRef(candidate)) {
+      final rest = parts.sublist(1).join(' | ').trim();
+      return (candidate, rest.isEmpty ? null : rest);
+    }
+  }
+  if (isMediaRef(trimmed)) {
+    return (trimmed, null);
+  }
+  return (null, trimmed);
 }
 
 ReturnShipmentModel? mapCaseToReturnShipment(Map<String, dynamic> rawCase) {

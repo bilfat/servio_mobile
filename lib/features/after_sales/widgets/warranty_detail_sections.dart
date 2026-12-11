@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/after_sales_models.dart';
 
@@ -361,6 +362,24 @@ class ReworkJobTrackerCard extends StatelessWidget {
             Text(
               'Catatan: ${job.completionNote}',
               style: textTheme.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
+          if (job.completionPhotoRef != null &&
+              job.completionPhotoRef!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Bukti Penyelesaian Teknisi',
+              style: textTheme.caption.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            ServioPhotoPreviewArt(
+              label: job.completionPhotoRef!,
+              kind: ServioPhotoArtKind.after,
+              badgeText: 'Bukti Selesai',
+              height: 140,
             ),
           ],
         ],

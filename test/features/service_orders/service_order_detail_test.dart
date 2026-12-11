@@ -8,6 +8,7 @@ import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
 import 'package:servio_mobile/features/service_orders/widgets/follow_up_booking_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/order_action_sheets.dart';
@@ -517,6 +518,82 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+
+    testWidgets(
+      '_openChat routes Provider button to providerOwnerUserId/provider and Teknisi button to workerId/technician',
+      (tester) async {
+        final orderWithWorker = ServiceOrderModel(
+          id: 'ord-chat-routing-1',
+          orderNumber: '#SRV-CHAT-01',
+          mainStatus: ServiceOrderMainStatus.inProgress,
+          subStatus: ServiceOrderSubStatus.diagnosing,
+          serviceId: 'srv-1',
+          serviceTitle: 'Servis AC Split',
+          providerId: 'org-prov-1',
+          providerOwnerUserId: 'usr-owner-prov-1',
+          providerName: 'Bengkel Sejuk Jaya',
+          workerId: 'usr-worker-99',
+          workerName: 'Teknisi Budi',
+          brand: 'Daikin',
+          issueDetails: 'Kurang dingin',
+          addressStreet: 'Jl. Mawar 1',
+          cityCode: 'JKT',
+          cityLabel: 'Jakarta',
+          scheduleMode: 'SEKARANG',
+          scheduledDateLabel: 'Hari ini',
+          scheduledTimeLabel: '10:00 WIB',
+          surveyFee: 0,
+          isSurveyPaid: true,
+        );
+        final controller = ServiceOrderController(
+          initialOrders: [orderWithWorker],
+        );
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildDetailHarness(
+            orderId: 'ord-chat-routing-1',
+            controller: controller,
+            pushedRoutes: pushedRoutes,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. AppBar Provider button -> partnerRole=provider, partnerId=usr-owner-prov-1
+        await tester.tap(find.byTooltip('Chat Provider'));
+        await tester.pumpAndSettle();
+        final providerUri = Uri.parse(pushedRoutes.last);
+        expect(providerUri.path, RouteNames.chat);
+        expect(providerUri.queryParameters['partnerRole'], 'provider');
+        expect(providerUri.queryParameters['partnerId'], 'usr-owner-prov-1');
+        expect(providerUri.queryParameters['organizationId'], 'org-prov-1');
+        Navigator.of(tester.element(find.textContaining('Route:'))).pop();
+        await tester.pumpAndSettle();
+
+        // 2. AppBar Teknisi button -> partnerRole=technician, partnerId=usr-worker-99
+        await tester.tap(find.byTooltip('Chat Teknisi'));
+        await tester.pumpAndSettle();
+        final workerUri = Uri.parse(pushedRoutes.last);
+        expect(workerUri.path, RouteNames.chat);
+        expect(workerUri.queryParameters['partnerRole'], 'technician');
+        expect(workerUri.queryParameters['partnerId'], 'usr-worker-99');
+        Navigator.of(tester.element(find.textContaining('Route:'))).pop();
+        await tester.pumpAndSettle();
+
+        // 3. Sticky bar Chat Provider button -> partnerRole=provider, partnerId=usr-owner-prov-1
+        final stickyChatBtn = find.descendant(
+          of: find.byType(ServiceOrderStickyBar),
+          matching: find.text('Chat Provider'),
+        );
+        expect(stickyChatBtn, findsOneWidget);
+        await tester.tap(stickyChatBtn);
+        await tester.pumpAndSettle();
+        final stickyUri = Uri.parse(pushedRoutes.last);
+        expect(stickyUri.queryParameters['partnerRole'], 'provider');
+        expect(stickyUri.queryParameters['partnerId'], 'usr-owner-prov-1');
       },
     );
   });

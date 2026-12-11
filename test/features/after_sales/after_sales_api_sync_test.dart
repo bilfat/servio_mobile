@@ -9,6 +9,7 @@ import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/features/after_sales/controllers/after_sales_controller.dart';
 import 'package:servio_mobile/features/after_sales/models/after_sales_models.dart';
 import 'package:servio_mobile/features/after_sales/services/after_sales_api_service.dart';
+import 'package:servio_mobile/features/after_sales/services/after_sales_json_mappers.dart';
 
 void main() {
   setUp(() {
@@ -129,5 +130,63 @@ void main() {
     );
     expect(rev?.isSubmitted, isTrue);
     expect(rev?.technicianRating, 5);
+  });
+
+  test('mapAfterSalesCase populates reworkJobInfo and completionPhotoRef from resolution and external events', () {
+    final mapped = mapAfterSalesCase(<String, dynamic>{
+      'id': 'case-rework-1',
+      'case_number': 'CLM-REWORK-1',
+      'case_type': 'SERVICE_WARRANTY',
+      'source_order_kind': 'SERVICE',
+      'source_order_id': 'ord-j99',
+      'owner_org_id': 'prv-1',
+      'organization_name': 'Sejuk Jaya',
+      'agreed_solution': 'REWORK',
+      'main_status': 'COMPLETED',
+      'substate': 'NONE',
+      'reason_code': 'NOT_COLD',
+      'description': 'AC kembali tidak dingin.',
+      'items': [
+        {
+          'quantity_requested': 1,
+          'catalog_snapshot': {'title': 'Cuci & Cek Freon AC'},
+        },
+      ],
+      'external_refs': [
+        {
+          'purpose': 'WARRANTY_JOB',
+          'external_id': 'wjob-1',
+          'external_status': 'COMPLETED',
+        },
+      ],
+      'resolution': {
+        'solution_code': 'REWORK',
+        'evidence_ref': '/storage/worker_media/rework-done.jpg',
+      },
+      'events': [
+        {
+          'event_type': 'DECISION_ACCEPT_INITIAL',
+          'actor_kind': 'PROVIDER',
+          'reason': 'Garansi disetujui dan dijadwalkan pada 2026-12-15 10:00 WIB (Teknisi Andi). Catatan: Bawa manifold',
+        },
+        {
+          'event_type': 'EXTERNAL_STATUS_UPDATED',
+          'actor_kind': 'SYSTEM',
+          'data_json': {
+            'completion_evidence': '/storage/worker_media/rework-done.jpg',
+          },
+        },
+      ],
+    });
+
+    expect(mapped.reworkJobInfo, isNotNull);
+    expect(mapped.reworkJobInfo!.status, 'DONE');
+    expect(mapped.reworkJobInfo!.technicianName, 'Teknisi Andi');
+    expect(mapped.reworkJobInfo!.schedule, '2026-12-15 10:00 WIB');
+    expect(mapped.reworkJobInfo!.completionNote, 'Bawa manifold');
+    expect(
+      mapped.reworkJobInfo!.completionPhotoRef,
+      '/storage/worker_media/rework-done.jpg',
+    );
   });
 }

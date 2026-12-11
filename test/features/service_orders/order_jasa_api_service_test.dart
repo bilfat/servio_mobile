@@ -8,6 +8,7 @@ import 'package:servio_mobile/core/network/api_client.dart';
 import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_json_mappers.dart';
 
 void main() {
   setUp(() {
@@ -195,6 +196,25 @@ void main() {
       orderId: 'ord-jasa-1',
       issueKind: 'REWORK_REQUEST',
       description: 'Masih sedikit menetes pada pipa pembuangan',
+    );
+  });
+
+  test('mapTimelineEvent synthesizes Indonesian VISIT_DELAYED title and description from metadata', () {
+    final ev = mapTimelineEvent(<String, dynamic>{
+      'id': 'ev-delay-1',
+      'event_type': 'VISIT_DELAYED',
+      'occurred_at': '2026-12-11T10:15:00Z',
+      'actor_role': 'WORKER',
+      'metadata': <String, dynamic>{
+        'delay_minutes': 30,
+        'reason': 'Macet lalu lintas',
+      },
+    }, 0);
+
+    expect(ev.title, 'Keterlambatan Kunjungan');
+    expect(
+      ev.description,
+      'Teknisi menginformasikan keterlambatan 30 menit: Macet lalu lintas',
     );
   });
 }

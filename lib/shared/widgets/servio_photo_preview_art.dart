@@ -54,7 +54,9 @@ class ServioPhotoPreviewArt extends StatelessWidget {
           baseUrlOverride ??
           ((lower.contains('/avatars/') || lower.contains('/profile'))
               ? ApiConfig.identityBaseUrl
-              : (lower.contains('/chat/') || lower.contains('chat_media'))
+              : (lower.contains('/chat/') ||
+                    lower.contains('chat-media') ||
+                    lower.contains('chat_media'))
               ? ApiConfig.chatBaseUrl
               : ApiConfig.orderJasaBaseUrl);
       return ApiConfig.resolveMediaUrl(trimmed, baseUrl: base);

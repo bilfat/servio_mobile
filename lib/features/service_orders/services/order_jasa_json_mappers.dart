@@ -470,11 +470,38 @@ ServiceOrderTimelineEvent mapTimelineEvent(Map<String, dynamic> raw, int index) 
       ? parseServiceSubStatus(toStatusRaw)
       : null;
   final eventType = (raw['event_type'] ?? toStatusRaw ?? 'PEMBARUAN').toString();
+  final metadata = asJasaMap(raw['metadata']);
+  final explicitTitle = asJasaNonEmptyString(raw['title']);
+  final explicitDescription =
+      asJasaNonEmptyString(raw['description']) ??
+      asJasaNonEmptyString(raw['notes']);
+
+  var title = explicitTitle ?? sub?.labelId ?? eventType;
+  var description = explicitDescription ?? eventType;
+
+  if (eventType == 'VISIT_DELAYED') {
+    title = explicitTitle ?? 'Keterlambatan Kunjungan';
+    if (explicitDescription == null) {
+      final delayMinutes = asJasaNullableInt(metadata['delay_minutes']);
+      final reason = asJasaNonEmptyString(metadata['reason']);
+      if (delayMinutes != null && reason != null) {
+        description =
+            'Teknisi menginformasikan keterlambatan $delayMinutes menit: $reason';
+      } else if (delayMinutes != null) {
+        description =
+            'Teknisi menginformasikan keterlambatan $delayMinutes menit';
+      } else if (reason != null) {
+        description = 'Teknisi menginformasikan keterlambatan: $reason';
+      } else {
+        description = 'Teknisi menginformasikan keterlambatan kunjungan';
+      }
+    }
+  }
 
   return ServiceOrderTimelineEvent(
     id: (raw['id'] ?? raw['sequence_no'] ?? 'tl-$index').toString(),
-    title: (raw['title'] ?? sub?.labelId ?? eventType).toString(),
-    description: (raw['description'] ?? raw['notes'] ?? eventType).toString(),
+    title: title,
+    description: description,
     timestampLabel: (raw['timestamp_label']?.toString().isNotEmpty == true)
         ? raw['timestamp_label'].toString()
         : formatJasaTimestamp(occurredAt),

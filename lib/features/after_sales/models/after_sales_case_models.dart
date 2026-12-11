@@ -27,6 +27,7 @@ class ReworkJobTrackerModel {
     required this.technicianName,
     required this.technicianPhone,
     this.completionNote,
+    this.completionPhotoRef,
     this.jobTitle = 'Pengerjaan Ulang Garansi (Rp 0)',
   });
 
@@ -35,11 +36,13 @@ class ReworkJobTrackerModel {
   final String technicianName;
   final String technicianPhone;
   final String? completionNote;
+  final String? completionPhotoRef;
   final String jobTitle;
 
   ReworkJobTrackerModel copyWith({
     String? status,
     String? completionNote,
+    String? completionPhotoRef,
   }) {
     return ReworkJobTrackerModel(
       status: status ?? this.status,
@@ -47,6 +50,7 @@ class ReworkJobTrackerModel {
       technicianName: technicianName,
       technicianPhone: technicianPhone,
       completionNote: completionNote ?? this.completionNote,
+      completionPhotoRef: completionPhotoRef ?? this.completionPhotoRef,
       jobTitle: jobTitle,
     );
   }

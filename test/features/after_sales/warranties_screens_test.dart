@@ -7,7 +7,9 @@ import 'package:servio_mobile/features/after_sales/screens/warranties_hub_screen
 import 'package:servio_mobile/features/after_sales/screens/warranty_detail_screen.dart';
 import 'package:servio_mobile/features/after_sales/widgets/return_shipping_form_sheet.dart';
 import 'package:servio_mobile/features/after_sales/widgets/warranty_claim_sheet.dart';
+import 'package:servio_mobile/features/after_sales/widgets/warranty_detail_sections.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/test_seeded_controllers.dart';
 
@@ -263,6 +265,35 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ReworkJobTrackerCard renders ServioPhotoPreviewArt when completionPhotoRef is present',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrapTest(
+            child: const Scaffold(
+              body: SingleChildScrollView(
+                child: ReworkJobTrackerCard(
+                  job: ReworkJobTrackerModel(
+                    status: 'DONE',
+                    schedule: '2026-12-15 10:00 WIB',
+                    technicianName: 'Teknisi Andi',
+                    technicianPhone: '+62 819-6677-889',
+                    completionNote: 'Freon telah diisi ulang',
+                    completionPhotoRef: '/storage/worker_media/rework-done.jpg',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bukti Penyelesaian Teknisi'), findsOneWidget);
+        expect(find.byType(ServioPhotoPreviewArt), findsOneWidget);
+        expect(find.text('Catatan: Freon telah diisi ulang'), findsOneWidget);
       },
     );
   });

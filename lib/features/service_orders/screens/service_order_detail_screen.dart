@@ -125,13 +125,23 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
         order.subStatus != ServiceOrderSubStatus.assignedPending;
   }
 
-  void _openChat(BuildContext context, {required String targetLabel}) {
+  void _openChat(
+    BuildContext context, {
+    required String targetLabel,
+    required bool isTechnician,
+  }) {
     final order = _resolveOrder();
-    final hasWorker = order != null &&
-        _hasAssignedWorker(order) &&
-        (order.workerId?.trim().isNotEmpty ?? false);
-    final partnerId = hasWorker ? order.workerId! : (order?.providerId ?? '');
-    final partnerRole = hasWorker ? 'technician' : 'provider';
+    final String partnerId;
+    final String partnerRole;
+    if (isTechnician) {
+      partnerId = order?.workerId?.trim() ?? '';
+      partnerRole = 'technician';
+    } else {
+      final ownerId = order?.providerOwnerUserId?.trim() ?? '';
+      final fallbackProviderId = order?.providerId.trim() ?? '';
+      partnerId = ownerId.isNotEmpty ? ownerId : fallbackProviderId;
+      partnerRole = 'provider';
+    }
     Navigator.of(context).pushNamed(
       RouteNames.chatWith(
         orderId: widget.orderId,
@@ -334,8 +344,11 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
           subtitle: order.serviceTitle,
           actions: [
             IconButton(
-              onPressed: () =>
-                  _openChat(context, targetLabel: order.providerName),
+              onPressed: () => _openChat(
+                context,
+                targetLabel: order.providerName,
+                isTechnician: false,
+              ),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: 'Chat Provider',
               icon: Icon(
@@ -349,6 +362,7 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
                 onPressed: () => _openChat(
                   context,
                   targetLabel: order.workerName ?? 'Teknisi',
+                  isTechnician: true,
                 ),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 tooltip: 'Chat Teknisi',
@@ -362,8 +376,11 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
           bottomBar: ServiceOrderStickyBar(
             order: order,
             onAction: (action) => _handleAction(context, order, action),
-            onChatProvider: () =>
-                _openChat(context, targetLabel: order.providerName),
+            onChatProvider: () => _openChat(
+              context,
+              targetLabel: order.providerName,
+              isTechnician: false,
+            ),
             onOpenWarrantyCenter: () =>
                 Navigator.of(context).pushNamed(RouteNames.warranties),
           ),
@@ -441,6 +458,7 @@ class _ServiceOrderDetailScreenState extends State<ServiceOrderDetailScreen> {
                   onChatWorker: () => _openChat(
                     context,
                     targetLabel: order.workerName ?? 'Teknisi',
+                    isTechnician: true,
                   ),
                   onCallWorker: () => _showFeedback(
                     context,
