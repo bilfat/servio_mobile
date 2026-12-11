@@ -65,6 +65,12 @@ class WorkerFollowUpDraftModel {
     this.requiredSpareparts = const <ServiceOrderSparepartItem>[],
     this.savedAddressLabel = '',
     this.diagnosisPreviouslyPaid = true,
+    this.draftId,
+    this.status,
+    this.eligibilityReason,
+    this.recommendedDate,
+    this.recommendedSlot,
+    this.notes,
   });
 
   final String originalOrderId;
@@ -78,6 +84,12 @@ class WorkerFollowUpDraftModel {
   final List<ServiceOrderSparepartItem> requiredSpareparts;
   final String savedAddressLabel;
   final bool diagnosisPreviouslyPaid;
+  final String? draftId;
+  final String? status;
+  final String? eligibilityReason;
+  final String? recommendedDate;
+  final String? recommendedSlot;
+  final String? notes;
 }
 
 /// Single quality-test row in [ServiceOrderProof] (`CUST-15`).

@@ -449,6 +449,7 @@ class AuthApiService {
     String? gender,
     String? birthDate,
     String? emergencyContact,
+    bool clearAvatar = false,
     ServioRole fallbackRole = ServioRole.customer,
   }) async {
     final body = <String, dynamic>{
@@ -460,6 +461,7 @@ class AuthApiService {
         'birth_date': birthDate.trim(),
       if (emergencyContact != null)
         'emergency_contact': emergencyContact.trim(),
+      if (clearAvatar) 'clear_avatar': true,
     };
 
     final response = await _client.patch('$_baseUrl/profiles/me', body: body);

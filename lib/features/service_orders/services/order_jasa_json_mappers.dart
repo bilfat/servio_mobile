@@ -1,6 +1,9 @@
 import '../../account/models/account_feature_models.dart';
 import '../models/service_order_enums.dart';
 import '../models/service_order_models.dart';
+import 'worker_task_json_mappers.dart';
+
+export 'worker_task_json_mappers.dart';
 
 Map<String, dynamic> asJasaMap(dynamic raw) {
   if (raw is Map<String, dynamic>) return raw;
@@ -21,6 +24,75 @@ int asJasaInt(dynamic raw, [int fallback = 0]) {
   if (raw is num) return raw.round();
   if (raw is String) return int.tryParse(raw.trim()) ?? fallback;
   return fallback;
+}
+
+int? asJasaNullableInt(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is int) return raw;
+  if (raw is num) return raw.round();
+  if (raw is String) return int.tryParse(raw.trim());
+  return null;
+}
+
+double? asJasaDouble(dynamic raw) {
+  if (raw == null) return null;
+  if (raw is double) return raw;
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return double.tryParse(raw.trim());
+  return null;
+}
+
+String? asJasaNonEmptyString(dynamic raw) {
+  if (raw == null) return null;
+  final s = raw.toString().trim();
+  return s.isEmpty ? null : s;
+}
+
+List<String> asJasaStringList(dynamic raw) {
+  if (raw is! List) return const <String>[];
+  return raw
+      .map((e) => e?.toString().trim() ?? '')
+      .where((s) => s.isNotEmpty)
+      .toList(growable: false);
+}
+
+List<String> _extractSymptoms(dynamic rawSymptoms) {
+  if (rawSymptoms is List) {
+    return asJasaStringList(rawSymptoms);
+  }
+  final map = asJasaMap(rawSymptoms);
+  if (map.isEmpty) return const <String>[];
+
+  final result = <String>[];
+  for (final key in const ['issues', 'items', 'symptoms']) {
+    if (map[key] is List) {
+      result.addAll(asJasaStringList(map[key]));
+    }
+  }
+  if (result.isNotEmpty) return result;
+
+  for (final entry in map.entries) {
+    final k = entry.key.trim();
+    if (k == 'brand' || k == 'model') continue;
+    final v = entry.value;
+    if (v is List) {
+      result.addAll(asJasaStringList(v));
+    } else if (v == true) {
+      result.add(k);
+    } else if (v is String && v.trim().isNotEmpty) {
+      result.add(v.trim());
+    }
+  }
+  return List<String>.unmodifiable(result);
+}
+
+String? _formatIsoDateLocal(DateTime? dt) {
+  if (dt == null) return null;
+  final local = dt.toLocal();
+  final y = local.year.toString().padLeft(4, '0');
+  final m = local.month.toString().padLeft(2, '0');
+  final d = local.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
 }
 
 DateTime? asJasaDateTime(dynamic raw) {
@@ -412,28 +484,34 @@ ServiceOrderTimelineEvent mapTimelineEvent(Map<String, dynamic> raw, int index) 
 
 ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
   final serviceSnap = asJasaMap(raw['service_snapshot']);
+  final recipientSnap = asJasaMap(raw['recipient_snapshot']);
   final addrSnap = asJasaMap(raw['address_snapshot']);
   final workerMap = asJasaMap(raw['assigned_worker']);
   final workerMembership = asJasaMap(workerMap['membership_snapshot']);
-  final symptomsMap = asJasaMap(raw['symptoms'] ?? raw['symptoms_json']);
+  final symptomsRaw = raw['symptoms'] ?? raw['symptoms_json'];
+  final symptomsMap = asJasaMap(symptomsRaw);
   final scheduleMap = asJasaMap(raw['schedule']);
+  final visitMap = asJasaMap(raw['visit']);
   final obligations = asJasaList(raw['payment_obligations']);
 
   final subStatus = parseServiceSubStatus(raw['status']?.toString());
   final mainStatus = resolveMainStatus(subStatus, raw['status']?.toString());
-  final workerId =
-      (workerMap['worker_id'] ??
-              workerMap['user_id'] ??
-              workerMap['id'] ??
-              raw['worker_id'])
-          ?.toString();
-  final workerName =
-      (workerMembership['name'] ?? workerMap['name'] ?? raw['worker_name'])
-          ?.toString();
+  final workerId = asJasaNonEmptyString(
+    workerMap['worker_id'] ??
+        workerMap['user_id'] ??
+        workerMap['id'] ??
+        raw['worker_id'],
+  );
+  final workerName = asJasaNonEmptyString(
+    workerMembership['name'] ?? workerMap['name'] ?? raw['worker_name'],
+  );
 
   final scheduledStart = asJasaDateTime(
     scheduleMap['start_at'] ?? raw['scheduled_start_at'],
   );
+  final scheduleIsoDate =
+      _formatIsoDateLocal(scheduledStart) ??
+      asJasaNonEmptyString(raw['schedule_iso_date']);
 
   bool isObligationPaid(Map<String, dynamic> o) {
     final s = (o['state'] ?? o['status'] ?? '').toString().trim().toUpperCase();
@@ -483,6 +561,9 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
     timeline.add(mapTimelineEvent(timelineRaw[i], i));
   }
 
+  final delayedAtDt = asJasaDateTime(visitMap['delayed_at']);
+  final followUpRaw = raw['follow_up_draft'];
+
   return ServiceOrderModel(
     id: (raw['id'] ?? '').toString(),
     orderNumber: (raw['order_no'] ?? raw['order_number'] ?? raw['id'] ?? '').toString(),
@@ -494,17 +575,27 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
             .toString(),
     providerId: (raw['provider_org_id'] ?? raw['provider_id'] ?? '').toString(),
     providerName: (raw['provider_name'] ?? 'Mitra Penyedia SERVIO').toString(),
+    customerId: asJasaNonEmptyString(raw['customer_id']),
+    providerOwnerUserId: asJasaNonEmptyString(raw['provider_owner_user_id']),
+    assignmentId: asJasaNonEmptyString(raw['assignment_id']),
     workerId: workerId,
     workerName: workerName,
-    workerPhone: workerMap['phone']?.toString(),
+    workerPhone: asJasaNonEmptyString(workerMap['phone'] ?? workerMembership['phone']),
     brand: (symptomsMap['brand'] ?? raw['brand'] ?? 'Unit Pelanggan').toString(),
     issueDetails: (raw['complaint_text'] ?? raw['issue_details'] ?? '-').toString(),
+    attachmentNames: asJasaStringList(raw['customer_media_refs']),
+    symptoms: _extractSymptoms(symptomsRaw),
     addressStreet:
-        (addrSnap['street_address'] ?? raw['address_street'] ?? 'Alamat Layanan')
+        (addrSnap['street_address'] ??
+                addrSnap['address_line'] ??
+                raw['address_street'] ??
+                'Alamat Layanan')
             .toString(),
     addressNotes: (addrSnap['notes'] ?? '').toString(),
     cityCode: (addrSnap['city_code'] ?? '').toString(),
     cityLabel: (addrSnap['city'] ?? addrSnap['city_name'] ?? 'Indonesia').toString(),
+    destinationLat: asJasaDouble(addrSnap['latitude'] ?? addrSnap['lat']),
+    destinationLng: asJasaDouble(addrSnap['longitude'] ?? addrSnap['lng']),
     scheduleMode: (raw['schedule_mode'] ?? 'SLOT').toString(),
     scheduledDateLabel: (raw['scheduled_date_label']?.toString().isNotEmpty == true)
         ? raw['scheduled_date_label'].toString()
@@ -512,8 +603,10 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
     scheduledTimeLabel: (raw['scheduled_time_label']?.toString().isNotEmpty == true)
         ? raw['scheduled_time_label'].toString()
         : formatJasaTime(scheduledStart),
+    scheduleIsoDate: scheduleIsoDate,
     surveyFee: asJasaInt(raw['diagnosis_fee_idr'] ?? raw['survey_fee']),
     platformFee: asJasaInt(raw['platform_fee_idr']),
+    feeWorker: asJasaNullableInt(raw['fee_worker_idr'] ?? raw['worker_fee_idr']),
     paymentMethod: parseServicePaymentMethod(activeMethod),
     isSurveyPaid: surveyPaid,
     isExecutionPaid: execPaid,
@@ -524,13 +617,40 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
       raw['status']?.toString(),
       raw['tracking_status']?.toString(),
     ),
+    trackingLat: asJasaDouble(visitMap['last_worker_lat']) ?? -6.2615,
+    trackingLng: asJasaDouble(visitMap['last_worker_lng']) ?? 106.8106,
+    trackingEtaMinutes: asJasaInt(visitMap['eta_minutes']),
+    trackingDistanceKm: asJasaDouble(visitMap['distance_km']) ?? 0.0,
+    delayMinutes: asJasaNullableInt(visitMap['delay_minutes']),
+    delayReason: asJasaNonEmptyString(visitMap['delay_reason']),
+    delayedAtLabel: delayedAtDt != null ? formatJasaTimestamp(delayedAtDt) : null,
     diagnosis: mapDiagnosis(raw['diagnosis'] ?? raw['latest_diagnosis'], workerName: workerName),
     proof: mapExecutionProof(
       raw['execution'],
       orderStatus: raw['status']?.toString(),
     ),
     timeline: timeline,
-    categoryName: serviceSnap['category_name']?.toString(),
+    customerName: asJasaNonEmptyString(
+      recipientSnap['name'] ??
+          recipientSnap['recipient_name'] ??
+          raw['customer_name'],
+    ),
+    customerPhone: asJasaNonEmptyString(
+      recipientSnap['phone'] ??
+          recipientSnap['recipient_phone'] ??
+          raw['customer_phone'],
+    ),
+    categoryName: asJasaNonEmptyString(serviceSnap['category_name']),
+    subcategoryName: asJasaNonEmptyString(
+      serviceSnap['subcategory_name'] ?? serviceSnap['subcategory'],
+    ),
+    serviceMode: asJasaNonEmptyString(serviceSnap['mode'] ?? raw['service_mode']),
+    assignedAtLabel: asJasaNonEmptyString(raw['assigned_at_label']),
+    responseDeadlineLabel: asJasaNonEmptyString(raw['response_deadline_label']),
+    assignmentStatus: asJasaNonEmptyString(raw['assignment_status']),
+    followUpDraft: followUpRaw is Map
+        ? mapFollowUpDraft(asJasaMap(followUpRaw), orderRaw: raw)
+        : null,
     cancelReason: (raw['cancel_reason'] ?? raw['cancel_reason_code'])?.toString(),
   );
 }

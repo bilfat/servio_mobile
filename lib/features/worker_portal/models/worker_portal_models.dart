@@ -57,6 +57,7 @@ class WorkerWarrantyReworkModel {
     String? claimMainStatus,
     this.workerName = 'Ahmad Teknisi',
     this.slaDeadlineAtLabel,
+    this.updatedAtLabel,
   }) : claimMainStatus =
            claimMainStatus ??
            (status == WorkerReworkStatus.done ? 'COMPLETED' : 'IN_RESOLUTION');
@@ -86,6 +87,7 @@ class WorkerWarrantyReworkModel {
   final String claimMainStatus;
   final String workerName;
   final String? slaDeadlineAtLabel;
+  final String? updatedAtLabel;
 
   WorkerWarrantyReworkModel copyWith({
     WorkerReworkStatus? status,
@@ -96,6 +98,7 @@ class WorkerWarrantyReworkModel {
     String? claimMainStatus,
     String? workerName,
     String? slaDeadlineAtLabel,
+    String? updatedAtLabel,
   }) {
     final nextStatus = status ?? this.status;
     final resolvedClaimMainStatus =
@@ -129,6 +132,7 @@ class WorkerWarrantyReworkModel {
       claimMainStatus: resolvedClaimMainStatus,
       workerName: workerName ?? this.workerName,
       slaDeadlineAtLabel: slaDeadlineAtLabel ?? this.slaDeadlineAtLabel,
+      updatedAtLabel: updatedAtLabel ?? this.updatedAtLabel,
     );
   }
 }

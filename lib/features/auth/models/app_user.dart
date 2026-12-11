@@ -34,6 +34,7 @@ class AppUser {
     required this.role,
     required this.isVerified,
     this.employeeId,
+    this.organizationId,
     this.organizationName,
     this.loyaltyTier,
     this.nik,
@@ -55,6 +56,7 @@ class AppUser {
   final ServioRole role;
   final bool isVerified;
   final String? employeeId;
+  final String? organizationId;
   final String? organizationName;
   final String? loyaltyTier;
   final String? nik;
@@ -77,6 +79,7 @@ class AppUser {
     ServioRole? role,
     bool? isVerified,
     String? employeeId,
+    String? organizationId,
     String? organizationName,
     String? loyaltyTier,
     String? nik,
@@ -87,6 +90,7 @@ class AppUser {
     String? avatarLabel,
     bool clearAvatarLabel = false,
     String? avatarUrl,
+    bool clearAvatarUrl = false,
     String? ktpFileLabel,
     String? kycAddress,
     bool? googleLinked,
@@ -99,6 +103,7 @@ class AppUser {
       role: role ?? this.role,
       isVerified: isVerified ?? this.isVerified,
       employeeId: employeeId ?? this.employeeId,
+      organizationId: organizationId ?? this.organizationId,
       organizationName: organizationName ?? this.organizationName,
       loyaltyTier: loyaltyTier ?? this.loyaltyTier,
       nik: nik ?? this.nik,
@@ -107,7 +112,7 @@ class AppUser {
       bio: bio ?? this.bio,
       emergencyContact: emergencyContact ?? this.emergencyContact,
       avatarLabel: clearAvatarLabel ? null : (avatarLabel ?? this.avatarLabel),
-      avatarUrl: avatarUrl ?? this.avatarUrl,
+      avatarUrl: clearAvatarUrl ? null : (avatarUrl ?? this.avatarUrl),
       ktpFileLabel: ktpFileLabel ?? this.ktpFileLabel,
       kycAddress: kycAddress ?? this.kycAddress,
       googleLinked: googleLinked ?? this.googleLinked,
@@ -183,6 +188,13 @@ class AppUser {
         userMap?['employeeId'],
         userMap?['employee_id'],
       ]),
+      organizationId: _firstNonEmpty([
+        activeOrg?['id'],
+        json['organization_id'],
+        json['organizationId'],
+        userMap?['organization_id'],
+        userMap?['organizationId'],
+      ]),
       organizationName: _firstNonEmpty([
         activeOrg?['name'],
         activeOrg?['brandName'],
@@ -236,6 +248,7 @@ class AppUser {
       'role': role.name,
       'isVerified': isVerified,
       if (employeeId != null) 'employeeId': employeeId,
+      if (organizationId != null) 'organizationId': organizationId,
       if (organizationName != null) 'organizationName': organizationName,
       if (loyaltyTier != null) 'loyaltyTier': loyaltyTier,
       if (nik != null) 'nik': nik,
@@ -272,6 +285,7 @@ class AppUser {
       role: ServioRole.fromStorageName(json['role'] as String?),
       isVerified: json['isVerified'] as bool? ?? false,
       employeeId: json['employeeId'] as String?,
+      organizationId: json['organizationId'] as String?,
       organizationName: json['organizationName'] as String?,
       loyaltyTier: json['loyaltyTier'] as String?,
       nik: json['nik'] as String?,

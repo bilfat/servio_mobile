@@ -202,6 +202,14 @@ class ServiceOrderModel {
     this.followUpDraft,
     this.feeWorker,
     this.usedSpareparts = const <ServiceOrderSparepartItem>[],
+    this.customerId,
+    this.providerOwnerUserId,
+    this.assignmentId,
+    this.delayMinutes,
+    this.delayReason,
+    this.delayedAtLabel,
+    this.destinationLat,
+    this.destinationLng,
   });
 
   final String id;
@@ -281,6 +289,14 @@ class ServiceOrderModel {
   final WorkerFollowUpDraftModel? followUpDraft;
   final int? feeWorker;
   final List<ServiceOrderSparepartItem> usedSpareparts;
+  final String? customerId;
+  final String? providerOwnerUserId;
+  final String? assignmentId;
+  final int? delayMinutes;
+  final String? delayReason;
+  final String? delayedAtLabel;
+  final double? destinationLat;
+  final double? destinationLng;
 
   int get workTotal => diagnosis?.workSubtotal ?? 0;
   int get sparepartTotal => diagnosis?.sparepartSubtotal ?? 0;
@@ -369,6 +385,15 @@ class ServiceOrderModel {
     bool clearFollowUpDraft = false,
     int? feeWorker,
     List<ServiceOrderSparepartItem>? usedSpareparts,
+    String? customerId,
+    String? providerOwnerUserId,
+    String? assignmentId,
+    int? delayMinutes,
+    String? delayReason,
+    String? delayedAtLabel,
+    bool clearDelay = false,
+    double? destinationLat,
+    double? destinationLng,
   }) {
     return ServiceOrderModel(
       id: id,
@@ -466,6 +491,15 @@ class ServiceOrderModel {
           : (followUpDraft ?? this.followUpDraft),
       feeWorker: feeWorker ?? this.feeWorker,
       usedSpareparts: usedSpareparts ?? this.usedSpareparts,
+      customerId: customerId ?? this.customerId,
+      providerOwnerUserId: providerOwnerUserId ?? this.providerOwnerUserId,
+      assignmentId: assignmentId ?? this.assignmentId,
+      delayMinutes: clearDelay ? null : (delayMinutes ?? this.delayMinutes),
+      delayReason: clearDelay ? null : (delayReason ?? this.delayReason),
+      delayedAtLabel:
+          clearDelay ? null : (delayedAtLabel ?? this.delayedAtLabel),
+      destinationLat: destinationLat ?? this.destinationLat,
+      destinationLng: destinationLng ?? this.destinationLng,
     );
   }
 }
