@@ -145,6 +145,11 @@ void main() {
         expect(find.text('Apakah sudah dekat?'), findsWidgets);
 
         // Open CameraCaptureSheet -> switch lens -> capture -> retake -> capture -> use photo
+        CameraCaptureSheet.debugImagePickerOverride = (_) async => (
+          bytes: const [1, 2, 3, 4],
+          name: 'kamera_depan_test.jpg',
+        );
+        addTearDown(() => CameraCaptureSheet.debugImagePickerOverride = null);
         await tester.tap(find.byTooltip('Kamera Langsung'));
         await tester.pumpAndSettle();
         expect(find.byType(CameraCaptureSheet), findsOneWidget);

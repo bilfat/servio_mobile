@@ -156,6 +156,21 @@ class WorkerServiceOrderCard extends StatelessWidget {
                       color: colors.textPrimary,
                     ),
                   ),
+                  if (order.symptoms.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final sym in order.symptoms.take(3))
+                          StatusBadge(
+                            label: sym,
+                            tone: StatusBadgeTone.warning,
+                            compact: true,
+                          ),
+                      ],
+                    ),
+                  ],
                   if (order.attachmentNames.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.xs),
                     _buildComplaintThumbnails(context),
@@ -293,6 +308,20 @@ class WorkerServiceOrderCard extends StatelessWidget {
                   label: 'Jadwal Terlewat',
                   icon: PhosphorIconsFill.warning,
                   tone: StatusBadgeTone.warning,
+                  compact: true,
+                ),
+              if (order.delayMinutes != null && order.delayMinutes! > 0)
+                StatusBadge(
+                  label: '+${order.delayMinutes} mnt',
+                  icon: PhosphorIconsFill.clockCountdown,
+                  tone: StatusBadgeTone.warning,
+                  compact: true,
+                ),
+              if (order.followUpDraft != null)
+                const StatusBadge(
+                  label: 'Draft Follow-Up',
+                  icon: PhosphorIconsFill.arrowClockwise,
+                  tone: StatusBadgeTone.info,
                   compact: true,
                 ),
               StatusBadge(

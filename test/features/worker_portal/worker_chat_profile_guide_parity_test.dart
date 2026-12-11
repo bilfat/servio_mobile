@@ -11,11 +11,13 @@ import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
 import 'package:servio_mobile/features/chat/screens/chat_inbox_screen.dart';
+import 'package:servio_mobile/features/chat/widgets/camera_capture_sheet.dart';
 import 'package:servio_mobile/features/chat/widgets/chat_context_card.dart';
 import 'package:servio_mobile/features/chat/widgets/chat_message_bubble.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_guide_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_profile_hub_screen.dart';
+import 'package:servio_mobile/shared/layouts/worker_shell_scaffold.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
@@ -337,6 +339,65 @@ void main() {
       await tester.pumpWidget(wrapDark(const WorkerGuideScreen()));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('CameraCaptureSheet uploads picked image bytes and WorkerShellScaffold drawer shows Provider Naungan', (tester) async {
+      addTearDown(() => CameraCaptureSheet.debugImagePickerOverride = null);
+      CameraCaptureSheet.debugImagePickerOverride = (source) async => (
+        bytes: const <int>[1, 2, 3, 4, 5],
+        name: 'chat_unit_foto.jpg',
+      );
+
+      String? uploadedResult;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () async {
+                  uploadedResult = await CameraCaptureSheet.show(
+                    ctx,
+                    onUploadBytes: (bytes, name) async =>
+                        'https://cdn.servio.test/chat/${bytes.length}_$name',
+                  );
+                },
+                child: const Text('Open Cam'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Cam'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chat_camera_capture_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('chat_camera_use_btn')));
+      await tester.pumpAndSettle();
+      expect(uploadedResult, 'https://cdn.servio.test/chat/5_chat_unit_foto.jpg');
+
+      final scaffoldKey = GlobalKey<ScaffoldState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: WorkerShellScaffold(
+            key: scaffoldKey,
+            currentIndex: 0,
+            onTabTap: (_) {},
+            orgName: 'PT Dingin Sejahtera Abadi',
+            body: Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () => Scaffold.of(ctx).openDrawer(),
+                child: const Text('Open Drawer'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Drawer'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('worker_drawer_org_name')), findsOneWidget);
+      expect(find.text('Naungan: PT Dingin Sejahtera Abadi'), findsOneWidget);
     });
   });
 }

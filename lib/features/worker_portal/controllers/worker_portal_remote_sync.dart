@@ -265,6 +265,87 @@ class WorkerPortalRemoteSync {
     return (order: null, fullList: list);
   }
 
+  /// Builds the `:8007/worker/tasks/{id}/diagnosis` payload from form fields.
+  static Map<String, dynamic> buildDiagnosisRequestPayload({
+    required String findings,
+    String rootCause = '',
+    List<String> recommendedActions = const <String>[],
+    List<String> damagePhotos = const <String>[],
+    required List<ServiceOrderWorkItem> workItems,
+    List<ServiceOrderSparepartItem> spareparts =
+        const <ServiceOrderSparepartItem>[],
+    required bool inPersonApproved,
+  }) {
+    return <String, dynamic>{
+      'findings': findings,
+      if (rootCause.trim().isNotEmpty) 'root_cause': rootCause.trim(),
+      if (recommendedActions.isNotEmpty)
+        'recommended_actions': recommendedActions.join('\n'),
+      if (damagePhotos.isNotEmpty) 'diagnosis_photos': damagePhotos,
+      'work_items': [
+        for (final w in workItems)
+          <String, dynamic>{
+            'id': w.id,
+            'title': w.title,
+            'description': w.description,
+            'unit_price_idr': w.price,
+            'qty': w.quantity,
+            'estimated_minutes': w.estimatedMinutes,
+          },
+      ],
+      'part_items': [
+        for (final p in spareparts)
+          <String, dynamic>{
+            'id': p.id,
+            'part_name': p.name,
+            'sku': p.sku,
+            'qty': p.quantity,
+            'unit_price_idr': p.baseUnitPrice,
+            'source': switch (p.source) {
+              SparepartSource.customerOwn => 'CUSTOMER_SUPPLIED',
+              SparepartSource.merchant05a => 'SERVIO_MERCHANT',
+              SparepartSource.provider => 'PROVIDER_SUPPLIED',
+            },
+            if (p.specification != null && p.specification!.trim().isNotEmpty)
+              'specification': p.specification!.trim(),
+          },
+      ],
+      'in_person_approved': inPersonApproved,
+    };
+  }
+
+  /// Builds the `:8007/worker/tasks/{id}/execution/finish` payload from form fields.
+  static Map<String, dynamic> buildExecutionRequestPayload({
+    required List<String> beforePhotos,
+    required List<String> afterPhotos,
+    required String workSummary,
+    required String testResults,
+    String notes = '',
+    String voltage = '',
+    String currentAmpere = '',
+    String freonPsi = '',
+    String outputTemp = '',
+  }) {
+    return <String, dynamic>{
+      'summary': workSummary,
+      'execution_notes': workSummary,
+      'test_result': testResults,
+      if (notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (voltage.trim().isNotEmpty) 'voltage': voltage.trim(),
+      if (currentAmpere.trim().isNotEmpty) 'current_ampere': currentAmpere.trim(),
+      if (freonPsi.trim().isNotEmpty) 'freon_psi': freonPsi.trim(),
+      if (outputTemp.trim().isNotEmpty) 'output_temp': outputTemp.trim(),
+      'before_photos': beforePhotos,
+      'after_photos': afterPhotos,
+      'evidence': [
+        for (final b in beforePhotos)
+          <String, dynamic>{'evidence_type': 'BEFORE', 'media_reference': b},
+        for (final a in afterPhotos)
+          <String, dynamic>{'evidence_type': 'AFTER', 'media_reference': a},
+      ],
+    };
+  }
+
   /// Parses diagnosis payload fields for offline local transition fallback.
   static ({
     String findings,
@@ -325,10 +406,18 @@ class WorkerPortalRemoteSync {
       }
     }
 
+    final rawRec = payload['recommended_actions'];
+    final recommendedActions = rawRec is String
+        ? rawRec
+            .split(RegExp(r'[\n,;]+'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(growable: false)
+        : _toStringList(rawRec);
     return (
       findings: (payload['findings_summary'] ?? payload['findings'] ?? '').toString(),
       rootCause: (payload['root_cause'] ?? payload['rootCause'] ?? '').toString(),
-      recommendedActions: _toStringList(payload['recommended_actions']),
+      recommendedActions: recommendedActions,
       damagePhotoLabels: _toStringList(
         payload['diagnosis_photos'] ?? payload['damage_photo_labels'],
       ),
@@ -345,16 +434,24 @@ class WorkerPortalRemoteSync {
     String workSummary,
     String testResults,
     String notes,
+    String voltage,
+    String currentAmpere,
+    String freonPsi,
+    String outputTemp,
   })
   parseExecutionPayload(Map<String, dynamic> payload) {
     final before = _toStringList(payload['before_photos']).toList();
     final after = _toStringList(payload['after_photos']).toList();
-    final evidences = payload['evidences'];
+    final evidences = payload['evidence'] ?? payload['evidences'];
     if (evidences is List) {
       for (final item in evidences) {
         if (item is Map) {
-          final type = (item['type'] ?? '').toString().toUpperCase();
-          final url = (item['url'] ?? '').toString().trim();
+          final type = (item['evidence_type'] ?? item['type'] ?? '')
+              .toString()
+              .toUpperCase();
+          final url = (item['media_reference'] ?? item['url'] ?? '')
+              .toString()
+              .trim();
           if (url.isEmpty) continue;
           if (type == 'BEFORE' && !before.contains(url)) before.add(url);
           if (type == 'AFTER' && !after.contains(url)) after.add(url);
@@ -365,12 +462,19 @@ class WorkerPortalRemoteSync {
       beforePhotos: before,
       afterPhotos: after,
       workSummary:
-          (payload['execution_notes'] ?? payload['work_summary'] ?? 'Selesai')
+          (payload['summary'] ??
+                  payload['execution_notes'] ??
+                  payload['work_summary'] ??
+                  'Selesai')
               .toString(),
       testResults:
           (payload['test_result'] ?? payload['test_results'] ?? 'Normal')
               .toString(),
       notes: (payload['notes'] ?? '').toString(),
+      voltage: (payload['voltage'] ?? '').toString(),
+      currentAmpere: (payload['current_ampere'] ?? '').toString(),
+      freonPsi: (payload['freon_psi'] ?? '').toString(),
+      outputTemp: (payload['output_temp'] ?? '').toString(),
     );
   }
 
@@ -583,6 +687,10 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
         workSummary: p.workSummary,
         testResults: p.testResults,
         notes: p.notes,
+        voltage: p.voltage,
+        currentAmpere: p.currentAmpere,
+        freonPsi: p.freonPsi,
+        outputTemp: p.outputTemp,
       );
     }
     return _runOrderMutation(

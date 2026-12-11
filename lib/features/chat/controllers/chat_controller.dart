@@ -181,6 +181,48 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Parses optional chat context query parameters into a [ChatContextPayload].
+  static ChatContextPayload? parseContextFromParams(Map<String, String> params) {
+    final targetId =
+        (params['contextId'] ?? params['ctx_id'] ?? params['orderId'] ?? '')
+            .trim();
+    if (targetId.isEmpty) return null;
+    final rawType = params['contextType'] ?? params['ctx_type'];
+    final ctxType = ChatContextType.fromCode(rawType);
+    final rawTitle = (params['contextTitle'] ?? params['ctx_title'])?.trim();
+    final rawSubtitle =
+        (params['contextSubtitle'] ?? params['ctx_summary'])?.trim();
+    final rawRoute = (params['contextRoute'] ?? params['ctx_url'])?.trim();
+    final defaultRoute = switch (ctxType) {
+      ChatContextType.catalogBarang => '/products/$targetId',
+      ChatContextType.catalogJasa => '/services/$targetId',
+      ChatContextType.orderBarang => '/orders/products/$targetId',
+      ChatContextType.orderJasa => '/orders/$targetId',
+      ChatContextType.warrantyBarang ||
+      ChatContextType.warrantyJasa => '/warranties/$targetId',
+    };
+    final rawThumb =
+        (params['contextThumb'] ??
+                params['ctx_thumb'] ??
+                params['thumbnailUrl'])
+            ?.trim();
+    return ChatContextPayload(
+      type: ctxType,
+      targetId: targetId,
+      title: (rawTitle != null && rawTitle.isNotEmpty)
+          ? rawTitle
+          : 'Konteks #$targetId',
+      subtitle: (rawSubtitle != null && rawSubtitle.isNotEmpty)
+          ? rawSubtitle
+          : ctxType.badgeLabel,
+      targetRoute:
+          (rawRoute != null && rawRoute.isNotEmpty) ? rawRoute : defaultRoute,
+      priceLabel: params['contextPrice'] ?? params['ctx_price'],
+      statusLabel: params['contextStatus'] ?? params['ctx_status'],
+      thumbnailUrl: (rawThumb != null && rawThumb.isNotEmpty) ? rawThumb : null,
+    );
+  }
+
   /// Resolves query-param deep links (`roomId` or `partnerId` + optional `context*`) into a conversation ID.
   String? openFromDeepLink(Map<String, String> params) {
     final roomId = params['roomId']?.trim();
@@ -201,26 +243,7 @@ class ChatController extends ChangeNotifier {
       _ => ChatPartnerRole.customer,
     };
 
-    ChatContextPayload? payload;
-    final targetId = params['contextId']?.trim();
-    if (targetId != null && targetId.isNotEmpty) {
-      final ctxType = ChatContextType.fromCode(params['contextType']);
-      payload = ChatContextPayload(
-        type: ctxType,
-        targetId: targetId,
-        title: params['contextTitle']?.trim().isNotEmpty == true
-            ? params['contextTitle']!.trim()
-            : 'Konteks #$targetId',
-        subtitle: params['contextSubtitle']?.trim().isNotEmpty == true
-            ? params['contextSubtitle']!.trim()
-            : ctxType.badgeLabel,
-        targetRoute: params['contextRoute']?.trim().isNotEmpty == true
-            ? params['contextRoute']!.trim()
-            : '/worker/jobs/$targetId',
-        priceLabel: params['contextPrice'],
-        statusLabel: params['contextStatus'],
-      );
-    }
+    final payload = parseContextFromParams(params);
 
     return openOrCreateConversation(
       partnerId: partnerId,
@@ -410,6 +433,22 @@ class ChatController extends ChangeNotifier {
     }
   }
 
+  /// Uploads a chat image via `:8009` `POST /chat/upload-media` or returns [fileName] offline.
+  Future<String?> uploadMediaRemote({
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final api = _apiService;
+    if (api == null || !hasRemoteSupport) return fileName;
+    try {
+      return await api.uploadMedia(fileBytes: bytes, fileName: fileName);
+    } catch (error) {
+      _syncError = error.toString();
+      _safeNotify();
+      return null;
+    }
+  }
+
   /// Sends a real message via `:8009` `POST /chat/conversations/{id}/messages`.
   Future<ChatMessageItem?> sendMessageRemote({
     required String conversationId,
@@ -444,12 +483,23 @@ class ChatController extends ChangeNotifier {
       };
       contextMeta = <String, dynamic>{
         'type': context.type.code,
+        'sub_type': context.type.code,
         'target_id': context.targetId,
+        if (context.type == ChatContextType.catalogBarang ||
+            context.type == ChatContextType.catalogJasa)
+          'catalog_id': context.targetId,
         'title': context.title,
         'subtitle': context.subtitle,
+        'summary': context.subtitle,
         'target_route': context.targetRoute,
+        'action_url': context.targetRoute,
         if (context.priceLabel != null) 'price_label': context.priceLabel,
         if (context.statusLabel != null) 'status_label': context.statusLabel,
+        if (context.thumbnailUrl != null && context.thumbnailUrl!.isNotEmpty) ...{
+          'thumbnail': context.thumbnailUrl,
+          'thumbnail_url': context.thumbnailUrl,
+          'image_url': context.thumbnailUrl,
+        },
       };
     } else if (hasImg) {
       msgType = 'image';

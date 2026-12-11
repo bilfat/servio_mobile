@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -215,14 +216,19 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
   const WorkerFollowUpOfferCard({
     super.key,
     required this.onOpenFollowUp,
+    this.draft,
   });
 
   final VoidCallback onOpenFollowUp;
+  final WorkerFollowUpDraftModel? draft;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final hasDate = draft?.recommendedDate?.trim().isNotEmpty == true;
+    final hasSlot = draft?.recommendedSlot?.trim().isNotEmpty == true;
+    final hasNotes = draft?.notes?.trim().isNotEmpty == true;
 
     return Container(
       padding: AppSpacing.cardPadding,
@@ -273,6 +279,25 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
             'Hasil pemeriksaan sebelumnya tersimpan dan kunjungan lanjutan bebas biaya diagnosa kedua (Rp 0).',
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
+          if (hasNotes || hasDate || hasSlot) ...[
+            const SizedBox(height: AppSpacing.xs),
+            if (hasNotes)
+              Text(
+                'Catatan: ${draft!.notes!.trim()}',
+                style: textTheme.caption.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            if (hasDate || hasSlot)
+              Text(
+                'Rekomendasi Jadwal: ${draft?.recommendedDate ?? '-'} ${hasSlot ? '(${draft!.recommendedSlot})' : ''}',
+                style: textTheme.microLabel.copyWith(
+                  color: colors.primaryBright,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -366,11 +391,59 @@ class WorkerAssignedProfileCard extends StatelessWidget {
   }
 }
 
-/// Customer Contact, Address, Schedule & Simulated Call/Maps Card.
+/// Customer Contact, Address, Schedule, Delay Report & Route Maps Card.
 class WorkerCustomerLocationCard extends StatelessWidget {
-  const WorkerCustomerLocationCard({super.key, required this.order});
+  const WorkerCustomerLocationCard({
+    super.key,
+    required this.order,
+    this.onReportDelay,
+    this.urlLauncher,
+  });
 
   final ServiceOrderModel order;
+  final VoidCallback? onReportDelay;
+  final Future<bool> Function(Uri uri)? urlLauncher;
+
+  Future<void> _launchContactUri(
+    BuildContext context, {
+    required String rawPhone,
+    required String customerName,
+    required bool isWhatsApp,
+  }) async {
+    final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: 'Nomor kontak pelanggan tidak tersedia.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    final waPhone = cleaned.startsWith('0')
+        ? '62${cleaned.substring(1)}'
+        : cleaned.replaceFirst('+', '');
+    final uri = isWhatsApp
+        ? Uri.parse('https://wa.me/$waPhone')
+        : Uri(scheme: 'tel', path: cleaned);
+
+    var launched = false;
+    try {
+      launched = await (urlLauncher ??
+          (u) => launchUrl(u, mode: LaunchMode.externalApplication))(uri);
+    } catch (_) {
+      launched = false;
+    }
+    if (!context.mounted) return;
+    FloatingToast.show(
+      context,
+      message: launched
+          ? (isWhatsApp
+              ? 'Membuka WhatsApp untuk $customerName ($rawPhone).'
+              : 'Membuka panggilan telepon ke $customerName ($rawPhone).')
+          : 'Perangkat tidak dapat membuka ${isWhatsApp ? 'WhatsApp' : 'aplikasi telepon'} ($rawPhone).',
+      type: launched ? ToastType.success : ToastType.info,
+    );
+  }
 
   Future<void> _showContactSheet(BuildContext context) {
     final colors = context.servioColors;
@@ -378,14 +451,13 @@ class WorkerCustomerLocationCard extends StatelessWidget {
     final name = order.customerName?.trim().isNotEmpty == true
         ? order.customerName!.trim()
         : 'Pelanggan Servio';
-    final phone = order.customerPhone?.trim().isNotEmpty == true
-        ? order.customerPhone!.trim()
-        : '+62 812-0000-0000';
+    final rawPhone = order.customerPhone?.trim() ?? '';
+    final phoneDisplay = rawPhone.isNotEmpty ? rawPhone : '-';
 
     return ServioBottomSheet.show<void>(
       context,
       title: 'Hubungi Pelanggan',
-      subtitle: '$name · $phone',
+      subtitle: '$name · $phoneDisplay',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,7 +481,7 @@ class WorkerCustomerLocationCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  phone,
+                  phoneDisplay,
                   style: AppTypography.tabularStyle(
                     textTheme.bodySecondary.copyWith(color: colors.primaryBright),
                   ),
@@ -424,28 +496,36 @@ class WorkerCustomerLocationCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           ServioButton.workerHighContrast(
-            label: 'Telepon Pelanggan (Simulasi)',
+            key: const Key('worker_contact_tel_btn'),
+            label: 'Telepon Pelanggan',
             icon: PhosphorIconsFill.phoneCall,
             workerTone: WorkerButtonTone.success,
             onPressed: () {
-              Navigator.of(context).pop();
-              FloatingToast.show(
-                context,
-                message: 'Panggilan simulasi tersambung ke $name ($phone).',
-                type: ToastType.success,
+              final nav = Navigator.of(context);
+              final parentContext = nav.context;
+              nav.pop();
+              _launchContactUri(
+                parentContext,
+                rawPhone: rawPhone,
+                customerName: name,
+                isWhatsApp: false,
               );
             },
           ),
           const SizedBox(height: AppSpacing.sm),
           ServioButton.outline(
-            label: 'WhatsApp Pelanggan (Simulasi)',
+            key: const Key('worker_contact_wa_btn'),
+            label: 'WhatsApp Pelanggan',
             icon: PhosphorIconsRegular.whatsappLogo,
             onPressed: () {
-              Navigator.of(context).pop();
-              FloatingToast.show(
-                context,
-                message: 'Pesan WhatsApp simulasi dibuka untuk $name.',
-                type: ToastType.info,
+              final nav = Navigator.of(context);
+              final parentContext = nav.context;
+              nav.pop();
+              _launchContactUri(
+                parentContext,
+                rawPhone: rawPhone,
+                customerName: name,
+                isWhatsApp: true,
               );
             },
           ),
@@ -545,6 +625,42 @@ class WorkerCustomerLocationCard extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
+          if (order.delayMinutes != null && order.delayMinutes! > 0) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              key: const Key('worker_active_delay_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: colors.warningSubtle,
+                borderRadius: AppRadius.inputAll,
+                border: Border.all(
+                  color: colors.warning.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    PhosphorIconsFill.clockCountdown,
+                    size: 16,
+                    color: colors.warning,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      'Terlambat +${order.delayMinutes} menit'
+                      '${order.delayReason?.trim().isNotEmpty == true ? ' — Alasan: ${order.delayReason!.trim()}' : ''}',
+                      style: textTheme.caption.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: AppSpacing.sm,
@@ -562,6 +678,16 @@ class WorkerCustomerLocationCard extends StatelessWidget {
                 isExpanded: false,
                 onPressed: () => _showMapsPreviewSheet(context),
               ),
+              if (onReportDelay != null &&
+                  (order.subStatus == ServiceOrderSubStatus.workerAccepted ||
+                      order.subStatus == ServiceOrderSubStatus.workerOtw))
+                ServioButton.outline(
+                  key: const Key('worker_report_delay_btn'),
+                  label: 'Laporkan Keterlambatan',
+                  icon: PhosphorIconsRegular.clockCountdown,
+                  isExpanded: false,
+                  onPressed: onReportDelay,
+                ),
             ],
           ),
         ],

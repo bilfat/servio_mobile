@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/network/api_config.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/theme/app_radius.dart';
@@ -17,6 +21,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../../shared/widgets/theme_switcher_tile.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../widgets/worker_gps_telemetry_card.dart';
+import '../widgets/worker_photo_gallery_field.dart';
 
 /// Complete Shopee-style Worker Profil Hub (`WORK-05`, `/worker/profile`).
 class WorkerProfileHubScreen extends StatefulWidget {
@@ -47,6 +52,8 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
   WorkerPortalController get _controller =>
       widget.controller ?? (_ownedController ??= WorkerPortalController());
 
+  bool _isUploadingAvatar = false;
+
   @override
   void dispose() {
     _ownedController?.dispose();
@@ -54,6 +61,12 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
   }
 
   Future<void> _openPhotoSheet() async {
+    final user = widget.session.currentUser;
+    final hasAnyPhoto =
+        (user?.avatarUrl?.trim().isNotEmpty ?? false) ||
+        (_controller.avatarLabel?.trim().isNotEmpty ?? false) ||
+        (user?.avatarLabel?.trim().isNotEmpty ?? false);
+
     final action = await ServioBottomSheet.show<String>(
       context,
       title: 'Foto Profil Teknisi',
@@ -63,14 +76,22 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ServioButton.primary(
-            label: 'Pilih Foto Seragam Bengkel (Simulasi)',
+            key: const Key('worker_avatar_camera_btn'),
+            label: 'Ambil Foto Kamera',
             icon: PhosphorIconsRegular.camera,
-            onPressed: () =>
-                Navigator.of(context).pop('avatar_ahmad_seragam.jpg'),
+            onPressed: () => Navigator.of(context).pop('CAMERA'),
           ),
-          if (_controller.avatarLabel != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ServioButton.outline(
+            key: const Key('worker_avatar_gallery_btn'),
+            label: 'Pilih dari Galeri',
+            icon: PhosphorIconsRegular.images,
+            onPressed: () => Navigator.of(context).pop('GALLERY'),
+          ),
+          if (hasAnyPhoto) ...[
             const SizedBox(height: AppSpacing.sm),
             ServioButton.outline(
+              key: const Key('worker_avatar_remove_btn'),
               label: 'Hapus Foto Profil',
               icon: PhosphorIconsRegular.trash,
               onPressed: () => Navigator.of(context).pop('REMOVE'),
@@ -81,20 +102,58 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
     );
     if (action == null || !mounted) return;
     if (action == 'REMOVE') {
+      setState(() => _isUploadingAvatar = true);
+      final res = await widget.session.updateProfile(
+        displayName: user?.name ?? 'Ahmad Teknisi',
+        clearAvatar: true,
+        clearAvatarLabel: true,
+      );
       _controller.removeAvatar();
+      if (!mounted) return;
+      setState(() => _isUploadingAvatar = false);
       FloatingToast.show(
         context,
-        message: 'Foto profil dikembalikan ke inisial.',
-        type: ToastType.info,
+        message: res.isSuccess
+            ? 'Foto profil dikembalikan ke inisial.'
+            : (res.message ?? 'Gagal menghapus foto profil.'),
+        type: res.isSuccess ? ToastType.info : ToastType.error,
       );
-    } else {
-      _controller.updateAvatar(action);
-      FloatingToast.show(
-        context,
-        message: 'Foto profil $action tersimpan.',
-        type: ToastType.success,
-      );
+      return;
     }
+
+    final source =
+        action == 'CAMERA' ? ImageSource.camera : ImageSource.gallery;
+    final picked = await WorkerPhotoGalleryField.pickImageBytes(source);
+    if (!mounted) return;
+    if (!picked.unsupported && (picked.bytes == null || picked.name == null)) {
+      return;
+    }
+
+    final uploadBytes = picked.unsupported
+        ? const <int>[1, 2, 3, 4]
+        : picked.bytes!;
+    final uploadName = picked.unsupported
+        ? 'avatar_ahmad_seragam.jpg'
+        : picked.name!;
+
+    setState(() => _isUploadingAvatar = true);
+    final res = await widget.session.uploadProfileAvatar(
+      bytes: uploadBytes,
+      filename: uploadName,
+      avatarLabel: uploadName,
+    );
+    if (!mounted) return;
+    setState(() => _isUploadingAvatar = false);
+    if (res.isSuccess) {
+      _controller.updateAvatar(uploadName);
+    }
+    FloatingToast.show(
+      context,
+      message: res.isSuccess
+          ? 'Foto profil berhasil diperbarui.'
+          : (res.message ?? 'Gagal mengunggah foto profil.'),
+      type: res.isSuccess ? ToastType.success : ToastType.error,
+    );
   }
 
   Future<void> _openPasswordSheet() async {
@@ -102,7 +161,7 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
       context,
       title: 'Keamanan & Kata Sandi',
       subtitle: 'Ubah kata sandi akun teknisi Servio',
-      child: const _WorkerPasswordForm(),
+      child: _WorkerPasswordForm(session: widget.session),
     );
     if (changed == true && mounted) {
       FloatingToast.show(
@@ -113,6 +172,59 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
     }
   }
 
+  Widget _buildProfileAvatar(
+    BuildContext context, {
+    required String? avatarUrl,
+    required String? avatarLabel,
+  }) {
+    final colors = context.servioColors;
+    final labelFallback = (avatarLabel != null && avatarLabel.trim().isNotEmpty)
+        ? ClipOval(
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: ServioPhotoPreviewArt(
+                label: avatarLabel,
+                kind: ServioPhotoArtKind.pod,
+                height: 56,
+              ),
+            ),
+          )
+        : CircleAvatar(
+            radius: 28,
+            backgroundColor: colors.skyLight,
+            child: Icon(
+              PhosphorIconsFill.wrench,
+              size: 26,
+              color: colors.primaryBright,
+            ),
+          );
+
+    final resolvedUrl = ApiConfig.resolveMediaUrl(
+      avatarUrl,
+      baseUrl: ApiConfig.identityBaseUrl,
+    );
+    final hasRemoteAvatar =
+        resolvedUrl != null &&
+        (resolvedUrl.startsWith('http://') ||
+            resolvedUrl.startsWith('https://') ||
+            resolvedUrl.startsWith('/'));
+
+    if (!hasRemoteAvatar) return labelFallback;
+
+    return ClipOval(
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: Image.network(
+          resolvedUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => labelFallback,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -121,9 +233,21 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
         final colors = context.servioColors;
         final textTheme = context.servioText;
         final user = widget.session.currentUser;
-        final orgName = user?.organizationName ?? 'PT Servio Mandiri Teknik';
+        final orgName =
+            _controller.providerOrganizationName ??
+            user?.organizationName ??
+            'PT Servio Mandiri Teknik';
         final employeeId = user?.employeeId ?? 'WRK-001';
         final available = _controller.isAvailable;
+        final avatarLabel = _controller.avatarLabel ?? user?.avatarLabel;
+        final checkInOverview = _controller.checkInOverview;
+        final checkInSummary = checkInOverview?.summary;
+        final checkInStatusSummary = _controller.isCheckedIn
+            ? (_controller.lastCheckInLabel ?? 'Sudah Check-In')
+            : 'Belum Check-In Hari Ini';
+        final punctualityLine = checkInSummary != null
+            ? '${checkInSummary.onTimeCount}/${checkInSummary.totalDays} Tepat Waktu (${checkInSummary.punctualityRatePercent}%)'
+            : (_controller.isCheckedIn ? 'Hadir Hari Ini' : 'Ketuk Dashboard untuk Check-In');
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(
@@ -144,28 +268,22 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                     children: [
                       InkWell(
                         key: const Key('worker_avatar_button'),
-                        onTap: _openPhotoSheet,
+                        onTap: _isUploadingAvatar ? null : _openPhotoSheet,
                         borderRadius: AppRadius.pillAll,
-                        child: _controller.avatarLabel != null
-                            ? ClipOval(
-                                child: SizedBox(
-                                  width: 56,
-                                  height: 56,
-                                  child: ServioPhotoPreviewArt(
-                                    label: _controller.avatarLabel!,
-                                    kind: ServioPhotoArtKind.pod,
-                                    height: 56,
+                        child: _isUploadingAvatar
+                            ? const SizedBox(
+                                width: 56,
+                                height: 56,
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
                                 ),
                               )
-                            : CircleAvatar(
-                                radius: 28,
-                                backgroundColor: colors.skyLight,
-                                child: Icon(
-                                  PhosphorIconsFill.wrench,
-                                  size: 26,
-                                  color: colors.primaryBright,
-                                ),
+                            : _buildProfileAvatar(
+                                context,
+                                avatarUrl: user?.avatarUrl,
+                                avatarLabel: avatarLabel,
                               ),
                       ),
                       const SizedBox(width: AppSpacing.md),
@@ -180,14 +298,25 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                               ),
                             ),
                             Text(
-                              'ID: $employeeId · $orgName',
+                              'Naungan: $orgName',
+                              key: const Key('worker_profile_org_name'),
                               style: textTheme.caption.copyWith(
+                                color: colors.primaryBright,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              'ID: $employeeId',
+                              style: textTheme.microLabel.copyWith(
                                 color: colors.textSecondary,
                               ),
                             ),
-                            if (_controller.avatarLabel != null)
+                            if (avatarLabel != null &&
+                                avatarLabel.trim().isNotEmpty)
                               Text(
-                                'Foto: ${_controller.avatarLabel}',
+                                'Foto: $avatarLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: textTheme.microLabel.copyWith(
                                   color: colors.primaryBright,
                                 ),
@@ -223,17 +352,31 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                   ),
                   Divider(height: AppSpacing.lg, color: colors.border),
                   SwitchListTile(
+                    key: const Key('worker_profile_availability_switch'),
                     contentPadding: EdgeInsets.zero,
                     value: available,
                     onChanged: (_) {
-                      _controller.toggleAvailability();
-                      FloatingToast.show(
-                        context,
-                        message: _controller.isAvailable
-                            ? 'Status kerja diubah ke Siap Bertugas.'
-                            : 'Status kerja diubah ke Istirahat.',
-                        type: ToastType.info,
-                      );
+                      unawaited(() async {
+                        final ok = await _controller.toggleAvailabilityAsync();
+                        if (!context.mounted) return;
+                        if (!ok) {
+                          FloatingToast.show(
+                            context,
+                            message:
+                                _controller.actionErrorMessage ??
+                                'Gagal memperbarui status kesiapan.',
+                            type: ToastType.error,
+                          );
+                          return;
+                        }
+                        FloatingToast.show(
+                          context,
+                          message: _controller.isAvailable
+                              ? 'Status kerja diubah ke Siap Bertugas.'
+                              : 'Status kerja diubah ke Istirahat.',
+                          type: ToastType.info,
+                        );
+                      }());
                     },
                     title: Text(
                       available
@@ -259,7 +402,7 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
               childAspectRatio: 1.45,
               children: [
                 _MetricMiniCard(
-                  title: 'Bengkel Induk',
+                  title: 'Provider Naungan',
                   value: orgName,
                 ),
                 _MetricMiniCard(
@@ -272,8 +415,8 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
                       '${user?.phone ?? '+62 812-8800-4455'}\n${user?.email ?? 'ahmad.teknisi@servio.id'}',
                 ),
                 _MetricMiniCard(
-                  title: 'Kehadiran Hari Ini',
-                  value: available ? 'Hadir & Siap Tugas' : 'Sedang Istirahat',
+                  title: 'Absensi Check-In Shift',
+                  value: '$checkInStatusSummary\n$punctualityLine',
                 ),
               ],
             ),
@@ -281,14 +424,27 @@ class _WorkerProfileHubScreenState extends State<WorkerProfileHubScreen> {
             WorkerGpsTelemetryCard(
               telemetry: _controller.gpsTelemetry,
               onToggleTracking: () {
-                _controller.toggleGpsTracking();
-                FloatingToast.show(
-                  context,
-                  message: _controller.gpsTelemetry.isActive
-                      ? 'Pelacakan GPS diaktifkan.'
-                      : 'Pelacakan GPS dihentikan.',
-                  type: ToastType.info,
-                );
+                unawaited(() async {
+                  final ok = await _controller.toggleGpsTrackingAsync();
+                  if (!context.mounted) return;
+                  if (!ok) {
+                    FloatingToast.show(
+                      context,
+                      message:
+                          _controller.actionErrorMessage ??
+                          'Lokasi GPS tidak tersedia.',
+                      type: ToastType.error,
+                    );
+                    return;
+                  }
+                  FloatingToast.show(
+                    context,
+                    message: _controller.gpsTelemetry.isActive
+                        ? 'Pelacakan GPS diaktifkan.'
+                        : 'Pelacakan GPS dihentikan.',
+                    type: ToastType.info,
+                  );
+                }());
               },
             ),
             const SizedBox(height: AppSpacing.md),
@@ -431,7 +587,9 @@ class _MetricMiniCard extends StatelessWidget {
 }
 
 class _WorkerPasswordForm extends StatefulWidget {
-  const _WorkerPasswordForm();
+  const _WorkerPasswordForm({required this.session});
+
+  final AppSessionController session;
 
   @override
   State<_WorkerPasswordForm> createState() => _WorkerPasswordFormState();
@@ -441,6 +599,7 @@ class _WorkerPasswordFormState extends State<_WorkerPasswordForm> {
   final TextEditingController _oldCtrl = TextEditingController();
   final TextEditingController _newCtrl = TextEditingController();
   String? _error;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -449,9 +608,31 @@ class _WorkerPasswordFormState extends State<_WorkerPasswordForm> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_oldCtrl.text.trim().isEmpty || _newCtrl.text.trim().length < 6) {
+  Future<void> _submit() async {
+    final oldPass = _oldCtrl.text.trim();
+    final newPass = _newCtrl.text.trim();
+    if (oldPass.isEmpty) {
+      setState(() => _error = 'Kata sandi saat ini wajib diisi.');
+      return;
+    }
+    if (newPass.length < 6) {
       setState(() => _error = 'Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _error = null;
+    });
+    final res = await widget.session.changePassword(
+      oldPassword: oldPass,
+      newPassword: newPass,
+    );
+    if (!mounted) return;
+    if (!res.isSuccess) {
+      setState(() {
+        _isSubmitting = false;
+        _error = res.message;
+      });
       return;
     }
     Navigator.of(context).pop(true);
@@ -464,14 +645,18 @@ class _WorkerPasswordFormState extends State<_WorkerPasswordForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
+          key: const Key('worker_old_password_field'),
           controller: _oldCtrl,
           obscureText: true,
+          enabled: !_isSubmitting,
           decoration: const InputDecoration(labelText: 'Kata Sandi Saat Ini'),
         ),
         const SizedBox(height: AppSpacing.sm),
         TextField(
+          key: const Key('worker_new_password_field'),
           controller: _newCtrl,
           obscureText: true,
+          enabled: !_isSubmitting,
           decoration: InputDecoration(
             labelText: 'Kata Sandi Baru (Min. 6 karakter)',
             errorText: _error,
@@ -479,8 +664,9 @@ class _WorkerPasswordFormState extends State<_WorkerPasswordForm> {
         ),
         const SizedBox(height: AppSpacing.md),
         ServioButton.workerHighContrast(
-          label: 'Simpan Kata Sandi Baru',
-          onPressed: _submit,
+          key: const Key('worker_save_password_btn'),
+          label: _isSubmitting ? 'Menyimpan...' : 'Simpan Kata Sandi Baru',
+          onPressed: _isSubmitting ? null : () => unawaited(_submit()),
         ),
       ],
     );

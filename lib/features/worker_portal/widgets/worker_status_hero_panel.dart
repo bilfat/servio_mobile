@@ -87,10 +87,12 @@ class WorkerStatusHeroPanel extends StatelessWidget {
                     isExpanded: false,
                     onPressed: onOpenActivityHistoryModal,
                   ),
-                if (order.followUpDraft != null &&
-                    onOpenFollowUpDraft != null)
+                if (_canOpenFollowUp && onOpenFollowUpDraft != null)
                   ServioButton.workerHighContrast(
-                    label: 'Lanjutkan Perbaikan',
+                    key: const Key('worker_hero_followup_btn'),
+                    label: order.followUpDraft != null
+                        ? 'Lanjutkan Perbaikan'
+                        : 'Usulkan Follow-Up Rp 0',
                     icon: PhosphorIconsBold.arrowClockwise,
                     workerTone: WorkerButtonTone.warning,
                     isExpanded: false,
@@ -104,10 +106,16 @@ class WorkerStatusHeroPanel extends StatelessWidget {
     );
   }
 
+  bool get _canOpenFollowUp =>
+      order.followUpDraft != null ||
+      (order.diagnosis != null &&
+          order.mainStatus != ServiceOrderMainStatus.completed &&
+          order.mainStatus != ServiceOrderMainStatus.cancelled);
+
   bool get _hasQuickModalBar =>
       onOpenSummaryModal != null ||
       onOpenActivityHistoryModal != null ||
-      (order.followUpDraft != null && onOpenFollowUpDraft != null);
+      (_canOpenFollowUp && onOpenFollowUpDraft != null);
 
   _HeroSpec _resolveBranch(ServiceOrderModel current) {
     if (current.mainStatus == ServiceOrderMainStatus.cancelled ||

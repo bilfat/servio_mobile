@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
@@ -15,6 +17,8 @@ import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
+import '../../discovery/widgets/catalog_hero_visual.dart';
 import '../controllers/chat_controller.dart';
 import '../models/chat_models.dart';
 import '../widgets/camera_capture_sheet.dart';
@@ -27,12 +31,14 @@ class ChatRoomScreen extends StatefulWidget {
     super.key,
     required this.conversationId,
     this.controller,
+    this.catalogController,
     this.isWorkerMode = false,
     this.onNavigateRoute,
   });
 
   final String conversationId;
   final ChatController? controller;
+  final DiscoveryCatalogController? catalogController;
   final bool isWorkerMode;
   final ValueChanged<String>? onNavigateRoute;
 
@@ -171,6 +177,30 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   ? null
                   : () => Navigator.of(sheetCtx).pop(selected.toList()),
             ),
+            const SizedBox(height: AppSpacing.xs),
+            ServioButton.outline(
+              key: const Key('chat_pick_device_gallery_btn'),
+              label: 'Pilih dari Galeri Perangkat',
+              icon: PhosphorIconsRegular.image,
+              onPressed: () async {
+                final picked = await CameraCaptureSheet.pickImageBytes(
+                  ImageSource.gallery,
+                );
+                if (!sheetCtx.mounted) return;
+                if (picked.unsupported ||
+                    picked.bytes == null ||
+                    picked.name == null) {
+                  return;
+                }
+                final uploaded = await _controller.uploadMediaRemote(
+                  bytes: picked.bytes!,
+                  fileName: picked.name!,
+                );
+                if (sheetCtx.mounted && uploaded != null && uploaded.isNotEmpty) {
+                  Navigator.of(sheetCtx).pop(<String>[uploaded]);
+                }
+              },
+            ),
           ],
         ),
       ),
@@ -199,7 +229,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Future<void> _openCamera() async {
-    final captured = await CameraCaptureSheet.show(context);
+    final captured = await CameraCaptureSheet.show(
+      context,
+      onUploadBytes: _controller.hasRemoteSupport
+          ? (bytes, name) =>
+                _controller.uploadMediaRemote(bytes: bytes, fileName: name)
+          : null,
+    );
     if (captured == null || !mounted) return;
     if (_controller.hasRemoteSupport) {
       await _controller.sendMessageRemote(
@@ -261,19 +297,37 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ServioPhotoPreviewArt(
-              label: imageLabel,
-              kind: ServioPhotoArtKind.after,
-              height: 180,
-              showFooterLabel: true,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              imageLabel,
-              style: context.servioText.caption.copyWith(
-                color: colors.textSecondary,
+            if (CatalogHeroVisual.isImageUrl(imageLabel))
+              ClipRRect(
+                borderRadius: AppRadius.cardAll,
+                child: Image.network(
+                  imageLabel.trim(),
+                  height: 220,
+                  width: 280,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => ServioPhotoPreviewArt(
+                    label: imageLabel,
+                    kind: ServioPhotoArtKind.after,
+                    height: 180,
+                    showFooterLabel: true,
+                  ),
+                ),
+              )
+            else ...[
+              ServioPhotoPreviewArt(
+                label: imageLabel,
+                kind: ServioPhotoArtKind.after,
+                height: 180,
+                showFooterLabel: true,
               ),
-            ),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                imageLabel,
+                style: context.servioText.caption.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
           ],
         ),
         actions: [
@@ -283,6 +337,229 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _openCatalogPicker() async {
+    final catalog = widget.catalogController;
+    if (catalog == null) return;
+    if (catalog.useRemoteApi &&
+        (!catalog.hasLoadedInitial ||
+            (catalog.services.isEmpty && catalog.products.isEmpty)) &&
+        !catalog.isLoading) {
+      unawaited(catalog.loadInitialCatalog());
+    }
+
+    var tabIndex = 0; // 0 = Jasa, 1 = Produk
+    final chosen = await ServioBottomSheet.show<ChatContextPayload>(
+      context,
+      title: 'Kirim Katalog ke Obrolan',
+      subtitle: 'Pilih layanan jasa atau produk sparepart untuk ditanyakan',
+      child: StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => AnimatedBuilder(
+          animation: catalog,
+          builder: (_, _) {
+            final colors = sheetCtx.servioColors;
+            final textTheme = sheetCtx.servioText;
+            final services = catalog.services;
+            final products = catalog.products;
+
+            Widget buildThumb(String? url, IconData fallbackIcon) {
+              if (url != null && CatalogHeroVisual.isImageUrl(url)) {
+                return ClipRRect(
+                  borderRadius: AppRadius.inputAll,
+                  child: Image.network(
+                    url.trim(),
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: colors.skyLight,
+                        borderRadius: AppRadius.inputAll,
+                      ),
+                      child: Icon(
+                        fallbackIcon,
+                        size: 20,
+                        color: colors.primaryBright,
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: colors.skyLight,
+                  borderRadius: AppRadius.inputAll,
+                ),
+                child: Icon(
+                  fallbackIcon,
+                  size: 20,
+                  color: colors.primaryBright,
+                ),
+              );
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: tabIndex == 0
+                          ? ServioButton.primary(
+                              label: 'Layanan (${services.length})',
+                              onPressed: () => setSheetState(() => tabIndex = 0),
+                            )
+                          : ServioButton.outline(
+                              label: 'Layanan (${services.length})',
+                              onPressed: () => setSheetState(() => tabIndex = 0),
+                            ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: tabIndex == 1
+                          ? ServioButton.primary(
+                              label: 'Produk (${products.length})',
+                              onPressed: () => setSheetState(() => tabIndex = 1),
+                            )
+                          : ServioButton.outline(
+                              label: 'Produk (${products.length})',
+                              onPressed: () => setSheetState(() => tabIndex = 1),
+                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (catalog.isLoading &&
+                    ((tabIndex == 0 && services.isEmpty) ||
+                        (tabIndex == 1 && products.isEmpty)))
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (tabIndex == 0 && services.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                    child: Text(
+                      'Belum ada katalog layanan tersedia.',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  )
+                else if (tabIndex == 1 && products.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                    child: Text(
+                      'Belum ada katalog produk tersedia.',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodySecondary.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  )
+                else if (tabIndex == 0)
+                  for (final s in services.take(15))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: buildThumb(
+                        s.imageIconKey,
+                        PhosphorIconsFill.wrench,
+                      ),
+                      title: Text(
+                        s.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${s.providerName} · ${CurrencyFormatter.formatIdr(s.minPrice)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      onTap: () => Navigator.of(sheetCtx).pop(
+                        ChatContextPayload(
+                          type: ChatContextType.catalogJasa,
+                          targetId: s.id,
+                          title: s.title,
+                          subtitle: 'Mitra: ${s.providerName}',
+                          targetRoute: RouteNames.serviceDetail(s.id),
+                          priceLabel: CurrencyFormatter.formatIdr(s.minPrice),
+                          thumbnailUrl:
+                              CatalogHeroVisual.isImageUrl(s.imageIconKey)
+                              ? s.imageIconKey
+                              : null,
+                        ),
+                      ),
+                    )
+                else
+                  for (final p in products.take(15))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: buildThumb(
+                        p.primaryImageUrl,
+                        PhosphorIconsFill.package,
+                      ),
+                      title: Text(
+                        p.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyPrimary.copyWith(
+                          color: colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${p.merchantName} · ${CurrencyFormatter.formatIdr(p.minPrice)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      onTap: () => Navigator.of(sheetCtx).pop(
+                        ChatContextPayload(
+                          type: ChatContextType.catalogBarang,
+                          targetId: p.id,
+                          title: p.title,
+                          subtitle: 'Toko: ${p.merchantName}',
+                          targetRoute: RouteNames.productDetail(p.id),
+                          priceLabel: CurrencyFormatter.formatIdr(p.minPrice),
+                          thumbnailUrl: p.primaryImageUrl,
+                        ),
+                      ),
+                    ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    if (_controller.hasRemoteSupport) {
+      await _controller.sendMessageRemote(
+        conversationId: widget.conversationId,
+        context: chosen,
+      );
+      return;
+    }
+    _controller.sendMessage(
+      conversationId: widget.conversationId,
+      context: chosen,
+      senderName: widget.isWorkerMode ? 'Ahmad Teknisi' : 'Rina Pelanggan',
     );
   }
 
@@ -526,6 +803,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     setState(() => _inputController.text = template),
                 onPickGallery: _pickGalleryPhoto,
                 onOpenCamera: _openCamera,
+                onPickCatalog: widget.catalogController != null
+                    ? _openCatalogPicker
+                    : null,
                 onSend: _sendText,
               ),
             ],
@@ -543,6 +823,7 @@ class _ChatComposerBar extends StatelessWidget {
     required this.onSelectTemplate,
     required this.onPickGallery,
     required this.onOpenCamera,
+    this.onPickCatalog,
     required this.onSend,
   });
 
@@ -551,6 +832,7 @@ class _ChatComposerBar extends StatelessWidget {
   final ValueChanged<String> onSelectTemplate;
   final VoidCallback onPickGallery;
   final VoidCallback onOpenCamera;
+  final VoidCallback? onPickCatalog;
   final VoidCallback onSend;
 
   @override
@@ -612,23 +894,38 @@ class _ChatComposerBar extends StatelessWidget {
                 IconButton(
                   onPressed: onPickGallery,
                   tooltip: 'Galeri Foto',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 42, minHeight: 48),
                   icon: Icon(
                     PhosphorIconsRegular.image,
-                    size: 22,
+                    size: 21,
                     color: colors.textSecondary,
                   ),
                 ),
                 IconButton(
                   onPressed: onOpenCamera,
                   tooltip: 'Kamera Langsung',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 42, minHeight: 48),
                   icon: Icon(
                     PhosphorIconsRegular.camera,
-                    size: 22,
+                    size: 21,
                     color: colors.primaryBright,
                   ),
                 ),
+                if (onPickCatalog != null)
+                  IconButton(
+                    key: const ValueKey('chat_pick_catalog_btn'),
+                    onPressed: onPickCatalog,
+                    tooltip: 'Kirim Katalog Jasa/Produk',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 42, minHeight: 48),
+                    icon: Icon(
+                      PhosphorIconsRegular.storefront,
+                      size: 21,
+                      color: colors.primaryBright,
+                    ),
+                  ),
                 Expanded(
                   child: TextField(
                     controller: controller,

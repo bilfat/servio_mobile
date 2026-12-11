@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -18,6 +20,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
+import '../models/worker_portal_enums.dart';
 import '../models/worker_portal_models.dart';
 import '../widgets/complete_warranty_rework_sheet.dart';
 import '../widgets/reject_assignment_sheet.dart';
@@ -29,6 +32,7 @@ import '../widgets/worker_in_person_consent_sheet.dart';
 import '../widgets/worker_job_detail_cards.dart';
 import '../widgets/worker_job_execution_cards.dart';
 import '../widgets/worker_order_summary_sheet.dart';
+import '../widgets/worker_report_delay_sheet.dart';
 import '../widgets/worker_report_issue_sheet.dart';
 import '../widgets/worker_rework_detail_view.dart';
 import '../widgets/worker_status_hero_panel.dart';
@@ -67,14 +71,43 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     super.dispose();
   }
 
-  void _openReworkChat(WorkerWarrantyReworkModel rework) {
-    final convId = _chat.openOrCreateConversation(
-      partnerId: 'cust-${rework.sourceOrderId}',
+  void _showControllerError(String fallback) {
+    if (!mounted) return;
+    FloatingToast.show(
+      context,
+      message: _controller.actionErrorMessage ?? fallback,
+      type: ToastType.error,
+    );
+  }
+
+  Future<String?> _uploadWorkerPhoto(
+    List<int> bytes,
+    String fileName,
+    String purpose,
+  ) {
+    return _controller.uploadMedia(
+      fileBytes: bytes,
+      fileName: fileName,
+      purpose: purpose,
+    );
+  }
+
+  Future<void> _openReworkChat(WorkerWarrantyReworkModel rework) async {
+    final partnerId = (rework.customerId ?? rework.sourceOrderId).trim();
+    if (partnerId.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: 'ID kontak pelanggan belum tersedia.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    final convId = await _chat.openOrCreateConversationRemote(
+      partnerId: partnerId,
       partnerName: rework.customerName,
       partnerRole: ChatPartnerRole.customer,
-      organizationName: rework.cityLabel,
       context: ChatContextPayload(
-        type: ChatContextType.orderJasa,
+        type: ChatContextType.warrantyJasa,
         targetId: rework.id,
         title: 'Garansi ${rework.caseNumber}',
         subtitle: rework.serviceTitle,
@@ -82,6 +115,15 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
         statusLabel: rework.status.labelId,
       ),
     );
+    if (!mounted) return;
+    if (convId == null || convId.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: _chat.syncError ?? 'Gagal membuka ruang chat.',
+        type: ToastType.error,
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatRoomScreen(
@@ -90,6 +132,30 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
           isWorkerMode: true,
         ),
       ),
+    );
+  }
+
+  Future<void> _handleAdvanceRework(WorkerWarrantyReworkModel rework) async {
+    final action = switch (rework.status) {
+      WorkerReworkStatus.assigned => 'accept',
+      WorkerReworkStatus.accepted => 'otw',
+      WorkerReworkStatus.otw => 'start-work',
+      WorkerReworkStatus.inProgress || WorkerReworkStatus.done => null,
+    };
+    if (action == null) return;
+    final updated = await _controller.performWarrantyActionAsync(
+      rework.id,
+      action: action,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal memperbarui status tugas garansi.');
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: 'Status ${rework.caseNumber} diperbarui.',
+      type: ToastType.success,
     );
   }
 
@@ -99,13 +165,20 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       caseNumber: rework.caseNumber,
       serviceTitle: rework.serviceTitle,
       customerName: rework.customerName,
+      onUploadPhoto: _uploadWorkerPhoto,
     );
     if (payload == null || !mounted) return;
-    _controller.completeRework(
+    final updated = await _controller.performWarrantyActionAsync(
       rework.id,
-      completionPhoto: payload.photo,
-      completionNote: payload.note,
+      action: 'complete',
+      completionEvidence: payload.photo,
+      notes: payload.note,
     );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal menyelesaikan perbaikan garansi.');
+      return;
+    }
     FloatingToast.show(
       context,
       message: 'Perbaikan garansi ${rework.caseNumber} selesai (Rp 0).',
@@ -113,15 +186,29 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     );
   }
 
-  void _openChat(ServiceOrderModel order, {required bool isProvider}) {
-    final convId = _chat.openOrCreateConversation(
-      partnerId: isProvider ? order.providerId : 'cust-${order.id}',
+  Future<void> _openChat(
+    ServiceOrderModel order, {
+    required bool isProvider,
+  }) async {
+    final partnerId = isProvider
+        ? (order.providerOwnerUserId ?? order.providerId).trim()
+        : (order.customerId ?? order.id).trim();
+    if (partnerId.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: 'ID kontak chat belum tersedia.',
+        type: ToastType.warning,
+      );
+      return;
+    }
+    final convId = await _chat.openOrCreateConversationRemote(
+      partnerId: partnerId,
       partnerName: isProvider
           ? order.providerName
           : (order.customerName ?? 'Pelanggan ${order.orderNumber}'),
       partnerRole:
           isProvider ? ChatPartnerRole.provider : ChatPartnerRole.customer,
-      organizationName: isProvider ? 'Bengkel Induk' : order.cityLabel,
+      organizationId: isProvider ? order.providerId : null,
       context: ChatContextPayload(
         type: ChatContextType.orderJasa,
         targetId: order.id,
@@ -131,6 +218,15 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
         statusLabel: order.subStatus.labelId,
       ),
     );
+    if (!mounted) return;
+    if (convId == null || convId.isEmpty) {
+      FloatingToast.show(
+        context,
+        message: _chat.syncError ?? 'Gagal membuka ruang chat.',
+        type: ToastType.error,
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatRoomScreen(
@@ -139,6 +235,23 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
           isWorkerMode: true,
         ),
       ),
+    );
+  }
+
+  Future<void> _handleAccept(ServiceOrderModel order) async {
+    final accepted = await _controller.respondAssignmentAsync(
+      order.id,
+      decision: 'ACCEPT',
+    );
+    if (!mounted) return;
+    if (accepted == null) {
+      _showControllerError('Gagal menerima penugasan.');
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: 'Penugasan diterima.',
+      type: ToastType.success,
     );
   }
 
@@ -150,7 +263,16 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       responseDeadlineLabel: order.responseDeadlineLabel,
     );
     if (reason == null || !mounted) return;
-    _controller.rejectAssignment(order.id, reason: reason);
+    final rejected = await _controller.respondAssignmentAsync(
+      order.id,
+      decision: 'REJECT',
+      reason: reason,
+    );
+    if (!mounted) return;
+    if (rejected == null) {
+      _showControllerError('Gagal menolak penugasan.');
+      return;
+    }
     FloatingToast.show(
       context,
       message: 'Penugasan ${order.orderNumber} ditolak.',
@@ -158,23 +280,80 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     );
   }
 
+  Future<void> _handleVisitAction(
+    ServiceOrderModel order, {
+    required String action,
+    required String successMessage,
+  }) async {
+    final updated = await _controller.triggerVisitActionAsync(
+      order.id,
+      action: action,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal memperbarui progres kunjungan.');
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: successMessage,
+      type: ToastType.success,
+    );
+  }
+
   Future<void> _handleDiagnosis(ServiceOrderModel order) async {
     if (order.subStatus == ServiceOrderSubStatus.workerArrived) {
-      _controller.beginDiagnosis(order.id);
+      final started = await _controller.triggerVisitActionAsync(
+        order.id,
+        action: 'START_DIAGNOSIS',
+      );
+      if (!mounted) return;
+      if (started == null) {
+        _showControllerError('Gagal memulai pemeriksaan unit.');
+        return;
+      }
     }
     final latestOrder = _controller.findJobById(order.id) ?? order;
-    final payload = await WorkerDiagnosisSheet.show(context, order: latestOrder);
+    final payload = await WorkerDiagnosisSheet.show(
+      context,
+      order: latestOrder,
+      onUploadPhoto: _uploadWorkerPhoto,
+    );
     if (payload == null || !mounted) return;
-    _controller.submitDiagnosis(
-      order.id,
+    final diagPayload = WorkerPortalRemoteSync.buildDiagnosisRequestPayload(
       findings: payload.findings,
       rootCause: payload.rootCause,
       recommendedActions: payload.recommendedActions,
-      damagePhotoLabels: payload.damagePhotos,
+      damagePhotos: payload.damagePhotos,
       workItems: payload.workItems,
       spareparts: payload.spareparts,
       inPersonApproved: payload.inPersonApproved,
     );
+    var updated = await _controller.submitDiagnosisAsync(
+      order.id,
+      payload: diagPayload,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal mengirim hasil diagnosis.');
+      return;
+    }
+    if (payload.inPersonApproved &&
+        updated.subStatus == ServiceOrderSubStatus.waitingCustomerConsent) {
+      updated = await _controller.recordInPersonConsentAsync(
+        order.id,
+        decision: 'APPROVED',
+      );
+      if (!mounted) return;
+      if (updated?.subStatus ==
+          ServiceOrderSubStatus.inPersonConsentRecorded) {
+        updated = await _controller.triggerVisitActionAsync(
+          order.id,
+          action: 'START_EXECUTION',
+        );
+        if (!mounted) return;
+      }
+    }
     FloatingToast.show(
       context,
       message: payload.inPersonApproved
@@ -187,7 +366,23 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
   Future<void> _handleInPersonConsent(ServiceOrderModel order) async {
     final notes = await WorkerInPersonConsentSheet.show(context, order: order);
     if (notes == null || !mounted) return;
-    _controller.recordInPersonConsent(order.id, notes: notes);
+    var updated = await _controller.recordInPersonConsentAsync(
+      order.id,
+      decision: 'APPROVED',
+      notes: notes,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal mencatat persetujuan di lokasi.');
+      return;
+    }
+    if (updated.subStatus == ServiceOrderSubStatus.inPersonConsentRecorded) {
+      await _controller.triggerVisitActionAsync(
+        order.id,
+        action: 'START_EXECUTION',
+      );
+      if (!mounted) return;
+    }
     FloatingToast.show(
       context,
       message: 'Persetujuan lisan tercatat. Pengerjaan fisik dimulai!',
@@ -196,10 +391,13 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
   }
 
   Future<void> _handleFinishWork(ServiceOrderModel order) async {
-    final payload = await WorkerFinishWorkSheet.show(context, order: order);
+    final payload = await WorkerFinishWorkSheet.show(
+      context,
+      order: order,
+      onUploadPhoto: _uploadWorkerPhoto,
+    );
     if (payload == null || !mounted) return;
-    _controller.finishExecution(
-      order.id,
+    final finishPayload = WorkerPortalRemoteSync.buildExecutionRequestPayload(
       beforePhotos: payload.beforePhotos,
       afterPhotos: payload.afterPhotos,
       workSummary: payload.workSummary,
@@ -210,9 +408,32 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       freonPsi: payload.freonPsi,
       outputTemp: payload.outputTemp,
     );
+    final updated = await _controller.finishExecutionAsync(
+      order.id,
+      payload: finishPayload,
+    );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal mengirim bukti penyelesaian pekerjaan.');
+      return;
+    }
     FloatingToast.show(
       context,
       message: 'Bukti pengerjaan Before–After tersimpan.',
+      type: ToastType.success,
+    );
+  }
+
+  Future<void> _handleCloseVisit(ServiceOrderModel order) async {
+    final closed = await _controller.closeVisitAsync(order.id);
+    if (!mounted) return;
+    if (closed == null) {
+      _showControllerError('Gagal menutup kunjungan.');
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message: 'Kunjungan ditutup. Menunggu konfirmasi pelanggan.',
       type: ToastType.success,
     );
   }
@@ -223,23 +444,16 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
       orderNumber: order.orderNumber,
     );
     if (payload == null || !mounted) return;
-    final isPaymentStage =
-        order.subStatus == ServiceOrderSubStatus.executionPending ||
-        order.subStatus == ServiceOrderSubStatus.paymentOverdue ||
-        order.subStatus == ServiceOrderSubStatus.workFinished;
-    final recorded = isPaymentStage
-        ? _controller.reportPaymentIssue(
-                order.id,
-                issueKind: payload.issueKind,
-                description: payload.description,
-              ) !=
-              null
-        : _controller.reportGeneralFieldIssue(
-            order.id,
-            issueKind: payload.issueKind,
-            description: payload.description,
-          );
-    if (!recorded) return;
+    final recorded = await _controller.submitPaymentIssueAsync(
+      order.id,
+      issueKind: payload.issueKind,
+      description: payload.description,
+    );
+    if (!mounted) return;
+    if (!recorded) {
+      _showControllerError('Gagal melaporkan kendala lapangan.');
+      return;
+    }
     FloatingToast.show(
       context,
       message: 'Kendala ${payload.issueKind} dicatat & dilaporkan ke Admin.',
@@ -247,24 +461,55 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     );
   }
 
-  Future<void> _handleFollowUpDraft(ServiceOrderModel order) async {
-    final draft = order.followUpDraft;
-    if (draft == null) return;
-    final confirmed = await WorkerFollowUpDraftSheet.show(
+  Future<void> _handleReportDelay(ServiceOrderModel order) async {
+    final payload = await WorkerReportDelaySheet.show(
       context,
-      order: order,
-      draft: draft,
+      orderNumber: order.orderNumber,
+      initialDelayMinutes: order.delayMinutes,
+      initialReason: order.delayReason,
     );
-    if (confirmed == null || !mounted) return;
-    _controller.confirmFollowUpDraft(
+    if (payload == null || !mounted) return;
+    final updated = await _controller.submitTripDelayAsync(
       order.id,
-      dateLabel: confirmed.dateLabel,
-      timeSlot: confirmed.timeSlot,
+      delayMinutes: payload.delayMinutes,
+      reason: payload.reason,
     );
+    if (!mounted) return;
+    if (updated == null) {
+      _showControllerError('Gagal melaporkan keterlambatan perjalanan.');
+      return;
+    }
     FloatingToast.show(
       context,
       message:
-          'Jadwal lanjutan Rp 0 dibuat untuk ${confirmed.dateLabel} (${confirmed.timeSlot}).',
+          'Info keterlambatan (+${payload.delayMinutes} menit) dikirim ke pelanggan & mitra.',
+      type: ToastType.warning,
+    );
+  }
+
+  Future<void> _handleFollowUpDraft(ServiceOrderModel order) async {
+    final proposal = await WorkerFollowUpDraftSheet.show(
+      context,
+      order: order,
+      draft: order.followUpDraft,
+      onChatCustomer: () => unawaited(_openChat(order, isProvider: false)),
+    );
+    if (proposal == null || !mounted) return;
+    final draft = await _controller.proposeFollowUpDraftAsync(
+      order.id,
+      payload: proposal.toPayload(
+        diagnosisSummary: order.diagnosis?.findings,
+      ),
+    );
+    if (!mounted) return;
+    if (draft == null) {
+      _showControllerError('Gagal mengirim draft kunjungan lanjutan.');
+      return;
+    }
+    FloatingToast.show(
+      context,
+      message:
+          'Draft follow-up Rp 0 (${proposal.recommendedDate} · ${proposal.recommendedSlot}) dikirim ke pelanggan.',
       type: ToastType.success,
     );
   }
@@ -280,17 +525,9 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
           if (rework != null) {
             return WorkerReworkDetailView(
               rework: rework,
-              onAdvanceStatus: () {
-                final updated = _controller.advanceRework(rework.id);
-                if (updated == null) return;
-                FloatingToast.show(
-                  context,
-                  message: 'Status ${rework.caseNumber} diperbarui.',
-                  type: ToastType.success,
-                );
-              },
+              onAdvanceStatus: () => unawaited(_handleAdvanceRework(rework)),
               onOpenCompleteModal: () => _handleCompleteRework(rework),
-              onChatCustomer: () => _openReworkChat(rework),
+              onChatCustomer: () => unawaited(_openReworkChat(rework)),
             );
           }
           return FocusedPageScaffold(
@@ -337,51 +574,33 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
           ],
           bottomBar: WorkerJobStickyFooter(
             order: order,
-            onAccept: () {
-              _controller.acceptAssignment(order.id);
-              FloatingToast.show(
-                context,
-                message: 'Penugasan diterima.',
-                type: ToastType.success,
-              );
-            },
+            onAccept: () => unawaited(_handleAccept(order)),
             onReject: () => _handleReject(order),
-            onStartTrip: () {
-              final started = _controller.startTrip(order.id);
-              if (started == null) return;
-              FloatingToast.show(
-                context,
-                message: 'Perjalanan ke lokasi dimulai.',
-                type: ToastType.success,
-              );
-            },
-            onArrive: () {
-              _controller.arriveAtLocation(order.id);
-              FloatingToast.show(
-                context,
-                message: 'Tiba di lokasi tercatat.',
-                type: ToastType.success,
-              );
-            },
+            onStartTrip: () => unawaited(
+              _handleVisitAction(
+                order,
+                action: 'OTW',
+                successMessage: 'Perjalanan ke lokasi dimulai.',
+              ),
+            ),
+            onArrive: () => unawaited(
+              _handleVisitAction(
+                order,
+                action: 'ARRIVED',
+                successMessage: 'Tiba di lokasi tercatat.',
+              ),
+            ),
             onOpenDiagnosis: () => _handleDiagnosis(order),
             onOpenInPersonConsent: () => _handleInPersonConsent(order),
-            onStartExecution: () {
-              _controller.startExecution(order.id);
-              FloatingToast.show(
-                context,
-                message: 'Pengerjaan fisik dimulai.',
-                type: ToastType.success,
-              );
-            },
+            onStartExecution: () => unawaited(
+              _handleVisitAction(
+                order,
+                action: 'START_EXECUTION',
+                successMessage: 'Pengerjaan fisik dimulai.',
+              ),
+            ),
             onOpenFinishWork: () => _handleFinishWork(order),
-            onCloseVisit: () {
-              _controller.closeVisit(order.id);
-              FloatingToast.show(
-                context,
-                message: 'Kunjungan ditutup. Menunggu konfirmasi pelanggan.',
-                type: ToastType.success,
-              );
-            },
+            onCloseVisit: () => unawaited(_handleCloseVisit(order)),
             onReportIssue: () => _handleReportIssue(order),
             onOpenFollowUpDraft: () => _handleFollowUpDraft(order),
           ),
@@ -441,6 +660,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                 const SizedBox(height: AppSpacing.md),
                 WorkerFollowUpOfferCard(
                   onOpenFollowUp: () => _handleFollowUpDraft(order),
+                  draft: order.followUpDraft,
                 ),
               ],
               if (order.workerName != null &&
@@ -449,7 +669,10 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                 WorkerAssignedProfileCard(order: order),
               ],
               const SizedBox(height: AppSpacing.md),
-              WorkerCustomerLocationCard(order: order),
+              WorkerCustomerLocationCard(
+                order: order,
+                onReportDelay: () => _handleReportDelay(order),
+              ),
               const SizedBox(height: AppSpacing.md),
               WorkerServiceWarrantyComplaintCard(order: order),
               if (order.diagnosis != null) ...[

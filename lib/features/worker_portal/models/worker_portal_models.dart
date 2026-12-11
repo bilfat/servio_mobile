@@ -39,6 +39,7 @@ class WorkerWarrantyReworkModel {
     required this.serviceTitle,
     required this.customerName,
     required this.customerPhone,
+    this.customerId,
     required this.providerName,
     required this.addressStreet,
     required this.cityLabel,
@@ -69,6 +70,7 @@ class WorkerWarrantyReworkModel {
   final String serviceTitle;
   final String customerName;
   final String customerPhone;
+  final String? customerId;
   final String providerName;
   final String addressStreet;
   final String cityLabel;
@@ -114,6 +116,7 @@ class WorkerWarrantyReworkModel {
       serviceTitle: serviceTitle,
       customerName: customerName,
       customerPhone: customerPhone,
+      customerId: customerId,
       providerName: providerName,
       addressStreet: addressStreet,
       cityLabel: cityLabel,

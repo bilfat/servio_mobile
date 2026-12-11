@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/network/api_config.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,7 +18,8 @@ enum ServioPhotoArtKind {
   work,
 }
 
-/// Stylized vector illustration photo card driven purely by [ServioColorTokens].
+/// Stylized vector illustration photo card driven purely by [ServioColorTokens],
+/// automatically rendering `Image.network` when [label] is an HTTP(S) or `/storage/` URL.
 class ServioPhotoPreviewArt extends StatelessWidget {
   const ServioPhotoPreviewArt({
     super.key,
@@ -26,6 +28,7 @@ class ServioPhotoPreviewArt extends StatelessWidget {
     this.badgeText,
     this.height = 96,
     this.showFooterLabel = false,
+    this.baseUrlOverride,
   });
 
   final String label;
@@ -33,6 +36,31 @@ class ServioPhotoPreviewArt extends StatelessWidget {
   final String? badgeText;
   final double height;
   final bool showFooterLabel;
+  final String? baseUrlOverride;
+
+  /// Resolves [rawLabel] to an absolute HTTP(S) URL if it represents remote media, else `null`.
+  static String? resolveNetworkUrl(
+    String rawLabel, {
+    String? baseUrlOverride,
+  }) {
+    final trimmed = rawLabel.trim();
+    if (trimmed.isEmpty) return null;
+    final lower = trimmed.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      return trimmed;
+    }
+    if (trimmed.startsWith('/storage/') || trimmed.startsWith('/api/')) {
+      final base =
+          baseUrlOverride ??
+          ((lower.contains('/avatars/') || lower.contains('/profile'))
+              ? ApiConfig.identityBaseUrl
+              : (lower.contains('/chat/') || lower.contains('chat_media'))
+              ? ApiConfig.chatBaseUrl
+              : ApiConfig.orderJasaBaseUrl);
+      return ApiConfig.resolveMediaUrl(trimmed, baseUrl: base);
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +76,91 @@ class ServioPhotoPreviewArt extends StatelessWidget {
     };
     final palette = StatusBadge.resolveToneColors(colors, tone);
     final seed = label.codeUnits.fold<int>(0, (sum, c) => sum + c);
+    final networkUrl = resolveNetworkUrl(
+      label,
+      baseUrlOverride: baseUrlOverride,
+    );
+
+    final vectorBackdrop = CustomPaint(
+      painter: _PhotoScenePainter(
+        accent: palette.foreground,
+        surfaceTint: colors.surfaceCard,
+        border: colors.border,
+        kind: kind,
+        seed: seed,
+      ),
+      child: const SizedBox.expand(),
+    );
+
+    final overlayContent = Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (badgeText != null)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: 2,
+              ),
+              decoration: BoxDecoration(
+                color: colors.surfaceCard.withValues(alpha: 0.92),
+                borderRadius: AppRadius.pillAll,
+                border: Border.all(
+                  color: palette.foreground.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Text(
+                badgeText!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.tabularStyle(
+                  textTheme.microLabel.copyWith(
+                    color: palette.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            )
+          else
+            const SizedBox.shrink(),
+          if (showFooterLabel)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: colors.surfaceCard.withValues(alpha: 0.9),
+                borderRadius: AppRadius.xsAll,
+                border: Border.all(color: colors.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    _iconForKind(kind),
+                    size: 13,
+                    color: palette.foreground,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.microLabel.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
 
     return ClipRRect(
       borderRadius: AppRadius.inputAll,
@@ -68,83 +181,21 @@ class ServioPhotoPreviewArt extends StatelessWidget {
             color: palette.foreground.withValues(alpha: 0.28),
           ),
         ),
-        child: CustomPaint(
-          painter: _PhotoScenePainter(
-            accent: palette.foreground,
-            surfaceTint: colors.surfaceCard,
-            border: colors.border,
-            kind: kind,
-            seed: seed,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceCard.withValues(alpha: 0.92),
-                      borderRadius: AppRadius.pillAll,
-                      border: Border.all(
-                        color: palette.foreground.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Text(
-                      badgeText!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.tabularStyle(
-                        textTheme.microLabel.copyWith(
-                          color: palette.foreground,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox.shrink(),
-                if (showFooterLabel)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceCard.withValues(alpha: 0.9),
-                      borderRadius: AppRadius.xsAll,
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _iconForKind(kind),
-                          size: 13,
-                          color: palette.foreground,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.microLabel.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (networkUrl != null)
+              Image.network(
+                networkUrl,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: height,
+                errorBuilder: (_, _, _) => vectorBackdrop,
+              )
+            else
+              vectorBackdrop,
+            overlayContent,
+          ],
         ),
       ),
     );

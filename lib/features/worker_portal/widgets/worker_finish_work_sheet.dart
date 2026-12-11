@@ -44,20 +44,28 @@ class WorkerFinishWorkSheet {
   static Future<WorkerFinishWorkPayload?> show(
     BuildContext context, {
     required ServiceOrderModel order,
+    Future<String?> Function(List<int> bytes, String fileName, String purpose)?
+    onUploadPhoto,
   }) {
     return ServioBottomSheet.show<WorkerFinishWorkPayload>(
       context,
       title: 'Selesaikan Pengerjaan Fisik',
       subtitle: '${order.orderNumber} • ${order.serviceTitle}',
-      child: _FinishWorkFormBody(order: order),
+      child: _FinishWorkFormBody(order: order, onUploadPhoto: onUploadPhoto),
     );
   }
 }
 
 class _FinishWorkFormBody extends StatefulWidget {
-  const _FinishWorkFormBody({required this.order});
+  const _FinishWorkFormBody({required this.order, this.onUploadPhoto});
 
   final ServiceOrderModel order;
+  final Future<String?> Function(
+    List<int> bytes,
+    String fileName,
+    String purpose,
+  )?
+  onUploadPhoto;
 
   @override
   State<_FinishWorkFormBody> createState() => _FinishWorkFormBodyState();
@@ -169,6 +177,9 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
           addPrefix: 'before_kondisi_',
           addButtonKey: const Key('finish_add_before_photo_button'),
           addButtonLabel: 'Tambah Before',
+          onUploadBytes: widget.onUploadPhoto == null
+              ? null
+              : (bytes, name) => widget.onUploadPhoto!(bytes, name, 'BEFORE'),
           onAddPhoto: (name) => setState(() => _selectedBefore.add(name)),
           onRemoveAt: (idx) => setState(() => _selectedBefore.removeAt(idx)),
           onTogglePreset: (preset) => _togglePhoto(_selectedBefore, preset),
@@ -182,6 +193,9 @@ class _FinishWorkFormBodyState extends State<_FinishWorkFormBody> {
           addPrefix: 'after_hasil_',
           addButtonKey: const Key('finish_add_after_photo_button'),
           addButtonLabel: 'Tambah After',
+          onUploadBytes: widget.onUploadPhoto == null
+              ? null
+              : (bytes, name) => widget.onUploadPhoto!(bytes, name, 'AFTER'),
           onAddPhoto: (name) => setState(() => _selectedAfter.add(name)),
           onRemoveAt: (idx) => setState(() => _selectedAfter.removeAt(idx)),
           onTogglePreset: (preset) => _togglePhoto(_selectedAfter, preset),

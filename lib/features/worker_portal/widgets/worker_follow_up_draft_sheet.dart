@@ -7,34 +7,64 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
-import '../../service_orders/models/service_order_enums.dart';
+import '../../../shared/widgets/servio_text_field.dart';
 import '../../service_orders/models/service_order_models.dart';
 
-typedef WorkerFollowUpConfirmation = ({String dateLabel, String timeSlot});
+/// Proposal-only follow-up payload submitted by Worker to `POST /worker/tasks/{id}/follow-up-draft`.
+class WorkerFollowUpProposal {
+  const WorkerFollowUpProposal({
+    required this.notes,
+    required this.recommendedParts,
+    required this.recommendedDate,
+    required this.recommendedSlot,
+  });
 
-/// Interactive Follow-Up Order Draft modal (`FollowUpOrderDraftModal`) for Worker.
+  final String notes;
+  final List<String> recommendedParts;
+  final String recommendedDate;
+  final String recommendedSlot;
+
+  Map<String, dynamic> toPayload({String? diagnosisSummary}) => <String, dynamic>{
+    'notes': notes,
+    if (recommendedParts.isNotEmpty) 'recommended_parts': recommendedParts,
+    'recommended_date': recommendedDate,
+    'recommended_slot': recommendedSlot,
+    if (diagnosisSummary != null && diagnosisSummary.trim().isNotEmpty)
+      'diagnosis_summary': diagnosisSummary.trim(),
+  };
+}
+
+/// Worker Proposal-Only Follow-Up Draft Modal (`FollowupOrderDraft` creator).
 class WorkerFollowUpDraftSheet extends StatefulWidget {
   const WorkerFollowUpDraftSheet({
     super.key,
     required this.order,
-    required this.draft,
+    this.draft,
+    this.onChatCustomer,
   });
 
   final ServiceOrderModel order;
-  final WorkerFollowUpDraftModel draft;
+  final WorkerFollowUpDraftModel? draft;
+  final VoidCallback? onChatCustomer;
 
-  static Future<WorkerFollowUpConfirmation?> show(
+  static Future<WorkerFollowUpProposal?> show(
     BuildContext context, {
     required ServiceOrderModel order,
-    required WorkerFollowUpDraftModel draft,
+    WorkerFollowUpDraftModel? draft,
+    VoidCallback? onChatCustomer,
   }) {
-    return ServioBottomSheet.show<WorkerFollowUpConfirmation>(
+    return ServioBottomSheet.show<WorkerFollowUpProposal>(
       context,
-      title: 'Lanjutkan Perbaikan — Draft Order Lanjutan',
-      subtitle: 'Ref #${draft.originalOrderId} · ${draft.serviceTitle}',
-      child: WorkerFollowUpDraftSheet(order: order, draft: draft),
+      title: 'Usulkan Kunjungan Lanjutan (Rp 0)',
+      subtitle: 'Order ${order.orderNumber} · ${order.serviceTitle}',
+      child: WorkerFollowUpDraftSheet(
+        order: order,
+        draft: draft,
+        onChatCustomer: onChatCustomer,
+      ),
     );
   }
 
@@ -51,12 +81,22 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
     '16:00 - 18:00 WIB',
   ];
 
+  static const List<String> _commonSparepartPresets = <String>[
+    'Kapasitor 35uF',
+    'Modul PCB Inverter',
+    'Kompresor Unit',
+    'Freon R32',
+    'Sensor Thermistor',
+  ];
+
+  final TextEditingController _notesController = TextEditingController();
+  final TextEditingController _customPartController = TextEditingController();
   late final List<DateTime> _dateOptions;
+  late final List<String> _partCatalog;
+  final Set<String> _selectedParts = <String>{};
   int _selectedDateIndex = 1;
   String _selectedSlot = _slots.first;
-  bool _confirmCondition = false;
-  bool _confirmSparepartReady = false;
-  bool _showValidation = false;
+  String? _notesError;
 
   @override
   void initState() {
@@ -67,6 +107,55 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
       4,
       (i) => today.add(Duration(days: i)),
     );
+
+    final prefilledNotes = widget.draft?.notes?.trim();
+    if (prefilledNotes != null && prefilledNotes.isNotEmpty) {
+      _notesController.text = prefilledNotes;
+    }
+
+    final initialParts = <String>{};
+    if (widget.draft != null) {
+      for (final sp in widget.draft!.requiredSpareparts) {
+        if (sp.name.trim().isNotEmpty) initialParts.add(sp.name.trim());
+      }
+    }
+    if (widget.order.diagnosis != null) {
+      for (final sp in widget.order.diagnosis!.spareparts) {
+        if (sp.name.trim().isNotEmpty) initialParts.add(sp.name.trim());
+      }
+    }
+    _selectedParts.addAll(initialParts);
+    _partCatalog = <String>{
+      ...initialParts,
+      ..._commonSparepartPresets,
+    }.toList(growable: true);
+
+    final recSlot = widget.draft?.recommendedSlot?.trim();
+    if (recSlot != null && _slots.contains(recSlot)) {
+      _selectedSlot = recSlot;
+    }
+    final recDate = widget.draft?.recommendedDate?.trim();
+    if (recDate != null && recDate.isNotEmpty) {
+      for (var i = 0; i < _dateOptions.length; i++) {
+        if (_toIsoDate(_dateOptions[i]) == recDate) {
+          _selectedDateIndex = i;
+          break;
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _notesController.dispose();
+    _customPartController.dispose();
+    super.dispose();
+  }
+
+  String _toIsoDate(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
   }
 
   String _formatDate(DateTime date) {
@@ -93,24 +182,53 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
     return label;
   }
 
+  void _addCustomPart() {
+    final part = _customPartController.text.trim();
+    if (part.isEmpty) return;
+    setState(() {
+      if (!_partCatalog.contains(part)) {
+        _partCatalog.add(part);
+      }
+      _selectedParts.add(part);
+      _customPartController.clear();
+    });
+  }
+
   void _submit() {
-    if (!_confirmCondition || !_confirmSparepartReady) {
+    final notes = _notesController.text.trim();
+    if (notes.length < 3) {
       AppMotion.lightHaptic();
-      setState(() => _showValidation = true);
+      setState(
+        () => _notesError =
+            'Catatan alasan lanjutan wajib diisi minimal 3 karakter.',
+      );
+      FloatingToast.show(
+        context,
+        message: 'Catatan alasan lanjutan minimal 3 karakter.',
+        type: ToastType.error,
+      );
       return;
     }
+
     AppMotion.mediumHaptic();
-    Navigator.of(context).pop((
-      dateLabel: _formatDate(_dateOptions[_selectedDateIndex]),
-      timeSlot: _selectedSlot,
-    ));
+    Navigator.of(context).pop(
+      WorkerFollowUpProposal(
+        notes: notes,
+        recommendedParts: _selectedParts.toList(growable: false),
+        recommendedDate: _toIsoDate(_dateOptions[_selectedDateIndex]),
+        recommendedSlot: _selectedSlot,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final draft = widget.draft;
+    final diagSummary =
+        widget.draft?.diagnosisSummary ??
+        widget.order.diagnosis?.findings ??
+        widget.order.issueDetails;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -147,7 +265,7 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Pemeriksaan sebelumnya pada Ref #${draft.originalOrderId} tetap valid tanpa biaya diagnosis kedua.',
+                      'Draft usulan dikirim ke pelanggan untuk memilih dan mengonfirmasi jadwal kunjungan lanjutan.',
                       style: textTheme.caption.copyWith(
                         color: colors.textSecondary,
                       ),
@@ -170,7 +288,7 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                draft.serviceTitle,
+                widget.order.serviceTitle,
                 style: textTheme.bodyPrimary.copyWith(
                   color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
@@ -178,75 +296,77 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Ringkasan Diagnosa Lalu: ${draft.diagnosisSummary}',
+                'Ringkasan Diagnosa: $diagSummary',
                 style: textTheme.caption.copyWith(color: colors.textSecondary),
               ),
-              if (draft.requiredSpareparts.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Suku Cadang yang Diperlukan:',
-                  style: textTheme.microLabel.copyWith(color: colors.textMuted),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                for (final sp in draft.requiredSpareparts)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceCard,
-                      borderRadius: AppRadius.inputAll,
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        Text(
-                          sp.name,
-                          style: textTheme.caption.copyWith(
-                            color: colors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          '${sp.quantity} Unit (${sp.source == SparepartSource.provider ? 'Disediakan Bengkel' : sp.source.shortLabel})',
-                          style: textTheme.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-              if (draft.savedAddressLabel.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    Icon(
-                      PhosphorIconsRegular.mapPin,
-                      size: 14,
-                      color: colors.primaryBright,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        draft.savedAddressLabel,
-                        style: textTheme.caption.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.md),
+        ServioTextField(
+          key: const Key('worker_followup_notes_field'),
+          controller: _notesController,
+          label: 'Alasan & Catatan Tindak Lanjut *',
+          hint: 'Contoh: Menunggu pengadaan Relay Overload baru dari gudang...',
+          maxLines: 3,
+          errorText: _notesError,
+          onChanged: (_) {
+            if (_notesError != null) setState(() => _notesError = null);
+          },
+        ),
+        const SizedBox(height: AppSpacing.md),
         Text(
-          'Pilih Jadwal Kunjungan Baru',
+          'Suku Cadang yang Dibutuhkan (Opsional)',
+          style: textTheme.caption.copyWith(
+            color: colors.textMuted,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (final part in _partCatalog)
+              FilterChip(
+                label: Text(part),
+                selected: _selectedParts.contains(part),
+                onSelected: (selected) => setState(() {
+                  if (selected) {
+                    _selectedParts.add(part);
+                  } else {
+                    _selectedParts.remove(part);
+                  }
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: ServioTextField(
+                key: const Key('worker_followup_custom_part_field'),
+                controller: _customPartController,
+                hint: 'Tambah nama sparepart lainnya...',
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            IconButton(
+              key: const Key('worker_followup_add_part_btn'),
+              onPressed: _addCustomPart,
+              tooltip: 'Tambah Sparepart',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(
+                PhosphorIconsFill.plusCircle,
+                color: colors.primaryBright,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Rekomendasi Tanggal Kunjungan',
           style: textTheme.caption.copyWith(
             color: colors.textMuted,
             fontWeight: FontWeight.w700,
@@ -267,7 +387,7 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          'Pilih Slot Waktu',
+          'Rekomendasi Slot Waktu',
           style: textTheme.caption.copyWith(
             color: colors.textMuted,
             fontWeight: FontWeight.w700,
@@ -287,49 +407,13 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
           ],
         ),
         const SizedBox(height: AppSpacing.md),
-        CheckboxListTile(
-          key: const Key('worker_followup_check_condition'),
-          value: _confirmCondition,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          onChanged: (v) => setState(() {
-            _confirmCondition = v ?? false;
-            if (_confirmCondition && _confirmSparepartReady) {
-              _showValidation = false;
-            }
-          }),
-          title: Text(
-            'Saya mengonfirmasi bahwa kondisi unit fisik saat ini belum berubah sejak pemeriksaan terakhir.',
-            style: textTheme.caption.copyWith(color: colors.textPrimary),
-          ),
+        ServioButton.workerHighContrast(
+          key: const Key('worker_followup_submit_btn'),
+          label: 'Kirim Draft Follow-Up ke Pelanggan',
+          icon: PhosphorIconsBold.paperPlaneTilt,
+          onPressed: _submit,
         ),
-        CheckboxListTile(
-          key: const Key('worker_followup_check_sparepart'),
-          value: _confirmSparepartReady,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          onChanged: (v) => setState(() {
-            _confirmSparepartReady = v ?? false;
-            if (_confirmCondition && _confirmSparepartReady) {
-              _showValidation = false;
-            }
-          }),
-          title: Text(
-            'Suku cadang yang diperlukan telah dipastikan siap untuk dipasang oleh teknisi pada jadwal kunjungan baru.',
-            style: textTheme.caption.copyWith(color: colors.textPrimary),
-          ),
-        ),
-        if (_showValidation) ...[
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Centang kedua kotak konfirmasi sebelum melanjutkan.',
-            style: textTheme.caption.copyWith(
-              color: colors.error,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
@@ -338,15 +422,20 @@ class _WorkerFollowUpDraftSheetState extends State<WorkerFollowUpDraftSheet> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              flex: 2,
-              child: ServioButton.primary(
-                label: 'Konfirmasi Lanjutkan Perbaikan',
-                icon: PhosphorIconsBold.checkCircle,
-                onPressed: _submit,
+            if (widget.onChatCustomer != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: ServioButton.secondary(
+                  key: const Key('worker_followup_chat_btn'),
+                  label: 'Chat Pelanggan',
+                  icon: PhosphorIconsRegular.chatCircleText,
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onChatCustomer!();
+                  },
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ],

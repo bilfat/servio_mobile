@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../core/network/api_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_radius.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../widgets/servio_count_badge.dart';
+import '../widgets/servio_photo_preview_art.dart';
 
 /// Drawer navigation destination item matching Web `RoleSidebar`.
 class WorkerDrawerNavItem {
@@ -42,6 +44,7 @@ class WorkerShellScaffold extends StatelessWidget {
     this.employeeId = 'WRK-001',
     this.isOnline = true,
     this.avatarLabel,
+    this.avatarUrl,
     this.onToggleOnline,
     this.onLogout,
     this.floatingActionButton,
@@ -57,6 +60,7 @@ class WorkerShellScaffold extends StatelessWidget {
   final String employeeId;
   final bool isOnline;
   final String? avatarLabel;
+  final String? avatarUrl;
   final VoidCallback? onToggleOnline;
   final VoidCallback? onLogout;
   final Widget? floatingActionButton;
@@ -123,6 +127,7 @@ class WorkerShellScaffold extends StatelessWidget {
         employeeId: employeeId,
         isOnline: isOnline,
         avatarLabel: avatarLabel,
+        avatarUrl: avatarUrl,
         onToggleOnline: onToggleOnline,
         onLogout: onLogout,
       ),
@@ -146,6 +151,7 @@ class _WorkerSidebarDrawer extends StatelessWidget {
     required this.employeeId,
     required this.isOnline,
     this.avatarLabel,
+    this.avatarUrl,
     this.onToggleOnline,
     this.onLogout,
   });
@@ -158,8 +164,61 @@ class _WorkerSidebarDrawer extends StatelessWidget {
   final String employeeId;
   final bool isOnline;
   final String? avatarLabel;
+  final String? avatarUrl;
   final VoidCallback? onToggleOnline;
   final VoidCallback? onLogout;
+
+  Widget _buildDrawerAvatar(
+    ServioColorTokens colors, {
+    required String initial,
+    required bool hasCustomAvatar,
+    required TextTheme textTheme,
+  }) {
+    final fallbackCircle = hasCustomAvatar
+        ? ClipOval(
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: ServioPhotoPreviewArt(
+                label: avatarLabel!,
+                kind: ServioPhotoArtKind.pod,
+                height: 40,
+              ),
+            ),
+          )
+        : CircleAvatar(
+            radius: 20,
+            backgroundColor: colors.skyLight,
+            child: Text(
+              initial,
+              style: textTheme.h3.copyWith(color: colors.primaryBright),
+            ),
+          );
+
+    final resolvedUrl = ApiConfig.resolveMediaUrl(
+      avatarUrl,
+      baseUrl: ApiConfig.identityBaseUrl,
+    );
+    final hasRemoteAvatar =
+        resolvedUrl != null &&
+        (resolvedUrl.startsWith('http://') ||
+            resolvedUrl.startsWith('https://') ||
+            resolvedUrl.startsWith('/'));
+
+    if (!hasRemoteAvatar) return fallbackCircle;
+
+    return ClipOval(
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: Image.network(
+          resolvedUrl,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallbackCircle,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -239,23 +298,11 @@ class _WorkerSidebarDrawer extends StatelessWidget {
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: hasCustomAvatar
-                                ? colors.successSubtle
-                                : colors.skyLight,
-                            child: hasCustomAvatar
-                                ? Icon(
-                                    PhosphorIconsFill.userCircleCheck,
-                                    color: colors.success,
-                                    size: 22,
-                                  )
-                                : Text(
-                                    initial,
-                                    style: textTheme.h3.copyWith(
-                                      color: colors.primaryBright,
-                                    ),
-                                  ),
+                          _buildDrawerAvatar(
+                            colors,
+                            initial: initial,
+                            hasCustomAvatar: hasCustomAvatar,
+                            textTheme: textTheme,
                           ),
                           Positioned(
                             right: -1,
@@ -290,7 +337,17 @@ class _WorkerSidebarDrawer extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '$orgName · $employeeId',
+                              'Naungan: $orgName',
+                              key: const Key('worker_drawer_org_name'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.caption.copyWith(
+                                color: colors.primaryBright,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              'ID: $employeeId',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.microLabel.copyWith(

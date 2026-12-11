@@ -1,16 +1,28 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_notification_controller.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_dashboard_screen.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_notifications_screen.dart';
+import 'package:servio_mobile/features/worker_portal/services/worker_identity_api_service.dart';
+import 'package:servio_mobile/features/worker_portal/services/worker_location_sync_helper.dart';
+import 'package:servio_mobile/features/worker_portal/widgets/worker_checkin_attendance_card.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets(
@@ -132,6 +144,128 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'WorkerCheckinAttendanceCard shows non-blocking reminder, handles GPS denial, submits GPS check-in & shows punctuality recap',
+    (tester) async {
+      var perm = LocationPermission.denied;
+      final mockClient = MockClient((req) async {
+        if (req.method == 'POST' && req.url.path.endsWith('/worker/check-in')) {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'checkin': {
+                  'id': 'chk-ui-1',
+                  'organization_id': 'org-1',
+                  'membership_id': 'mem-1',
+                  'worker_user_id': 'wrk-1',
+                  'work_date': '2026-12-11',
+                  'checked_in_at': '2026-12-11T08:15:00+07:00',
+                  'expected_time': '08:30',
+                  'grace_minutes': 15,
+                  'status': 'ON_TIME',
+                  'late_minutes': 0,
+                  'latitude': -6.2615,
+                  'longitude': 106.8106,
+                  'accuracy_m': 8,
+                  'location_label': 'Workshop Kemang Selatan',
+                },
+                'summary': {
+                  'total_days': 12,
+                  'on_time_count': 11,
+                  'late_count': 1,
+                  'punctuality_rate_percent': 92,
+                },
+              },
+            }),
+            201,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+      });
+
+      final apiClient = ApiClient(
+        httpClient: mockClient,
+        tokenStorage: TokenStorage(),
+      );
+      final locationHelper = WorkerLocationSyncHelper(
+        isLocationServiceEnabled: () async => true,
+        checkPermission: () async => perm,
+        requestPermission: () async => perm,
+        fetchCurrentSample: () async => WorkerGpsSample(
+          latitude: -6.2615,
+          longitude: 106.8106,
+          accuracyMeters: 8,
+          timestamp: DateTime.utc(2026, 12, 11, 1, 15),
+        ),
+      );
+      final controller = WorkerPortalController(
+        workerIdentityApi: WorkerIdentityApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        ),
+        locationHelper: locationHelper,
+        canUseRemote: () => true,
+        organizationNameProvider: () => 'PT Sejuk Mandiri Jaya',
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (_, _) =>
+                    WorkerCheckinAttendanceCard(controller: controller),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Belum Check-In Hari Ini'), findsOneWidget);
+      expect(find.textContaining('Jam Wajib: 08:30 WIB'), findsOneWidget);
+      expect(find.textContaining('PT Sejuk Mandiri Jaya'), findsOneWidget);
+
+      // Denied permission -> non-blocking error toast without check-in
+      final checkInInkWell = find.descendant(
+        of: find.byKey(const Key('worker_checkin_gps_btn')),
+        matching: find.byType(InkWell),
+      );
+      await tester.tap(checkInInkWell);
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+      expect(controller.isCheckedIn, isFalse);
+
+      // Granted permission -> check-in succeeds & renders recap
+      perm = LocationPermission.whileInUse;
+      await tester.tap(checkInInkWell);
+      await tester.pumpAndSettle();
+      FloatingToast.dismiss();
+      await tester.pumpAndSettle();
+
+      expect(controller.isCheckedIn, isTrue);
+      final completedBanner = find.byKey(
+        const Key('worker_checkin_completed_banner'),
+      );
+      expect(completedBanner, findsOneWidget);
+      expect(
+        find.descendant(
+          of: completedBanner,
+          matching: find.text('Workshop Kemang Selatan'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('92%'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.text('11'), findsOneWidget);
+      expect(find.text('2026-12-11'), findsOneWidget);
     },
   );
 }

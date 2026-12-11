@@ -211,7 +211,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Check-In
-        final checkInBtn = find.byKey(const Key('dashboard_checkin_button'));
+        final checkInBtn = find.byKey(const Key('worker_checkin_gps_btn'));
         await tester.ensureVisible(checkInBtn);
         await tester.pumpAndSettle();
         await tester.tap(checkInBtn);

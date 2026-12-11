@@ -43,6 +43,8 @@ class WorkerDiagnosisSheet {
   static Future<WorkerDiagnosisPayload?> show(
     BuildContext context, {
     required ServiceOrderModel order,
+    Future<String?> Function(List<int> bytes, String fileName, String purpose)?
+    onUploadPhoto,
   }) {
     final nextVersion = (order.diagnosis?.version ?? 0) + 1;
     final title = nextVersion > 1
@@ -52,7 +54,11 @@ class WorkerDiagnosisSheet {
       context,
       title: title,
       subtitle: '${order.orderNumber} • ${order.serviceTitle}',
-      child: _DiagnosisFormBody(order: order, nextVersion: nextVersion),
+      child: _DiagnosisFormBody(
+        order: order,
+        nextVersion: nextVersion,
+        onUploadPhoto: onUploadPhoto,
+      ),
     );
   }
 }
@@ -61,10 +67,17 @@ class _DiagnosisFormBody extends StatefulWidget {
   const _DiagnosisFormBody({
     required this.order,
     required this.nextVersion,
+    this.onUploadPhoto,
   });
 
   final ServiceOrderModel order;
   final int nextVersion;
+  final Future<String?> Function(
+    List<int> bytes,
+    String fileName,
+    String purpose,
+  )?
+  onUploadPhoto;
 
   @override
   State<_DiagnosisFormBody> createState() => _DiagnosisFormBodyState();
@@ -374,6 +387,10 @@ class _DiagnosisFormBodyState extends State<_DiagnosisFormBody> {
           addPrefix: 'temuan_kerusakan_',
           addButtonKey: const Key('diag_add_photo_button'),
           addButtonLabel: 'Tambah Foto',
+          onUploadBytes: widget.onUploadPhoto == null
+              ? null
+              : (bytes, name) =>
+                    widget.onUploadPhoto!(bytes, name, 'DIAGNOSIS'),
           onAddPhoto: (name) => setState(() => _selectedPhotos.add(name)),
           onRemoveAt: (idx) => setState(() => _selectedPhotos.removeAt(idx)),
           onTogglePreset: (preset) {

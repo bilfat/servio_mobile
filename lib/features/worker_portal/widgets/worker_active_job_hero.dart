@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -22,6 +23,7 @@ class WorkerActiveJobHero extends StatelessWidget {
     required this.onStartTrip,
     required this.onArriveAtLocation,
     required this.onOpenJobDetail,
+    this.urlLauncher,
   });
 
   final ServiceOrderModel? job;
@@ -30,6 +32,7 @@ class WorkerActiveJobHero extends StatelessWidget {
   final ValueChanged<String> onStartTrip;
   final ValueChanged<String> onArriveAtLocation;
   final ValueChanged<String> onOpenJobDetail;
+  final Future<bool> Function(Uri uri)? urlLauncher;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +94,13 @@ class WorkerActiveJobHero extends StatelessWidget {
                   tone: isOnline ? StatusBadgeTone.primary : StatusBadgeTone.warning,
                   compact: true,
                 ),
+                if (current.delayMinutes != null && current.delayMinutes! > 0)
+                  StatusBadge(
+                    label: 'Terlambat +${current.delayMinutes} mnt',
+                    icon: PhosphorIconsFill.clockCountdown,
+                    tone: StatusBadgeTone.warning,
+                    compact: true,
+                  ),
                 Text(
                   '${current.orderNumber} · ${current.scheduledDateLabel} ${current.scheduledTimeLabel}',
                   style: AppTypography.tabularStyle(
@@ -291,12 +301,31 @@ class WorkerActiveJobHero extends StatelessWidget {
       ),
     );
     if (confirmed == true && context.mounted) {
+      final cleaned = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+      final waPhone = cleaned.startsWith('0')
+          ? '62${cleaned.substring(1)}'
+          : cleaned.replaceFirst('+', '');
+      final uri = isWhatsApp
+          ? Uri.parse('https://wa.me/$waPhone')
+          : Uri(scheme: 'tel', path: cleaned);
+      var launched = false;
+      if (cleaned.isNotEmpty) {
+        try {
+          launched = await (urlLauncher ??
+              (u) => launchUrl(u, mode: LaunchMode.externalApplication))(uri);
+        } catch (_) {
+          launched = false;
+        }
+      }
+      if (!context.mounted) return;
       FloatingToast.show(
         context,
-        message: isWhatsApp
-            ? 'Membuka koordinasi WhatsApp dengan $customerName ($phone).'
-            : 'Menghubungi $customerName ($phone) untuk ${order.orderNumber}.',
-        type: ToastType.info,
+        message: launched
+            ? (isWhatsApp
+                ? 'Membuka WhatsApp dengan $customerName ($phone).'
+                : 'Menghubungi $customerName ($phone) untuk ${order.orderNumber}.')
+            : 'Tidak dapat membuka aplikasi ${isWhatsApp ? 'WhatsApp' : 'telepon'} ($phone).',
+        type: launched ? ToastType.info : ToastType.warning,
       );
     }
   }

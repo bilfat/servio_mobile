@@ -11,6 +11,7 @@ import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../models/worker_portal_models.dart';
 import 'warranty_claim_detail_sheet.dart';
+import 'worker_photo_gallery_field.dart';
 
 typedef ReworkCompletionPayload = ({String? photo, String note});
 
@@ -23,6 +24,8 @@ class CompleteWarrantyReworkSheet {
     required String caseNumber,
     String? serviceTitle,
     String? customerName,
+    Future<String?> Function(List<int> bytes, String fileName, String purpose)?
+    onUploadPhoto,
   }) {
     final titlePart = serviceTitle?.trim().isNotEmpty == true
         ? serviceTitle!.trim()
@@ -35,13 +38,20 @@ class CompleteWarrantyReworkSheet {
       context,
       title: 'Laporan Selesai Garansi $caseNumber',
       subtitle: '$caseNumber · $titlePart$customerPart',
-      child: const _CompleteWarrantyReworkForm(),
+      child: _CompleteWarrantyReworkForm(onUploadPhoto: onUploadPhoto),
     );
   }
 }
 
 class _CompleteWarrantyReworkForm extends StatefulWidget {
-  const _CompleteWarrantyReworkForm();
+  const _CompleteWarrantyReworkForm({this.onUploadPhoto});
+
+  final Future<String?> Function(
+    List<int> bytes,
+    String fileName,
+    String purpose,
+  )?
+  onUploadPhoto;
 
   @override
   State<_CompleteWarrantyReworkForm> createState() =>
@@ -57,11 +67,31 @@ class _CompleteWarrantyReworkFormState
   String? _selectedPhoto = WorkerFormPresets.reworkPhotoPresets.first;
   String? _photoError;
   String? _noteError;
+  bool _isUploadingPhoto = false;
 
   @override
   void dispose() {
     _noteController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickRealPhoto() async {
+    if (_isUploadingPhoto) return;
+    final uploaded = await WorkerPhotoGalleryField.promptAndUploadPhoto(
+      context,
+      fallbackName: WorkerFormPresets.reworkPhotoPresets.first,
+      onUploadBytes: widget.onUploadPhoto == null
+          ? null
+          : (bytes, name) => widget.onUploadPhoto!(bytes, name, 'WARRANTY'),
+      onUploadStarted: () {
+        if (mounted) setState(() => _isUploadingPhoto = true);
+      },
+      onUploadFinished: () {
+        if (mounted) setState(() => _isUploadingPhoto = false);
+      },
+    );
+    if (!mounted || uploaded == null || uploaded.isEmpty) return;
+    _selectPhoto(uploaded);
   }
 
   void _selectPhoto(String preset) {
@@ -177,6 +207,15 @@ class _CompleteWarrantyReworkFormState
                   runSpacing: AppSpacing.xs,
                   children: [
                     ServioButton.outline(
+                      key: const Key('rework_upload_real_photo_btn'),
+                      label: _isUploadingPhoto
+                          ? 'Mengunggah...'
+                          : 'Kamera / Galeri',
+                      icon: PhosphorIconsRegular.cameraPlus,
+                      isExpanded: false,
+                      onPressed: _isUploadingPhoto ? null : _pickRealPhoto,
+                    ),
+                    ServioButton.outline(
                       label: 'Lihat Penuh',
                       icon: PhosphorIconsRegular.eye,
                       isExpanded: false,
@@ -201,7 +240,8 @@ class _CompleteWarrantyReworkFormState
           ),
         ] else ...[
           InkWell(
-            onTap: () => _selectPhoto(WorkerFormPresets.reworkPhotoPresets.first),
+            key: const Key('rework_upload_real_photo_btn'),
+            onTap: _isUploadingPhoto ? null : _pickRealPhoto,
             borderRadius: AppRadius.cardAll,
             child: Container(
               padding: const EdgeInsets.all(AppSpacing.md),

@@ -102,8 +102,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(contactBtn);
         await tester.pumpAndSettle();
-        expect(find.text('Telepon Pelanggan (Simulasi)'), findsOneWidget);
-        await tester.tap(find.text('Telepon Pelanggan (Simulasi)'));
+        expect(find.text('Telepon Pelanggan'), findsOneWidget);
+        expect(find.text('WhatsApp Pelanggan'), findsOneWidget);
+        await tester.tap(find.text('Telepon Pelanggan'));
         await tester.pumpAndSettle();
         FloatingToast.dismiss();
         await tester.pumpAndSettle();
@@ -262,7 +263,7 @@ void main() {
         );
         expect(followUpCardTitle, findsOneWidget);
 
-        // Open Follow-Up Draft Modal from card CTA
+        // Open Follow-Up Draft Modal from card CTA (Proposal-Only)
         final followUpBtn = find.text('Lanjutkan Perbaikan').last;
         await tester.ensureVisible(followUpBtn);
         await tester.pumpAndSettle();
@@ -275,32 +276,33 @@ void main() {
           findsOneWidget,
         );
 
-        // Submit without checkboxes -> shows validation
-        final confirmBtn = find.text('Konfirmasi Lanjutkan Perbaikan');
-        await tester.ensureVisible(confirmBtn);
-        await tester.tap(confirmBtn);
+        // Submit without notes (< 3 chars) -> shows validation
+        final submitBtn = find.byKey(const Key('worker_followup_submit_btn'));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
         await tester.pumpAndSettle();
         expect(
-          find.text('Centang kedua kotak konfirmasi sebelum melanjutkan.'),
+          find.text('Catatan alasan lanjutan wajib diisi minimal 3 karakter.'),
           findsOneWidget,
         );
 
-        // Check both checkboxes & submit
-        await tester.tap(find.byKey(const Key('worker_followup_check_condition')));
-        await tester.tap(find.byKey(const Key('worker_followup_check_sparepart')));
+        // Fill notes & submit proposal
+        await tester.enterText(
+          find.byKey(const Key('worker_followup_notes_field')),
+          'Menunggu kedatangan Relay Overload 3 Phase dari gudang mitra',
+        );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(confirmBtn);
-        await tester.tap(confirmBtn);
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
         FloatingToast.dismiss();
         await tester.pumpAndSettle();
 
         expect(
-          controller
-              .findJobById('ord-w12')!
-              .timeline
-              .any((e) => e.title.contains('Jadwal Lanjutan Bebas Survei')),
-          isTrue,
+          controller.findJobById('ord-w12')?.followUpDraft?.notes,
+          'Menunggu kedatangan Relay Overload 3 Phase dari gudang mitra',
         );
       },
     );

@@ -19,6 +19,7 @@ class WorkerTopHeader extends StatelessWidget {
     required this.onToggleOnline,
     required this.onNotifTap,
     this.onMenuTap,
+    this.isBusy = false,
   });
 
   final String pageTitle;
@@ -27,6 +28,7 @@ class WorkerTopHeader extends StatelessWidget {
   final VoidCallback onToggleOnline;
   final VoidCallback onNotifTap;
   final VoidCallback? onMenuTap;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +80,7 @@ class WorkerTopHeader extends StatelessWidget {
                 const SizedBox(width: AppSpacing.sm),
                 _ReadinessPill(
                   isOnline: isOnline,
+                  isBusy: isBusy,
                   onTap: () {
                     AppMotion.lightHaptic();
                     onToggleOnline();
@@ -94,10 +97,15 @@ class WorkerTopHeader extends StatelessWidget {
 }
 
 class _ReadinessPill extends StatelessWidget {
-  const _ReadinessPill({required this.isOnline, required this.onTap});
+  const _ReadinessPill({
+    required this.isOnline,
+    required this.onTap,
+    this.isBusy = false,
+  });
 
   final bool isOnline;
   final VoidCallback onTap;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -113,43 +121,56 @@ class _ReadinessPill extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: isBusy ? null : onTap,
           borderRadius: AppRadius.pillAll,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs + 2,
-                ),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: AppRadius.pillAll,
-                  border: Border.all(color: statusColor),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: statusColor,
-                        shape: BoxShape.circle,
+              child: Opacity(
+                opacity: isBusy ? 0.72 : 1.0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs + 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: AppRadius.pillAll,
+                    border: Border.all(color: statusColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isBusy)
+                        SizedBox(
+                          width: 10,
+                          height: 10,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.8,
+                            color: statusColor,
+                          ),
+                        )
+                      else
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      const SizedBox(width: AppSpacing.xs + 2),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: context.servioText.microLabel.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs + 2),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: context.servioText.microLabel.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -1,14 +1,28 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
+import 'package:servio_mobile/features/chat/screens/chat_room_screen.dart';
+import 'package:servio_mobile/features/chat/services/chat_api_service.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_jobs_screen.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
   });
 
   testWidgets(
@@ -113,6 +127,127 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'WorkerJobsScreen renders delay badge (+25 mnt) and uses real customerId & providerOwnerUserId for Chat',
+    (tester) async {
+      final initiatedTargets = <String>[];
+      final mockClient = MockClient((req) async {
+        if (req.method == 'POST' &&
+            req.url.path.endsWith('/chat/conversations/initiate')) {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final targetUserId = body['target_user_id']?.toString() ?? '';
+          initiatedTargets.add(targetUserId);
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'conversation': {
+                  'id': 'conv-$targetUserId',
+                  'target_user_id': targetUserId,
+                  'target_entity_type': body['target_entity_type'],
+                  'target_display_name': body['target_display_name'],
+                },
+                'messages': [],
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(jsonEncode({'success': true, 'data': {}}), 200);
+      });
+
+      final apiClient = ApiClient(
+        httpClient: mockClient,
+        tokenStorage: TokenStorage(),
+      );
+      final chatController = ChatController(
+        apiService: ChatApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8009/api/v1',
+        ),
+        canUseRemote: () => true,
+        currentUserIdProvider: () => 'worker-uuid-1',
+      );
+      addTearDown(chatController.dispose);
+
+      final delayedOrder = ServiceOrderModel(
+        id: 'ord-real-chat',
+        orderNumber: '#JSA-REAL-01',
+        mainStatus: ServiceOrderMainStatus.inProgress,
+        subStatus: ServiceOrderSubStatus.workerOtw,
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis AC Inverter',
+        providerId: 'org-prov-1',
+        providerName: 'Bengkel Sejuk Jaya',
+        customerId: 'user-customer-uuid-88',
+        providerOwnerUserId: 'user-owner-uuid-99',
+        customerName: 'Ibu Sari',
+        brand: 'Daikin',
+        issueDetails: 'AC tidak dingin',
+        addressStreet: 'Jl. Antasari No. 10',
+        cityCode: 'JKT',
+        cityLabel: 'Jakarta Selatan',
+        scheduleMode: 'SLOT',
+        scheduledDateLabel: 'Hari ini',
+        scheduledTimeLabel: '10:00 WIB',
+        surveyFee: 50000,
+        delayMinutes: 25,
+        delayReason: 'Macet parah',
+      );
+
+      final workerController = WorkerPortalController(
+        initialOrders: [delayedOrder],
+      );
+      addTearDown(workerController.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: WorkerJobsScreen(
+              controller: workerController,
+              chatController: chatController,
+              initialTab: WorkerJobTab.ongoing,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('+25 mnt'),
+        250,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('+25 mnt'), findsOneWidget);
+
+      // Tap Chat Pelanggan -> sends real customerId (never 'cust-ord-real-chat')
+      final chatCustBtn = find.text('Chat Pelanggan');
+      await tester.scrollUntilVisible(
+        chatCustBtn,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(chatCustBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(chatCustBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatRoomScreen), findsOneWidget);
+      expect(initiatedTargets, ['user-customer-uuid-88']);
+      Navigator.of(tester.element(find.byType(ChatRoomScreen))).pop();
+      await tester.pumpAndSettle();
+
+      // Tap Chat Provider -> sends real providerOwnerUserId
+      final chatProvBtn = find.text('Chat Provider');
+      await tester.ensureVisible(chatProvBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(chatProvBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatRoomScreen), findsOneWidget);
+      expect(initiatedTargets, ['user-customer-uuid-88', 'user-owner-uuid-99']);
     },
   );
 }

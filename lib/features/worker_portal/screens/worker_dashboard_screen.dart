@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -13,6 +15,7 @@ import '../../../shared/widgets/status_badge.dart';
 import '../controllers/worker_portal_controller.dart';
 import '../models/worker_portal_enums.dart';
 import '../widgets/worker_active_job_hero.dart';
+import '../widgets/worker_checkin_attendance_card.dart';
 import '../widgets/worker_k3_checklist_tab.dart';
 import '../widgets/worker_kpi_grid.dart';
 import '../widgets/worker_schedule_tab.dart';
@@ -159,33 +162,38 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.sm,
-                  AppSpacing.lg,
-                  AppSpacing.xxl,
-                ),
-                children: [
-                  switch (_selectedTab) {
-                    WorkerDashboardTab.operational => _OperationalView(
-                      controller: _controller,
-                      onOpenJobsTab: widget.onOpenJobsTab,
-                      onSwitchToSchedule: () => setState(
-                        () => _selectedTab = WorkerDashboardTab.schedule,
+              child: RefreshIndicator(
+                onRefresh: _controller.syncRemote,
+                color: colors.primaryBright,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    AppSpacing.xxl,
+                  ),
+                  children: [
+                    switch (_selectedTab) {
+                      WorkerDashboardTab.operational => _OperationalView(
+                        controller: _controller,
+                        onOpenJobsTab: widget.onOpenJobsTab,
+                        onSwitchToSchedule: () => setState(
+                          () => _selectedTab = WorkerDashboardTab.schedule,
+                        ),
+                        onOpenJob: _openJob,
                       ),
-                      onOpenJob: _openJob,
-                    ),
-                    WorkerDashboardTab.schedule => WorkerScheduleTab(
-                      controller: _controller,
-                      onOpenJobDetail: _openJob,
-                    ),
-                    WorkerDashboardTab.performanceSop => WorkerK3ChecklistTab(
-                      controller: _controller,
-                      onOpenSopGuide: _openGuide,
-                    ),
-                  },
-                ],
+                      WorkerDashboardTab.schedule => WorkerScheduleTab(
+                        controller: _controller,
+                        onOpenJobDetail: _openJob,
+                      ),
+                      WorkerDashboardTab.performanceSop => WorkerK3ChecklistTab(
+                        controller: _controller,
+                        onOpenSopGuide: _openGuide,
+                      ),
+                    },
+                  ],
+                ),
               ),
             ),
           ],
@@ -217,6 +225,8 @@ class _OperationalView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        WorkerCheckinAttendanceCard(controller: controller),
+        const SizedBox(height: AppSpacing.md),
         WorkerKpiGrid(controller: controller),
         const SizedBox(height: AppSpacing.md),
         _OperationalFieldPanel(controller: controller),
@@ -225,29 +235,76 @@ class _OperationalView extends StatelessWidget {
           job: controller.heroActiveJob,
           isOnline: controller.isOnline,
           onAcceptAssignment: (id) {
-            controller.acceptAssignment(id);
-            FloatingToast.show(
-              context,
-              message: 'Penugasan diterima! Siap berangkat sesuai jadwal.',
-              type: ToastType.success,
-            );
+            unawaited(() async {
+              final updated = await controller.respondAssignmentAsync(
+                id,
+                decision: 'ACCEPT',
+              );
+              if (!context.mounted) return;
+              if (updated == null) {
+                FloatingToast.show(
+                  context,
+                  message:
+                      controller.actionErrorMessage ??
+                      'Gagal menerima penugasan.',
+                  type: ToastType.error,
+                );
+                return;
+              }
+              FloatingToast.show(
+                context,
+                message: 'Penugasan diterima! Siap berangkat sesuai jadwal.',
+                type: ToastType.success,
+              );
+            }());
           },
           onStartTrip: (id) {
-            final started = controller.startTrip(id);
-            if (started == null) return;
-            FloatingToast.show(
-              context,
-              message: 'Perjalanan menuju lokasi dimulai.',
-              type: ToastType.success,
-            );
+            unawaited(() async {
+              final started = await controller.triggerVisitActionAsync(
+                id,
+                action: 'OTW',
+              );
+              if (!context.mounted) return;
+              if (started == null) {
+                FloatingToast.show(
+                  context,
+                  message:
+                      controller.actionErrorMessage ??
+                      'Gagal memulai perjalanan.',
+                  type: ToastType.error,
+                );
+                return;
+              }
+              FloatingToast.show(
+                context,
+                message: 'Perjalanan menuju lokasi dimulai.',
+                type: ToastType.success,
+              );
+            }());
           },
           onArriveAtLocation: (id) {
-            controller.arriveAtLocation(id);
-            FloatingToast.show(
-              context,
-              message: 'Check-in tiba di lokasi tercatat.',
-              type: ToastType.success,
-            );
+            unawaited(() async {
+              final arrived = await controller.triggerVisitActionAsync(
+                id,
+                action: 'ARRIVED',
+              );
+              if (!context.mounted) return;
+              if (arrived == null) {
+                FloatingToast.show(
+                  context,
+                  message:
+                      controller.actionErrorMessage ??
+                      'Gagal mencatat kedatangan di lokasi.',
+                  type: ToastType.error,
+                );
+                return;
+              }
+              FloatingToast.show(
+                context,
+                message: 'Check-in tiba di lokasi tercatat.',
+                type: ToastType.success,
+              );
+            }());
           },
           onOpenJobDetail: onOpenJob,
         ),
@@ -338,7 +395,6 @@ class _OperationalFieldPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
-    final checkedIn = controller.isCheckedIn;
 
     return GlassContainer(
       tier: GlassTier.solid,
@@ -366,31 +422,25 @@ class _OperationalFieldPanel extends StatelessWidget {
               ),
             ],
           ),
-          if (controller.lastCheckInLabel != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              controller.lastCheckInLabel!,
-              style: textTheme.caption.copyWith(color: colors.success),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.xs,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              Text(
+                'Sinkron terakhir: ${controller.lastSyncLabel}',
+                style: textTheme.caption.copyWith(color: colors.textSecondary),
+              ),
               ServioButton.outline(
-                key: const Key('dashboard_checkin_button'),
-                label: checkedIn ? 'Perbarui Check-In' : 'Check-In Shift',
-                icon: PhosphorIconsRegular.mapPin,
+                key: const Key('dashboard_sync_button'),
+                label: controller.isSyncing ? 'Menyinkron...' : 'Sinkronkan',
+                icon: PhosphorIconsRegular.arrowsClockwise,
                 isExpanded: false,
-                onPressed: () {
-                  controller.checkIn();
-                  FloatingToast.show(
-                    context,
-                    message: 'Check-In shift operasional tercatat.',
-                    type: ToastType.success,
-                  );
-                },
+                onPressed: controller.isSyncing
+                    ? null
+                    : () => unawaited(controller.syncRemote()),
               ),
             ],
           ),

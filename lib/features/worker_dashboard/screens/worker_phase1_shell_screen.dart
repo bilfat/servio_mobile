@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/router/route_names.dart';
@@ -130,8 +132,19 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
         final user = widget.session.currentUser;
         final isOnline = _workerController.isOnline;
 
-        void handleToggleOnline() {
-          _workerController.toggleReadiness();
+        Future<void> handleToggleOnline() async {
+          final ok = await _workerController.toggleAvailabilityAsync();
+          if (!context.mounted) return;
+          if (!ok) {
+            FloatingToast.show(
+              context,
+              message:
+                  _workerController.actionErrorMessage ??
+                  'Gagal memperbarui status kesiapan.',
+              type: ToastType.error,
+            );
+            return;
+          }
           FloatingToast.show(
             context,
             message: _workerController.isOnline
@@ -182,11 +195,15 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
           currentIndex: _currentIndex,
           onTabTap: (index) => setState(() => _currentIndex = index),
           workerName: user?.name ?? 'Ahmad Teknisi',
-          orgName: user?.organizationName ?? 'PT Servio Mandiri Teknik',
+          orgName:
+              _workerController.providerOrganizationName ??
+              user?.organizationName ??
+              'Mitra Penyedia Jasa',
           employeeId: user?.employeeId ?? 'WRK-001',
           isOnline: isOnline,
           avatarLabel: _workerController.avatarLabel ?? user?.avatarLabel,
-          onToggleOnline: handleToggleOnline,
+          avatarUrl: user?.avatarUrl,
+          onToggleOnline: () => unawaited(handleToggleOnline()),
           onLogout: _logout,
           navItems: WorkerShellScaffold.defaultDrawerItems(
             jobsBadgeCount: _workerController.pendingBadgeCount,
@@ -196,7 +213,7 @@ class _WorkerPhase1ShellScreenState extends State<WorkerPhase1ShellScreen> {
             pageTitle: pageTitle,
             isOnline: isOnline,
             notifCount: _notifController.unreadCount,
-            onToggleOnline: handleToggleOnline,
+            onToggleOnline: () => unawaited(handleToggleOnline()),
             onNotifTap: () => Navigator.of(
               context,
             ).pushNamed(RouteNames.workerNotifications),

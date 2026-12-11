@@ -208,10 +208,15 @@ class _WorkerNotificationsScreenState extends State<WorkerNotificationsScreen> {
                         for (final item in items) ...[
                           InkWell(
                             onTap: () {
-                              _controller.markAsRead(item.id);
+                              unawaited(_controller.markAsReadRemote(item.id));
                               final jobId = item.targetJobId.trim();
                               if (widget.onNavigateJob != null) {
                                 widget.onNavigateJob!(jobId);
+                              } else if (jobId.startsWith('/')) {
+                                final route = jobId.startsWith('/chat')
+                                    ? RouteNames.workerChat
+                                    : jobId;
+                                Navigator.of(context).pushNamed(route);
                               } else if (jobId.isNotEmpty) {
                                 Navigator.of(context).pushNamed(
                                   RouteNames.workerJobDetail(jobId),

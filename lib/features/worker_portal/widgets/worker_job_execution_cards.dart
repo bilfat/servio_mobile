@@ -404,6 +404,22 @@ class WorkerExecutionProofCard extends StatelessWidget {
                 ),
               ),
           ],
+          if (proof.usedSpareparts.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Suku Cadang Terpasang:',
+              style: textTheme.microLabel.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final sp in proof.usedSpareparts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• ${sp.name} (${sp.quantity}x · ${sp.source.shortLabel})',
+                  style: textTheme.caption.copyWith(color: colors.textPrimary),
+                ),
+              ),
+          ],
         ],
       ),
     );

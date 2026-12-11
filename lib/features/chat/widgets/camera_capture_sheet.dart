@@ -1,24 +1,74 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/status_badge.dart';
 
-/// Pure-Flutter simulated camera capture modal with front/back lens switch & retake (`CUST-23`).
+/// Camera & gallery capture modal with `image_picker` upload and offline simulation fallback (`CUST-23`).
 class CameraCaptureSheet extends StatefulWidget {
-  const CameraCaptureSheet({super.key});
+  const CameraCaptureSheet({super.key, this.onUploadBytes});
 
-  static Future<String?> show(BuildContext context) {
+  final Future<String?> Function(List<int> bytes, String fileName)?
+  onUploadBytes;
+
+  /// Optional deterministic test hook replacing [ImagePicker.pickImage] for chat media.
+  static Future<({List<int> bytes, String name})?> Function(ImageSource source)?
+  debugImagePickerOverride;
+
+  static Future<({List<int>? bytes, String? name, bool unsupported})>
+  pickImageBytes(ImageSource source) async {
+    final override = debugImagePickerOverride;
+    if (override != null) {
+      final picked = await override(source);
+      if (picked == null) {
+        return (bytes: null, name: null, unsupported: false);
+      }
+      return (bytes: picked.bytes, name: picked.name, unsupported: false);
+    }
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+      if (file == null) {
+        return (bytes: null, name: null, unsupported: false);
+      }
+      final bytes = await file.readAsBytes();
+      final name = file.name.trim().isNotEmpty
+          ? file.name.trim()
+          : 'chat_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      return (bytes: bytes, name: name, unsupported: false);
+    } on MissingPluginException {
+      return (bytes: null, name: null, unsupported: true);
+    } on PlatformException {
+      return (bytes: null, name: null, unsupported: true);
+    } on StateError {
+      return (bytes: null, name: null, unsupported: true);
+    } on UnimplementedError {
+      return (bytes: null, name: null, unsupported: true);
+    } on UnsupportedError {
+      return (bytes: null, name: null, unsupported: true);
+    }
+  }
+
+  static Future<String?> show(
+    BuildContext context, {
+    Future<String?> Function(List<int> bytes, String fileName)? onUploadBytes,
+  }) {
     return ServioBottomSheet.show<String>(
       context,
-      title: 'Kamera Langsung',
+      title: 'Kamera & Foto Chat',
       subtitle: 'Ambil foto unit, kode kerusakan, atau dokumen pendukung',
-      child: const CameraCaptureSheet(),
+      child: CameraCaptureSheet(onUploadBytes: onUploadBytes),
     );
   }
 
@@ -28,14 +78,62 @@ class CameraCaptureSheet extends StatefulWidget {
 
 class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
   bool _isFrontCamera = false;
+  bool _isUploading = false;
   String? _capturedLabel;
+  List<int>? _capturedBytes;
 
-  void _capture() {
-    final lens = _isFrontCamera ? 'depan' : 'belakang';
-    final ts = DateTime.now().millisecondsSinceEpoch % 10000;
+  Future<void> _capture(ImageSource source) async {
+    if (_isUploading) return;
+    final picked = await CameraCaptureSheet.pickImageBytes(source);
+    if (!mounted) return;
+    if (picked.unsupported) {
+      final lens = _isFrontCamera ? 'depan' : 'belakang';
+      final ts = DateTime.now().millisecondsSinceEpoch % 10000;
+      setState(() {
+        _capturedLabel = 'kamera_${lens}_$ts.jpg';
+        _capturedBytes = null;
+      });
+      return;
+    }
+    if (picked.bytes == null || picked.name == null) return;
     setState(() {
-      _capturedLabel = 'kamera_${lens}_$ts.jpg';
+      _capturedLabel = picked.name;
+      _capturedBytes = picked.bytes;
     });
+  }
+
+  Future<void> _confirmUsePhoto() async {
+    final label = _capturedLabel;
+    if (label == null || _isUploading) return;
+    final bytes = _capturedBytes;
+    if (bytes != null && widget.onUploadBytes != null) {
+      setState(() => _isUploading = true);
+      try {
+        final uploaded = await widget.onUploadBytes!(bytes, label);
+        if (!mounted) return;
+        if (uploaded == null || uploaded.trim().isEmpty) {
+          setState(() => _isUploading = false);
+          FloatingToast.show(
+            context,
+            message: 'Gagal mengunggah foto chat. Silakan coba lagi.',
+            type: ToastType.error,
+          );
+          return;
+        }
+        Navigator.of(context).pop(uploaded.trim());
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _isUploading = false);
+        FloatingToast.show(
+          context,
+          message: 'Gagal mengunggah foto chat. Silakan coba lagi.',
+          type: ToastType.error,
+        );
+        return;
+      }
+    }
+    Navigator.of(context).pop(label);
   }
 
   @override
@@ -48,7 +146,7 @@ class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          height: 200,
+          height: 148,
           padding: AppSpacing.cardPadding,
           decoration: BoxDecoration(
             color: colors.surfaceSoft,
@@ -67,10 +165,13 @@ class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
                     compact: true,
                   ),
                   IconButton(
-                    onPressed: () => setState(() {
-                      _isFrontCamera = !_isFrontCamera;
-                      _capturedLabel = null;
-                    }),
+                    onPressed: _isUploading
+                        ? null
+                        : () => setState(() {
+                            _isFrontCamera = !_isFrontCamera;
+                            _capturedLabel = null;
+                            _capturedBytes = null;
+                          }),
                     tooltip: 'Ganti Kamera',
                     constraints: const BoxConstraints(
                       minWidth: 48,
@@ -88,7 +189,7 @@ class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
                 _capturedLabel != null
                     ? PhosphorIconsFill.checkCircle
                     : PhosphorIconsRegular.aperture,
-                size: 56,
+                size: 44,
                 color: _capturedLabel != null
                     ? colors.success
                     : colors.primaryBright,
@@ -105,24 +206,38 @@ class _CameraCaptureSheetState extends State<CameraCaptureSheet> {
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        if (_capturedLabel == null)
+        const SizedBox(height: AppSpacing.md),
+        if (_capturedLabel == null) ...[
           ServioButton.primary(
+            key: const Key('chat_camera_capture_btn'),
             label: 'Ambil Foto',
             icon: PhosphorIconsBold.camera,
-            onPressed: _capture,
-          )
-        else ...[
+            onPressed: () => _capture(ImageSource.camera),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ServioButton.outline(
+            key: const Key('chat_camera_gallery_btn'),
+            label: 'Pilih dari Galeri',
+            icon: PhosphorIconsRegular.images,
+            onPressed: () => _capture(ImageSource.gallery),
+          ),
+        ] else ...[
           ServioButton.primary(
-            label: 'Gunakan Foto',
+            key: const Key('chat_camera_use_btn'),
+            label: _isUploading ? 'Mengunggah...' : 'Gunakan Foto',
             icon: PhosphorIconsBold.paperPlaneRight,
-            onPressed: () => Navigator.of(context).pop(_capturedLabel),
+            onPressed: _isUploading ? null : _confirmUsePhoto,
           ),
           const SizedBox(height: AppSpacing.sm),
           ServioButton.outline(
             label: 'Foto Ulang',
             icon: PhosphorIconsRegular.arrowCounterClockwise,
-            onPressed: () => setState(() => _capturedLabel = null),
+            onPressed: _isUploading
+                ? null
+                : () => setState(() {
+                    _capturedLabel = null;
+                    _capturedBytes = null;
+                  }),
           ),
         ],
       ],
