@@ -1,23 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_stage_banner.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_timeline_card.dart';
-import 'package:servio_mobile/features/service_orders/widgets/simulated_route_map_card.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_activity_history_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_follow_up_draft_sheet.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_order_summary_sheet.dart';
+import 'package:servio_mobile/shared/services/osrm_route_service.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
+import 'package:servio_mobile/shared/widgets/servio_route_map_card.dart';
+
+class _WorkerMemoryTileProvider extends TileProvider {
+  _WorkerMemoryTileProvider() : super(headers: <String, String>{});
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    return MemoryImage(TileProvider.transparentImage);
+  }
+}
 
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    ServioRouteMapCard.debugTileProvider = _WorkerMemoryTileProvider();
+    ServioRouteMapCard.debugRouteFetcher = (from, to) async => OsrmRouteResult(
+          points: <LatLng>[from, to],
+          distanceKm: 2.8,
+          durationMinutes: 10,
+          isFallbackStraightLine: false,
+        );
+  });
+
+  tearDown(() {
+    ServioRouteMapCard.debugTileProvider = null;
+    ServioRouteMapCard.debugRouteFetcher = null;
+    FloatingToast.dismiss();
   });
 
   Widget buildHarness({
@@ -114,7 +139,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(mapsBtn);
         await tester.pumpAndSettle();
-        expect(find.byType(SimulatedRouteMapCard), findsOneWidget);
+        expect(find.byType(ServioRouteMapCard), findsOneWidget);
         await tester.tap(find.text('Tutup Peta Rute'));
         await tester.pumpAndSettle();
 

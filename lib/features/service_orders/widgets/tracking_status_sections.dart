@@ -302,6 +302,30 @@ class TrackingWorkerSummaryCard extends StatelessWidget {
                     color: colors.textSecondary,
                   ),
                 ),
+                if (order.trackingDistanceKm > 0 ||
+                    (order.delayMinutes != null && order.delayMinutes! > 0)) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      if (order.trackingDistanceKm > 0)
+                        'Jarak ${order.trackingDistanceKm.toStringAsFixed(1)} km · ETA ${order.trackingEtaMinutes} menit',
+                      if (order.delayMinutes != null && order.delayMinutes! > 0)
+                        'Terlambat +${order.delayMinutes} menit',
+                    ].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.tabularStyle(
+                      textTheme.microLabel.copyWith(
+                        color:
+                            (order.delayMinutes != null &&
+                                order.delayMinutes! > 0)
+                            ? colors.warning
+                            : colors.primaryBright,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

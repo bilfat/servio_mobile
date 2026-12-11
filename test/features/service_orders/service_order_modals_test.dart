@@ -1,14 +1,23 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/test_seeded_controllers.dart';
 
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_colors.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_order_detail_screen.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/service_orders/widgets/complete_summary_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/confirm_completion_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/diagnosis_review_sheet.dart';
@@ -16,6 +25,7 @@ import 'package:servio_mobile/features/service_orders/widgets/follow_up_booking_
 import 'package:servio_mobile/features/service_orders/widgets/order_action_sheets.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_sticky_bar.dart';
 import 'package:servio_mobile/features/service_orders/widgets/sparepart_source_sheet.dart';
+import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 
 void main() {
   setUp(() {
@@ -354,6 +364,188 @@ void main() {
         expect(created.rebookFromOrderId, 'ord-103');
         expect(created.scheduledTimeLabel, '14:00 WIB');
         expect(pushedRoutes, contains(RouteNames.orderDetail(created.id)));
+      },
+    );
+
+    testWidgets(
+      'FollowUpBookingSheet renders technician proposal notes/parts, Chat Teknisi CTA, and submits POST /orders/{id}/follow-up-confirm',
+      (tester) async {
+        var confirmCalled = false;
+        Map<String, dynamic>? sentBody;
+        final mockClient = MockClient((req) async {
+          if (req.url.path.endsWith('/orders/ord-103/follow-up-confirm') &&
+              req.method == 'POST') {
+            confirmCalled = true;
+            sentBody = jsonDecode(req.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <String, dynamic>{
+                  'id': 'ord-fu-remote-900',
+                  'order_no': '#SRV-2026-FU900',
+                  'status': 'PAID_WAITING_DISPATCH',
+                  'service_offering_id': 'srv-perbaikan-ac',
+                  'provider_org_id': 'prv-sejuk-jaya',
+                  'provider_name': 'Sejuk Jaya Teknik',
+                  'diagnosis_fee_idr': 0,
+                  'complaint_text': 'Lanjutan pemasangan kapasitor inverter.',
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('{"success":true,"data":{}}', 200);
+        });
+
+        final apiService = OrderJasaApiService(
+          client: ApiClient(httpClient: mockClient, tokenStorage: TokenStorage()),
+          baseUrl: 'http://127.0.0.1:8007/api/v1/order-jasa',
+        );
+        final baseSource = createSeededServiceOrderController()
+            .findOrderById('ord-103')!;
+        final enrichedSource = baseSource.copyWith(
+          followUpDraft: WorkerFollowUpDraftModel(
+            originalOrderId: baseSource.id,
+            serviceId: baseSource.serviceId,
+            serviceTitle: baseSource.serviceTitle,
+            providerId: baseSource.providerId,
+            providerName: baseSource.providerName,
+            complaintSummary: baseSource.followUpDraft!.complaintSummary,
+            diagnosisSummary: baseSource.followUpDraft!.diagnosisSummary,
+            requiredSpareparts: baseSource.followUpDraft!.requiredSpareparts,
+            recommendedDate: 'Besok',
+            recommendedSlot: '15:00 WIB',
+            notes: 'Sparepart tiba besok pagi, teknisi siap pasang ulang.',
+          ),
+        );
+        final controller = ServiceOrderController(
+          apiService: apiService,
+          canUseRemote: () => true,
+          initialOrders: <ServiceOrderModel>[enrichedSource],
+        );
+        addTearDown(controller.dispose);
+        final pushedRoutes = <String>[];
+
+        await tester.pumpWidget(
+          buildSheetLauncher(
+            pushedRoutes: pushedRoutes,
+            onLaunch: (ctx) => showFollowUpBookingSheet(
+              ctx,
+              controller: controller,
+              sourceOrder: enrichedSource,
+            ),
+          ),
+        );
+        await tester.tap(find.text('Buka Sheet'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Sparepart tiba besok pagi, teknisi siap pasang ulang.'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Kapasitor Kompresor Inverter 35uF/450V'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('15:00 WIB'), findsWidgets);
+
+        final chatBtn = find.byKey(const Key('followup_chat_worker_btn'));
+        expect(chatBtn, findsOneWidget);
+        final chatLabel = find.descendant(
+          of: chatBtn,
+          matching: find.text('Chat Teknisi'),
+        );
+        await tester.ensureVisible(chatLabel);
+        await tester.pumpAndSettle();
+        await tester.tap(chatLabel);
+        await tester.pumpAndSettle();
+        expect(pushedRoutes, contains(startsWith(RouteNames.chat)));
+        Navigator.of(
+          tester.element(find.textContaining('Route: ${RouteNames.chat}')),
+        ).pop();
+        await tester.pumpAndSettle();
+
+        final checkboxes = find.byType(Checkbox);
+        await tester.ensureVisible(checkboxes.at(0));
+        await tester.tap(checkboxes.at(0));
+        await tester.tap(checkboxes.at(1));
+        await tester.pumpAndSettle();
+
+        final submitBtn = find.text('Buat Booking Lanjutan (Rp 0)');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        FloatingToast.dismiss();
+
+        expect(confirmCalled, isTrue);
+        expect(sentBody?['scheduled_start_at'], isNotNull);
+        expect(
+          sentBody?['notes'],
+          'Sparepart tiba besok pagi, teknisi siap pasang ulang.',
+        );
+        expect(controller.findOrderById('ord-fu-remote-900'), isNotNull);
+        expect(
+          pushedRoutes,
+          contains(RouteNames.orderDetail('ord-fu-remote-900')),
+        );
+      },
+    );
+
+    testWidgets(
+      'ServiceOrderDetailScreen renders delay banner and enriched follow-up notice',
+      (tester) async {
+        final controller = createSeededServiceOrderController();
+        addTearDown(controller.dispose);
+        final base103 = controller.findOrderById('ord-103')!;
+        final delayedFollowUpOrder = base103.copyWith(
+          delayMinutes: 25,
+          delayReason: 'Hujan deras di Jl. Kemang',
+          delayedAtLabel: '13:10 WIB',
+          followUpDraft: WorkerFollowUpDraftModel(
+            originalOrderId: base103.id,
+            serviceId: base103.serviceId,
+            serviceTitle: base103.serviceTitle,
+            providerId: base103.providerId,
+            providerName: base103.providerName,
+            complaintSummary: base103.followUpDraft!.complaintSummary,
+            diagnosisSummary: base103.followUpDraft!.diagnosisSummary,
+            requiredSpareparts: base103.followUpDraft!.requiredSpareparts,
+            recommendedDate: 'Besok',
+            recommendedSlot: '11:00 WIB',
+            notes: 'Unit siap dikerjakan ulang besok.',
+          ),
+        );
+        final customController = ServiceOrderController(
+          initialOrders: <ServiceOrderModel>[delayedFollowUpOrder],
+        );
+        addTearDown(customController.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ServiceOrderDetailScreen(
+              orderId: 'ord-103',
+              serviceOrderController: customController,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('order_detail_delay_banner')), findsOneWidget);
+        expect(find.textContaining('+25 menit'), findsOneWidget);
+        expect(find.textContaining('Hujan deras di Jl. Kemang'), findsOneWidget);
+        expect(
+          find.text('Unit siap dikerjakan ulang besok.'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Sparepart dibutuhkan: 1 item'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Konfirmasi Follow-Up (Rp 0)'),
+          findsOneWidget,
+        );
       },
     );
   });

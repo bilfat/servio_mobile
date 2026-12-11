@@ -68,6 +68,7 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
   bool _confirmFreeSurvey = false;
   bool _confirmPartReady = false;
   bool _showValidation = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -78,6 +79,35 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
       5,
       (i) => today.add(Duration(days: i)),
     );
+
+    final draft = widget.sourceOrder.followUpDraft;
+    final recSlot = draft?.recommendedSlot?.trim();
+    if (recSlot != null && recSlot.isNotEmpty) {
+      final matchedSlot = _slots.cast<String?>().firstWhere(
+        (s) => s!.toLowerCase().startsWith(recSlot.toLowerCase().split(' ').first),
+        orElse: () => null,
+      );
+      if (matchedSlot != null) {
+        _selectedSlot = matchedSlot;
+      }
+    }
+
+    final recDateRaw = draft?.recommendedDate?.trim();
+    if (recDateRaw != null && recDateRaw.isNotEmpty) {
+      final parsed = DateTime.tryParse(recDateRaw);
+      if (parsed != null) {
+        final local = parsed.toLocal();
+        final idx = _dateOptions.indexWhere(
+          (d) =>
+              d.year == local.year &&
+              d.month == local.month &&
+              d.day == local.day,
+        );
+        if (idx >= 0) {
+          _selectedDateIdx = idx;
+        }
+      }
+    }
   }
 
   String _formatDateLabel(DateTime date) {
@@ -104,7 +134,32 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
     return formatted;
   }
 
-  void _submit() {
+  DateTime _buildScheduledStartAt() {
+    final day = _dateOptions[_selectedDateIdx];
+    final hourPart = _selectedSlot.split(':').first;
+    final hour = int.tryParse(hourPart) ?? 10;
+    return DateTime(day.year, day.month, day.day, hour, 0);
+  }
+
+  void _openChat() {
+    AppMotion.lightHaptic();
+    final order = widget.sourceOrder;
+    final hasWorker = order.workerId?.trim().isNotEmpty ?? false;
+    final targetLabel = order.workerName ?? order.providerName;
+    Navigator.of(context).pushNamed(
+      RouteNames.chatWith(
+        orderId: order.id,
+        target: targetLabel,
+        partnerId: hasWorker ? order.workerId : order.providerId,
+        partnerName: targetLabel,
+        partnerRole: hasWorker ? 'technician' : 'provider',
+        organizationId: order.providerId,
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
     if (!_confirmFreeSurvey || !_confirmPartReady) {
       AppMotion.lightHaptic();
       setState(() => _showValidation = true);
@@ -112,12 +167,33 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
     }
 
     AppMotion.mediumHaptic();
-    final created = widget.controller.createFollowUpBooking(
+    setState(() => _isSubmitting = true);
+
+    final startAt = _buildScheduledStartAt();
+    final endAt = startAt.add(const Duration(hours: 2));
+    final created = await widget.controller.confirmFollowUpBookingRemote(
       fromOrderId: widget.sourceOrder.id,
       dateLabel: _formatDateLabel(_dateOptions[_selectedDateIdx]),
       timeSlot: _selectedSlot,
+      scheduledStartAt: startAt,
+      scheduledEndAt: endAt,
+      notes: widget.sourceOrder.followUpDraft?.notes,
     );
+
     if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (created == null) {
+      FloatingToast.show(
+        context,
+        message:
+            widget.controller.syncError ??
+            'Gagal mengonfirmasi booking lanjutan.',
+        type: ToastType.error,
+      );
+      return;
+    }
+
     FloatingToast.show(
       context,
       message: 'Booking lanjutan ${created.orderNumber} dibuat (Rp 0).',
@@ -130,6 +206,11 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final draft = widget.sourceOrder.followUpDraft;
+    final hasDraftNotes = draft?.notes?.trim().isNotEmpty == true;
+    final hasRecDate = draft?.recommendedDate?.trim().isNotEmpty == true;
+    final hasRecSlot = draft?.recommendedSlot?.trim().isNotEmpty == true;
+    final requiredParts = draft?.requiredSpareparts ?? const [];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,6 +258,83 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
             ],
           ),
         ),
+        if (hasDraftNotes ||
+            hasRecDate ||
+            hasRecSlot ||
+            requiredParts.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: AppSpacing.cardPadding,
+            decoration: BoxDecoration(
+              color: colors.surfaceSoft,
+              borderRadius: AppRadius.cardAll,
+              border: Border.all(color: colors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Usulan Lanjutan Teknisi',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (hasDraftNotes) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    draft!.notes!.trim(),
+                    style: textTheme.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (hasRecDate || hasRecSlot) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Rekomendasi Teknisi: ${draft?.recommendedDate ?? '-'}'
+                    '${hasRecSlot ? ' · ${draft!.recommendedSlot}' : ''}',
+                    style: textTheme.microLabel.copyWith(
+                      color: colors.primaryBright,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                if (requiredParts.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      for (final part in requiredParts)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.skyLight,
+                            borderRadius: AppRadius.pillAll,
+                            border: Border.all(
+                              color: colors.primaryBright.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Text(
+                            part.specification?.trim().isNotEmpty == true
+                                ? '${part.name} (${part.specification!.trim()})'
+                                : part.name,
+                            style: textTheme.microLabel.copyWith(
+                              color: colors.primaryBright,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Text(
           'Pilih Tanggal Kunjungan',
@@ -266,10 +424,18 @@ class _FollowUpBookingSheetState extends State<FollowUpBookingSheet> {
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
+        ServioButton.outline(
+          key: const Key('followup_chat_worker_btn'),
+          label: 'Chat Teknisi',
+          icon: PhosphorIconsRegular.chatCircleText,
+          onPressed: _isSubmitting ? null : _openChat,
+        ),
+        const SizedBox(height: AppSpacing.sm),
         ServioButton.primary(
           label: 'Buat Booking Lanjutan (Rp 0)',
           icon: PhosphorIconsRegular.calendarCheck,
-          onPressed: _submit,
+          isLoading: _isSubmitting,
+          onPressed: _isSubmitting ? null : _submit,
         ),
       ],
     );

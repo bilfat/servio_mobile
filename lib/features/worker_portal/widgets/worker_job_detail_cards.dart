@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -12,10 +13,10 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_bottom_sheet.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
+import '../../../shared/widgets/servio_route_map_card.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/models/service_order_models.dart';
-import '../../service_orders/widgets/simulated_route_map_card.dart';
 import '../../service_orders/widgets/work_proof_card.dart';
 
 /// Dedicated rose cancellation / rejection card with Section 50 S-Pay 100% refund box.
@@ -528,6 +529,20 @@ class WorkerCustomerLocationCard extends StatelessWidget {
   }
 
   Future<void> _showMapsPreviewSheet(BuildContext context) {
+    final destLat =
+        order.destinationLat ??
+        (order.trackingLat != 0 ? order.trackingLat : -6.2750);
+    final destLng =
+        order.destinationLng ??
+        (order.trackingLng != 0 ? order.trackingLng : 106.8250);
+    var origLat = order.trackingLat != 0 ? order.trackingLat : -6.2615;
+    var origLng = order.trackingLng != 0 ? order.trackingLng : 106.8106;
+    if ((origLat - destLat).abs() < 0.0001 &&
+        (origLng - destLng).abs() < 0.0001) {
+      origLat = destLat - 0.012;
+      origLng = destLng - 0.012;
+    }
+
     return ServioBottomSheet.show<void>(
       context,
       title: 'Peta Rute Kunjungan',
@@ -536,19 +551,25 @@ class WorkerCustomerLocationCard extends StatelessWidget {
         label: 'Tutup Peta Rute',
         onPressed: () => Navigator.of(context).pop(),
       ),
-      child: SimulatedRouteMapCard(
+      child: ServioRouteMapCard(
+        origin: LatLng(origLat, origLng),
+        destination: LatLng(destLat, destLng),
         trackingStatus: order.trackingActive
             ? order.trackingStatus
             : TrackingStatus.departed,
-        etaMinutes: order.trackingEtaMinutes > 0 ? order.trackingEtaMinutes : 15,
-        distanceKm: order.trackingDistanceKm > 0 ? order.trackingDistanceKm : 2.8,
         originLabel: order.providerName,
         destinationLabel: '${order.addressStreet}, ${order.cityLabel}',
         workerName: order.workerName,
-        latitude: order.trackingLat,
-        longitude: order.trackingLng,
         lastUpdatedLabel: order.trackingLastUpdatedLabel,
         isTelemetryStale: order.isTelemetryStale,
+        backendEtaMinutes: order.trackingEtaMinutes > 0
+            ? order.trackingEtaMinutes
+            : null,
+        backendDistanceKm: order.trackingDistanceKm > 0
+            ? order.trackingDistanceKm
+            : null,
+        compact: true,
+        mapHeight: 188,
       ),
     );
   }

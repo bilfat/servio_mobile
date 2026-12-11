@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../../core/router/route_names.dart';
@@ -15,6 +16,7 @@ import '../../../shared/widgets/empty_state_view.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_button.dart';
+import '../../../shared/widgets/servio_route_map_card.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../controllers/service_order_controller.dart';
 import '../models/service_order_enums.dart';
@@ -22,10 +24,10 @@ import '../models/service_order_models.dart';
 import '../widgets/service_timeline_card.dart';
 import '../widgets/tracking_status_sections.dart';
 
-/// Focused Status & Timeline Pelacakan Teknisi screen (`CUST-14`, `/tracking/service/:orderId`).
+/// Focused Live Tracking & Timeline Pelacakan Teknisi screen (`CUST-14`, `/tracking/service/:orderId`).
 ///
-/// Displays live order status, journey stage progression, worker info, and chronological timeline
-/// without live GPS coordinate map rendering.
+/// Displays live OSM + OSRM route map, 15s backend telemetry polling, delay banner,
+/// journey stage progression, worker info, and chronological timeline.
 class LiveServiceTrackingScreen extends StatefulWidget {
   const LiveServiceTrackingScreen({
     super.key,
@@ -42,6 +44,8 @@ class LiveServiceTrackingScreen extends StatefulWidget {
 }
 
 class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
+  static const Duration _pollingInterval = Duration(seconds: 15);
+
   ServiceOrderController? _ownedController;
   Timer? _autoRefreshTimer;
   bool _autoRefreshEnabled = false;
@@ -50,45 +54,112 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
       widget.serviceOrderController ??
       (_ownedController ??= ServiceOrderController());
 
+  bool _isTrackableOrder(ServiceOrderModel? order) {
+    if (order == null || order.subStatus.isTerminal || !order.trackingActive) {
+      return false;
+    }
+    return order.subStatus == ServiceOrderSubStatus.workerOtw ||
+        order.subStatus == ServiceOrderSubStatus.workerArrived;
+  }
+
   @override
   void initState() {
     super.initState();
+    final initial = _controller.findOrderById(widget.orderId);
+    if (_isTrackableOrder(initial)) {
+      _autoRefreshEnabled = true;
+      _startPollingTimer();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _controller.hasRemoteSupport) {
-        unawaited(_controller.syncOrderTimelineRemote(widget.orderId));
+      if (!mounted) return;
+      if (_controller.hasRemoteSupport) {
+        unawaited(_syncRemoteInitial());
       }
     });
   }
 
+  Future<void> _syncRemoteInitial() async {
+    await _controller.syncOrderTimelineRemote(widget.orderId);
+    await _controller.syncOrderTrackingRemote(widget.orderId);
+    if (!mounted) return;
+    final latest = _controller.findOrderById(widget.orderId);
+    if (_isTrackableOrder(latest)) {
+      if (!_autoRefreshEnabled || _autoRefreshTimer == null) {
+        setState(() => _autoRefreshEnabled = true);
+        _startPollingTimer();
+      }
+    } else {
+      _stopPollingTimer();
+      if (_autoRefreshEnabled) {
+        setState(() => _autoRefreshEnabled = false);
+      }
+    }
+  }
+
+  void _startPollingTimer() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = Timer.periodic(_pollingInterval, (_) {
+      unawaited(_onPollTick());
+    });
+  }
+
+  void _stopPollingTimer() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = null;
+  }
+
+  Future<void> _onPollTick() async {
+    if (!mounted) return;
+    final current = _controller.findOrderById(widget.orderId);
+    if (!_isTrackableOrder(current)) {
+      _stopPollingTimer();
+      if (_autoRefreshEnabled && mounted) {
+        setState(() => _autoRefreshEnabled = false);
+      }
+      return;
+    }
+
+    if (_controller.hasRemoteSupport) {
+      await _controller.syncOrderTrackingRemote(widget.orderId);
+      if (!mounted) return;
+      final latest = _controller.findOrderById(widget.orderId);
+      if (!_isTrackableOrder(latest)) {
+        _stopPollingTimer();
+        if (_autoRefreshEnabled) {
+          setState(() => _autoRefreshEnabled = false);
+        }
+      }
+    } else {
+      _controller.refreshTrackingTelemetry(widget.orderId);
+    }
+  }
+
   @override
   void dispose() {
-    _autoRefreshTimer?.cancel();
+    _stopPollingTimer();
     _ownedController?.dispose();
     super.dispose();
   }
 
   void _toggleAutoRefresh(bool enabled) {
     AppMotion.selectionHaptic();
-    _autoRefreshTimer?.cancel();
-    _autoRefreshTimer = null;
+    _stopPollingTimer();
     setState(() => _autoRefreshEnabled = enabled);
     if (enabled) {
-      _autoRefreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-        if (!mounted) return;
-        if (_controller.hasRemoteSupport) {
-          unawaited(_controller.syncOrderTimelineRemote(widget.orderId));
-        } else {
-          _controller.refreshTrackingTelemetry(widget.orderId);
-        }
-      });
+      _startPollingTimer();
     }
   }
 
   Future<void> _manualRefresh() async {
     AppMotion.lightHaptic();
-    final updated = _controller.hasRemoteSupport
-        ? await _controller.syncOrderTimelineRemote(widget.orderId)
-        : _controller.refreshTrackingTelemetry(widget.orderId);
+    ServiceOrderModel? updated;
+    if (_controller.hasRemoteSupport) {
+      await _controller.syncOrderTimelineRemote(widget.orderId);
+      await _controller.syncOrderTrackingRemote(widget.orderId);
+      updated = _controller.findOrderById(widget.orderId);
+    } else {
+      updated = _controller.refreshTrackingTelemetry(widget.orderId);
+    }
     if (!mounted || updated == null) return;
     FloatingToast.show(
       context,
@@ -214,8 +285,38 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
                 textTheme: textTheme,
               ),
               const SizedBox(height: AppSpacing.md),
+              if (order.delayMinutes != null && order.delayMinutes! > 0) ...[
+                _TrackingDelayBanner(
+                  delayMinutes: order.delayMinutes!,
+                  delayReason: order.delayReason,
+                ),
+                const SizedBox(height: AppSpacing.md),
+              ],
               if (isInactive) ...[
                 InactiveTelemetryBanner(order: order),
+                const SizedBox(height: AppSpacing.md),
+              ] else if (order.trackingLat != 0) ...[
+                ServioRouteMapCard(
+                  origin: LatLng(order.trackingLat, order.trackingLng),
+                  destination: LatLng(
+                    order.destinationLat ??
+                        (order.trackingLat != 0
+                            ? order.trackingLat - 0.0135
+                            : -6.2750),
+                    order.destinationLng ??
+                        (order.trackingLng != 0
+                            ? order.trackingLng + 0.0144
+                            : 106.8250),
+                  ),
+                  trackingStatus: order.trackingStatus,
+                  originLabel: order.providerName,
+                  destinationLabel: '${order.addressStreet}, ${order.cityLabel}',
+                  workerName: order.workerName,
+                  lastUpdatedLabel: order.trackingLastUpdatedLabel,
+                  isTelemetryStale: order.isTelemetryStale,
+                  backendEtaMinutes: order.trackingEtaMinutes,
+                  backendDistanceKm: order.trackingDistanceKm,
+                ),
                 const SizedBox(height: AppSpacing.md),
               ],
               TrackingStageProgressionCard(status: order.trackingStatus),
@@ -224,14 +325,16 @@ class _LiveServiceTrackingScreenState extends State<LiveServiceTrackingScreen> {
               const SizedBox(height: AppSpacing.md),
               ServiceTimelineCard(order: order),
               const SizedBox(height: AppSpacing.lg),
-              ServioButton.primary(
-                label: order.trackingStatus == TrackingStatus.arrived
-                    ? 'Teknisi Sudah Tiba'
-                    : 'Simulasikan Gerakan Teknisi',
-                icon: PhosphorIconsRegular.navigationArrow,
-                onPressed: canAdvance ? () => _advanceStage(order) : null,
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              if (!_controller.hasRemoteSupport) ...[
+                ServioButton.primary(
+                  label: order.trackingStatus == TrackingStatus.arrived
+                      ? 'Teknisi Sudah Tiba'
+                      : 'Simulasikan Gerakan Teknisi',
+                  icon: PhosphorIconsRegular.navigationArrow,
+                  onPressed: canAdvance ? () => _advanceStage(order) : null,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               Row(
                 children: [
                   Expanded(
@@ -346,7 +449,7 @@ class _TrackingStatusHeaderCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Auto-Refresh 10 Detik',
+                      'Auto-Refresh 15 Detik',
                       style: textTheme.bodySecondary.copyWith(
                         color: c.textPrimary,
                         fontWeight: FontWeight.w700,
@@ -354,7 +457,7 @@ class _TrackingStatusHeaderCard extends StatelessWidget {
                     ),
                     Text(
                       autoRefreshEnabled
-                          ? 'Aktif · menyegarkan status pesanan tiap 10d'
+                          ? 'Aktif · menyegarkan status & lokasi tiap 15d'
                           : 'Nonaktif · tekan Refresh untuk memperbarui status',
                       style: textTheme.caption.copyWith(color: c.textSecondary),
                     ),
@@ -367,6 +470,55 @@ class _TrackingStatusHeaderCard extends StatelessWidget {
                 onChanged: onToggleAutoRefresh,
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TrackingDelayBanner extends StatelessWidget {
+  const _TrackingDelayBanner({
+    required this.delayMinutes,
+    this.delayReason,
+  });
+
+  final int delayMinutes;
+  final String? delayReason;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final reasonText = delayReason?.trim().isNotEmpty == true
+        ? delayReason!.trim()
+        : 'Kendala perjalanan';
+
+    return Container(
+      key: const Key('tracking_delay_banner'),
+      padding: AppSpacing.cardPadding,
+      decoration: BoxDecoration(
+        color: colors.warningSubtle,
+        borderRadius: AppRadius.cardAll,
+        border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            PhosphorIconsFill.clockCountdown,
+            size: 20,
+            color: colors.warning,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Teknisi terlambat +$delayMinutes menit — Alasan: $reasonText',
+              style: textTheme.bodySecondary.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),

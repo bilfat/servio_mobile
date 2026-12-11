@@ -33,6 +33,7 @@ class ServiceOrderStatusExtras extends StatelessWidget {
   /// Returns whether Card 1 should render a status extra strip above the divider.
   static bool hasExtras(ServiceOrderModel order, OrderStatusHeroConfig config) {
     final hasCountdown = config.showCountdown && order.paymentDeadline != null;
+    final hasDelay = order.delayMinutes != null && order.delayMinutes! > 0;
     final isCancelledOrRejected =
         order.mainStatus == ServiceOrderMainStatus.cancelled ||
         order.providerDecisionStatus == 'REJECTED';
@@ -40,6 +41,7 @@ class ServiceOrderStatusExtras extends StatelessWidget {
         order.subStatus == ServiceOrderSubStatus.rescheduleProposed;
     final hasFollowUp = order.followUpDraft != null;
     return hasCountdown ||
+        hasDelay ||
         isCancelledOrRejected ||
         isReschedule ||
         hasFollowUp;
@@ -51,6 +53,7 @@ class ServiceOrderStatusExtras extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final hasCountdown = config.showCountdown && order.paymentDeadline != null;
+    final hasDelay = order.delayMinutes != null && order.delayMinutes! > 0;
     final isCancelledOrRejected =
         order.mainStatus == ServiceOrderMainStatus.cancelled ||
         order.providerDecisionStatus == 'REJECTED';
@@ -69,15 +72,19 @@ class ServiceOrderStatusExtras extends StatelessWidget {
                 ? StatusBadgeTone.error
                 : StatusBadgeTone.warning,
           ),
-        if (isCancelledOrRejected) ...[
+        if (hasDelay) ...[
           if (hasCountdown) const SizedBox(height: AppSpacing.sm),
+          _OrderDelayAlertBox(order: order),
+        ],
+        if (isCancelledOrRejected) ...[
+          if (hasCountdown || hasDelay) const SizedBox(height: AppSpacing.sm),
           _CancelledRefundAlertBox(
             order: order,
             onOpenSpay: () => onAction(OrderStatusActionType.viewSpayRefund),
           ),
         ],
         if (isReschedule) ...[
-          if (hasCountdown || isCancelledOrRejected)
+          if (hasCountdown || hasDelay || isCancelledOrRejected)
             const SizedBox(height: AppSpacing.sm),
           _InlineRescheduleNotice(
             order: order,
@@ -85,7 +92,7 @@ class ServiceOrderStatusExtras extends StatelessWidget {
           ),
         ],
         if (hasFollowUp) ...[
-          if (hasCountdown || isCancelledOrRejected || isReschedule)
+          if (hasCountdown || hasDelay || isCancelledOrRejected || isReschedule)
             const SizedBox(height: AppSpacing.sm),
           _FollowUpDraftNotice(
             order: order,
@@ -560,6 +567,66 @@ class _InlineRescheduleNotice extends StatelessWidget {
   }
 }
 
+class _OrderDelayAlertBox extends StatelessWidget {
+  const _OrderDelayAlertBox({required this.order});
+
+  final ServiceOrderModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.servioColors;
+    final textTheme = context.servioText;
+    final reason = order.delayReason?.trim().isNotEmpty == true
+        ? order.delayReason!.trim()
+        : 'Kendala perjalanan';
+
+    return Container(
+      key: const Key('order_detail_delay_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.warningSubtle,
+        borderRadius: AppRadius.inputAll,
+        border: Border.all(color: colors.warning.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            PhosphorIconsFill.clockCountdown,
+            size: 18,
+            color: colors.warning,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Teknisi terlambat +${order.delayMinutes} menit — Alasan: $reason',
+                  style: textTheme.caption.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (order.delayedAtLabel != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    'Dilaporkan: ${order.delayedAtLabel}',
+                    style: textTheme.microLabel.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FollowUpDraftNotice extends StatelessWidget {
   const _FollowUpDraftNotice({
     required this.order,
@@ -574,6 +641,10 @@ class _FollowUpDraftNotice extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final draft = order.followUpDraft!;
+    final hasNotes = draft.notes?.trim().isNotEmpty == true;
+    final hasDate = draft.recommendedDate?.trim().isNotEmpty == true;
+    final hasSlot = draft.recommendedSlot?.trim().isNotEmpty == true;
+    final partsCount = draft.requiredSpareparts.length;
 
     return Container(
       width: double.infinity,
@@ -607,12 +678,33 @@ class _FollowUpDraftNotice extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            draft.diagnosisSummary,
+            hasNotes ? draft.notes!.trim() : draft.diagnosisSummary,
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
+          if (hasDate || hasSlot) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Rekomendasi Jadwal: ${draft.recommendedDate ?? '-'}'
+              '${hasSlot ? ' · ${draft.recommendedSlot}' : ''}',
+              style: textTheme.microLabel.copyWith(
+                color: colors.primaryBright,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+          if (partsCount > 0) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Sparepart dibutuhkan: $partsCount item',
+              style: textTheme.microLabel.copyWith(
+                color: colors.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           ServioButton.primary(
-            label: 'Lanjutkan Perbaikan',
+            label: 'Konfirmasi Follow-Up (Rp 0)',
             icon: PhosphorIconsRegular.arrowClockwise,
             onPressed: onFollowUp,
           ),

@@ -1,28 +1,56 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/test_seeded_controllers.dart';
 
+import 'package:servio_mobile/core/network/api_client.dart';
+import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/service_orders/controllers/service_order_controller.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/service_orders/screens/live_service_tracking_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/proof_review_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/quotation_review_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_completion_screen.dart';
 import 'package:servio_mobile/features/service_orders/screens/service_payment_screen.dart';
-import 'package:servio_mobile/features/service_orders/widgets/simulated_route_map_card.dart';
+import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
+import 'package:servio_mobile/shared/services/osrm_route_service.dart';
 import 'package:servio_mobile/shared/widgets/countdown_timer_pill.dart';
 import 'package:servio_mobile/shared/widgets/empty_state_view.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_button.dart';
+import 'package:servio_mobile/shared/widgets/servio_route_map_card.dart';
+
+class _TestTileProvider extends TileProvider {
+  _TestTileProvider() : super(headers: <String, String>{});
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    return MemoryImage(TileProvider.transparentImage);
+  }
+}
 
 void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({});
+    ServioRouteMapCard.debugTileProvider = _TestTileProvider();
+    ServioRouteMapCard.debugRouteFetcher = (from, to) async => OsrmRouteResult(
+          points: <LatLng>[from, to],
+          distanceKm: 3.4,
+          durationMinutes: 12,
+          isFallbackStraightLine: false,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
           if (call.method == 'Clipboard.setData') return null;
@@ -31,6 +59,8 @@ void main() {
   });
 
   tearDown(() {
+    ServioRouteMapCard.debugTileProvider = null;
+    ServioRouteMapCard.debugRouteFetcher = null;
     FloatingToast.dismiss();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
@@ -101,7 +131,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SimulatedRouteMapCard), findsNothing);
+        expect(find.byType(ServioRouteMapCard), findsOneWidget);
         expect(find.textContaining('Lat:'), findsNothing);
         expect(find.textContaining('Teknisi Sedang OTW'), findsWidgets);
         expect(find.textContaining('12 menit'), findsWidgets);
@@ -168,7 +198,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(SimulatedRouteMapCard), findsNothing);
+        expect(find.byType(ServioRouteMapCard), findsNothing);
         expect(find.textContaining('Pelacakan Belum Aktif'), findsWidgets);
 
         await tester.pumpWidget(
@@ -183,6 +213,141 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(EmptyStateView), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'polls GET /orders/{id}/tracking every 15s, displays delay banner, hides Simulasikan button, and stops on terminal status',
+      (tester) async {
+        var trackingFetchCount = 0;
+        final mockClient = MockClient((req) async {
+          if (req.url.path.endsWith('/orders/ord-remote-1/tracking')) {
+            trackingFetchCount++;
+            final isTerminalPoll = trackingFetchCount >= 2;
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <String, dynamic>{
+                  'order_id': 'ord-remote-1',
+                  'order_no': '#SRV-2026-R01',
+                  'status': isTerminalPoll
+                      ? 'COMPLETED_NORMAL'
+                      : 'WORKER_ON_THE_WAY',
+                  'worker_location': <String, dynamic>{
+                    'lat': -6.2625,
+                    'lng': 106.8125,
+                    'updated_at': '2026-12-11T10:05:00Z',
+                  },
+                  'destination': <String, dynamic>{
+                    'lat': -6.2750,
+                    'lng': 106.8250,
+                    'address': 'Jl. Kemang Raya No. 88',
+                  },
+                  'eta_minutes': isTerminalPoll ? 0 : 18,
+                  'distance_km': isTerminalPoll ? 0.0 : 4.5,
+                  'delay': isTerminalPoll
+                      ? null
+                      : <String, dynamic>{
+                          'minutes': 20,
+                          'reason': 'Macet parah di tol',
+                          'delayed_at': '2026-12-11T10:00:00Z',
+                        },
+                },
+              }),
+              200,
+            );
+          }
+          if (req.url.path.endsWith('/orders/ord-remote-1/timeline')) {
+            return http.Response(
+              jsonEncode(<String, dynamic>{
+                'success': true,
+                'data': <String, dynamic>{
+                  'tracking_status': 'DEPARTED',
+                  'timeline': const <Map<String, dynamic>>[],
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response('{"success":true,"data":{}}', 200);
+        });
+
+        final apiService = OrderJasaApiService(
+          client: ApiClient(httpClient: mockClient, tokenStorage: TokenStorage()),
+          baseUrl: 'http://127.0.0.1:8007/api/v1/order-jasa',
+        );
+        final baseOrder = createSeededServiceOrderController()
+            .findOrderById('ord-104')!;
+        final remoteOrder = ServiceOrderModel(
+          id: 'ord-remote-1',
+          orderNumber: '#SRV-2026-R01',
+          mainStatus: ServiceOrderMainStatus.inProgress,
+          subStatus: ServiceOrderSubStatus.workerOtw,
+          serviceId: baseOrder.serviceId,
+          serviceTitle: baseOrder.serviceTitle,
+          providerId: baseOrder.providerId,
+          providerName: baseOrder.providerName,
+          workerId: 'wrk-1',
+          workerName: baseOrder.workerName,
+          brand: baseOrder.brand,
+          issueDetails: baseOrder.issueDetails,
+          addressStreet: 'Jl. Kemang Raya No. 88',
+          cityCode: baseOrder.cityCode,
+          cityLabel: baseOrder.cityLabel,
+          scheduleMode: baseOrder.scheduleMode,
+          scheduledDateLabel: baseOrder.scheduledDateLabel,
+          scheduledTimeLabel: baseOrder.scheduledTimeLabel,
+          surveyFee: 0,
+          isSurveyPaid: true,
+          trackingActive: true,
+          trackingStatus: TrackingStatus.departed,
+          trackingEtaMinutes: 15,
+          trackingDistanceKm: 4.0,
+          trackingLat: -6.2615,
+          trackingLng: 106.8106,
+          destinationLat: -6.2750,
+          destinationLng: 106.8250,
+        );
+        final controller = ServiceOrderController(
+          apiService: apiService,
+          canUseRemote: () => true,
+          initialOrders: <ServiceOrderModel>[remoteOrder],
+        );
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          buildHarness(
+            tester,
+            home: LiveServiceTrackingScreen(
+              orderId: 'ord-remote-1',
+              serviceOrderController: controller,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(trackingFetchCount, 1);
+        expect(find.byType(ServioRouteMapCard), findsOneWidget);
+        expect(find.text('Simulasikan Gerakan Teknisi'), findsNothing);
+        expect(find.textContaining('+20 menit'), findsWidgets);
+        expect(find.textContaining('Macet parah di tol'), findsWidgets);
+        expect(find.textContaining('4.5 km'), findsWidgets);
+
+        // Advance 15 seconds -> triggers poll #2 returning COMPLETED_NORMAL
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pumpAndSettle();
+
+        expect(trackingFetchCount, 2);
+        expect(
+          controller.findOrderById('ord-remote-1')!.subStatus,
+          ServiceOrderSubStatus.completedNormal,
+        );
+        expect(find.textContaining('Pelacakan Belum Aktif'), findsWidgets);
+
+        // Advance another 30 seconds -> timer must have stopped on terminal status
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump();
+        expect(trackingFetchCount, 2);
       },
     );
   });

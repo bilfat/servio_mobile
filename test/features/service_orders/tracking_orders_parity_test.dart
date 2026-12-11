@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/test_seeded_controllers.dart';
 
@@ -27,8 +29,19 @@ import 'package:servio_mobile/features/service_orders/widgets/order_status_tabs.
 import 'package:servio_mobile/features/service_orders/widgets/reschedule_proposal_sheet.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_legacy_sheets.dart';
 import 'package:servio_mobile/features/service_orders/widgets/service_order_timeline_address_section.dart';
+import 'package:servio_mobile/shared/services/osrm_route_service.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:servio_mobile/shared/widgets/servio_photo_preview_art.dart';
+import 'package:servio_mobile/shared/widgets/servio_route_map_card.dart';
+
+class _ParityTileProvider extends TileProvider {
+  _ParityTileProvider() : super(headers: <String, String>{});
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    return MemoryImage(TileProvider.transparentImage);
+  }
+}
 
 void main() {
   final copiedValues = <String>[];
@@ -36,6 +49,13 @@ void main() {
   setUp(() {
     GoogleFonts.config.allowRuntimeFetching = false;
     SharedPreferences.setMockInitialValues({});
+    ServioRouteMapCard.debugTileProvider = _ParityTileProvider();
+    ServioRouteMapCard.debugRouteFetcher = (from, to) async => OsrmRouteResult(
+          points: <LatLng>[from, to],
+          distanceKm: 3.4,
+          durationMinutes: 12,
+          isFallbackStraightLine: false,
+        );
     copiedValues.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -50,6 +70,8 @@ void main() {
   });
 
   tearDown(() {
+    ServioRouteMapCard.debugTileProvider = null;
+    ServioRouteMapCard.debugRouteFetcher = null;
     FloatingToast.dismiss();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, null);
@@ -102,7 +124,7 @@ void main() {
 
   group('1. LiveServiceTrackingScreen Parity', () {
     testWidgets(
-      'supports Refresh button, status & timeline sync without live GPS map, and 10s auto-refresh toggle',
+      'supports Refresh button, ServioRouteMapCard, and 15s auto-refresh toggle',
       (tester) async {
         final controller = createSeededServiceOrderController();
         addTearDown(controller.dispose);
@@ -118,11 +140,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byType(ServioRouteMapCard), findsOneWidget);
         expect(find.textContaining('Lat:'), findsNothing);
         expect(find.textContaining('Sinyal GPS'), findsNothing);
         expect(find.byKey(const Key('tracking_last_updated_pill')), findsOneWidget);
-        expect(find.text('Progres Perjalanan'), findsOneWidget);
-        expect(find.text('Timeline Layanan'), findsOneWidget);
 
         // Manual AppBar Refresh keeps status synced cleanly
         await tester.tap(find.byKey(const Key('tracking_refresh_button')));
@@ -132,15 +153,36 @@ void main() {
           closeTo(3.2, 0.01),
         );
         FloatingToast.dismiss();
-
-        // Enable 10s auto-refresh toggle and tick 10s
-        await tester.tap(find.byKey(const Key('tracking_auto_refresh_toggle')));
         await tester.pump();
-        await tester.pump(const Duration(seconds: 10));
+
+        // Auto-refresh starts active at 15s -> tick 15s updates distance
+        await tester.pump(const Duration(seconds: 15));
         expect(
           controller.findOrderById('ord-104')!.trackingDistanceKm,
           closeTo(3.0, 0.01),
         );
+
+        // Toggle pauses auto-refresh -> next 15s leaves distance unchanged
+        await tester.tap(find.byKey(const Key('tracking_auto_refresh_toggle')));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 15));
+        expect(
+          controller.findOrderById('ord-104')!.trackingDistanceKm,
+          closeTo(3.0, 0.01),
+        );
+
+        await tester.scrollUntilVisible(
+          find.text('Progres Perjalanan'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Progres Perjalanan'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Timeline Layanan'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Timeline Layanan'), findsOneWidget);
       },
     );
   });

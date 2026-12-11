@@ -12,6 +12,9 @@ import 'package:servio_mobile/features/service_orders/models/service_order_model
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_json_mappers.dart';
 import 'package:servio_mobile/features/spay/services/finance_api_service.dart';
+import 'package:servio_mobile/features/worker_portal/models/worker_operational_models.dart';
+
+part 'service_order_remote_tracking.dart';
 
 /// Cached live gateway payment metadata for a `05B` service order.
 typedef ServicePaymentMeta = ({
