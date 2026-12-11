@@ -1,4 +1,5 @@
 import '../../../core/network/api_config.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../models/chat_models.dart';
 
 Map<String, dynamic> asChatMap(dynamic raw) {
@@ -77,18 +78,79 @@ ChatDeliveryStatus parseDeliveryStatus(String? rawStatus) {
   }
 }
 
+String _resolveContextMediaBase(ChatContextType type) {
+  switch (type) {
+    case ChatContextType.catalogJasa:
+      return ApiConfig.serviceBaseUrl;
+    case ChatContextType.catalogBarang:
+      return ApiConfig.productBaseUrl;
+    case ChatContextType.orderBarang:
+    case ChatContextType.orderJasa:
+    case ChatContextType.warrantyBarang:
+    case ChatContextType.warrantyJasa:
+      return ApiConfig.chatBaseUrl;
+  }
+}
+
+String? _parsePriceLabel(dynamic rawPriceLabel, dynamic rawNumericPrice) {
+  final direct = rawPriceLabel?.toString().trim();
+  if (direct != null && direct.isNotEmpty) return direct;
+  if (rawNumericPrice is num && rawNumericPrice > 0) {
+    return CurrencyFormatter.formatIdr(rawNumericPrice.round());
+  }
+  if (rawNumericPrice is String) {
+    final parsed = num.tryParse(rawNumericPrice.trim());
+    if (parsed != null && parsed > 0) {
+      return CurrencyFormatter.formatIdr(parsed.round());
+    }
+  }
+  return null;
+}
+
 ChatContextPayload? mapContextMetadata(dynamic rawMeta) {
   final meta = asChatMap(rawMeta);
   if (meta.isEmpty) return null;
-  final type = ChatContextType.fromCode(meta['type']?.toString());
+  final rawType = (meta['sub_type'] ?? meta['type'])?.toString();
+  final type = ChatContextType.fromCode(rawType);
+  final targetId =
+      (meta['target_id'] ??
+              meta['catalog_id'] ??
+              meta['order_id'] ??
+              meta['warranty_id'] ??
+              meta['id'] ??
+              '')
+          .toString();
+  final defaultRoute = switch (type) {
+    ChatContextType.catalogBarang => '/products/$targetId',
+    ChatContextType.catalogJasa => '/services/$targetId',
+    _ => '/',
+  };
+  final rawThumb =
+      (meta['thumbnail_url'] ??
+              meta['thumbnailUrl'] ??
+              meta['thumbnail'] ??
+              meta['image_url'] ??
+              meta['imageUrl'] ??
+              meta['ctx_thumb'])
+          ?.toString();
+  final resolvedThumb = (rawThumb != null && rawThumb.trim().isNotEmpty)
+      ? ApiConfig.resolveMediaUrl(
+          rawThumb,
+          baseUrl: _resolveContextMediaBase(type),
+        )
+      : null;
+
   return ChatContextPayload(
     type: type,
-    targetId: (meta['target_id'] ?? meta['targetId'] ?? '').toString(),
+    targetId: targetId,
     title: (meta['title'] ?? type.badgeLabel).toString(),
-    subtitle: (meta['subtitle'] ?? type.defaultSummary).toString(),
-    targetRoute: (meta['target_route'] ?? meta['targetRoute'] ?? '/').toString(),
-    priceLabel: meta['price_label']?.toString(),
-    statusLabel: meta['status_label']?.toString(),
+    subtitle: (meta['subtitle'] ?? meta['summary'] ?? type.defaultSummary)
+        .toString(),
+    targetRoute: (meta['target_route'] ?? meta['action_url'] ?? defaultRoute)
+        .toString(),
+    priceLabel: _parsePriceLabel(meta['price_label'], meta['price']),
+    statusLabel: (meta['status_label'] ?? meta['status'])?.toString(),
+    thumbnailUrl: resolvedThumb,
   );
 }
 

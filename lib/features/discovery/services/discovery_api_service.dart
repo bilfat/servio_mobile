@@ -22,7 +22,7 @@ class DiscoveryApiService {
     String? serviceBaseUrl,
     String? afterSalesBaseUrl,
     String? orderBarangBaseUrl,
-    Duration timeout = const Duration(seconds: 20),
+    Duration timeout = const Duration(seconds: 35),
   }) : _client = ApiClient(
          httpClient: httpClient,
          tokenStorage: tokenStorage,

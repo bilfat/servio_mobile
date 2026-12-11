@@ -366,6 +366,7 @@ class _CustomerPhase1ShellScreenState extends State<CustomerPhase1ShellScreen> {
           ),
           topHeader: showTopHeader
               ? ShopeeTopHeader(
+                  showSearch: _currentIndex != 0,
                   locationLabel: activeLocation.label,
                   cartCount: _cartController.totalItemCount,
                   chatUnreadCount: isGuest

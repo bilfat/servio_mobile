@@ -1,85 +1,91 @@
-import '../../../shared/widgets/status_badge.dart';
-
 /// Immutable data model describing one Onboarding slide (`docs/kebutuhan/03`).
+///
+/// Copy is intentionally short — one headline plus two or three lines of body —
+/// so the illustration stays the hero of each page and the reader never has to
+/// work to understand what Servio does.
 class OnboardingSlideModel {
   const OnboardingSlideModel({
     required this.index,
-    required this.badge,
+    required this.eyebrow,
     required this.headline,
     required this.description,
-    required this.trustChips,
-    required this.stageTag,
-    required this.badgeTone,
+    required this.scene,
+    required this.accent,
   });
 
   final int index;
-  final String badge;
+
+  /// Small uppercase kicker above the headline (e.g. `SERVIS TERVERIFIKASI`).
+  final String eyebrow;
   final String headline;
   final String description;
-  final List<String> trustChips;
-  final String stageTag;
-  final StatusBadgeTone badgeTone;
 
-  /// All 5 onboarding slides with exact copywriting from `docs/kebutuhan/03`.
+  /// Which vector scene to draw on the stage (`OnboardingScene`).
+  final OnboardingScene scene;
+
+  /// Accent family used by the background wash and the scene highlights.
+  final OnboardingAccent accent;
+
+  /// The five onboarding slides, in reading order.
   static const List<OnboardingSlideModel> slides = [
     OnboardingSlideModel(
       index: 0,
-      badge: 'SERBA BISA • SATU APLIKASI',
-      headline: 'Urusan Rumah & Kendaraan Beres Tanpa Ribet',
+      eyebrow: 'Servis Terverifikasi',
+      headline: 'Rusak? Teknisi Datang, Beres.',
       description:
-          'AC bocor, listrik bermasalah, kendaraan butuh servis, atau cari sparepart asli? Di Servio, kamu bisa panggil teknisi terverifikasi sekaligus belanja suku cadang resmi sesuai lokasimu — kapan saja tanpa bingung cari bengkel terpercaya.',
-      trustChips: ['Teknisi Berizin KYC', 'Jasa & Sparepart Terintegrasi'],
-      stageTag: 'Home & Bengkel 3D',
-      badgeTone: StatusBadgeTone.primary,
+          'AC bocor, listrik mati, atau kendaraan mogok — panggil teknisi '
+          'berizin resmi yang datang ke lokasimu. Tanpa antre bengkel.',
+      scene: OnboardingScene.repair,
+      accent: OnboardingAccent.primary,
     ),
     OnboardingSlideModel(
       index: 1,
-      badge: 'ASISTEN DIAGNOSA AI',
-      headline: 'Cek Dugaan Kerusakan & Estimasi Sebelum Order',
+      eyebrow: 'Fleksibel & Transparan',
+      headline: 'Kamu Pegang Kendali Penuh.',
       description:
-          'Takut ditipu karena tidak paham teknis? Cukup ceritakan keluhan atau kirim foto dan video singkat ke AI Diagnosa Servio. Sistem akan menganalisa kemungkinan penyebab, tingkat urgensi, serta merekomendasikan layanan dan sparepart yang sesuai.',
-      trustChips: [
-        'Kirim Foto & Video Kerusakan',
-        'Rekomendasi Katalog Resmi',
-      ],
-      stageTag: 'AI Scan Engine',
-      badgeTone: StatusBadgeTone.info,
+          'Atur jadwal sesuai waktumu dan pantau teknisi menuju rumah. '
+          'Biaya wajib disetujui dulu — tidak ada tagihan kejutan.',
+      scene: OnboardingScene.worker,
+      accent: OnboardingAccent.sky,
     ),
     OnboardingSlideModel(
       index: 2,
-      badge: 'TRANSPARANSI 100%',
-      headline: 'Pantau Teknisi Live, Biaya Wajib Izinmu',
+      eyebrow: 'Sparepart Resmi',
+      headline: 'Suku Cadang Asli, Bukan Tiruan.',
       description:
-          'Lihat pergerakan teknisi menuju rumahmu secara real-time. Setelah pemeriksaan fisik di lokasi, teknisi wajib mengirim rincian pekerjaan dan pilihan sparepart. Pekerjaan baru berjalan setelah kamu menyetujui total biayanya — nol biaya kejutan!',
-      trustChips: ['Live Tracking Peta', 'Pilih Sendiri Sumber Sparepart'],
-      stageTag: 'GPS Live & Approval',
-      badgeTone: StatusBadgeTone.success,
+          'Belanja sparepart bergaransi resmi langsung dari merchant '
+          'terverifikasi, atau minta teknisi yang membawanya.',
+      scene: OnboardingScene.parts,
+      accent: OnboardingAccent.ivory,
     ),
     OnboardingSlideModel(
       index: 3,
-      badge: 'PERLINDUNGAN DANA ESCROW',
-      headline: 'Uangmu Ditahan Aman Sampai Kerja Tuntas',
+      eyebrow: 'Escrow S-Pay',
+      headline: 'Uangmu Aman Sampai Selesai.',
       description:
-          'Setiap pembayaranmu diamankan di rekening Escrow Servio dan tidak langsung cair ke mitra sebelum teknisi mengunggah bukti foto Before–After dan kamu mengonfirmasi pekerjaan selesai. Jika dibatalkan atau klaim disetujui, dana kembali ke S-Pay dan bisa ditarik ke bank.',
-      trustChips: [
-        'Bayar QRIS & Virtual Account',
-        'Refund Cair ke Rekening Bank',
-      ],
-      stageTag: 'Brankas Escrow S-Pay',
-      badgeTone: StatusBadgeTone.warning,
+          'Pembayaran ditahan di rekening escrow dan baru diteruskan setelah '
+          'kamu konfirmasi pekerjaan tuntas. Batal? Dana kembali utuh.',
+      scene: OnboardingScene.escrow,
+      accent: OnboardingAccent.violet,
     ),
     OnboardingSlideModel(
       index: 4,
-      badge: 'GARANSI & MEDIASI 24/7',
-      headline: 'Ada Garansi Resmi & Tim Pembela Jika Bermasalah',
+      eyebrow: 'Garansi & Pengiriman',
+      headline: 'Diantar Rapi, Dijamin Lama.',
       description:
-          'Nikmati garansi layanan 30–90 hari dan hak retur barang jika unit bermasalah lagi. Jika ada kendala dengan toko atau teknisi, mediator Servio siap menengahi secara adil hingga perbaikan ulang gratis atau pengembalian dana. Siap hidup lebih tenang?',
-      trustChips: [
-        'Perbaikan Ulang Gratis (Rework)',
-        'Logbook & Pengingat Servis',
-      ],
-      stageTag: 'Garansi 30–90 Hari',
-      badgeTone: StatusBadgeTone.secondary,
+          'Pesanan dikirim cepat dengan bukti terima, dan setiap servis '
+          'bergigaransi 30–90 hari plus perbaikan ulang gratis.',
+      scene: OnboardingScene.delivery,
+      accent: OnboardingAccent.success,
     ),
   ];
+
+  /// Total number of slides.
+  static int get slideCount => slides.length;
 }
+
+/// Vector scenes drawn by `OnboardingScenePainter` (no bitmap assets, no backdrop).
+enum OnboardingScene { repair, worker, parts, escrow, delivery }
+
+/// Accent families that tint the page wash and the scene highlights.
+enum OnboardingAccent { primary, sky, ivory, violet, success }

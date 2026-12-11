@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radius.dart';
-import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../shared/widgets/servio_button.dart';
 
-/// Persistent bottom thumb-zone actions and slide indicators for [OnboardingScreen].
+/// Bottom thumb-zone navigation for onboarding: progress dots, a primary Next /
+/// Start capsule, and a quiet Skip link beneath it.
+///
+/// This mirrors the reference flow: dots → Next → Skip, with no competing
+/// secondary CTAs. Sign-in and registration are reached from the final step.
 class OnboardingBottomActions extends StatelessWidget {
   const OnboardingBottomActions({
     super.key,
@@ -17,135 +20,58 @@ class OnboardingBottomActions extends StatelessWidget {
     required this.currentIndex,
     required this.onSelectSlide,
     required this.onNextSlide,
-    required this.onLogin,
-    required this.onRegister,
-    required this.onExploreGuest,
-    required this.onWorkerInvitation,
+    required this.onSkip,
   });
 
   final int slideCount;
   final int currentIndex;
   final ValueChanged<int> onSelectSlide;
   final VoidCallback onNextSlide;
-  final VoidCallback onLogin;
-  final VoidCallback onRegister;
-  final VoidCallback onExploreGuest;
-  final VoidCallback onWorkerInvitation;
+  final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final isDark = context.isDarkMode;
+    final accent = isDark ? colors.primaryBright : colors.primary;
+    final isLast = currentIndex >= slideCount - 1;
     final dotDuration = AppMotion.resolveDuration(context, AppMotion.fast);
-    final isLastSlide = currentIndex >= slideCount - 1;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.sm,
         AppSpacing.lg,
-        AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: AppRadius.sheetTop,
-        border: Border(top: BorderSide(color: colors.border)),
-        boxShadow: AppShadows.sm(isDark),
+        AppSpacing.md + MediaQuery.paddingOf(context).bottom * 0.4,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
+          Semantics(
+            label: 'Slide ${currentIndex + 1} dari $slideCount',
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (int i = 0; i < slideCount; i++)
-                      Semantics(
-                        button: true,
-                        selected: i == currentIndex,
-                        label: 'Slide ${i + 1}',
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          child: InkWell(
-                            onTap: () => onSelectSlide(i),
-                            borderRadius: AppRadius.pillAll,
-                            child: Center(
-                              widthFactor: 1.0,
-                              heightFactor: 1.0,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xs,
-                                  vertical: AppSpacing.sm,
-                                ),
-                                child: AnimatedContainer(
-                                  duration: dotDuration,
-                                  curve: AppMotion.easeFast,
-                                  width: i == currentIndex ? 22 : 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: i == currentIndex
-                                        ? (isDark
-                                              ? colors.primaryBright
-                                              : colors.primary)
-                                        : colors.border,
-                                    borderRadius: AppRadius.pillAll,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (!isLastSlide)
+                for (int i = 0; i < slideCount; i++)
                   ConstrainedBox(
                     constraints: const BoxConstraints(
-                      minWidth: 48,
+                      minWidth: 40,
                       minHeight: 48,
                     ),
                     child: InkWell(
-                      onTap: onNextSlide,
+                      onTap: () => onSelectSlide(i),
                       borderRadius: AppRadius.pillAll,
                       child: Center(
                         widthFactor: 1.0,
                         heightFactor: 1.0,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: AppSpacing.xs,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Lanjut',
-                                style: context.servioText.caption.copyWith(
-                                  color: isDark
-                                      ? colors.primaryBright
-                                      : colors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Icon(
-                                PhosphorIconsBold.arrowRight,
-                                size: 14,
-                                color: isDark
-                                    ? colors.primaryBright
-                                    : colors.primary,
-                              ),
-                            ],
+                        child: AnimatedContainer(
+                          duration: dotDuration,
+                          curve: AppMotion.easeFast,
+                          width: i == currentIndex ? 26 : 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: i == currentIndex ? accent : colors.border,
+                            borderRadius: AppRadius.pillAll,
                           ),
                         ),
                       ),
@@ -154,83 +80,61 @@ class OnboardingBottomActions extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              Expanded(
-                flex: 4,
-                child: ServioButton.primary(
-                  label: 'Masuk',
-                  useBrandGradient: true,
-                  onPressed: onLogin,
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            height: 56,
+            width: double.infinity,
+            child: Material(
+              color: accent,
+              borderRadius: AppRadius.pillAll,
+              child: InkWell(
+                onTap: onNextSlide,
+                borderRadius: AppRadius.pillAll,
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isLast ? 'Mulai' : 'Lanjut',
+                        style: context.servioText.h3.copyWith(
+                          color: ServioColorTokens.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Icon(
+                        isLast
+                            ? PhosphorIconsBold.check
+                            : PhosphorIconsBold.arrowRight,
+                        size: 18,
+                        color: ServioColorTokens.onPrimary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                flex: 6,
-                child: ServioButton.outline(
-                  label: 'Daftar Pelanggan',
-                  onPressed: onRegister,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.md,
-            children: [
-              _CompactActionLink(
-                label: 'Jelajahi Sebagai Tamu',
-                color: colors.textSecondary,
-                onTap: onExploreGuest,
-              ),
-              _CompactActionLink(
-                label: 'Aktivasi Undangan Teknisi',
-                color: isDark ? colors.primaryBright : colors.primary,
-                onTap: onWorkerInvitation,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CompactActionLink extends StatelessWidget {
-  const _CompactActionLink({
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.pillAll,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.md,
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: context.servioText.caption.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: TextButton(
+              onPressed: onSkip,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.textSecondary,
+                shape: const StadiumBorder(),
+              ),
+              child: Text(
+                'Lewati',
+                style: context.servioText.caption.copyWith(
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

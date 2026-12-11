@@ -16,10 +16,12 @@ class FinanceApiService {
   }) : _client =
            client ??
            ApiClient(httpClient: httpClient, tokenStorage: tokenStorage),
-       _baseUrl = (baseUrl ?? ApiConfig.financeBaseUrl).replaceFirst(
-         RegExp(r'/+$'),
-         '',
-       );
+       _baseUrl = _normalizeBaseUrl(baseUrl ?? ApiConfig.financeBaseUrl);
+
+  static String _normalizeBaseUrl(String raw) {
+    final cleaned = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+    return cleaned.endsWith('/finance') ? cleaned : '$cleaned/finance';
+  }
 
   final ApiClient _client;
   final String _baseUrl;

@@ -11,6 +11,7 @@ import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/features/chat/controllers/chat_controller.dart';
 import 'package:servio_mobile/features/chat/models/chat_models.dart';
 import 'package:servio_mobile/features/chat/services/chat_api_service.dart';
+import 'package:servio_mobile/features/chat/services/chat_json_mappers.dart';
 import 'package:servio_mobile/features/chat/services/reverb_socket_client.dart';
 
 class _FakeReverbTransport implements ReverbTransport {
@@ -339,5 +340,37 @@ void main() {
 
     await controller.detachRoomRealtime('conv-ws-1');
     controller.dispose();
+  });
+
+  test('Chat metadata & deep-link parser preserve thumbnailUrl for catalog_jasa and catalog_barang', () {
+    final jasaFromWeb = mapContextMetadata({
+      'type': 'catalog',
+      'sub_type': 'catalog_jasa',
+      'catalog_id': 'srv-1',
+      'title': 'Cuci AC Split',
+      'summary': 'Mitra: Mandiri Teknik',
+      'price': 150000,
+      'thumbnail': '/api/v1/service-media/sm-1',
+      'action_url': '/services/srv-1',
+    });
+    expect(jasaFromWeb?.type, ChatContextType.catalogJasa);
+    expect(jasaFromWeb?.targetId, 'srv-1');
+    expect(
+      jasaFromWeb?.thumbnailUrl,
+      endsWith(':8004/api/v1/service-media/sm-1'),
+    );
+    expect(jasaFromWeb?.priceLabel, contains('150.000'));
+
+    final parsedDeepLink = ChatController.parseContextFromParams({
+      'contextType': 'catalog_barang',
+      'contextId': 'prd-1',
+      'contextTitle': 'Freon R32',
+      'contextSubtitle': 'Toko: Glodok',
+      'contextRoute': '/products/prd-1',
+      'contextPrice': 'Rp285.000',
+      'contextThumb': 'http://127.0.0.1:8003/api/v1/product-media/pm-1',
+    });
+    expect(parsedDeepLink?.type, ChatContextType.catalogBarang);
+    expect(parsedDeepLink?.thumbnailUrl, 'http://127.0.0.1:8003/api/v1/product-media/pm-1');
   });
 }

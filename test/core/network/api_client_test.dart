@@ -463,5 +463,30 @@ void main() {
         ),
       );
     });
+
+    test('invokes onUnauthorizedUri with failing request URI on 401', () async {
+      Uri? capturedUri;
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({'success': false, 'code': 'AFTER_SALES_UNAUTHENTICATED'}),
+          401,
+        );
+      });
+
+      final client = ApiClient(
+        httpClient: mockClient,
+        tokenStorage: TokenStorage(),
+        onUnauthorizedUri: (uri) {
+          capturedUri = uri;
+        },
+      );
+
+      await expectLater(
+        () => client.get('http://127.0.0.1:8008/api/v1/after-sales/warranties'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'statusCode', 401)),
+      );
+      expect(capturedUri?.port, 8008);
+      expect(capturedUri?.path, '/api/v1/after-sales/warranties');
+    });
   });
 }

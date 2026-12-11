@@ -10,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/widgets/catalog_hero_visual.dart';
 
 /// Single product-variant cart line item with checkbox, stock-clamped stepper, and delete action.
 class CartItemRow extends StatelessWidget {
@@ -65,11 +66,27 @@ class CartItemRow extends StatelessWidget {
                 child: SizedBox(
                   width: 52,
                   height: 52,
-                  child: ServioPhotoPreviewArt(
-                    label: item.title,
-                    kind: ServioPhotoArtKind.after,
-                    height: 52,
-                  ),
+                  child: (item.imageUrl != null &&
+                          CatalogHeroVisual.isImageUrl(item.imageUrl!))
+                      ? ClipRRect(
+                          borderRadius: AppRadius.inputAll,
+                          child: Image.network(
+                            item.imageUrl!.trim(),
+                            width: 52,
+                            height: 52,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ServioPhotoPreviewArt(
+                              label: item.title,
+                              kind: ServioPhotoArtKind.after,
+                              height: 52,
+                            ),
+                          ),
+                        )
+                      : ServioPhotoPreviewArt(
+                          label: item.title,
+                          kind: ServioPhotoArtKind.after,
+                          height: 52,
+                        ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),

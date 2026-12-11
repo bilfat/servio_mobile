@@ -267,6 +267,7 @@ class _ServioAppState extends State<ServioApp> {
       ),
       RouteNames.chat: (_, args) => ChatInboxScreen(
         controller: _reg.chatController,
+        catalogController: _reg.discoveryController,
         initialQueryParams: _mergeChatQueryParams(args),
       ),
       RouteNames.warranties: (_, args) {
@@ -342,6 +343,7 @@ class _ServioAppState extends State<ServioApp> {
         builder: (_, args) => ChatRoomScreen(
           conversationId: args.pathParameters['id'] ?? '',
           controller: _reg.chatController,
+          catalogController: _reg.discoveryController,
         ),
       ),
       ServioPatternRoute(

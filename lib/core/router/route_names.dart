@@ -191,7 +191,7 @@ class RouteNames {
     ).toString();
   }
 
-  /// Builds `/chat` deep-link URL with partner & optional order/room context.
+  /// Builds `/chat` deep-link URL with partner & optional order/catalog context.
   static String chatWith({
     String? roomId,
     String? partnerId,
@@ -200,6 +200,14 @@ class RouteNames {
     String? organizationId,
     String? orderId,
     String? target,
+    String? contextType,
+    String? contextId,
+    String? contextTitle,
+    String? contextSubtitle,
+    String? contextRoute,
+    String? contextPrice,
+    String? contextStatus,
+    String? contextThumb,
   }) {
     final params = <String, String>{};
     void put(String key, String? value) {
@@ -216,6 +224,14 @@ class RouteNames {
     put('organizationId', organizationId);
     put('orderId', orderId);
     put('target', target);
+    put('contextType', contextType);
+    put('contextId', contextId);
+    put('contextTitle', contextTitle);
+    put('contextSubtitle', contextSubtitle);
+    put('contextRoute', contextRoute);
+    put('contextPrice', contextPrice);
+    put('contextStatus', contextStatus);
+    put('contextThumb', contextThumb);
     if (params.isEmpty) {
       return chat;
     }

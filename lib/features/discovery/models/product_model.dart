@@ -114,6 +114,19 @@ class ProductItemModel {
   bool get hasStock => totalStock > 0;
   bool get hasWarranty => warrantyDays > 0;
 
+  /// Returns the primary remote image URL from [media] or [imageIconKey], if any.
+  String? get primaryImageUrl {
+    bool isHttpUrl(String raw) {
+      final lower = raw.trim().toLowerCase();
+      return lower.startsWith('http://') || lower.startsWith('https://');
+    }
+
+    for (final item in media) {
+      if (isHttpUrl(item.urlOrKey)) return item.urlOrKey.trim();
+    }
+    return isHttpUrl(imageIconKey) ? imageIconKey.trim() : null;
+  }
+
   ProductVariantModel? findVariantById(String variantId) {
     for (final variant in variants) {
       if (variant.id == variantId) return variant;

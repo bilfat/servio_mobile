@@ -212,58 +212,122 @@ class _ProductVariantCarouselState extends State<ProductVariantCarousel> {
                   final item = media[index];
                   final vIdx = _variantIndexForSlide(item, index);
                   final variant = vIdx >= 0 ? product.variants[vIdx] : null;
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      48,
-                      AppSpacing.lg,
-                      48,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceCard.withValues(alpha: 0.92),
-                            borderRadius: AppRadius.cardAll,
-                            border: Border.all(
-                              color: palette.accent.withValues(alpha: 0.25),
+                  final subtitleLine = variant != null
+                      ? 'SKU ${variant.sku} · ${variant.inStock ? 'Stok ${variant.stock}' : 'Stok Habis'}'
+                      : '${product.brandName} · ${product.merchantName}';
+
+                  Widget buildIconSlide() {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        48,
+                        AppSpacing.lg,
+                        48,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: colors.surfaceCard.withValues(alpha: 0.92),
+                              borderRadius: AppRadius.cardAll,
+                              border: Border.all(
+                                color: palette.accent.withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Icon(
+                              CatalogHeroVisual.resolveIcon(
+                                product.imageIconKey,
+                              ),
+                              size: 28,
+                              color: palette.accent,
                             ),
                           ),
-                          child: Icon(
-                            CatalogHeroVisual.resolveIcon(product.imageIconKey),
-                            size: 28,
-                            color: palette.accent,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          item.caption,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: textTheme.h3.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          variant != null
-                              ? 'SKU ${variant.sku} · ${variant.inStock ? 'Stok ${variant.stock}' : 'Stok Habis'}'
-                              : '${product.brandName} · ${product.merchantName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.tabularStyle(
-                            textTheme.caption.copyWith(
-                              color: colors.textSecondary,
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            item.caption,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: textTheme.h3.copyWith(
+                              color: colors.textPrimary,
                             ),
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitleLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.tabularStyle(
+                              textTheme.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (!CatalogHeroVisual.isImageUrl(item.urlOrKey)) {
+                    return buildIconSlide();
+                  }
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        item.urlOrKey.trim(),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => buildIconSlide(),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.35),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.62),
+                            ],
+                            stops: const [0.0, 0.4, 1.0],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                      Positioned(
+                        left: AppSpacing.md,
+                        right: AppSpacing.md,
+                        bottom: 52,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item.caption,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.h3.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              subtitleLine,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.tabularStyle(
+                                textTheme.caption.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

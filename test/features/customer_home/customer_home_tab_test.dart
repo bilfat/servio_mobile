@@ -17,6 +17,8 @@ import 'package:servio_mobile/features/customer_home/screens/customer_phase1_she
 import 'package:servio_mobile/features/customer_home/widgets/active_order_banner.dart';
 import 'package:servio_mobile/features/customer_home/widgets/ai_promo_sandbox_card.dart';
 import 'package:servio_mobile/features/customer_home/widgets/big_category_grid.dart';
+import 'package:servio_mobile/features/customer_home/widgets/home_domain_chips.dart';
+import 'package:servio_mobile/features/customer_home/widgets/home_popular_services_carousel.dart';
 import 'package:servio_mobile/features/customer_home/widgets/guest_home_hero_card.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_catalog_feed.dart';
 import 'package:servio_mobile/features/customer_home/widgets/home_wallet_loyalty_strip.dart';
@@ -189,9 +191,9 @@ void main() {
     );
   });
 
-  group('BigCategoryGrid & AiPromoSandboxCard', () {
+  group('HomeDomainChips, PopularServices & AiPromoSandboxCard', () {
     testWidgets(
-      'displays 2x4 Big Category Grid (6 domains + Sparepart Asli + Semua Kategori) and handles taps',
+      'displays scrollable domain chips (6 domains + Sparepart + Semua) and handles taps',
       (tester) async {
         final session = AppSessionController();
         final locationController = createSeededLocationController();
@@ -214,19 +216,26 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(BigCategoryGrid), findsOneWidget);
-        for (final domain in MockCategoriesDomains.bigDomains) {
-          expect(find.text(domain.name), findsOneWidget);
-        }
-        expect(find.text('Sparepart Asli'), findsOneWidget);
-        expect(find.text('Semua Kategori'), findsOneWidget);
+        expect(find.byType(HomeDomainChips), findsOneWidget);
+        expect(find.byType(BigCategoryGrid), findsNothing);
+        expect(find.text('Repair & Teknis'), findsOneWidget);
 
-        // Verify >= 48dp tap target height for category tiles
-        final repairTile = find.ancestor(
-          of: find.text('Repair & Teknis'),
-          matching: find.byType(InkWell),
-        ).first;
-        expect(tester.getSize(repairTile).height, greaterThanOrEqualTo(48));
+        // Trailing chips live off-screen in the horizontal list.
+        await tester.dragUntilVisible(
+          find.text('Semua'),
+          find.byType(HomeDomainChips),
+          const Offset(-120, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sparepart'), findsOneWidget);
+        expect(find.text('Semua'), findsOneWidget);
+
+        await tester.dragUntilVisible(
+          find.text('Repair & Teknis'),
+          find.byType(HomeDomainChips),
+          const Offset(120, 0),
+        );
+        await tester.pumpAndSettle();
 
         await tester.tap(find.text('Repair & Teknis'));
         await tester.pumpAndSettle();
@@ -238,7 +247,7 @@ void main() {
     );
 
     testWidgets(
-      'BigCategoryGrid routes Sparepart Asli to /products and Semua Kategori to /categories',
+      'HomeDomainChips routes Sparepart to /products and Semua to /categories',
       (tester) async {
         final tappedDomains = <String>[];
         var productsTapped = false;
@@ -249,7 +258,7 @@ void main() {
             theme: AppTheme.light(),
             home: Scaffold(
               body: SingleChildScrollView(
-                child: BigCategoryGrid(
+                child: HomeDomainChips(
                   onDomainTap: (domain) => tappedDomains.add(domain.id),
                   onProductsTap: () => productsTapped = true,
                   onAllCategoriesTap: () => allCategoriesTapped = true,
@@ -260,8 +269,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Sparepart Asli'));
-        await tester.tap(find.text('Semua Kategori'));
+        await tester.dragUntilVisible(
+          find.text('Semua'),
+          find.byType(HomeDomainChips),
+          const Offset(-120, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Sparepart'));
+        await tester.tap(find.text('Semua'));
         await tester.pumpAndSettle();
 
         expect(productsTapped, isTrue);
@@ -270,7 +285,7 @@ void main() {
     );
 
     testWidgets(
-      'CustomerHomeTab renders banner-free layout without AiPromoSandboxCard and shows BigCategoryGrid directly above HomeCatalogFeed',
+      'CustomerHomeTab renders banner-free layout without AiPromoSandboxCard and shows domain chips above HomeCatalogFeed',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -297,7 +312,8 @@ void main() {
 
         expect(find.byType(AiPromoSandboxCard), findsNothing);
         expect(find.byType(HomeWalletLoyaltyStrip), findsOneWidget);
-        expect(find.byType(BigCategoryGrid), findsOneWidget);
+        expect(find.byType(HomeDomainChips), findsOneWidget);
+        expect(find.byType(HomePopularServicesCarousel), findsOneWidget);
         await tester.scrollUntilVisible(
           find.byType(HomeCatalogFeed),
           200,
@@ -545,7 +561,10 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
 
-        // Tap search bar -> /search
+        // Home header is search-free by design: go to the Jasa tab, whose
+        // header still carries the search pill, and confirm it opens /search.
+        await tester.tap(find.text('Jasa'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Cari servis AC, sparepart...'));
         await tester.pumpAndSettle();
         expect(pushedRoutes, contains(RouteNames.search));

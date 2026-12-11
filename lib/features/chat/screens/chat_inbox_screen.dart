@@ -14,6 +14,7 @@ import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/servio_count_badge.dart';
 import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/controllers/discovery_catalog_controller.dart';
 import '../controllers/chat_controller.dart';
 import '../models/chat_models.dart';
 import 'chat_room_screen.dart';
@@ -23,6 +24,7 @@ class ChatInboxScreen extends StatefulWidget {
   const ChatInboxScreen({
     super.key,
     this.controller,
+    this.catalogController,
     this.isWorkerMode = false,
     this.showBackButton = true,
     this.initialQueryParams,
@@ -30,6 +32,7 @@ class ChatInboxScreen extends StatefulWidget {
   });
 
   final ChatController? controller;
+  final DiscoveryCatalogController? catalogController;
   final bool isWorkerMode;
   final bool showBackButton;
   final Map<String, String>? initialQueryParams;
@@ -89,6 +92,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
             : 'Mitra Servio',
         partnerRole: role,
         organizationId: params['organizationId'],
+        context: ChatController.parseContextFromParams(params),
       );
       if (!mounted || convId == null) return;
       final conv = _controller.findConversation(convId);
@@ -122,6 +126,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
         builder: (_) => ChatRoomScreen(
           conversationId: conversation.id,
           controller: _controller,
+          catalogController: widget.catalogController,
           isWorkerMode: widget.isWorkerMode,
           onNavigateRoute: widget.onNavigateRoute,
         ),

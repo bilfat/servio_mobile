@@ -108,10 +108,10 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
     if (catalog != null && catalog.useRemoteApi) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_query.isNotEmpty) {
-          unawaited(_triggerRemoteSearch(_query));
-        } else if (!catalog.hasLoadedInitial && !catalog.isLoading) {
-          final active = _location.activeLocation;
+        final active = _location.activeLocation;
+        if ((!catalog.hasLoadedInitial ||
+                (catalog.services.isEmpty && catalog.products.isEmpty)) &&
+            !catalog.isLoading) {
           unawaited(
             catalog.loadInitialCatalog(
               lat: active.latitude,
@@ -119,6 +119,9 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
               cityCode: active.cityCode,
             ),
           );
+        }
+        if (_query.isNotEmpty) {
+          unawaited(_triggerRemoteSearch(_query));
         }
       });
     }
@@ -254,6 +257,7 @@ class _UnifiedSearchScreenState extends State<UnifiedSearchScreen> {
       merchantName: product.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: product.primaryImageUrl,
     );
     FloatingToast.show(
       context,

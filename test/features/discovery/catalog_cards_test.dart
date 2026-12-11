@@ -201,6 +201,68 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'renders remote image URL error fallback cleanly without RenderFlex overflow at 360px + 1.3x textScaler',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final base = MockServices.all.first;
+        final withRemoteImg = ServiceItemModel(
+          id: base.id,
+          categoryId: base.categoryId,
+          subcategoryId: base.subcategoryId,
+          domainId: base.domainId,
+          title: base.title,
+          description: base.description,
+          providerId: base.providerId,
+          providerName: base.providerName,
+          providerCity: base.providerCity,
+          minPrice: base.minPrice,
+          maxPrice: base.maxPrice,
+          surveyFee: base.surveyFee,
+          surveyRequirement: base.surveyRequirement,
+          durationLabel: base.durationLabel,
+          rating: base.rating,
+          completedJobs: base.completedJobs,
+          warrantyDays: 20,
+          warrantyName: base.warrantyName,
+          warrantyCoverage: base.warrantyCoverage,
+          warrantyExclusions: base.warrantyExclusions,
+          warrantyTerms: base.warrantyTerms,
+          sopSteps: base.sopSteps,
+          includedItems: base.includedItems,
+          excludedItems: base.excludedItems,
+          customerRequirements: base.customerRequirements,
+          supportedCities: base.supportedCities,
+          serviceModes: base.serviceModes,
+          latitude: base.latitude,
+          longitude: base.longitude,
+          imageIconKey: 'http://127.0.0.1:8004/api/v1/service-media/sample',
+        );
+
+        await tester.pumpWidget(
+          wrapWithViewport(
+            width: 360,
+            textScale: 1.3,
+            child: DiscoveryTwoColumnGrid<ServiceItemModel>(
+              entries: [withRemoteImg, withRemoteImg],
+              itemBuilder: (s) => ServiceCard(
+                service: s,
+                distanceKm: 3.1,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('catalog_hero_icon_box')), findsNWidgets(2));
+      },
+    );
   });
 
   group('ProductCard', () {

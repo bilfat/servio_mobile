@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../shared/widgets/servio_button.dart';
 import '../../../shared/widgets/servio_photo_preview_art.dart';
 import '../../../shared/widgets/status_badge.dart';
+import '../../discovery/widgets/catalog_hero_visual.dart';
 import '../models/chat_models.dart';
 
 /// Interactive context card supporting 6 Servio domains (`CUST-23` / `WORK-04`).
@@ -116,20 +117,48 @@ class ChatContextCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 44,
-                height: 44,
-                child: ServioPhotoPreviewArt(
-                  label: payload.title,
-                  kind: switch (payload.type) {
-                    ChatContextType.warrantyBarang ||
-                    ChatContextType.warrantyJasa => ServioPhotoArtKind.damage,
-                    ChatContextType.catalogJasa ||
-                    ChatContextType.orderJasa => ServioPhotoArtKind.after,
-                    ChatContextType.catalogBarang ||
-                    ChatContextType.orderBarang => ServioPhotoArtKind.before,
-                  },
-                  height: 44,
-                ),
+                width: 52,
+                height: 52,
+                child: (payload.thumbnailUrl != null &&
+                        CatalogHeroVisual.isImageUrl(payload.thumbnailUrl!))
+                    ? ClipRRect(
+                        borderRadius: AppRadius.inputAll,
+                        child: Image.network(
+                          payload.thumbnailUrl!.trim(),
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => ServioPhotoPreviewArt(
+                            label: payload.title,
+                            kind: switch (payload.type) {
+                              ChatContextType.warrantyBarang ||
+                              ChatContextType.warrantyJasa =>
+                                ServioPhotoArtKind.damage,
+                              ChatContextType.catalogJasa ||
+                              ChatContextType.orderJasa =>
+                                ServioPhotoArtKind.after,
+                              ChatContextType.catalogBarang ||
+                              ChatContextType.orderBarang =>
+                                ServioPhotoArtKind.before,
+                            },
+                            height: 52,
+                          ),
+                        ),
+                      )
+                    : ServioPhotoPreviewArt(
+                        label: payload.title,
+                        kind: switch (payload.type) {
+                          ChatContextType.warrantyBarang ||
+                          ChatContextType.warrantyJasa =>
+                            ServioPhotoArtKind.damage,
+                          ChatContextType.catalogJasa ||
+                          ChatContextType.orderJasa => ServioPhotoArtKind.after,
+                          ChatContextType.catalogBarang ||
+                          ChatContextType.orderBarang =>
+                            ServioPhotoArtKind.before,
+                        },
+                        height: 52,
+                      ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(

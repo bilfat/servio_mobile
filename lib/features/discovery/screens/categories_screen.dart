@@ -47,8 +47,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final catalog = widget.catalogController;
     if (catalog != null &&
         catalog.useRemoteApi &&
-        !catalog.hasLoadedInitial &&
-        !catalog.isLoading) {
+        !catalog.isLoading &&
+        (!catalog.hasLoadedInitial || catalog.categories.isEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(catalog.loadInitialCatalog());
@@ -111,8 +111,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           ),
         ),
       ],
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+      body: RefreshIndicator(
+        onRefresh: () =>
+            widget.catalogController?.loadInitialCatalog() ?? Future.value(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           Wrap(
             spacing: AppSpacing.sm,
@@ -176,7 +180,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               child: Column(
                 children: [
                   Text(
-                    'Belum ada kategori untuk kombinasi domain & jenis ini.',
+                    widget.catalogController?.errorMessage ??
+                        'Belum ada kategori untuk kombinasi domain & jenis ini.',
                     textAlign: TextAlign.center,
                     style: textTheme.bodySecondary.copyWith(
                       color: colors.textSecondary,
@@ -184,9 +189,19 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   DiscoveryFilterPill(
-                    label: 'Tampilkan Semua Domain',
+                    label: widget.catalogController?.errorMessage != null
+                        ? 'Muat Ulang'
+                        : 'Tampilkan Semua Domain',
                     selected: true,
-                    onTap: () => setState(() => _selectedDomainId = null),
+                    onTap: () {
+                      if (widget.catalogController?.errorMessage != null) {
+                        unawaited(
+                          widget.catalogController!.loadInitialCatalog(),
+                        );
+                      } else {
+                        setState(() => _selectedDomainId = null);
+                      }
+                    },
                   ),
                 ],
               ),
@@ -205,6 +220,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             ],
         ],
       ),
+        ),
         );
       },
     );

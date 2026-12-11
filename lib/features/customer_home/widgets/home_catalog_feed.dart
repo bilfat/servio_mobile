@@ -114,6 +114,7 @@ class _HomeCatalogFeedState extends State<HomeCatalogFeed> {
       merchantName: product.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: product.primaryImageUrl,
     );
     FloatingToast.show(
       context,

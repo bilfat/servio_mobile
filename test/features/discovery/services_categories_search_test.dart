@@ -1,6 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:servio_mobile/features/discovery/controllers/discovery_catalog_controller.dart';
+import 'package:servio_mobile/features/discovery/services/discovery_api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../fixtures/test_seeded_controllers.dart';
 
@@ -843,6 +850,96 @@ void main() {
             reason: 'Overflow on ${screen.runtimeType}: $ex',
           );
         }
+      },
+    );
+
+    testWidgets(
+      'ServiceMediaCarousel image fallback & ServiceDetailScreen remote cold-start avoid overflow and premature not-found flash',
+      (tester) async {
+        final base = MockServices.all.first;
+        await tester.pumpWidget(
+          wrapScreen(
+            theme: AppTheme.dark(),
+            width: 360,
+            textScale: 1.3,
+            child: Scaffold(
+              body: ServiceMediaCarousel(
+                service: base,
+                galleryUrls: const [
+                  'http://127.0.0.1:8004/api/v1/service-media/sample-1',
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final detailGate = Completer<http.Response>();
+        final client = MockClient((req) async {
+          if (req.url.path.endsWith('/services/cold-srv-1')) {
+            return detailGate.future;
+          }
+          return http.Response('{"success":true,"data":[]}', 200);
+        });
+        final catalog = DiscoveryCatalogController(
+          apiService: DiscoveryApiService(httpClient: client),
+          useRemoteApi: true,
+        );
+        addTearDown(() {
+          catalog.dispose();
+          client.close();
+        });
+
+        await tester.pumpWidget(
+          wrapScreen(
+            child: ServiceDetailScreen(
+              serviceId: 'cold-srv-1',
+              catalogController: catalog,
+            ),
+          ),
+        );
+        // Frame 1 before postFrameCallback completes: must show spinner, not EmptyStateView.
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.text('Layanan Tidak Ditemukan'), findsNothing);
+
+        detailGate.complete(
+          http.Response(
+            jsonEncode({
+              'success': true,
+              'data': {
+                'id': 'cold-srv-1',
+                'display_name': 'Servis Dingin Live',
+                'description': 'Deskripsi layanan',
+                'pricing': {
+                  'model': 'RANGE',
+                  'min_price_idr': 100000,
+                  'max_price_idr': 150000,
+                },
+                'survey': {
+                  'requirement': 'OPTIONAL',
+                  'fee_model': 'PAID',
+                  'fee_idr': 25000,
+                },
+                'duration': {'min': 1, 'max': 2, 'unit': 'HOUR'},
+                'gallery': [
+                  {'url': '/api/v1/service-media/sample-1', 'is_primary': true},
+                ],
+                'provider': {
+                  'organization_id': 'org-1',
+                  'store_name': 'Mitra Test',
+                  'office_city': 'Jakarta',
+                  'latitude': -6.2,
+                  'longitude': 106.8,
+                },
+              },
+            }),
+            200,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Servis Dingin Live'), findsWidgets);
+        expect(tester.takeException(), isNull);
       },
     );
   });

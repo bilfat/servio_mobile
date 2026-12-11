@@ -176,7 +176,9 @@ class ServiceSummaryCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
-                        '${service.rating.toStringAsFixed(1)} · ${service.completedJobs} pekerjaan selesai',
+                        service.rating > 0
+                            ? '${service.rating.toStringAsFixed(1)} · ${service.completedJobs} pekerjaan selesai'
+                            : 'Layanan baru · Terverifikasi mitra',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.tabularStyle(
@@ -212,12 +214,14 @@ class ServiceUnifiedInfoCard extends StatelessWidget {
     required this.selectedCityCode,
     required this.onCityChanged,
     this.onApplyToActiveLocation,
+    this.isCoveredOverride,
   });
 
   final ServiceItemModel service;
   final String selectedCityCode;
   final ValueChanged<OfficialCity> onCityChanged;
   final ValueChanged<OfficialCity>? onApplyToActiveLocation;
+  final bool? isCoveredOverride;
 
   void _openWarrantySheet(BuildContext context) {
     ServioBottomSheet.show<void>(
@@ -245,6 +249,7 @@ class ServiceUnifiedInfoCard extends StatelessWidget {
             onCityChanged: onCityChanged,
             onApplyToActiveLocation: onApplyToActiveLocation,
             embeddedInUnifiedCard: true,
+            isCoveredOverride: isCoveredOverride,
           ),
           if (service.hasWarranty) ...[
             Divider(height: 1, thickness: 1, color: colors.border),

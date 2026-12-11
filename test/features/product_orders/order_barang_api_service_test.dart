@@ -111,6 +111,7 @@ void main() {
     await service.removeCartItem('cart-item-1');
 
     expect(requests.length, 4);
+    expect(requests[0].url.path, '/api/v1/order-barang/cart');
     expect(requests[0].headers['Authorization'], 'Bearer cust_05a_token');
     expect(requests[1].headers['Idempotency-Key'], isNotEmpty);
   });

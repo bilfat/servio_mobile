@@ -18,10 +18,14 @@ class OrderBarangApiService {
   }) : _client =
            client ??
            ApiClient(httpClient: httpClient, tokenStorage: tokenStorage),
-       _baseUrl = (baseUrl ?? ApiConfig.orderBarangBaseUrl).replaceFirst(
-         RegExp(r'/+$'),
-         '',
-       );
+       _baseUrl = _normalizeBaseUrl(baseUrl ?? ApiConfig.orderBarangBaseUrl);
+
+  static String _normalizeBaseUrl(String raw) {
+    final cleaned = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+    return cleaned.endsWith('/order-barang')
+        ? cleaned
+        : '$cleaned/order-barang';
+  }
 
   final ApiClient _client;
   final String _baseUrl;

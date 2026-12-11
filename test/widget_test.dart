@@ -57,6 +57,7 @@ import 'package:servio_mobile/features/discovery/screens/service_detail_screen.d
 import 'package:servio_mobile/features/discovery/screens/services_catalog_screen.dart';
 import 'package:servio_mobile/features/discovery/screens/unified_search_screen.dart';
 import 'package:servio_mobile/features/onboarding/screens/onboarding_screen.dart';
+import 'package:servio_mobile/features/onboarding/models/onboarding_slide_model.dart';
 import 'package:servio_mobile/features/discovery/widgets/product_card.dart';
 import 'package:servio_mobile/features/discovery/widgets/service_card.dart';
 import 'package:servio_mobile/features/product_orders/screens/product_order_detail_screen.dart';
@@ -132,7 +133,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Urusan Rumah & Kendaraan Beres Tanpa Ribet'),
+        find.text(OnboardingSlideModel.slides.first.headline),
         findsOneWidget,
       );
     },

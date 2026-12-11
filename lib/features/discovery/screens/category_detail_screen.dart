@@ -75,8 +75,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     catalog?.addListener(_onCatalogUpdated);
     if (catalog != null &&
         catalog.useRemoteApi &&
-        !catalog.hasLoadedInitial &&
-        !catalog.isLoading) {
+        !catalog.isLoading &&
+        (!catalog.hasLoadedInitial ||
+            (catalog.services.isEmpty && catalog.products.isEmpty))) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(_loadRemoteCatalogAndSyncTab(catalog));
@@ -207,6 +208,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       merchantName: product.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: product.primaryImageUrl,
     );
     FloatingToast.show(
       context,

@@ -68,7 +68,7 @@ void main() {
       expect(find.text('Produk'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
       expect(find.text('Repair & Teknis'), findsOneWidget);
-      expect(find.text('Sparepart Asli'), findsOneWidget);
+      expect(find.text('Sparepart'), findsOneWidget);
 
       await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();

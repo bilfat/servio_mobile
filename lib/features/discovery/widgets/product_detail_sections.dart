@@ -126,7 +126,9 @@ class ProductSummaryCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
-                        '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual',
+                        product.reviewCount > 0 || product.rating > 0
+                            ? '${product.rating.toStringAsFixed(1)} (${product.reviewCount} ulasan) · ${product.soldCount} terjual'
+                            : 'Belum ada ulasan · ${product.soldCount} terjual',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.tabularStyle(
@@ -313,7 +315,9 @@ class ProductUnifiedTransactionCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            product.warrantySummary,
+                            product.warrantySummary.trim().isNotEmpty
+                                ? product.warrantySummary
+                                : 'Jaminan produk sesuai deskripsi & proteksi retur 7 hari',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.caption.copyWith(

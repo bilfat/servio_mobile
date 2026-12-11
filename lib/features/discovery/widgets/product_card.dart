@@ -14,6 +14,7 @@ import '../../../shared/widgets/fly_to_cart_overlay.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/product_model.dart';
+import 'catalog_card_parts.dart';
 import 'catalog_hero_visual.dart';
 
 /// Compact 1|1 catalog card for a sparepart or equipment listing (`CUST-01`, `CUST-06`).
@@ -95,11 +96,21 @@ class _ProductCardState extends State<ProductCard> {
     }
   }
 
+  String _resolveHeroMediaKey(ProductItemModel product) {
+    for (final media in product.media) {
+      if (CatalogHeroVisual.isImageUrl(media.urlOrKey)) {
+        return media.urlOrKey;
+      }
+    }
+    return product.imageIconKey;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final product = widget.product;
+    final heroMediaKey = _resolveHeroMediaKey(product);
     final canAddToCart =
         product.hasStock && !_isOutOfRange && widget.onAddToCart != null;
 
@@ -127,7 +138,8 @@ class _ProductCardState extends State<ProductCard> {
                       key: _flightSourceKey,
                       child: CatalogHeroVisual(
                         domainId: product.domainId,
-                        iconKey: product.imageIconKey,
+                        iconKey: heroMediaKey,
+                        fallbackIconKey: product.imageIconKey,
                         outerPadding: AppSpacing.sm,
                         topStartBadge: _stockBadge(),
                         topEndBadge: widget.distanceKm != null
@@ -145,24 +157,12 @@ class _ProductCardState extends State<ProductCard> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    if (_isOutOfRange) ...[
-                      const StatusBadge(
-                        label: 'Di Luar Jangkauan',
-                        tone: StatusBadgeTone.error,
-                        icon: PhosphorIconsFill.warningCircle,
-                        compact: true,
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    Text(
-                      product.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyPrimary.copyWith(
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                      ),
+                    CatalogCardTitle(text: product.title),
+                    const SizedBox(height: 4),
+                    CatalogCardIdentity(
+                      name: product.merchantName,
+                      icon: PhosphorIconsFill.storefront,
+                      onTap: widget.onMerchantTap,
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -171,116 +171,40 @@ class _ProductCardState extends State<ProductCard> {
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.caption.copyWith(color: colors.textMuted),
                     ),
-                    const SizedBox(height: 4),
-                    _MerchantLinkRow(
-                      merchantName: product.merchantName,
-                      onTap: widget.onMerchantTap,
+                    const SizedBox(height: 6),
+                    CatalogCardRating(
+                      rating: product.rating,
+                      reviewCount: product.soldCount,
+                      emptyLabel: 'Belum ada ulasan',
+                      suffixText: 'terjual',
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          PhosphorIconsFill.star,
-                          size: 13,
-                          color: colors.warning,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            product.rating > 0
-                                ? '${product.rating.toStringAsFixed(1)} · ${product.soldCount} terjual'
-                                : 'Belum ada ulasan',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.tabularStyle(
-                              textTheme.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _formatPriceRange(),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.tabularStyle(
-                            textTheme.bodyPrimary.copyWith(
-                              color: colors.primaryBright,
-                              fontWeight: FontWeight.w800,
-                              height: 1.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      _CompactCartIconButton(
-                        key: ValueKey('product_card_add_cart_${product.id}'),
-                        enabled: canAddToCart,
-                        onPressed:
-                            canAddToCart ? _handleAddToCartPressed : null,
+                    if (_isOutOfRange) ...[
+                      const SizedBox(height: 6),
+                      const StatusBadge(
+                        label: 'Di Luar Jangkauan',
+                        tone: StatusBadgeTone.error,
+                        icon: PhosphorIconsFill.warningCircle,
+                        compact: true,
                       ),
                     ],
+                  ],
+                ),
+                const CatalogCardDivider(),
+                CatalogCardPriceFooter(
+                  priceCaption: product.maxPrice > product.minPrice
+                      ? 'Rentang harga'
+                      : 'Harga',
+                  priceLabel: _formatPriceRange(),
+                  action: _CompactCartIconButton(
+                    key: ValueKey('product_card_add_cart_${product.id}'),
+                    enabled: canAddToCart,
+                    onPressed: canAddToCart ? _handleAddToCartPressed : null,
                   ),
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MerchantLinkRow extends StatelessWidget {
-  const _MerchantLinkRow({required this.merchantName, this.onTap});
-
-  final String merchantName;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.servioColors;
-    final textTheme = context.servioText;
-
-    final content = Row(
-      children: [
-        Icon(
-          PhosphorIconsRegular.storefront,
-          size: 13,
-          color: onTap != null ? colors.primaryBright : colors.textSecondary,
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            merchantName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.caption.copyWith(
-              color: onTap != null ? colors.primaryBright : colors.textSecondary,
-              fontWeight: onTap != null ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    );
-
-    if (onTap == null) return content;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.xsAll,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: content,
       ),
     );
   }

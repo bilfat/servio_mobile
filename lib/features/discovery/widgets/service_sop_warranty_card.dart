@@ -35,6 +35,15 @@ class _ServiceSopWarrantyCardState extends State<ServiceSopWarrantyCard> {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final service = widget.service;
+    final hasDescription =
+        widget.showDescription && service.description.trim().isNotEmpty;
+    final sopSteps = service.sopSteps.isNotEmpty
+        ? service.sopSteps
+        : const <String>[
+            'Inspeksi & cek kondisi awal di lokasi',
+            'Penanganan sesuai standar teknis mitra',
+            'Uji fungsi & dokumentasi hasil kerja',
+          ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,7 +56,7 @@ class _ServiceSopWarrantyCardState extends State<ServiceSopWarrantyCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.showDescription) ...[
+              if (hasDescription) ...[
                 Text(
                   'Deskripsi Layanan',
                   style: textTheme.h3.copyWith(color: colors.textPrimary),
@@ -107,8 +116,8 @@ class _ServiceSopWarrantyCardState extends State<ServiceSopWarrantyCard> {
               DiscoveryTwoColumnGrid<({int index, String step})>(
                 spacing: AppSpacing.sm,
                 entries: [
-                  for (var i = 0; i < service.sopSteps.length; i++)
-                    (index: i + 1, step: service.sopSteps[i]),
+                  for (var i = 0; i < sopSteps.length; i++)
+                    (index: i + 1, step: sopSteps[i]),
                 ],
                 itemBuilder: (item) => Container(
                   padding: const EdgeInsets.all(AppSpacing.sm),

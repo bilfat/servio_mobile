@@ -17,6 +17,7 @@ class CartLineItem {
     required this.stock,
     required this.quantity,
     this.selected = true,
+    this.imageUrl,
     this.relatedServiceId,
     this.relatedServiceTitle,
   });
@@ -31,6 +32,7 @@ class CartLineItem {
   final int stock;
   final int quantity;
   final bool selected;
+  final String? imageUrl;
   final String? relatedServiceId;
   final String? relatedServiceTitle;
 
@@ -47,6 +49,7 @@ class CartLineItem {
     int? stock,
     int? quantity,
     bool? selected,
+    String? imageUrl,
     String? relatedServiceId,
     String? relatedServiceTitle,
   }) {
@@ -61,6 +64,7 @@ class CartLineItem {
       stock: stock ?? this.stock,
       quantity: quantity ?? this.quantity,
       selected: selected ?? this.selected,
+      imageUrl: imageUrl ?? this.imageUrl,
       relatedServiceId: relatedServiceId ?? this.relatedServiceId,
       relatedServiceTitle: relatedServiceTitle ?? this.relatedServiceTitle,
     );
@@ -99,6 +103,13 @@ class CartController extends ChangeNotifier {
   bool _isLoading = false;
   String? _syncError;
   bool _disposed = false;
+  Future<void> _pendingMutation = Future<void>.value();
+
+  Future<void> _enqueueRemoteMutation(Future<void> Function() task) {
+    final next = _pendingMutation.then((_) => task(), onError: (_) => task());
+    _pendingMutation = next.catchError((_) {});
+    return next;
+  }
 
   bool get hasRemoteSupport =>
       _apiService != null && (_canUseRemote?.call() ?? true);
@@ -134,9 +145,15 @@ class CartController extends ChangeNotifier {
     _syncError = null;
     _safeNotify();
     try {
+      await _pendingMutation;
       final previousSelection = <String, bool>{
         for (final item in _items)
           _itemKey(item.productId, item.variantId): item.selected,
+      };
+      final previousImages = <String, String>{
+        for (final item in _items)
+          if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+            _itemKey(item.productId, item.variantId): item.imageUrl!,
       };
       final remoteItems = await _apiService!.fetchCart();
       _items.clear();
@@ -144,9 +161,14 @@ class CartController extends ChangeNotifier {
       for (final entry in remoteItems) {
         final key = _itemKey(entry.item.productId, entry.item.variantId);
         _backendItemIds[key] = entry.backendItemId;
+        final resolvedImg = (entry.item.imageUrl != null &&
+                entry.item.imageUrl!.isNotEmpty)
+            ? entry.item.imageUrl
+            : previousImages[key];
         _items.add(
           entry.item.copyWith(
             selected: previousSelection[key] ?? entry.item.selected,
+            imageUrl: resolvedImg,
           ),
         );
       }
@@ -219,6 +241,7 @@ class CartController extends ChangeNotifier {
     required int stock,
     int quantity = 1,
     bool selected = true,
+    String? imageUrl,
     String? relatedServiceId,
     String? relatedServiceTitle,
   }) {
@@ -236,6 +259,9 @@ class CartController extends ChangeNotifier {
         stock: stock,
         quantity: mergedQty,
         selected: selected,
+        imageUrl: (imageUrl != null && imageUrl.isNotEmpty)
+            ? imageUrl
+            : existing.imageUrl,
         relatedServiceId: relatedServiceId ?? existing.relatedServiceId,
         relatedServiceTitle:
             relatedServiceTitle ?? existing.relatedServiceTitle,
@@ -253,6 +279,7 @@ class CartController extends ChangeNotifier {
           stock: stock,
           quantity: quantity.clamp(1, stock),
           selected: selected,
+          imageUrl: imageUrl,
           relatedServiceId: relatedServiceId,
           relatedServiceTitle: relatedServiceTitle,
         ),
@@ -261,11 +288,13 @@ class CartController extends ChangeNotifier {
     notifyListeners();
     if (hasRemoteSupport) {
       unawaited(
-        _syncAddRemote(
-          productId: productId,
-          variantId: variantId,
-          quantity: quantity,
-          merchantId: merchantId,
+        _enqueueRemoteMutation(
+          () => _syncAddRemote(
+            productId: productId,
+            variantId: variantId,
+            quantity: quantity,
+            merchantId: merchantId,
+          ),
         ),
       );
     }
@@ -325,7 +354,11 @@ class CartController extends ChangeNotifier {
     }
     notifyListeners();
     if (hasRemoteSupport) {
-      unawaited(_syncQuantityRemote(productId, variantId, quantity));
+      unawaited(
+        _enqueueRemoteMutation(
+          () => _syncQuantityRemote(productId, variantId, quantity),
+        ),
+      );
     }
   }
 
@@ -399,7 +432,9 @@ class CartController extends ChangeNotifier {
       notifyListeners();
     }
     if (hasRemoteSupport) {
-      unawaited(_syncRemoveRemote(productId, variantId));
+      unawaited(
+        _enqueueRemoteMutation(() => _syncRemoveRemote(productId, variantId)),
+      );
     }
   }
 

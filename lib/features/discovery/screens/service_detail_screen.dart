@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
+import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/indonesia_regions_mock.dart';
 import '../../../core/router/route_names.dart';
 import '../../../core/state/app_session_controller.dart';
 import '../../../core/state/cart_controller.dart';
@@ -10,6 +12,7 @@ import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
@@ -19,6 +22,7 @@ import '../controllers/discovery_catalog_controller.dart';
 import '../models/product_model.dart';
 import '../models/review_model.dart';
 import '../models/service_model.dart';
+import '../widgets/catalog_hero_visual.dart';
 import '../widgets/discovery_cart_action_button.dart';
 import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
@@ -67,6 +71,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   late String _selectedCityCode;
   String? _lastLocationCityCode;
   bool _isFavorite = false;
+  bool _pendingInitialDetailLoad = false;
   int? _selectedRatingFilter;
 
   AppSessionController get _session =>
@@ -86,18 +91,29 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     _location.addListener(_syncWithActiveLocation);
     final catalog = widget.catalogController;
     if (catalog != null && catalog.useRemoteApi) {
+      _pendingInitialDetailLoad = catalog.findServiceById(widget.serviceId) == null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final active = _location.activeLocation;
-        unawaited(
-          catalog.loadServiceDetail(
-            widget.serviceId,
-            lat: active.latitude,
-            lng: active.longitude,
-            cityCode: active.cityCode,
-          ),
-        );
+        unawaited(_triggerDetailLoad());
       });
+    }
+  }
+
+  Future<void> _triggerDetailLoad() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final active = _location.activeLocation;
+    try {
+      await catalog.loadServiceDetail(
+        widget.serviceId,
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+    } finally {
+      if (mounted && _pendingInitialDetailLoad) {
+        setState(() => _pendingInitialDetailLoad = false);
+      }
     }
   }
 
@@ -120,8 +136,11 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     super.dispose();
   }
 
-  void _handleBookPressed(ServiceItemModel service) {
-    if (!service.supportsCity(_selectedCityCode)) return;
+  void _handleBookPressed(
+    ServiceItemModel service, {
+    required bool isCovered,
+  }) {
+    if (!isCovered) return;
     if (!_session.isAuthenticated || _session.isGuest) {
       showGuestBookingGateSheet(
         context,
@@ -146,12 +165,26 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       );
       return;
     }
+    final galleryThumb = widget.catalogController
+        ?.galleryUrlsForService(service.id)
+        .where(CatalogHeroVisual.isImageUrl)
+        .firstOrNull;
+    final thumbUrl = CatalogHeroVisual.isImageUrl(service.imageIconKey)
+        ? service.imageIconKey
+        : galleryThumb;
     Navigator.of(context).pushNamed(
       RouteNames.chatWith(
         partnerId: service.providerId,
         partnerName: service.providerName,
         partnerRole: 'provider',
         organizationId: service.providerId,
+        contextType: 'catalog_jasa',
+        contextId: service.id,
+        contextTitle: service.title,
+        contextSubtitle: 'Mitra: ${service.providerName} · ${service.durationLabel}',
+        contextRoute: RouteNames.serviceDetail(service.id),
+        contextPrice: CurrencyFormatter.formatIdr(service.minPrice),
+        contextThumb: thumbUrl,
       ),
     );
   }
@@ -231,6 +264,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       merchantName: product.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: product.primaryImageUrl,
     );
     FloatingToast.show(
       context,
@@ -239,21 +273,58 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     );
   }
 
+  bool _resolveCoverage(
+    ServiceItemModel service,
+    DiscoveryCatalogController? catalog,
+  ) {
+    if (service.supportedCities.isNotEmpty) {
+      return service.supportsCity(_selectedCityCode);
+    }
+    if (catalog != null &&
+        catalog.useRemoteApi &&
+        _selectedCityCode == _location.activeLocation.cityCode) {
+      final serverServiceable = catalog.serviceServiceableFor(service.id);
+      if (serverServiceable != null) {
+        return serverServiceable;
+      }
+    }
+    final selectedCity = IndonesiaRegionsMock.findCityByCode(_selectedCityCode);
+    if (selectedCity == null) return true;
+    return DistanceCalculator.calculateKm(
+          selectedCity.latitude,
+          selectedCity.longitude,
+          service.latitude,
+          service.longitude,
+        ) <=
+        AppConstants.maxCoverageRadiusKm;
+  }
+
   List<ServiceItemModel> _similarServices(
     ServiceItemModel service,
     DiscoveryCatalogController? catalog,
   ) {
-    final all = catalog?.services ?? const <ServiceItemModel>[];
-    final sameDomain = all
-        .where((s) => s.domainId == service.domainId && s.id != service.id)
-        .toList(growable: false);
-    if (sameDomain.isNotEmpty) {
-      return sameDomain.take(4).toList(growable: false);
+    final seen = <String>{service.id};
+    final out = <ServiceItemModel>[];
+    for (final item in catalog?.relatedServicesForService(service) ??
+        const <ServiceItemModel>[]) {
+      if (seen.add(item.id)) {
+        out.add(item);
+        if (out.length >= 4) return out;
+      }
     }
-    return all
-        .where((s) => s.id != service.id)
-        .take(4)
-        .toList(growable: false);
+    for (final item in catalog?.services ?? const <ServiceItemModel>[]) {
+      if (item.domainId == service.domainId && seen.add(item.id)) {
+        out.add(item);
+        if (out.length >= 4) return out;
+      }
+    }
+    for (final item in catalog?.services ?? const <ServiceItemModel>[]) {
+      if (seen.add(item.id)) {
+        out.add(item);
+        if (out.length >= 4) return out;
+      }
+    }
+    return out;
   }
 
   @override
@@ -274,13 +345,26 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
         final service = catalog?.findServiceById(widget.serviceId);
 
         if (service == null) {
+          if (_pendingInitialDetailLoad || (catalog?.isLoadingDetail ?? false)) {
+            return const FocusedPageScaffold(
+              title: 'Detail Layanan',
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final hasRemote = catalog?.useRemoteApi ?? false;
           return FocusedPageScaffold(
             title: 'Detail Layanan',
             body: EmptyStateView(
               title: 'Layanan Tidak Ditemukan',
-              message: 'Layanan yang Anda cari sudah tidak tersedia.',
-              actionLabel: 'Kembali ke Katalog',
-              onAction: () => Navigator.of(context).maybePop(),
+              message: catalog?.errorMessage ??
+                  'Layanan yang Anda cari sudah tidak tersedia.',
+              actionLabel: hasRemote ? 'Muat Ulang' : 'Kembali ke Katalog',
+              onAction: hasRemote
+                  ? () {
+                      setState(() => _pendingInitialDetailLoad = true);
+                      unawaited(_triggerDetailLoad());
+                    }
+                  : () => Navigator.of(context).maybePop(),
             ),
           );
         }
@@ -300,7 +384,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
               totalCount: 0,
               starCounts: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
             );
-        final isCovered = service.supportsCity(_selectedCityCode);
+        final isCovered = _resolveCoverage(service, catalog);
         final active = _location.activeLocation;
         final isFavorite = _isGuestFavoriteBlocked
             ? false
@@ -354,14 +438,20 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                     )
                 : null,
             onChatTap: () => _handleChatPressed(service),
-            onBookTap: isCovered ? () => _handleBookPressed(service) : null,
+            onBookTap: isCovered
+                ? () => _handleBookPressed(service, isCovered: isCovered)
+                : null,
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ServiceMediaCarousel(service: service),
+                ServiceMediaCarousel(
+                  service: service,
+                  galleryUrls:
+                      catalog?.galleryUrlsForService(service.id) ?? const [],
+                ),
                 const SizedBox(height: AppSpacing.lg),
                 ServiceSummaryCard(
                   service: service,
@@ -380,6 +470,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                 ServiceUnifiedInfoCard(
                   service: service,
                   selectedCityCode: _selectedCityCode,
+                  isCoveredOverride: isCovered,
                   onCityChanged: (city) =>
                       setState(() => _selectedCityCode = city.code),
                   onApplyToActiveLocation: (city) {

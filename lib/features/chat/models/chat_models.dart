@@ -115,6 +115,7 @@ class ChatContextPayload {
     required this.targetRoute,
     this.priceLabel,
     this.statusLabel,
+    this.thumbnailUrl,
   });
 
   final ChatContextType type;
@@ -124,6 +125,7 @@ class ChatContextPayload {
   final String targetRoute;
   final String? priceLabel;
   final String? statusLabel;
+  final String? thumbnailUrl;
 }
 
 /// Single chat message inside a conversation thread.

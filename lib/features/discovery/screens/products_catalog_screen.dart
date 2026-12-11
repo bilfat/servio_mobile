@@ -15,7 +15,6 @@ import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/floating_toast.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
-import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../controllers/discovery_catalog_controller.dart';
@@ -24,6 +23,7 @@ import '../models/product_model.dart';
 import '../models/storefront_model.dart';
 import '../widgets/catalog_summary_strip.dart';
 import '../widgets/discovery_cart_action_button.dart';
+import '../widgets/catalog_search_filter_bar.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/product_card.dart';
@@ -91,8 +91,8 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     final catalog = widget.catalogController;
     if (catalog != null &&
         catalog.useRemoteApi &&
-        !catalog.hasLoadedInitial &&
-        !catalog.isLoading) {
+        !catalog.isLoading &&
+        (!catalog.hasLoadedInitial || catalog.products.isEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         unawaited(catalog.loadInitialCatalog());
@@ -160,6 +160,31 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
     });
   }
 
+  Future<void> _refreshProductsCatalog() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final active = _location.activeLocation;
+    if (!_hasRemoteQueryOrFilter) {
+      if (mounted) {
+        setState(() => _remoteFilteredProducts = null);
+      }
+      await catalog.loadInitialCatalog(
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+      return;
+    }
+    if (catalog.categories.isEmpty) {
+      await catalog.loadInitialCatalog(
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+    }
+    await _triggerRemoteProducts();
+  }
+
   void _scheduleRemoteSearch() {
     final catalog = widget.catalogController;
     if (catalog == null || !catalog.useRemoteApi) return;
@@ -222,6 +247,7 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
       merchantName: product.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: product.primaryImageUrl,
     );
     FloatingToast.show(
       context,
@@ -394,10 +420,14 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
-                  ServioTextField(
+                  CatalogSearchFilterBar(
                     controller: _searchController,
-                    hint: 'Cari freon, filter AC, PCB, oli...',
-                    prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                    hint: 'Cari sparepart...',
+                    activeFilterCount: _criteria.activeFilterCount,
+                    filtersActive: _criteria.hasActiveFilters,
+                    filterButtonKey: const ValueKey('products_filter_button'),
+                    filterSemanticLabel: 'Buka filter produk',
+                    onOpenFilter: _openFilterSheet,
                     onChanged: (value) {
                       setState(() {
                         _query = value;
@@ -407,49 +437,23 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
                       });
                       _scheduleRemoteSearch();
                     },
-                    suffix: _query.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchDebounce?.cancel();
-                              _searchController.clear();
-                              setState(() {
-                                _query = '';
-                                if (!_hasRemoteQueryOrFilter) {
-                                  _remoteFilteredProducts = null;
-                                }
-                              });
-                              unawaited(_triggerRemoteProducts());
-                            },
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            tooltip: 'Hapus pencarian',
-                            icon: Icon(
-                              PhosphorIconsRegular.x,
-                              size: 18,
-                              color: colors.textSecondary,
-                            ),
-                          )
-                        : null,
+                    onClear: () {
+                      _searchDebounce?.cancel();
+                      _searchController.clear();
+                      setState(() {
+                        _query = '';
+                        if (!_hasRemoteQueryOrFilter) {
+                          _remoteFilteredProducts = null;
+                        }
+                      });
+                      unawaited(_triggerRemoteProducts());
+                    },
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        DiscoveryFilterPill(
-                          key: const ValueKey('products_filter_button'),
-                          label: 'Filter',
-                          icon: PhosphorIconsRegular.slidersHorizontal,
-                          domainId: 'sparepart',
-                          trailingBadge: _criteria.activeFilterCount > 0
-                              ? '${_criteria.activeFilterCount}'
-                              : null,
-                          selected: _criteria.hasActiveFilters,
-                          onTap: _openFilterSheet,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: const ValueKey('products_location_pill'),
                           label:
@@ -493,21 +497,53 @@ class _ProductsCatalogScreenState extends State<ProductsCatalogScreen> {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _triggerRemoteProducts,
-                child: products.isEmpty
-                    ? ScrollableEmptyState(
-                        padding: EdgeInsets.only(
-                          bottom: widget.embeddedInShell
-                              ? AppSpacing.bottomNavClearance(context)
-                              : 0,
-                        ),
-                        title: 'Produk Tidak Ditemukan',
-                        message:
-                            'Tidak ada sparepart dalam radius atau filter aktif Anda.',
-                        icon: PhosphorIconsRegular.package,
-                        actionLabel: 'Reset Filter',
-                        onAction: _resetAll,
+                onRefresh: _refreshProductsCatalog,
+                child:
+                    ((catalog?.isLoading ?? false) ||
+                            (catalog?.isLoadingFiltered ?? false)) &&
+                        products.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(height: 160),
+                          Center(child: CircularProgressIndicator()),
+                        ],
                       )
+                    : products.isEmpty
+                    ? (catalog?.errorMessage != null &&
+                              catalog!.products.isEmpty &&
+                              !_hasRemoteQueryOrFilter
+                          ? ScrollableEmptyState(
+                              padding: EdgeInsets.only(
+                                bottom: widget.embeddedInShell
+                                    ? AppSpacing.bottomNavClearance(context)
+                                    : 0,
+                              ),
+                              title: 'Gagal Memuat Produk',
+                              message: catalog.errorMessage!,
+                              icon: PhosphorIconsRegular.warningCircle,
+                              actionLabel: 'Muat Ulang',
+                              onAction: () =>
+                                  unawaited(_refreshProductsCatalog()),
+                            )
+                          : ScrollableEmptyState(
+                              padding: EdgeInsets.only(
+                                bottom: widget.embeddedInShell
+                                    ? AppSpacing.bottomNavClearance(context)
+                                    : 0,
+                              ),
+                              title: 'Produk Tidak Ditemukan',
+                              message: _hasRemoteQueryOrFilter
+                                  ? 'Tidak ada sparepart dalam radius atau filter aktif Anda.'
+                                  : 'Belum ada produk atau sparepart aktif yang tersedia saat ini.',
+                              icon: PhosphorIconsRegular.package,
+                              actionLabel: _hasRemoteQueryOrFilter
+                                  ? 'Reset Filter'
+                                  : 'Muat Ulang',
+                              onAction: _hasRemoteQueryOrFilter
+                                  ? _resetAll
+                                  : () => unawaited(_refreshProductsCatalog()),
+                            ))
                     : ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: EdgeInsets.fromLTRB(

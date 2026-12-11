@@ -1043,6 +1043,49 @@ void main() {
       expect(controller.reviewsForService('srv-race-1'), isEmpty);
       expect(controller.services.any((s) => s.id == 'srv-race-1'), isFalse);
     });
+
+    test('loadInitialCatalog keeps hasLoadedInitial false on error and recovers on retry', () async {
+      var attempt = 0;
+      final mockClient = MockClient((request) async {
+        attempt++;
+        if (attempt <= 3) {
+          return http.Response('Service unavailable', 503);
+        }
+        if (request.url.port == 8002) {
+          return _json({'success': true, 'data': []});
+        }
+        if (request.url.port == 8004) {
+          return _json({
+            'success': true,
+            'data': {
+              'items': [
+                {
+                  'id': 'srv-recover-1',
+                  'display_name': 'Servis AC Recovery',
+                  'pricing': {'min_price_idr': 90000, 'max_price_idr': 120000},
+                },
+              ],
+            },
+          });
+        }
+        return _json({'success': true, 'data': []});
+      });
+
+      final controller = DiscoveryCatalogController(
+        apiService: _createService(mockClient),
+        useRemoteApi: true,
+      );
+
+      await controller.loadInitialCatalog();
+      expect(controller.hasLoadedInitial, isFalse);
+      expect(controller.errorMessage, isNotNull);
+      expect(controller.services, isEmpty);
+
+      await controller.loadInitialCatalog();
+      expect(controller.hasLoadedInitial, isTrue);
+      expect(controller.errorMessage, isNull);
+      expect(controller.services.single.id, 'srv-recover-1');
+    });
   });
 }
 

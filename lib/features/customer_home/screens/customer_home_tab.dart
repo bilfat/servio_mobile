@@ -22,7 +22,8 @@ import '../../service_orders/models/service_order_enums.dart';
 import '../../service_orders/models/service_order_models.dart';
 import '../../spay/controllers/spay_wallet_controller.dart';
 import '../widgets/active_order_banner.dart';
-import '../widgets/big_category_grid.dart';
+import '../widgets/home_domain_chips.dart';
+import '../widgets/home_popular_services_carousel.dart';
 import '../widgets/guest_home_hero_card.dart';
 import '../widgets/home_catalog_feed.dart';
 import '../widgets/home_wallet_loyalty_strip.dart';
@@ -242,13 +243,25 @@ class _CustomerHomeTabState extends State<CustomerHomeTab> {
             const SizedBox(height: AppSpacing.md),
             _buildLiveOrderBanner(),
           ],
-          const SizedBox(height: AppSpacing.lg),
-          BigCategoryGrid(
+          const SizedBox(height: AppSpacing.md),
+          HomeDomainChips(
             catalogController: widget.catalogController,
             onDomainTap: (domain) =>
                 _pushNamed(RouteNames.searchWith(category: domain.id)),
             onProductsTap: () => _pushNamed(RouteNames.products),
             onAllCategoriesTap: () => _pushNamed(RouteNames.categories),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ListenableBuilder(
+            listenable:
+                widget.catalogController ?? const AlwaysStoppedAnimation(0),
+            builder: (context, _) => HomePopularServicesCarousel(
+              services: widget.catalogController?.services ?? const [],
+              isLoading: widget.catalogController?.isLoading ?? false,
+              onServiceTap: (service) =>
+                  _pushNamed(RouteNames.serviceDetail(service.id)),
+              onViewAllTap: () => _pushNamed(RouteNames.services),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Container(

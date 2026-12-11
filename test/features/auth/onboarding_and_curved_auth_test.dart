@@ -12,9 +12,6 @@ import 'package:servio_mobile/features/auth/screens/register_customer_screen.dar
 import 'package:servio_mobile/features/auth/widgets/auth_curved_gradient_header.dart';
 import 'package:servio_mobile/features/onboarding/models/onboarding_slide_model.dart';
 import 'package:servio_mobile/features/onboarding/screens/onboarding_screen.dart';
-import 'package:servio_mobile/features/onboarding/widgets/onboarding_3d_stage.dart';
-import 'package:servio_mobile/features/onboarding/widgets/onboarding_isometric_painters.dart';
-import 'package:servio_mobile/shared/widgets/status_badge.dart';
 
 void main() {
   setUp(() {
@@ -23,7 +20,7 @@ void main() {
   });
 
   testWidgets(
-    'OnboardingScreen renders all 5 bundled Gojek-style illustration assets and interactive stage pulse',
+    'OnboardingScreen renders all 5 vector scenes with headline copy and taps without error',
     (tester) async {
       final session = AppSessionController();
       addTearDown(session.dispose);
@@ -40,30 +37,13 @@ void main() {
         final slide = OnboardingSlideModel.slides[i];
         expect(find.text(slide.headline), findsOneWidget);
         expect(
-          find.byWidgetPredicate(
-            (w) =>
-                w is Semantics &&
-                w.properties.label == 'Ilustrasi interaktif ${slide.stageTag}',
-          ),
+          find.bySemanticsLabel('Ilustrasi ${slide.eyebrow}'),
           findsOneWidget,
         );
 
-        final expectedAsset = 'assets/images/onboarding_${i + 1}.jpg';
-        final matchingImages = tester
-            .widgetList<Image>(find.byType(Image))
-            .where(
-              (img) =>
-                  img.image is AssetImage &&
-                  (img.image as AssetImage).assetName == expectedAsset,
-            );
-        expect(
-          matchingImages,
-          isNotEmpty,
-          reason: 'Expected bundled image $expectedAsset on slide ${i + 1}',
+        await tester.tap(
+          find.bySemanticsLabel('Ilustrasi ${slide.eyebrow}').first,
         );
-
-        // Tap interactive stage to trigger pulse feedback without error.
-        await tester.tap(find.byKey(ValueKey('onboarding_image_${i + 1}')));
         await tester.pump(const Duration(milliseconds: 50));
         await tester.pumpAndSettle();
 
@@ -73,43 +53,6 @@ void main() {
         }
       }
       expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets(
-    'Onboarding3dStage falls back to OnboardingIsometricScenePainter when image fails',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: const Scaffold(
-            body: Onboarding3dStage(
-              slideIndex: 99,
-              pageOffset: 99.0,
-              stageTag: 'Fallback Stage',
-              badgeTone: StatusBadgeTone.primary,
-              height: 200,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final imageWidget = tester.widget<Image>(
-        find.byKey(const ValueKey('onboarding_image_100')),
-      );
-      expect(imageWidget.errorBuilder, isNotNull);
-
-      final fallbackWidget = imageWidget.errorBuilder!(
-        tester.element(find.byKey(const ValueKey('onboarding_image_100'))),
-        Exception('Missing asset'),
-        StackTrace.empty,
-      );
-      expect(fallbackWidget, isA<CustomPaint>());
-      expect(
-        (fallbackWidget as CustomPaint).painter,
-        isA<OnboardingIsometricScenePainter>(),
-      );
     },
   );
 

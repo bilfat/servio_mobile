@@ -13,13 +13,13 @@ import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/scrollable_empty_state.dart';
-import '../../../shared/widgets/servio_text_field.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../location/widgets/location_picker_sheet.dart';
 import '../controllers/discovery_catalog_controller.dart';
 import '../models/discovery_filter_models.dart';
 import '../models/service_model.dart';
 import '../widgets/catalog_summary_strip.dart';
+import '../widgets/catalog_search_filter_bar.dart';
 import '../widgets/discovery_filter_pill.dart';
 import '../widgets/discovery_two_column_grid.dart';
 import '../widgets/service_card.dart';
@@ -70,8 +70,8 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     final catalog = widget.catalogController;
     if (catalog != null &&
         catalog.useRemoteApi &&
-        !catalog.hasLoadedInitial &&
-        !catalog.isLoading) {
+        !catalog.isLoading &&
+        (!catalog.hasLoadedInitial || catalog.services.isEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final active = _location.activeLocation;
@@ -160,6 +160,31 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     setState(() {
       _remoteFilteredServices = hasFilter ? items : null;
     });
+  }
+
+  Future<void> _refreshServicesCatalog() async {
+    final catalog = widget.catalogController;
+    if (catalog == null || !catalog.useRemoteApi) return;
+    final active = _location.activeLocation;
+    if (!_hasRemoteQueryOrFilter) {
+      if (mounted) {
+        setState(() => _remoteFilteredServices = null);
+      }
+      await catalog.loadInitialCatalog(
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+      return;
+    }
+    if (catalog.categories.isEmpty) {
+      await catalog.loadInitialCatalog(
+        lat: active.latitude,
+        lng: active.longitude,
+        cityCode: active.cityCode,
+      );
+    }
+    await _triggerRemoteServices();
   }
 
   void _scheduleRemoteSearch() {
@@ -316,6 +341,7 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
         if (widget.catalogController != null) widget.catalogController!,
       ]),
       builder: (context, _) {
+        final catalog = widget.catalogController;
         final services = _filteredServices;
         final activeBadges = _activeBadges;
 
@@ -343,10 +369,14 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                     ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
-                  ServioTextField(
+                  CatalogSearchFilterBar(
                     controller: _searchController,
-                    hint: 'Cari jasa servis AC, listrik, pipa...',
-                    prefixIcon: PhosphorIconsRegular.magnifyingGlass,
+                    hint: 'Cari jasa servis...',
+                    activeFilterCount: _criteria.activeFilterCount,
+                    filtersActive: _criteria.hasActiveFilters,
+                    filterButtonKey: const ValueKey('services_filter_button'),
+                    filterSemanticLabel: 'Buka filter layanan',
+                    onOpenFilter: _openFilterSheet,
                     onChanged: (value) {
                       setState(() {
                         _query = value;
@@ -356,49 +386,23 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                       });
                       _scheduleRemoteSearch();
                     },
-                    suffix: _query.isNotEmpty
-                        ? IconButton(
-                            onPressed: () {
-                              _searchDebounce?.cancel();
-                              _searchController.clear();
-                              setState(() {
-                                _query = '';
-                                if (!_hasRemoteQueryOrFilter) {
-                                  _remoteFilteredServices = null;
-                                }
-                              });
-                              unawaited(_triggerRemoteServices());
-                            },
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            tooltip: 'Hapus pencarian',
-                            icon: Icon(
-                              PhosphorIconsRegular.x,
-                              size: 18,
-                              color: colors.textSecondary,
-                            ),
-                          )
-                        : null,
+                    onClear: () {
+                      _searchDebounce?.cancel();
+                      _searchController.clear();
+                      setState(() {
+                        _query = '';
+                        if (!_hasRemoteQueryOrFilter) {
+                          _remoteFilteredServices = null;
+                        }
+                      });
+                      unawaited(_triggerRemoteServices());
+                    },
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        DiscoveryFilterPill(
-                          key: const ValueKey('services_filter_button'),
-                          label: 'Filter',
-                          icon: PhosphorIconsRegular.slidersHorizontal,
-                          domainId: 'repair',
-                          trailingBadge: _criteria.activeFilterCount > 0
-                              ? '${_criteria.activeFilterCount}'
-                              : null,
-                          selected: _criteria.hasActiveFilters,
-                          onTap: _openFilterSheet,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
                         DiscoveryFilterPill(
                           key: const ValueKey('services_location_pill'),
                           label: _location.activeLocation.label,
@@ -450,21 +454,53 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _triggerRemoteServices,
-                child: services.isEmpty
-                    ? ScrollableEmptyState(
-                        padding: EdgeInsets.only(
-                          bottom: widget.embeddedInShell
-                              ? AppSpacing.bottomNavClearance(context)
-                              : 0,
-                        ),
-                        title: 'Layanan Tidak Ditemukan',
-                        message:
-                            'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.',
-                        icon: PhosphorIconsRegular.magnifyingGlass,
-                        actionLabel: 'Reset Filter',
-                        onAction: _resetAll,
+                onRefresh: _refreshServicesCatalog,
+                child:
+                    ((catalog?.isLoading ?? false) ||
+                            (catalog?.isLoadingFiltered ?? false)) &&
+                        services.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(height: 160),
+                          Center(child: CircularProgressIndicator()),
+                        ],
                       )
+                    : services.isEmpty
+                    ? (catalog?.errorMessage != null &&
+                              catalog!.services.isEmpty &&
+                              !_hasRemoteQueryOrFilter
+                          ? ScrollableEmptyState(
+                              padding: EdgeInsets.only(
+                                bottom: widget.embeddedInShell
+                                    ? AppSpacing.bottomNavClearance(context)
+                                    : 0,
+                              ),
+                              title: 'Gagal Memuat Layanan',
+                              message: catalog.errorMessage!,
+                              icon: PhosphorIconsRegular.warningCircle,
+                              actionLabel: 'Muat Ulang',
+                              onAction: () =>
+                                  unawaited(_refreshServicesCatalog()),
+                            )
+                          : ScrollableEmptyState(
+                              padding: EdgeInsets.only(
+                                bottom: widget.embeddedInShell
+                                    ? AppSpacing.bottomNavClearance(context)
+                                    : 0,
+                              ),
+                              title: 'Layanan Tidak Ditemukan',
+                              message: _hasRemoteQueryOrFilter
+                                  ? 'Tidak ada jasa yang sesuai dengan pencarian atau filter aktif Anda.'
+                                  : 'Belum ada layanan jasa aktif yang tersedia saat ini.',
+                              icon: PhosphorIconsRegular.magnifyingGlass,
+                              actionLabel: _hasRemoteQueryOrFilter
+                                  ? 'Reset Filter'
+                                  : 'Muat Ulang',
+                              onAction: _hasRemoteQueryOrFilter
+                                  ? _resetAll
+                                  : () => unawaited(_refreshServicesCatalog()),
+                            ))
                     : ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: EdgeInsets.fromLTRB(

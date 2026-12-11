@@ -1,3 +1,4 @@
+import '../../../core/network/api_config.dart';
 import '../../../core/state/cart_controller.dart';
 import '../models/product_order_enums.dart';
 import '../models/product_order_models.dart';
@@ -160,11 +161,19 @@ DeliveryCourierOption parseDeliveryCourier(String? raw) {
   final merchantName =
       (raw['merchant_name'] ?? fallbackMerchantName).toString().trim();
   final stock = asInt(raw['stock_qty'] ?? raw['stock'], 99);
+  final rawImageUrl =
+      (raw['image_url'] ?? raw['product_image_url'] ?? raw['thumbnail'])
+          ?.toString();
+  final resolvedImageUrl = ApiConfig.resolveMediaUrl(
+    rawImageUrl,
+    baseUrl: ApiConfig.productBaseUrl,
+  );
   final item = CartLineItem(
     productId: (raw['product_id'] ?? '').toString(),
     variantId: (raw['variant_id'] ?? raw['product_variant_id'] ?? 'default')
         .toString(),
-    title: (raw['product_title'] ?? raw['title'] ?? 'Produk SERVIO').toString(),
+    title: (raw['product_title'] ?? raw['name'] ?? raw['title'] ?? 'Produk SERVIO')
+        .toString(),
     variantName: (raw['variant_name'] ?? 'Default').toString(),
     merchantId: merchantId,
     merchantName: merchantName.isEmpty ? 'Toko Mitra SERVIO' : merchantName,
@@ -172,6 +181,7 @@ DeliveryCourierOption parseDeliveryCourier(String? raw) {
     stock: stock <= 0 ? 1 : stock,
     quantity: asInt(raw['quantity'], 1),
     selected: (raw['selected'] as bool?) ?? true,
+    imageUrl: resolvedImageUrl,
     relatedServiceId: raw['related_service_id']?.toString(),
     relatedServiceTitle: raw['related_service_title']?.toString(),
   );
@@ -183,7 +193,10 @@ DeliveryCourierOption parseDeliveryCourier(String? raw) {
 
 List<({CartLineItem item, String backendItemId})> mapCartEnvelope(dynamic rawData) {
   final dataMap = asJsonMap(rawData);
-  final groups = asJsonMapList(dataMap['groups']);
+  final rawGroups = asJsonMapList(dataMap['groups']);
+  final groups = rawGroups.isNotEmpty
+      ? rawGroups
+      : asJsonMapList(dataMap['merchants']);
   if (groups.isNotEmpty) {
     final result = <({CartLineItem item, String backendItemId})>[];
     for (final group in groups) {

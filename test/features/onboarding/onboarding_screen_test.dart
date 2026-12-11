@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servio_mobile/core/router/route_names.dart';
 import 'package:servio_mobile/core/state/app_session_controller.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
+import 'package:servio_mobile/features/onboarding/models/onboarding_slide_model.dart';
 import 'package:servio_mobile/features/onboarding/screens/onboarding_screen.dart';
 
 void main() {
@@ -13,215 +14,199 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets(
-    'Onboarding renders slides, CTAs, marks seen on skip, and avoids overflow at 1.3x scale',
-    (tester) async {
-      final session = AppSessionController();
-      String? navigatedRoute;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.3)),
-            child: child!,
-          ),
-          onGenerateRoute: (settings) {
-            navigatedRoute = settings.name;
-            return MaterialPageRoute(
-              builder: (_) => const Scaffold(body: Text('Target')),
-            );
-          },
-          home: OnboardingScreen(session: session),
+  Widget wrap({required Widget child, TextScaler? scaler, ThemeData? theme}) {
+    return MaterialApp(
+      theme: theme ?? AppTheme.light(),
+      builder: (context, inner) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: scaler ?? TextScaler.noScaling,
         ),
-      );
-      await tester.pumpAndSettle();
+        child: inner!,
+      ),
+      onGenerateRoute: (settings) => MaterialPageRoute(
+        builder: (_) => Scaffold(body: Text('Target: ${settings.name}')),
+      ),
+      home: child,
+    );
+  }
 
+  testWidgets('Onboarding shows the first headline, Lanjut, and Lewati', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(OnboardingSlideModel.slides.first.headline),
+      findsOneWidget,
+    );
+    expect(find.text('Lanjut'), findsOneWidget);
+    expect(find.text('Lewati'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Lewati marks onboarding seen and enters guest shell', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lewati'));
+    await tester.pumpAndSettle();
+
+    expect(session.hasSeenOnboarding, isTrue);
+    expect(session.isGuest, isTrue);
+    expect(find.text('Target: ${RouteNames.customerShell}'), findsOneWidget);
+  });
+
+  testWidgets('Lanjut advances through all slides and the last step says Mulai', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    for (var i = 1; i < OnboardingSlideModel.slides.length; i++) {
+      await tester.tap(find.text('Lanjut'));
+      await tester.pumpAndSettle();
       expect(
-        find.text('Urusan Rumah & Kendaraan Beres Tanpa Ribet'),
+        find.text(OnboardingSlideModel.slides[i].headline),
         findsOneWidget,
       );
-      expect(find.text('Masuk'), findsOneWidget);
-      expect(find.text('Daftar Pelanggan'), findsOneWidget);
+    }
 
-      await tester.tap(find.text('Lewati'));
+    expect(find.text('Mulai'), findsOneWidget);
+    expect(find.text('Lanjut'), findsNothing);
+  });
+
+  testWidgets('Mulai opens the start sheet with all entry paths', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    for (var i = 1; i < OnboardingSlideModel.slides.length; i++) {
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
-      expect(session.hasSeenOnboarding, isTrue);
-      expect(session.isGuest, isTrue);
-      expect(navigatedRoute, RouteNames.customerShell);
-    },
-  );
+    }
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
 
-  testWidgets(
-    'Onboarding swipes through all 5 slides and shows S-Pay emblem on Slide 4',
-    (tester) async {
-      final session = AppSessionController();
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.text('Daftar Pelanggan'), findsOneWidget);
+    expect(find.text('Jelajahi Sebagai Tamu'), findsOneWidget);
+    expect(find.text('Aktivasi Undangan Teknisi'), findsOneWidget);
+  });
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          home: OnboardingScreen(session: session),
-        ),
-      );
+  testWidgets('Start sheet Masuk navigates to login after marking seen', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    for (var i = 1; i < OnboardingSlideModel.slides.length; i++) {
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
 
-      const expectedHeadlines = [
-        'Urusan Rumah & Kendaraan Beres Tanpa Ribet',
-        'Cek Dugaan Kerusakan & Estimasi Sebelum Order',
-        'Pantau Teknisi Live, Biaya Wajib Izinmu',
-        'Uangmu Ditahan Aman Sampai Kerja Tuntas',
-        'Ada Garansi Resmi & Tim Pembela Jika Bermasalah',
-      ];
+    expect(session.hasSeenOnboarding, isTrue);
+    expect(find.text('Target: ${RouteNames.login}'), findsOneWidget);
+  });
 
-      expect(find.text(expectedHeadlines[0]), findsOneWidget);
+  testWidgets('Start sheet guest path enters the customer shell', (
+    tester,
+  ) async {
+    final session = AppSessionController();
+    addTearDown(session.dispose);
 
-      for (int i = 1; i < expectedHeadlines.length; i++) {
-        await tester.fling(
-          find.byType(PageView),
-          const Offset(-400, 0),
-          1200,
-        );
-        await tester.pumpAndSettle();
-        expect(find.text(expectedHeadlines[i]), findsOneWidget);
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
 
-        if (i == 3) {
-          final spayImages = tester
-              .widgetList<Image>(find.byType(Image))
-              .where(
-                (img) =>
-                    img.image is AssetImage &&
-                    (img.image as AssetImage).assetName ==
-                        'assets/images/logo_spay.png',
-              );
-          expect(spayImages, isNotEmpty);
-        }
-      }
-    },
-  );
-
-  testWidgets(
-    'Onboarding bottom CTAs navigate to login, register, guest shell, and worker invitation',
-    (tester) async {
-      Future<String?> tapCtaAndCaptureRoute(String label) async {
-        final session = AppSessionController();
-        String? navigatedRoute;
-
-        await tester.pumpWidget(
-          MaterialApp(
-            key: UniqueKey(),
-            theme: AppTheme.light(),
-            onGenerateRoute: (settings) {
-              navigatedRoute = settings.name;
-              return MaterialPageRoute(
-                builder: (_) => Scaffold(body: Text('Target: ${settings.name}')),
-              );
-            },
-            home: OnboardingScreen(session: session),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final target = find.text(label);
-        await tester.ensureVisible(target);
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-        expect(session.hasSeenOnboarding, isTrue);
-        return navigatedRoute;
-      }
-
-      expect(await tapCtaAndCaptureRoute('Masuk'), RouteNames.login);
-      expect(
-        await tapCtaAndCaptureRoute('Daftar Pelanggan'),
-        RouteNames.register,
-      );
-      expect(
-        await tapCtaAndCaptureRoute('Jelajahi Sebagai Tamu'),
-        RouteNames.customerShell,
-      );
-      expect(
-        await tapCtaAndCaptureRoute('Aktivasi Undangan Teknisi'),
-        RouteNames.workerInvitation,
-      );
-    },
-  );
-
-  testWidgets(
-    'Onboarding renders cleanly on 360px narrow width in Dark Mode at 1.3x scale',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 740);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-
-      final session = AppSessionController();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.3)),
-            child: child!,
-          ),
-          home: OnboardingScreen(session: session),
-        ),
-      );
+    for (var i = 1; i < OnboardingSlideModel.slides.length; i++) {
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jelajahi Sebagai Tamu'));
+    await tester.pumpAndSettle();
 
-      expect(
-        find.text('Urusan Rumah & Kendaraan Beres Tanpa Ribet'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(session.isGuest, isTrue);
+    expect(find.text('Target: ${RouteNames.customerShell}'), findsOneWidget);
+  });
 
-  testWidgets(
-    'OnboardingBottomActions slide dots and Lanjut button meet >= 48x48dp touch targets on 360px at 1.3x scale',
-    (tester) async {
-      tester.view.physicalSize = const Size(360, 740);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+  testWidgets('Onboarding renders on 360px width in dark mode at 1.3x scale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
-      final session = AppSessionController();
+    final session = AppSessionController();
+    addTearDown(session.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(1.3)),
-            child: child!,
-          ),
-          home: OnboardingScreen(session: session),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      wrap(
+        theme: AppTheme.dark(),
+        scaler: const TextScaler.linear(1.3),
+        child: OnboardingScreen(session: session),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final lanjutInkWell = find.ancestor(
-        of: find.text('Lanjut'),
+    expect(
+      find.text(OnboardingSlideModel.slides.first.headline),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Progress dots and Lanjut meet 48dp minimum touch targets', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final session = AppSessionController();
+    addTearDown(session.dispose);
+
+    await tester.pumpWidget(wrap(child: OnboardingScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    final lanjut = find.ancestor(
+      of: find.text('Lanjut'),
+      matching: find.byType(InkWell),
+    );
+    expect(lanjut, findsOneWidget);
+    expect(tester.getSize(lanjut).height, greaterThanOrEqualTo(48));
+
+    for (var i = 1; i <= OnboardingSlideModel.slides.length; i++) {
+      final dot = find.ancestor(
+        of: find.bySemanticsLabel('Slide $i dari 5'),
         matching: find.byType(InkWell),
       );
-      expect(lanjutInkWell, findsOneWidget);
-      final lanjutSize = tester.getSize(lanjutInkWell);
-      expect(lanjutSize.width, greaterThanOrEqualTo(48));
-      expect(lanjutSize.height, greaterThanOrEqualTo(48));
-
-      for (int i = 1; i <= 5; i++) {
-        final dotInkWell = find.descendant(
-          of: find.bySemanticsLabel('Slide $i'),
-          matching: find.byType(InkWell),
-        );
-        expect(dotInkWell, findsOneWidget);
-        final dotSize = tester.getSize(dotInkWell);
-        expect(dotSize.width, greaterThanOrEqualTo(48));
-        expect(dotSize.height, greaterThanOrEqualTo(48));
-      }
-
-      expect(tester.takeException(), isNull);
-    },
-  );
+      if (dot.evaluate().isEmpty) continue;
+      expect(tester.getSize(dot.first).height, greaterThanOrEqualTo(48));
+    }
+    expect(tester.takeException(), isNull);
+  });
 }

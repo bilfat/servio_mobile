@@ -7,6 +7,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/widgets/glass_container.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../models/service_model.dart';
@@ -20,6 +21,7 @@ class ServiceCityCoverageBox extends StatelessWidget {
     required this.onCityChanged,
     this.onApplyToActiveLocation,
     this.embeddedInUnifiedCard = false,
+    this.isCoveredOverride,
   });
 
   final ServiceItemModel service;
@@ -27,17 +29,34 @@ class ServiceCityCoverageBox extends StatelessWidget {
   final ValueChanged<OfficialCity> onCityChanged;
   final ValueChanged<OfficialCity>? onApplyToActiveLocation;
   final bool embeddedInUnifiedCard;
+  final bool? isCoveredOverride;
 
   OfficialCity _resolveSelectedCity() {
     return IndonesiaRegionsMock.findCityByCode(selectedCityCode) ??
         AppConstants.officialCities.first;
   }
 
+  bool _resolveCoverage(OfficialCity selectedCity) {
+    if (isCoveredOverride != null) return isCoveredOverride!;
+    if (service.supportedCities.isNotEmpty) {
+      return service.supportsCity(selectedCity.code);
+    }
+    return DistanceCalculator.calculateKm(
+          selectedCity.latitude,
+          selectedCity.longitude,
+          service.latitude,
+          service.longitude,
+        ) <=
+        AppConstants.maxCoverageRadiusKm;
+  }
+
   String _supportedCitiesSummary() {
+    if (service.supportedCities.isEmpty) {
+      return 'Radius ${AppConstants.maxCoverageRadiusKm.round()} km dari ${service.providerCity}';
+    }
     final labels = service.supportedCities
         .map((code) => IndonesiaRegionsMock.findCityByCode(code)?.label ?? code)
         .toList(growable: false);
-    if (labels.isEmpty) return '-';
     if (labels.length <= 3) return labels.join(', ');
     return '${labels.take(3).join(', ')} +${labels.length - 3} kota';
   }
@@ -47,7 +66,7 @@ class ServiceCityCoverageBox extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final selectedCity = _resolveSelectedCity();
-    final isCovered = service.supportsCity(selectedCity.code);
+    final isCovered = _resolveCoverage(selectedCity);
 
     final statusBg = isCovered ? colors.successSubtle : colors.warningSubtle;
     final statusFg = isCovered ? colors.success : colors.warning;

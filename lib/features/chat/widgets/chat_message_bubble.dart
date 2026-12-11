@@ -6,6 +6,7 @@ import '../../../core/theme/app_radius.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../discovery/widgets/catalog_hero_visual.dart';
 import '../models/chat_models.dart';
 import 'chat_context_card.dart';
 
@@ -66,35 +67,78 @@ class ChatMessageBubble extends StatelessWidget {
                       ? null
                       : () => onImageTap!(message.imageAssetOrLabel!),
                   borderRadius: AppRadius.inputAll,
-                  child: Container(
-                    padding: AppSpacing.cardPadding,
-                    decoration: BoxDecoration(
-                      color: isMe ? colors.primaryDark : colors.surfaceSoft,
-                      borderRadius: AppRadius.inputAll,
-                      border: Border.all(color: colors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          PhosphorIconsFill.image,
-                          size: 22,
-                          color: fgColor,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            message.imageAssetOrLabel!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.caption.copyWith(
-                              color: fgColor,
-                              fontWeight: FontWeight.w600,
+                  child: CatalogHeroVisual.isImageUrl(message.imageAssetOrLabel!)
+                      ? ClipRRect(
+                          borderRadius: AppRadius.inputAll,
+                          child: Image.network(
+                            message.imageAssetOrLabel!.trim(),
+                            height: 156,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              padding: AppSpacing.cardPadding,
+                              decoration: BoxDecoration(
+                                color: isMe
+                                    ? colors.primaryDark
+                                    : colors.surfaceSoft,
+                                borderRadius: AppRadius.inputAll,
+                                border: Border.all(color: colors.border),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    PhosphorIconsFill.image,
+                                    size: 22,
+                                    color: fgColor,
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      message.imageAssetOrLabel!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.caption.copyWith(
+                                        color: fgColor,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                        )
+                      : Container(
+                          padding: AppSpacing.cardPadding,
+                          decoration: BoxDecoration(
+                            color: isMe
+                                ? colors.primaryDark
+                                : colors.surfaceSoft,
+                            borderRadius: AppRadius.inputAll,
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                PhosphorIconsFill.image,
+                                size: 22,
+                                color: fgColor,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  message.imageAssetOrLabel!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.caption.copyWith(
+                                    color: fgColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
                 if (message.text != null) const SizedBox(height: AppSpacing.sm),
               ],

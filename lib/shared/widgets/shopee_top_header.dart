@@ -24,6 +24,7 @@ class ShopeeTopHeader extends StatelessWidget {
     this.searchPlaceholder = 'Cari servis AC, sparepart...',
     this.cartIconKey,
     this.cartBounceListenable,
+    this.showSearch = true,
   });
 
   final String locationLabel;
@@ -37,6 +38,10 @@ class ShopeeTopHeader extends StatelessWidget {
   final String searchPlaceholder;
   final GlobalKey? cartIconKey;
   final ValueListenable<int>? cartBounceListenable;
+
+  /// When `false` the search pill is dropped and the location line takes the
+  /// full header width. Used on Home, where browsing beats searching.
+  final bool showSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -63,14 +68,17 @@ class ShopeeTopHeader extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: _SearchPill(
-                        placeholder: searchPlaceholder,
-                        onSearchTap: onSearchTap,
-                        onAiCameraTap: onAiCameraTap,
+                    if (showSearch) ...[
+                      Expanded(
+                        child: _SearchPill(
+                          placeholder: searchPlaceholder,
+                          onSearchTap: onSearchTap,
+                          onAiCameraTap: onAiCameraTap,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: AppSpacing.xs),
+                    ] else
+                      const Spacer(),
                     _BouncingCartIconButton(
                       iconKey: cartIconKey,
                       bounceListenable: cartBounceListenable,

@@ -263,16 +263,36 @@ class DiscoveryJsonMappers {
         ? DiscoveryReviewMappers.asList(json['media'])
         : DiscoveryReviewMappers.asList(json['general_media']);
     final items = <ProductMediaItem>[];
+    final seenUrls = <String>{};
     for (final entry in rawMedia) {
       final m = DiscoveryReviewMappers.asMap(entry);
       if (m.isEmpty) continue;
       final scope = DiscoveryReviewMappers.str(m['scope'], fallback: 'GENERAL').toUpperCase();
       final type = scope == 'VARIANT' ? ProductMediaType.variant : ProductMediaType.general;
       final resolvedUrl = ApiConfig.resolveMediaUrl(DiscoveryReviewMappers.nullableStr(m['url']), baseUrl: productBaseUrl) ?? fallbackIconKey;
+      seenUrls.add(resolvedUrl);
       items.add(ProductMediaItem(
         urlOrKey: resolvedUrl, type: type, variantId: DiscoveryReviewMappers.nullableStr(m['variant_id']),
         caption: DiscoveryReviewMappers.str(m['caption'] ?? m['alt'], fallback: type == ProductMediaType.variant ? 'Foto Varian' : 'Foto Produk: $title'),
       ));
+    }
+    for (final vEntry in DiscoveryReviewMappers.asList(json['variants'])) {
+      final v = DiscoveryReviewMappers.asMap(vEntry);
+      final variantId = DiscoveryReviewMappers.nullableStr(v['id']);
+      final variantName = DiscoveryReviewMappers.str(v['display_name'] ?? v['name'], fallback: 'Foto Varian');
+      for (final mEntry in DiscoveryReviewMappers.asList(v['media'])) {
+        final m = DiscoveryReviewMappers.asMap(mEntry);
+        final resolvedUrl = ApiConfig.resolveMediaUrl(DiscoveryReviewMappers.nullableStr(m['url']), baseUrl: productBaseUrl);
+        if (resolvedUrl != null && !seenUrls.contains(resolvedUrl)) {
+          seenUrls.add(resolvedUrl);
+          items.add(ProductMediaItem(
+            urlOrKey: resolvedUrl,
+            type: ProductMediaType.variant,
+            variantId: variantId,
+            caption: DiscoveryReviewMappers.str(m['caption'] ?? m['alt'], fallback: variantName),
+          ));
+        }
+      }
     }
     if (items.isEmpty) {
       final primary = DiscoveryReviewMappers.asMap(json['primary_image']);

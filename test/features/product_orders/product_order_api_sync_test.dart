@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -227,5 +228,95 @@ void main() {
 
     final completed = await orderController.confirmDeliveredRemote('ord-remote-1');
     expect(completed?.canonicalStatus, CanonicalOrderStatus.completed);
+  });
+
+  test('CartController awaits pending addItem before syncFromRemote and maps :8005 merchants + image_url', () async {
+    final addCompleter = Completer<void>();
+    var storedRemote = false;
+    final mockClient = MockClient((req) async {
+      if (req.method == 'POST' && req.url.path.endsWith('/cart/items')) {
+        await addCompleter.future;
+        storedRemote = true;
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'id': 'ci-saved-1',
+              'product_id': 'prd-10',
+              'variant_id': 'var-10',
+              'merchant_org_id': 'mrc-10',
+              'quantity': 1,
+            },
+          }),
+          201,
+        );
+      }
+      if (req.method == 'GET' && req.url.path.endsWith('/cart')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'cart_id': 'cart-10',
+              'merchants': storedRemote
+                  ? [
+                      {
+                        'merchant_org_id': 'mrc-10',
+                        'merchant_name': 'Glodok Teknik',
+                        'items': [
+                          {
+                            'id': 'ci-saved-1',
+                            'product_id': 'prd-10',
+                            'variant_id': 'var-10',
+                            'name': 'Kapasitor AC 35uF',
+                            'variant_name': 'Original',
+                            'image_url': '/api/v1/product-media/med-10',
+                            'unit_price_idr': 85000,
+                            'stock_qty': 12,
+                            'quantity': 1,
+                          },
+                        ],
+                      },
+                    ]
+                  : <Object>[],
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 404);
+    });
+
+    final cart = CartController(
+      apiService: OrderBarangApiService(
+        client: ApiClient(tokenStorage: TokenStorage(), httpClient: mockClient),
+        baseUrl: 'http://127.0.0.1:8005/api/v1',
+      ),
+      canUseRemote: () => true,
+    );
+
+    cart.addItem(
+      productId: 'prd-10',
+      variantId: 'var-10',
+      title: 'Kapasitor AC 35uF',
+      variantName: 'Original',
+      merchantId: 'mrc-10',
+      merchantName: 'Glodok Teknik',
+      unitPrice: 85000,
+      stock: 12,
+    );
+
+    // Simulate CartScreen.initState firing syncFromRemote before POST /cart/items finishes
+    final syncFuture = cart.syncFromRemote();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    addCompleter.complete();
+    await syncFuture;
+
+    expect(cart.items, hasLength(1));
+    expect(cart.items.single.title, 'Kapasitor AC 35uF');
+    expect(
+      cart.items.single.imageUrl,
+      endsWith(':8003/api/v1/product-media/med-10'),
+    );
+    expect(cart.selectedBackendItemIds, ['ci-saved-1']);
   });
 }

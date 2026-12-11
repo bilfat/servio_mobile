@@ -12,17 +12,20 @@ class ApiClient {
     http.Client? httpClient,
     TokenStorage? tokenStorage,
     FutureOr<void> Function()? onUnauthorized,
+    FutureOr<void> Function(Uri uri)? onUnauthorizedUri,
     Duration timeout = const Duration(seconds: 20),
   }) : _httpClient = httpClient ?? http.Client(),
        _ownsClient = httpClient == null,
        _tokenStorage = tokenStorage ?? TokenStorage(),
        _onUnauthorized = onUnauthorized,
+       _onUnauthorizedUri = onUnauthorizedUri,
        _timeout = timeout;
 
   final http.Client _httpClient;
   final bool _ownsClient;
   final TokenStorage _tokenStorage;
   final FutureOr<void> Function()? _onUnauthorized;
+  final FutureOr<void> Function(Uri uri)? _onUnauthorizedUri;
   final Duration _timeout;
 
   /// Sends an HTTP `GET` request with optional [queryParameters].
@@ -146,7 +149,11 @@ class ApiClient {
     }
 
     final response = await _sendAndRead(request);
-    return _handleResponse(response, authenticated: authenticated);
+    return _handleResponse(
+      response,
+      authenticated: authenticated,
+      requestUri: request.url,
+    );
   }
 
   /// Closes the underlying HTTP client when owned by this instance.
@@ -176,7 +183,11 @@ class ApiClient {
     }
 
     final response = await _sendAndRead(request);
-    return _handleResponse(response, authenticated: authenticated);
+    return _handleResponse(
+      response,
+      authenticated: authenticated,
+      requestUri: uri,
+    );
   }
 
   Uri _buildUri(String url, {Map<String, String>? queryParameters}) {
@@ -251,9 +262,13 @@ class ApiClient {
   Future<Map<String, dynamic>> _handleResponse(
     http.Response response, {
     required bool authenticated,
+    Uri? requestUri,
   }) async {
     if (response.statusCode == 401 && authenticated) {
       await _onUnauthorized?.call();
+      if (_onUnauthorizedUri != null) {
+        await _onUnauthorizedUri(requestUri ?? response.request?.url ?? Uri());
+      }
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

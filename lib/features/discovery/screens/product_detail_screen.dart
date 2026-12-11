@@ -9,6 +9,7 @@ import '../../../core/state/cart_controller.dart';
 import '../../../core/state/location_controller.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/distance_calculator.dart';
 import '../../../shared/layouts/focused_page_scaffold.dart';
 import '../../../shared/widgets/empty_state_view.dart';
@@ -173,6 +174,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         partnerName: product.merchantName,
         partnerRole: 'merchant',
         organizationId: product.merchantId,
+        contextType: 'catalog_barang',
+        contextId: product.id,
+        contextTitle: product.title,
+        contextSubtitle: 'Toko: ${product.merchantName}',
+        contextRoute: RouteNames.productDetail(product.id),
+        contextPrice: CurrencyFormatter.formatIdr(product.minPrice),
+        contextThumb: product.primaryImageUrl,
       ),
     );
   }
@@ -253,6 +261,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       merchantName: related.merchantName,
       unitPrice: variant.price,
       stock: variant.stock,
+      imageUrl: related.primaryImageUrl,
     );
     FloatingToast.show(
       context,
@@ -300,6 +309,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       unitPrice: selection.variant.price,
       stock: selection.variant.stock,
       quantity: selection.quantity,
+      imageUrl: product.primaryImageUrl,
     );
 
     if (isBuyNow) {
@@ -340,6 +350,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         final product = catalog?.findProductById(widget.productId);
 
         if (product == null) {
+          if (catalog?.isLoadingDetail ?? false) {
+            return const FocusedPageScaffold(
+              title: 'Detail Produk',
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
           return FocusedPageScaffold(
             title: 'Detail Produk',
             body: EmptyStateView(

@@ -14,9 +14,11 @@ class ServiceMediaCarousel extends StatefulWidget {
   const ServiceMediaCarousel({
     super.key,
     required this.service,
+    this.galleryUrls = const <String>[],
   });
 
   final ServiceItemModel service;
+  final List<String> galleryUrls;
 
   @override
   State<ServiceMediaCarousel> createState() => _ServiceMediaCarouselState();
@@ -28,15 +30,34 @@ class _ServiceMediaCarouselState extends State<ServiceMediaCarousel> {
 
   List<_ServiceMediaSlide> get _slides {
     final s = widget.service;
+    final photoUrls = <String>{
+      ...widget.galleryUrls.where(CatalogHeroVisual.isImageUrl),
+      if (CatalogHeroVisual.isImageUrl(s.imageIconKey)) s.imageIconKey.trim(),
+    }.toList(growable: false);
+
     return [
+      if (photoUrls.isNotEmpty)
+        for (var i = 0; i < photoUrls.length; i++)
+          _ServiceMediaSlide(
+            title: s.title,
+            subtitle: i == 0
+                ? 'Layanan Terverifikasi ${s.providerName}'
+                : 'Galeri Foto ${i + 1} · ${s.providerName}',
+            iconKey: 'wrench',
+            imageUrl: photoUrls[i],
+            tag: i == 0 ? 'Foto Utama' : 'Foto ${i + 1}',
+          )
+      else
+        _ServiceMediaSlide(
+          title: s.title,
+          subtitle: 'Layanan Terverifikasi ${s.providerName}',
+          iconKey: s.imageIconKey,
+          tag: 'Foto Utama',
+        ),
       _ServiceMediaSlide(
-        title: s.title,
-        subtitle: 'Layanan Terverifikasi ${s.providerName}',
-        iconKey: s.imageIconKey,
-        tag: 'Foto Utama',
-      ),
-      _ServiceMediaSlide(
-        title: s.sopSteps.isNotEmpty ? s.sopSteps.first : 'Inspeksi Awal',
+        title: s.sopSteps.isNotEmpty
+            ? s.sopSteps.first
+            : 'Inspeksi & Penanganan Profesional',
         subtitle: 'Standar SOP Pengerjaan Teknisi',
         iconKey: 'wrench',
         tag: 'Proses SOP',
@@ -115,54 +136,121 @@ class _ServiceMediaCarouselState extends State<ServiceMediaCarousel> {
                 onPageChanged: (index) => setState(() => _currentPage = index),
                 itemBuilder: (context, index) {
                   final slide = slides[index];
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      48,
-                      AppSpacing.lg,
-                      44,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceCard.withValues(alpha: 0.9),
-                            borderRadius: AppRadius.cardAll,
-                            border: Border.all(
-                              color: palette.accent.withValues(alpha: 0.25),
+                  Widget buildIconSlide() {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        48,
+                        AppSpacing.lg,
+                        44,
+                      ),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: 280,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceCard.withValues(alpha: 0.9),
+                                    borderRadius: AppRadius.cardAll,
+                                    border: Border.all(
+                                      color: palette.accent.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    CatalogHeroVisual.resolveIcon(slide.iconKey),
+                                    size: 28,
+                                    color: palette.accent,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Text(
+                                  slide.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.h3.copyWith(
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  slide.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Icon(
-                            CatalogHeroVisual.resolveIcon(slide.iconKey),
-                            size: 28,
-                            color: palette.accent,
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (slide.imageUrl == null) {
+                    return buildIconSlide();
+                  }
+
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.network(
+                        slide.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => buildIconSlide(),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.35),
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.62),
+                            ],
+                            stops: const [0.0, 0.4, 1.0],
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          slide.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: textTheme.h3.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                      ),
+                      Positioned(
+                        left: AppSpacing.md,
+                        right: AppSpacing.md,
+                        bottom: 52,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              slide.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.h3.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                            Text(
+                              slide.subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.caption.copyWith(
+                                color: Colors.white.withValues(alpha: 0.9),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          slide.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: textTheme.caption.copyWith(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   );
                 },
               ),
@@ -240,7 +328,8 @@ class _ServiceMediaCarouselState extends State<ServiceMediaCarousel> {
                 _CarouselThumbnailPill(
                   label: slides[i].tag,
                   icon: CatalogHeroVisual.resolveIcon(slides[i].iconKey),
-                  selected: i == _currentPage,
+                  imageUrl: slides[i].imageUrl,
+                  selected: i == _currentPage.clamp(0, slides.length - 1),
                   onTap: () => _jumpTo(i),
                 ),
               ],
@@ -257,12 +346,14 @@ class _ServiceMediaSlide {
     required this.title,
     required this.subtitle,
     required this.iconKey,
+    this.imageUrl,
     required this.tag,
   });
 
   final String title;
   final String subtitle;
   final String iconKey;
+  final String? imageUrl;
   final String tag;
 }
 
@@ -270,12 +361,14 @@ class _CarouselThumbnailPill extends StatelessWidget {
   const _CarouselThumbnailPill({
     required this.label,
     required this.icon,
+    this.imageUrl,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
   final IconData icon;
+  final String? imageUrl;
   final bool selected;
   final VoidCallback onTap;
 
@@ -310,13 +403,31 @@ class _CarouselThumbnailPill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      icon,
-                      size: 14,
-                      color: selected
-                          ? colors.primaryBright
-                          : colors.textSecondary,
-                    ),
+                    if (imageUrl != null)
+                      ClipRRect(
+                        borderRadius: AppRadius.xsAll,
+                        child: Image.network(
+                          imageUrl!,
+                          width: 20,
+                          height: 20,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Icon(
+                            icon,
+                            size: 14,
+                            color: selected
+                                ? colors.primaryBright
+                                : colors.textSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(
+                        icon,
+                        size: 14,
+                        color: selected
+                            ? colors.primaryBright
+                            : colors.textSecondary,
+                      ),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       label,

@@ -73,6 +73,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
   List<String> _brandFacets = const [];
 
   final Map<String, ServiceItemModel> _serviceDetailsById = {};
+  final Map<String, List<String>> _serviceGalleryUrlsById = {};
+  final Map<String, bool> _serviceServiceableById = {};
   final Map<String, ProductItemModel> _productDetailsById = {};
   final Map<String, ServiceItemModel> _filteredServicesById = {};
   final Map<String, ProductItemModel> _filteredProductsById = {};
@@ -192,7 +194,11 @@ class DiscoveryCatalogController extends ChangeNotifier {
     _errorMessage = (nextCategories == null && nextServices == null && nextProducts == null)
         ? (firstError ?? 'Gagal memuat katalog dari server.')
         : firstError;
-    _hasLoadedInitial = true;
+    _hasLoadedInitial =
+        firstError == null &&
+        nextCategories != null &&
+        nextServices != null &&
+        nextProducts != null;
     _isLoading = false;
     _safeNotify();
   }
@@ -331,6 +337,8 @@ class DiscoveryCatalogController extends ChangeNotifier {
     fetch: () => _service.fetchServiceDetail(id, lat: lat, lng: lng, cityCode: cityCode),
     apply: (result) {
       _serviceDetailsById[id] = result.service;
+      _serviceGalleryUrlsById[id] = result.galleryUrls;
+      _serviceServiceableById[id] = result.serviceable;
       _serviceReviews[id] = result.reviews;
       _serviceRatings[id] = result.ratingSummary;
       _relatedServicesByService[id] = [
@@ -515,6 +523,12 @@ class DiscoveryCatalogController extends ChangeNotifier {
     }
     return null;
   }
+
+  List<String> galleryUrlsForService(String serviceId) =>
+      _serviceGalleryUrlsById[serviceId] ?? const <String>[];
+
+  bool? serviceServiceableFor(String serviceId) =>
+      _serviceServiceableById[serviceId];
 
   List<ReviewItemModel> reviewsForService(String serviceId) =>
       _serviceReviews[serviceId] ?? const <ReviewItemModel>[];
