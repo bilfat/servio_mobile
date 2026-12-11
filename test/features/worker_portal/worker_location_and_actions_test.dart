@@ -338,5 +338,174 @@ void main() {
       expect(calls, contains('POST /api/v1/order-jasa/worker/media'));
       expect(calls, contains('POST /api/v1/order-jasa/worker/tasks/asg-lc-1/issues'));
     });
+
+    test('pre-login constructed controller resets _gpsTelemetry to idle when GET /worker/location fails on first syncRemote', () async {
+      var isLive = false;
+      var streamFactoryCalls = 0;
+
+      final mockClient = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/worker/tasks')) {
+          return okJson([
+            {
+              'assignment_id': 'asg-otw-1',
+              'attempt_no': 1,
+              'worker_id': 'wrk-1',
+              'provider_org_id': 'org-1',
+              'status': 'ACCEPTED',
+              'order': {
+                'id': 'ord-otw-1',
+                'order_no': '#JSA-OTW-01',
+                'provider_org_id': 'org-1',
+                'provider_name': 'Mitra Sejuk',
+                'service_offering_id': 'srv-1',
+                'service_snapshot': {'title': 'Servis AC'},
+                'recipient_snapshot': {'name': 'Pelanggan', 'phone': '0812'},
+                'address_snapshot': {'street_address': 'Jl. A', 'city_code': 'JKT', 'city': 'Jakarta'},
+                'complaint_text': 'Panas',
+                'diagnosis_fee_idr': 50000,
+                'status': 'WORKER_ON_THE_WAY',
+              },
+              'schedule': {'start_at': '2026-12-11T09:00:00+07:00'},
+              'visit': {'status': 'OTW'},
+            },
+          ]);
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/worker/warranty-jobs')) {
+          return okJson([]);
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/worker/availability')) {
+          return okJson({'status': 'AVAILABLE', 'organization_id': 'org-1', 'organization_name': 'Mitra Sejuk'});
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/worker/check-ins')) {
+          return okJson({
+            'today_checkin': null,
+            'schedule_rule': {'expected_time': '08:30', 'grace_minutes': 15, 'timezone': 'Asia/Jakarta'},
+            'summary': {'total_days': 0, 'on_time_count': 0, 'late_count': 0, 'punctuality_rate_percent': 0},
+            'items': [],
+          });
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/worker/location')) {
+          return http.Response(jsonEncode({'success': false, 'message': 'Location service down'}), 500);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final apiClient = ApiClient(httpClient: mockClient, tokenStorage: TokenStorage());
+      final locationHelper = WorkerLocationSyncHelper(
+        positionStreamFactory: ({bool isOtwActive = false}) {
+          streamFactoryCalls++;
+          return const Stream<WorkerGpsSample>.empty();
+        },
+      );
+      final controller = WorkerPortalController(
+        orderJasaApi: OrderJasaApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8007/api/v1/order-jasa',
+        ),
+        workerIdentityApi: WorkerIdentityApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        ),
+        locationHelper: locationHelper,
+        canUseRemote: () => isLive,
+      );
+      addTearDown(controller.dispose);
+
+      // Constructed pre-login: mock telemetry starts active, then login flips canUseRemote -> true.
+      expect(controller.gpsTelemetry.isActive, isTrue);
+      isLive = true;
+
+      await controller.syncRemote();
+
+      expect(controller.gpsTelemetry.isActive, isFalse);
+      expect(controller.gpsTelemetry.statusCode, 'TRACKING_OFF');
+      expect(controller.gpsTelemetry.coordinateLabel, 'Belum tersedia');
+      expect(locationHelper.isTrackingStreamActive, isFalse);
+      expect(streamFactoryCalls, 0);
+    });
+
+    test('resetForLogout discards in-flight toggleAvailabilityAsync and submitTripDelayAsync responses', () async {
+      final availGate = Completer<void>();
+      final delayGate = Completer<void>();
+
+      final mockClient = MockClient((req) async {
+        if (req.method == 'PATCH' && req.url.path.endsWith('/worker/availability')) {
+          await availGate.future;
+          return okJson({
+            'status': 'UNAVAILABLE',
+            'organization_id': 'org-1',
+            'organization_name': 'Mitra Lama',
+          });
+        }
+        if (req.method == 'POST' && req.url.path.endsWith('/worker/tasks/asg-inf-1/delay')) {
+          await delayGate.future;
+          return okJson({
+            'assignment_id': 'asg-inf-1',
+            'attempt_no': 1,
+            'worker_id': 'wrk-1',
+            'provider_org_id': 'org-1',
+            'status': 'ACCEPTED',
+            'order': {
+              'id': 'ord-inf-1',
+              'order_no': '#JSA-INF-01',
+              'provider_org_id': 'org-1',
+              'provider_name': 'Mitra Lama',
+              'service_offering_id': 'srv-1',
+              'service_snapshot': {'title': 'Servis AC'},
+              'recipient_snapshot': {'name': 'Pelanggan', 'phone': '0812'},
+              'address_snapshot': {'street_address': 'Jl. A', 'city_code': 'JKT', 'city': 'Jakarta'},
+              'complaint_text': 'Panas',
+              'diagnosis_fee_idr': 50000,
+              'status': 'WORKER_ON_THE_WAY',
+            },
+            'schedule': {'start_at': '2026-12-11T09:00:00+07:00'},
+            'visit': {'status': 'OTW', 'delay_minutes': 25, 'delay_reason': 'Macet'},
+          });
+        }
+        return http.Response('{}', 404);
+      });
+
+      final apiClient = ApiClient(httpClient: mockClient, tokenStorage: TokenStorage());
+      final controller = WorkerPortalController(
+        orderJasaApi: OrderJasaApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8007/api/v1/order-jasa',
+        ),
+        workerIdentityApi: WorkerIdentityApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        ),
+        canUseRemote: () => true,
+      );
+      addTearDown(controller.dispose);
+
+      final availFuture = controller.toggleAvailabilityAsync();
+      final delayFuture = controller.submitTripDelayAsync(
+        'asg-inf-1',
+        delayMinutes: 25,
+        reason: 'Macet',
+      );
+      await pumpEventQueue();
+
+      // Logout happens while both API calls are still in flight.
+      controller.resetForLogout();
+      expect(controller.isAvailable, isTrue);
+      expect(controller.orders, isEmpty);
+      expect(controller.availabilitySnapshot, isNull);
+      expect(controller.isSubmitting, isFalse);
+
+      // Complete both late responses and verify post-logout state remains untouched.
+      availGate.complete();
+      delayGate.complete();
+      final availRes = await availFuture;
+      final delayRes = await delayFuture;
+
+      expect(availRes, isFalse);
+      expect(delayRes, isNull);
+      expect(controller.isAvailable, isTrue);
+      expect(controller.availabilitySnapshot, isNull);
+      expect(controller.orders, isEmpty);
+      expect(controller.actionErrorMessage, isNull);
+    });
   });
 }

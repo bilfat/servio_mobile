@@ -266,7 +266,9 @@ class WorkerPortalController extends ChangeNotifier {
   static const String readinessPrefKey = 'servio_worker_readiness';
 
   Future<void> loadReadinessPreference() async {
+    final epoch = _resetEpoch;
     final prefs = await SharedPreferences.getInstance();
+    if (_disposed || epoch != _resetEpoch) return;
     final saved = prefs.getBool(readinessPrefKey);
     if (saved == null || saved == _isOnline) return;
     _isOnline = saved;
@@ -301,6 +303,8 @@ class WorkerPortalController extends ChangeNotifier {
     if (!_hasSyncedRemote) {
       _orders = <ServiceOrderModel>[];
       _reworks = <WorkerWarrantyReworkModel>[];
+      _gpsTelemetry = _idleGpsTelemetry(providerOrganizationName);
+      unawaited(_locationHelper.stopTracking());
     }
     _isSyncing = true;
     _actionErrorMessage = null;
@@ -360,6 +364,7 @@ class WorkerPortalController extends ChangeNotifier {
       _setReadiness(!_isAvailable);
       return true;
     }
+    final epoch = _resetEpoch;
     final prev = _isAvailable;
     _isAvailable = !prev;
     _isOnline = !prev;
@@ -369,12 +374,14 @@ class WorkerPortalController extends ChangeNotifier {
       final snap = await _workerIdentityApi.updateAvailability(
         isAvailable: !prev,
       );
+      if (_disposed || epoch != _resetEpoch) return false;
       _availabilitySnapshot = snap;
       _isAvailable = snap.isAvailable;
       _isOnline = snap.isAvailable;
       _safeNotify();
       return true;
     } catch (err) {
+      if (_disposed || epoch != _resetEpoch) return false;
       _isAvailable = prev;
       _isOnline = prev;
       _actionErrorMessage = WorkerPortalRemoteSync.readableError(
@@ -393,9 +400,10 @@ class WorkerPortalController extends ChangeNotifier {
       checkIn(locationLabel: locationLabel ?? 'Kemang, Jakarta Selatan');
       return (success: true, message: 'Check-in shift tercatat.', record: null);
     }
+    final epoch = _resetEpoch;
     final res = await _runSubmitting(
       fallbackError: 'Gagal melakukan check-in shift.',
-      action: () => WorkerPortalRemoteSync.submitRemoteCheckIn(
+      action: (_) => WorkerPortalRemoteSync.submitRemoteCheckIn(
         locationHelper: _locationHelper,
         workerIdentityApi: _workerIdentityApi,
         previousOverview: _checkInOverview,
@@ -403,6 +411,9 @@ class WorkerPortalController extends ChangeNotifier {
         notes: notes,
       ),
     );
+    if (_disposed || epoch != _resetEpoch) {
+      return (success: false, message: 'Sesi telah direset.', record: null);
+    }
     if (res == null) {
       return (
         success: false,
@@ -428,6 +439,7 @@ class WorkerPortalController extends ChangeNotifier {
   /// Loads monthly check-in recap via `GET /worker/check-ins`.
   Future<void> loadCheckInRecap({int? month, int? year}) async {
     if (!_isRemoteEnabled || _workerIdentityApi == null) return;
+    final epoch = _resetEpoch;
     _isSyncing = true;
     _actionErrorMessage = null;
     _safeNotify();
@@ -436,6 +448,7 @@ class WorkerPortalController extends ChangeNotifier {
         month: month,
         year: year,
       );
+      if (_disposed || epoch != _resetEpoch) return;
       _checkInOverview = overview;
       if (overview.todayCheckIn != null) {
         _operationalAlert = _operationalAlert.copyWith(
@@ -445,13 +458,16 @@ class WorkerPortalController extends ChangeNotifier {
         );
       }
     } catch (err) {
+      if (_disposed || epoch != _resetEpoch) return;
       _actionErrorMessage = WorkerPortalRemoteSync.readableError(
         err,
         fallback: 'Gagal memuat rekap absensi check-in.',
       );
     } finally {
-      _isSyncing = false;
-      _safeNotify();
+      if (!_disposed && epoch == _resetEpoch) {
+        _isSyncing = false;
+        _safeNotify();
+      }
     }
   }
 
@@ -461,6 +477,7 @@ class WorkerPortalController extends ChangeNotifier {
       _toggleLocalGps();
       return true;
     }
+    final epoch = _resetEpoch;
     _actionErrorMessage = null;
     try {
       final res = await WorkerPortalRemoteSync.toggleRemoteGps(
@@ -470,6 +487,7 @@ class WorkerPortalController extends ChangeNotifier {
         workerIdentityApi: _workerIdentityApi,
         sharedWithOrgName: providerOrganizationName ?? 'Mitra Penyedia Jasa',
       );
+      if (_disposed || epoch != _resetEpoch) return false;
       if (res.telemetry == null) {
         _actionErrorMessage = res.errorMessage ?? 'Lokasi GPS tidak tersedia.';
         _safeNotify();
@@ -480,6 +498,7 @@ class WorkerPortalController extends ChangeNotifier {
       _safeNotify();
       return true;
     } catch (err) {
+      if (_disposed || epoch != _resetEpoch) return false;
       _actionErrorMessage = WorkerPortalRemoteSync.readableError(
         err,
         fallback: 'Gagal memperbarui status GPS.',
@@ -499,7 +518,7 @@ class WorkerPortalController extends ChangeNotifier {
     if (!_isRemoteEnabled || _orderJasaApi == null) return fileName;
     return _runSubmitting(
       fallbackError: 'Gagal mengunggah foto bukti.',
-      action: () => _orderJasaApi.uploadWorkerMedia(
+      action: (_) => _orderJasaApi.uploadWorkerMedia(
         fileBytes: fileBytes,
         filePath: filePath,
         fileName: fileName,
@@ -597,40 +616,55 @@ class WorkerPortalController extends ChangeNotifier {
 
   Future<T?> _runSubmitting<T>({
     required String fallbackError,
-    required Future<T> Function() action,
+    required Future<T> Function(bool Function() isStale) action,
   }) async {
+    final epoch = _resetEpoch;
+    bool isStale() => _disposed || epoch != _resetEpoch;
+
     _isSubmitting = true;
     _actionErrorMessage = null;
     _safeNotify();
     try {
-      return await action();
+      final result = await action(isStale);
+      if (isStale()) return null;
+      return result;
     } catch (err) {
+      if (isStale()) return null;
       _actionErrorMessage = WorkerPortalRemoteSync.readableError(
         err,
         fallback: fallbackError,
       );
       return null;
     } finally {
-      _isSubmitting = false;
-      _safeNotify();
+      if (!isStale()) {
+        _isSubmitting = false;
+        _safeNotify();
+      }
     }
   }
 
   Future<ServiceOrderModel?> _runOrderMutation(
     String jobId, {
     required String fallbackError,
-    required Future<void> Function(String assignmentId, String orderId) action,
+    required Future<void> Function(
+      String assignmentId,
+      String orderId,
+      bool Function() isStale,
+    )
+    action,
   }) {
     final assignmentId = _resolveAssignmentId(jobId);
     final orderId = _resolveOrderId(jobId);
     return _runSubmitting<ServiceOrderModel?>(
       fallbackError: fallbackError,
-      action: () async {
-        await action(assignmentId, orderId);
+      action: (isStale) async {
+        await action(assignmentId, orderId, isStale);
+        if (isStale()) return null;
         final refreshed = await WorkerPortalRemoteSync.refreshOrderAfterMutation(
           orderJasaApi: _orderJasaApi!,
           assignmentId: assignmentId,
         );
+        if (isStale()) return null;
         if (refreshed.fullList != null) {
           _orders = List<ServiceOrderModel>.of(refreshed.fullList!);
           return findJobById(orderId) ?? findJobById(assignmentId);
@@ -679,6 +713,7 @@ class WorkerPortalController extends ChangeNotifier {
   }
 
   void _startPeriodicTrackingFor(ServiceOrderModel active) {
+    final epoch = _resetEpoch;
     _locationHelper.startPeriodicTracking(
       isOtwActiveProvider: () =>
           _activeTrackingOrder()?.subStatus == ServiceOrderSubStatus.workerOtw,
@@ -688,6 +723,7 @@ class WorkerPortalController extends ChangeNotifier {
       destinationLngProvider: () => _activeTrackingOrder()?.destinationLng,
       sharedWithOrgName: providerOrganizationName ?? 'Mitra Penyedia Jasa',
       onTelemetryUpdated: (state) {
+        if (_disposed || epoch != _resetEpoch) return;
         _gpsTelemetry = state;
         _safeNotify();
       },

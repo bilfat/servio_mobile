@@ -471,7 +471,7 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     return _runOrderMutation(
       jobId,
       fallbackError: 'Gagal merespon penugasan.',
-      action: (asgId, _) => _orderJasaApi.respondWorkerTask(
+      action: (asgId, _, _) => _orderJasaApi.respondWorkerTask(
         assignmentId: asgId,
         decision: normalized,
         reason: reason,
@@ -494,26 +494,29 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
         _ => null,
       };
     }
+    final epoch = _resetEpoch;
     final updated = await _runOrderMutation(
       jobId,
       fallbackError: 'Gagal memperbarui progres kunjungan.',
-      action: (asgId, _) async {
+      action: (asgId, _, isStale) async {
         await _orderJasaApi.advanceWorkerVisit(
           assignmentId: asgId,
           action: normalized,
         );
+        if (isStale()) return;
         if (normalized == 'OTW') {
           final telemetry = await _locationHelper.pushCurrentTelemetry(
             activeTaskAssignmentId: asgId,
             sharedWithOrgName:
                 providerOrganizationName ?? 'Mitra Penyedia Jasa',
           );
-          if (telemetry != null) _gpsTelemetry = telemetry;
+          if (!isStale() && telemetry != null) _gpsTelemetry = telemetry;
         } else if (normalized == 'ARRIVED') {
           await _locationHelper.stopTracking();
         }
       },
     );
+    if (_disposed || epoch != _resetEpoch) return null;
     if (normalized == 'OTW' && updated != null) {
       _startPeriodicTrackingFor(updated);
     }
@@ -540,7 +543,7 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     return _runOrderMutation(
       jobId,
       fallbackError: 'Gagal mengirim hasil diagnosis.',
-      action: (asgId, _) => _orderJasaApi.submitWorkerDiagnosis(
+      action: (asgId, _, _) => _orderJasaApi.submitWorkerDiagnosis(
         assignmentId: asgId,
         payload: payload,
       ),
@@ -560,7 +563,7 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     return _runOrderMutation(
       jobId,
       fallbackError: 'Gagal mencatat persetujuan pelanggan.',
-      action: (_, orderId) => _orderJasaApi.recordInPersonConsent(
+      action: (_, orderId, _) => _orderJasaApi.recordInPersonConsent(
         orderId: orderId,
         decision: decision.trim().toUpperCase(),
       ),
@@ -585,7 +588,7 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     return _runOrderMutation(
       jobId,
       fallbackError: 'Gagal menyelesaikan pengerjaan.',
-      action: (asgId, _) => _orderJasaApi.finishWorkerExecution(
+      action: (asgId, _, _) => _orderJasaApi.finishWorkerExecution(
         assignmentId: asgId,
         payload: payload,
       ),
@@ -600,12 +603,12 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     return _runOrderMutation(
       jobId,
       fallbackError: 'Gagal menutup kunjungan.',
-      action: (asgId, _) async {
+      action: (asgId, _, isStale) async {
         await _orderJasaApi.closeWorkerVisit(
           assignmentId: asgId,
           reason: reason,
         );
-        await _locationHelper.stopTracking();
+        if (!isStale()) await _locationHelper.stopTracking();
       },
     );
   }
@@ -635,16 +638,18 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
         description: description,
       );
     }
+    final epoch = _resetEpoch;
     final updated = await _runOrderMutation(
       jobId,
       fallbackError: 'Gagal melaporkan kendala lapangan.',
-      action: (asgId, _) => _orderJasaApi.raiseWorkerIssue(
+      action: (asgId, _, _) => _orderJasaApi.raiseWorkerIssue(
         assignmentId: asgId,
         issueKind: issueKind,
         description: description,
         evidenceRefs: evidenceRefs,
       ),
     );
+    if (_disposed || epoch != _resetEpoch) return false;
     return updated != null || _actionErrorMessage == null;
   }
 
@@ -656,14 +661,15 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
     if (!_isRemoteEnabled || _orderJasaApi == null) {
       return reportTripDelay(jobId, delayMinutes: delayMinutes, reason: reason);
     }
-    return _runSubmitting(
+    return _runSubmitting<ServiceOrderModel?>(
       fallbackError: 'Gagal melaporkan keterlambatan perjalanan.',
-      action: () async {
+      action: (isStale) async {
         final updated = await _orderJasaApi.reportWorkerDelay(
           assignmentId: _resolveAssignmentId(jobId),
           delayMinutes: delayMinutes,
           reason: reason,
         );
+        if (isStale()) return null;
         _upsertOrder(updated);
         return updated;
       },
@@ -684,13 +690,14 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
       _mutateOrder(jobId, (c) => c.copyWith(followUpDraft: draft));
       return draft;
     }
-    return _runSubmitting(
+    return _runSubmitting<WorkerFollowUpDraftModel?>(
       fallbackError: 'Gagal mengusulkan jadwal lanjutan.',
-      action: () async {
+      action: (isStale) async {
         final draft = await _orderJasaApi.proposeFollowUpDraft(
           assignmentId: _resolveAssignmentId(jobId),
           payload: payload,
         );
+        if (isStale()) return null;
         _mutateOrder(jobId, (c) => c.copyWith(followUpDraft: draft));
         return draft;
       },
@@ -713,15 +720,16 @@ extension WorkerPortalRemoteActions on WorkerPortalController {
       }
       return advanceRework(reworkId);
     }
-    return _runSubmitting(
+    return _runSubmitting<WorkerWarrantyReworkModel?>(
       fallbackError: 'Gagal memproses tugas garansi.',
-      action: () async {
+      action: (isStale) async {
         final updated = await _orderJasaApi.warrantyAction(
           jobId: reworkId,
           action: action,
           completionEvidence: completionEvidence,
           notes: notes,
         );
+        if (isStale()) return null;
         final idx = _reworks.indexWhere((r) => r.id == updated.id);
         if (idx >= 0) {
           _reworks[idx] = updated;
