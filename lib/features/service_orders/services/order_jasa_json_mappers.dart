@@ -160,6 +160,8 @@ ServiceOrderSubStatus parseServiceSubStatus(String? raw) {
     case 'IN_PERSON_CONSENT_RECORDED':
       return ServiceOrderSubStatus.inPersonConsentRecorded;
     case 'PRICE_APPROVED':
+    case 'CONSENT_APPROVED':
+    case 'DIAGNOSIS_APPROVED':
       return ServiceOrderSubStatus.priceApproved;
     case 'EXECUTION_IN_PROGRESS':
     case 'EXECUTING':
@@ -617,8 +619,8 @@ ServiceOrderModel mapServiceOrder(Map<String, dynamic> raw) {
       raw['status']?.toString(),
       raw['tracking_status']?.toString(),
     ),
-    trackingLat: asJasaDouble(visitMap['last_worker_lat']) ?? -6.2615,
-    trackingLng: asJasaDouble(visitMap['last_worker_lng']) ?? 106.8106,
+    trackingLat: asJasaDouble(visitMap['last_worker_lat']) ?? 0.0,
+    trackingLng: asJasaDouble(visitMap['last_worker_lng']) ?? 0.0,
     trackingEtaMinutes: asJasaInt(visitMap['eta_minutes']),
     trackingDistanceKm: asJasaDouble(visitMap['distance_km']) ?? 0.0,
     delayMinutes: asJasaNullableInt(visitMap['delay_minutes']),

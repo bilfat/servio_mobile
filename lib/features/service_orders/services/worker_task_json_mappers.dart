@@ -115,6 +115,7 @@ WorkerFollowUpDraftModel mapFollowUpDraft(
         (raw['diagnosis_previously_paid'] as bool?) ?? true,
     draftId: asJasaNonEmptyString(raw['id']),
     status: asJasaNonEmptyString(raw['status']),
+    activatedOrderId: asJasaNonEmptyString(raw['activated_order_id']),
     eligibilityReason: asJasaNonEmptyString(raw['eligibility_reason']),
     recommendedDate: asJasaNonEmptyString(
       snapshot['recommended_date'] ?? raw['recommended_date'],

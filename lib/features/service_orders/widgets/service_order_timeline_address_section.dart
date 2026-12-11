@@ -641,73 +641,116 @@ class _FollowUpDraftNotice extends StatelessWidget {
     final colors = context.servioColors;
     final textTheme = context.servioText;
     final draft = order.followUpDraft!;
+    final draftStatus = (draft.status ?? 'DRAFT').toUpperCase();
+    final isActivated = draftStatus == 'ACTIVATED';
+    final isExpired = draftStatus == 'EXPIRED';
     final hasNotes = draft.notes?.trim().isNotEmpty == true;
     final hasDate = draft.recommendedDate?.trim().isNotEmpty == true;
     final hasSlot = draft.recommendedSlot?.trim().isNotEmpty == true;
+    final hasActivatedId = draft.activatedOrderId?.trim().isNotEmpty == true;
     final partsCount = draft.requiredSpareparts.length;
+
+    final Color bgColor = isActivated
+        ? colors.successSubtle
+        : isExpired
+            ? colors.surfaceSubtle
+            : colors.warningSubtle;
+    final Color borderColor = isActivated
+        ? colors.success.withValues(alpha: 0.35)
+        : isExpired
+            ? colors.border
+            : colors.warning.withValues(alpha: 0.35);
+    final Color iconColor = isActivated
+        ? colors.success
+        : isExpired
+            ? colors.textSecondary
+            : colors.warning;
+    final IconData iconData = isActivated
+        ? PhosphorIconsFill.checkCircle
+        : isExpired
+            ? PhosphorIconsRegular.clockCountdown
+            : PhosphorIconsFill.arrowClockwise;
+    final String titleText = isActivated
+        ? 'Order Lanjutan Aktif'
+        : isExpired
+            ? 'Draft Follow-Up Kedaluwarsa'
+            : 'Tersedia Opsi Lanjutkan Perbaikan (Rp 0 Survei)';
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.warningSubtle,
+        color: bgColor,
         borderRadius: AppRadius.inputAll,
-        border: Border.all(color: colors.warning.withValues(alpha: 0.35)),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(
-                PhosphorIconsFill.arrowClockwise,
-                size: 18,
-                color: colors.warning,
-              ),
+              Icon(iconData, size: 18, color: iconColor),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  'Tersedia Opsi Lanjutkan Perbaikan (Rp 0 Survei)',
+                  titleText,
                   style: textTheme.caption.copyWith(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (isActivated || isExpired)
+                StatusBadge(
+                  label: isActivated
+                      ? (hasActivatedId
+                            ? '#${draft.activatedOrderId!.trim()}'
+                            : 'AKTIF')
+                      : 'KEDALUWARSA',
+                  tone: isActivated
+                      ? StatusBadgeTone.success
+                      : StatusBadgeTone.neutral,
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            hasNotes ? draft.notes!.trim() : draft.diagnosisSummary,
+            isActivated
+                ? 'Order lanjutan bebas biaya survei (Rp 0) telah aktif${hasActivatedId ? ' dengan ID #${draft.activatedOrderId!.trim()}' : ''}.'
+                : isExpired
+                    ? 'Masa berlaku draft kunjungan lanjutan ini telah berakhir.'
+                    : (hasNotes ? draft.notes!.trim() : draft.diagnosisSummary),
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
-          if (hasDate || hasSlot) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Rekomendasi Jadwal: ${draft.recommendedDate ?? '-'}'
-              '${hasSlot ? ' · ${draft.recommendedSlot}' : ''}',
-              style: textTheme.microLabel.copyWith(
-                color: colors.primaryBright,
-                fontWeight: FontWeight.w700,
+          if (!isActivated && !isExpired) ...[
+            if (hasDate || hasSlot) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Rekomendasi Jadwal: ${draft.recommendedDate ?? '-'}'
+                '${hasSlot ? ' · ${draft.recommendedSlot}' : ''}',
+                style: textTheme.microLabel.copyWith(
+                  color: colors.primaryBright,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+            ],
+            if (partsCount > 0) ...[
+              const SizedBox(height: 2),
+              Text(
+                'Sparepart dibutuhkan: $partsCount item',
+                style: textTheme.microLabel.copyWith(
+                  color: colors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            ServioButton.primary(
+              label: 'Konfirmasi Follow-Up (Rp 0)',
+              icon: PhosphorIconsRegular.arrowClockwise,
+              onPressed: onFollowUp,
             ),
           ],
-          if (partsCount > 0) ...[
-            const SizedBox(height: 2),
-            Text(
-              'Sparepart dibutuhkan: $partsCount item',
-              style: textTheme.microLabel.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          ServioButton.primary(
-            label: 'Konfirmasi Follow-Up (Rp 0)',
-            icon: PhosphorIconsRegular.arrowClockwise,
-            onPressed: onFollowUp,
-          ),
         ],
       ),
     );

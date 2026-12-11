@@ -266,9 +266,11 @@ class WorkerPortalController extends ChangeNotifier {
   static const String readinessPrefKey = 'servio_worker_readiness';
 
   Future<void> loadReadinessPreference() async {
+    if (_isRemoteEnabled && _hasSyncedRemote) return;
     final epoch = _resetEpoch;
     final prefs = await SharedPreferences.getInstance();
     if (_disposed || epoch != _resetEpoch) return;
+    if (_isRemoteEnabled && _hasSyncedRemote) return;
     final saved = prefs.getBool(readinessPrefKey);
     if (saved == null || saved == _isOnline) return;
     _isOnline = saved;

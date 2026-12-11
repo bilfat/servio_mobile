@@ -9,6 +9,7 @@ import 'package:servio_mobile/core/network/api_client.dart';
 import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/core/theme/app_theme.dart';
 import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_models.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/worker_portal/controllers/worker_portal_controller.dart';
 import 'package:servio_mobile/features/worker_portal/screens/worker_job_detail_screen.dart';
@@ -17,6 +18,7 @@ import 'package:servio_mobile/features/worker_portal/widgets/worker_follow_up_dr
 import 'package:servio_mobile/features/worker_portal/widgets/worker_job_detail_cards.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_photo_gallery_field.dart';
 import 'package:servio_mobile/features/worker_portal/widgets/worker_report_delay_sheet.dart';
+import 'package:servio_mobile/features/worker_portal/widgets/worker_status_hero_panel.dart';
 import 'package:servio_mobile/shared/widgets/floating_toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -664,6 +666,137 @@ void main() {
       );
       expect(find.textContaining('Start execution rejected'), findsOneWidget);
       FloatingToast.dismiss();
+    },
+  );
+
+  testWidgets(
+    'WorkerFollowUpOfferCard & WorkerStatusHeroPanel gate on draft status and origin order status',
+    (tester) async {
+      final baseOrder = WorkerPortalController().findJobById('SRV-2026-001')!;
+      const diag = ServiceOrderDiagnosis(
+        version: 1,
+        findings: 'Kompresor lemah',
+        rootCause: 'Kapasitor rusak',
+        recommendedActions: <String>['Ganti kapasitor'],
+        damagePhotoLabels: <String>[],
+        workItems: <ServiceOrderWorkItem>[],
+        spareparts: <ServiceOrderSparepartItem>[],
+      );
+
+      // 1. WorkerStatusHeroPanel hides follow-up button on executing & workFinished
+      for (final blockedStatus in const [
+        ServiceOrderSubStatus.executing,
+        ServiceOrderSubStatus.workFinished,
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: WorkerStatusHeroPanel(
+                order: baseOrder.copyWith(
+                  mainStatus: blockedStatus.mainStatus,
+                  subStatus: blockedStatus,
+                  diagnosis: diag,
+                  clearFollowUpDraft: true,
+                ),
+                onOpenFollowUpDraft: () {},
+              ),
+            ),
+          ),
+        );
+        expect(find.byKey(const Key('worker_hero_followup_btn')), findsNothing);
+      }
+
+      // 2. WorkerStatusHeroPanel shows follow-up button on waitingCustomerConsent, priceApproved, visitClosed
+      for (final allowedStatus in const [
+        ServiceOrderSubStatus.waitingCustomerConsent,
+        ServiceOrderSubStatus.priceApproved,
+        ServiceOrderSubStatus.visitClosed,
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: WorkerStatusHeroPanel(
+                order: baseOrder.copyWith(
+                  mainStatus: allowedStatus.mainStatus,
+                  subStatus: allowedStatus,
+                  diagnosis: diag,
+                  clearFollowUpDraft: true,
+                ),
+                onOpenFollowUpDraft: () {},
+              ),
+            ),
+          ),
+        );
+        expect(find.byKey(const Key('worker_hero_followup_btn')), findsOneWidget);
+      }
+
+      // 3. ACTIVATED draft hides hero follow-up button and renders informational WorkerFollowUpOfferCard
+      const activatedDraft = WorkerFollowUpDraftModel(
+        originalOrderId: 'ord-1',
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis AC',
+        providerId: 'prv-1',
+        providerName: 'Mitra',
+        complaintSummary: 'AC mati',
+        diagnosisSummary: 'Kompresor lemah',
+        status: 'ACTIVATED',
+        activatedOrderId: 'ord-fu-202',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: Column(
+              children: [
+                WorkerStatusHeroPanel(
+                  order: baseOrder.copyWith(
+                    mainStatus: ServiceOrderMainStatus.inProgress,
+                    subStatus: ServiceOrderSubStatus.visitClosed,
+                    diagnosis: diag,
+                    followUpDraft: activatedDraft,
+                  ),
+                  onOpenFollowUpDraft: () {},
+                ),
+                WorkerFollowUpOfferCard(
+                  onOpenFollowUp: () {},
+                  draft: activatedDraft,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('worker_hero_followup_btn')), findsNothing);
+      expect(find.text('Order Lanjutan Aktif'), findsOneWidget);
+      expect(find.text('#ord-fu-202'), findsOneWidget);
+      expect(find.text('Lanjutkan Perbaikan'), findsNothing);
+
+      // 4. EXPIRED draft renders expired card with no CTA
+      const expiredDraft = WorkerFollowUpDraftModel(
+        originalOrderId: 'ord-1',
+        serviceId: 'srv-1',
+        serviceTitle: 'Servis AC',
+        providerId: 'prv-1',
+        providerName: 'Mitra',
+        complaintSummary: 'AC mati',
+        diagnosisSummary: 'Kompresor lemah',
+        status: 'EXPIRED',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: WorkerFollowUpOfferCard(
+              onOpenFollowUp: () {},
+              draft: expiredDraft,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Draft Follow-Up Kedaluwarsa'), findsOneWidget);
+      expect(find.text('Lanjutkan Perbaikan'), findsNothing);
     },
   );
 }

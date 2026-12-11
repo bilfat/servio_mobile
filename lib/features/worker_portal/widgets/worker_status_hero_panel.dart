@@ -106,11 +106,18 @@ class WorkerStatusHeroPanel extends StatelessWidget {
     );
   }
 
-  bool get _canOpenFollowUp =>
-      order.followUpDraft != null ||
-      (order.diagnosis != null &&
-          order.mainStatus != ServiceOrderMainStatus.completed &&
-          order.mainStatus != ServiceOrderMainStatus.cancelled);
+  bool get _canOpenFollowUp {
+    final draft = order.followUpDraft;
+    if (draft != null) {
+      final draftStatus = (draft.status ?? 'DRAFT').toUpperCase();
+      if (draftStatus == 'DRAFT') return true;
+      if (draftStatus == 'ACTIVATED') return false;
+    }
+    if (order.diagnosis == null) return false;
+    return order.subStatus == ServiceOrderSubStatus.waitingCustomerConsent ||
+        order.subStatus == ServiceOrderSubStatus.priceApproved ||
+        order.subStatus == ServiceOrderSubStatus.visitClosed;
+  }
 
   bool get _hasQuickModalBar =>
       onOpenSummaryModal != null ||

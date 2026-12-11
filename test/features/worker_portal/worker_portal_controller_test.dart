@@ -909,5 +909,56 @@ void main() {
       expect(sentBody['clear_avatar'], isTrue);
       expect(session.currentUser?.avatarUrl, isNull);
     });
+
+    test('(i) loadReadinessPreference does not overwrite synced remote availability', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        WorkerPortalController.readinessPrefKey: false,
+      });
+
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/api/v1/worker/availability') {
+          return okJson({
+            'availability_status': 'AVAILABLE',
+            'organization_id': 'org-1',
+            'organization_name': 'Mitra Uji',
+          });
+        }
+        if (req.url.path == '/api/v1/worker/check-ins') {
+          return okJson({'items': <dynamic>[]});
+        }
+        if (req.url.path == '/api/v1/order-jasa/worker/tasks') {
+          return okJson(<dynamic>[]);
+        }
+        if (req.url.path == '/api/v1/order-jasa/worker/warranty-jobs') {
+          return okJson(<dynamic>[]);
+        }
+        return http.Response('{}', 404);
+      });
+
+      final tokenStorage = TokenStorage();
+      await tokenStorage.saveToken('tok-worker');
+      final apiClient = ApiClient(httpClient: mockClient, tokenStorage: tokenStorage);
+
+      final ctrl = WorkerPortalController(
+        canUseRemote: () => true,
+        orderJasaApi: OrderJasaApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8007/api/v1/order-jasa',
+        ),
+        workerIdentityApi: WorkerIdentityApiService(
+          client: apiClient,
+          baseUrl: 'http://127.0.0.1:8001/api/v1',
+        ),
+      );
+      addTearDown(ctrl.dispose);
+
+      await ctrl.syncRemote();
+      expect(ctrl.isAvailable, isTrue);
+      expect(ctrl.isOnline, isTrue);
+
+      await ctrl.loadReadinessPreference();
+      expect(ctrl.isAvailable, isTrue);
+      expect(ctrl.isOnline, isTrue);
+    });
   });
 }

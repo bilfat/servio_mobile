@@ -808,5 +808,92 @@ void main() {
         await tester.pumpAndSettle();
       }
     });
+
+    testWidgets(
+      'FollowUpDraftNotice and StickyBar hide confirm CTA for ACTIVATED and EXPIRED drafts',
+      (tester) async {
+        final base103 = createSeededServiceOrderController().findOrderById('ord-103')!;
+
+        final activatedOrder = base103.copyWith(
+          followUpDraft: WorkerFollowUpDraftModel(
+            originalOrderId: base103.id,
+            serviceId: base103.serviceId,
+            serviceTitle: base103.serviceTitle,
+            providerId: base103.providerId,
+            providerName: base103.providerName,
+            complaintSummary: base103.followUpDraft!.complaintSummary,
+            diagnosisSummary: base103.followUpDraft!.diagnosisSummary,
+            status: 'ACTIVATED',
+            activatedOrderId: 'ord-fu-777',
+          ),
+        );
+
+        final activatedCtrl = ServiceOrderController(
+          initialOrders: <ServiceOrderModel>[activatedOrder],
+        );
+        addTearDown(activatedCtrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ServiceOrderDetailScreen(
+              orderId: 'ord-103',
+              serviceOrderController: activatedCtrl,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Order Lanjutan Aktif'), findsOneWidget);
+        expect(find.text('#ord-fu-777'), findsOneWidget);
+        expect(find.text('Konfirmasi Follow-Up (Rp 0)'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(ServiceOrderStickyBar),
+            matching: find.text('Lanjutkan Perbaikan'),
+          ),
+          findsNothing,
+        );
+
+        final expiredOrder = base103.copyWith(
+          followUpDraft: WorkerFollowUpDraftModel(
+            originalOrderId: base103.id,
+            serviceId: base103.serviceId,
+            serviceTitle: base103.serviceTitle,
+            providerId: base103.providerId,
+            providerName: base103.providerName,
+            complaintSummary: base103.followUpDraft!.complaintSummary,
+            diagnosisSummary: base103.followUpDraft!.diagnosisSummary,
+            status: 'EXPIRED',
+          ),
+        );
+
+        final expiredCtrl = ServiceOrderController(
+          initialOrders: <ServiceOrderModel>[expiredOrder],
+        );
+        addTearDown(expiredCtrl.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: ServiceOrderDetailScreen(
+              orderId: 'ord-103',
+              serviceOrderController: expiredCtrl,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Draft Follow-Up Kedaluwarsa'), findsOneWidget);
+        expect(find.text('Konfirmasi Follow-Up (Rp 0)'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(ServiceOrderStickyBar),
+            matching: find.text('Lanjutkan Perbaikan'),
+          ),
+          findsNothing,
+        );
+      },
+    );
   });
 }

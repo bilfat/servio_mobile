@@ -227,16 +227,36 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.servioColors;
     final textTheme = context.servioText;
+    final draftStatus = (draft?.status ?? 'DRAFT').toUpperCase();
+    final isActivated = draftStatus == 'ACTIVATED';
+    final isExpired = draftStatus == 'EXPIRED';
     final hasDate = draft?.recommendedDate?.trim().isNotEmpty == true;
     final hasSlot = draft?.recommendedSlot?.trim().isNotEmpty == true;
     final hasNotes = draft?.notes?.trim().isNotEmpty == true;
+    final hasActivatedId = draft?.activatedOrderId?.trim().isNotEmpty == true;
+
+    final Color bgColor = isActivated
+        ? colors.successSubtle
+        : isExpired
+            ? colors.surfaceSubtle
+            : colors.warningSubtle;
+    final Color borderColor = isActivated
+        ? colors.success.withValues(alpha: 0.45)
+        : isExpired
+            ? colors.border
+            : colors.warning.withValues(alpha: 0.45);
+    final Color iconColor = isActivated
+        ? colors.success
+        : isExpired
+            ? colors.textSecondary
+            : colors.warning;
 
     return Container(
       padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
-        color: colors.warningSubtle,
+        color: bgColor,
         borderRadius: AppRadius.cardAll,
-        border: Border.all(color: colors.warning.withValues(alpha: 0.45)),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,14 +271,22 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    PhosphorIconsFill.arrowClockwise,
+                    isActivated
+                        ? PhosphorIconsFill.checkCircle
+                        : isExpired
+                            ? PhosphorIconsRegular.clockCountdown
+                            : PhosphorIconsFill.arrowClockwise,
                     size: 18,
-                    color: colors.warning,
+                    color: iconColor,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Flexible(
                     child: Text(
-                      'Tersedia Opsi Lanjutkan Perbaikan',
+                      isActivated
+                          ? 'Order Lanjutan Aktif'
+                          : isExpired
+                              ? 'Draft Follow-Up Kedaluwarsa'
+                              : 'Tersedia Opsi Lanjutkan Perbaikan',
                       style: textTheme.bodySecondary.copyWith(
                         color: colors.textPrimary,
                         fontWeight: FontWeight.w700,
@@ -267,20 +295,36 @@ class WorkerFollowUpOfferCard extends StatelessWidget {
                   ),
                 ],
               ),
-              ServioButton.workerHighContrast(
-                label: 'Lanjutkan Perbaikan',
-                workerTone: WorkerButtonTone.warning,
-                isExpanded: false,
-                onPressed: onOpenFollowUp,
-              ),
+              if (isActivated || isExpired)
+                StatusBadge(
+                  label: isActivated
+                      ? (hasActivatedId
+                            ? '#${draft!.activatedOrderId!.trim()}'
+                            : 'AKTIF')
+                      : 'KEDALUWARSA',
+                  tone: isActivated
+                      ? StatusBadgeTone.success
+                      : StatusBadgeTone.neutral,
+                )
+              else
+                ServioButton.workerHighContrast(
+                  label: 'Lanjutkan Perbaikan',
+                  workerTone: WorkerButtonTone.warning,
+                  isExpanded: false,
+                  onPressed: onOpenFollowUp,
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            'Hasil pemeriksaan sebelumnya tersimpan dan kunjungan lanjutan bebas biaya diagnosa kedua (Rp 0).',
+            isActivated
+                ? 'Pelanggan telah mengonfirmasi kunjungan lanjutan (Rp 0)${hasActivatedId ? ' — Order #${draft!.activatedOrderId!.trim()}' : ''}.'
+                : isExpired
+                    ? 'Masa berlaku draft kunjungan lanjutan ini telah berakhir.'
+                    : 'Menunggu konfirmasi pelanggan. Hasil pemeriksaan sebelumnya tersimpan dan kunjungan lanjutan bebas biaya diagnosa kedua (Rp 0).',
             style: textTheme.caption.copyWith(color: colors.textSecondary),
           ),
-          if (hasNotes || hasDate || hasSlot) ...[
+          if (!isActivated && !isExpired && (hasNotes || hasDate || hasSlot)) ...[
             const SizedBox(height: AppSpacing.xs),
             if (hasNotes)
               Text(

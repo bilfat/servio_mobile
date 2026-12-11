@@ -142,22 +142,28 @@ class ServiceOrderStickyBar extends StatelessWidget {
         );
 
       case ServiceOrderSubStatus.cancelledSparepartUnavailable:
-        return _StickyActionSpec(
-          primaryLabel: 'Lanjutkan Perbaikan',
-          primaryIcon: PhosphorIconsRegular.arrowClockwise,
-          onPrimary: () => onAction(OrderStatusActionType.rebookSurveyFree),
-          secondaryLabel: (order.isSurveyPaid || order.refundAmountIdr != null)
-              ? 'Cek Saldo S-Pay'
-              : 'Detail Ringkasan',
-          secondaryIcon: (order.isSurveyPaid || order.refundAmountIdr != null)
-              ? PhosphorIconsRegular.wallet
-              : PhosphorIconsRegular.fileText,
-          onSecondary: () => onAction(
-            (order.isSurveyPaid || order.refundAmountIdr != null)
-                ? OrderStatusActionType.viewSpayRefund
-                : OrderStatusActionType.openSummary,
-          ),
-        );
+        final draft = order.followUpDraft;
+        final draftStatus = (draft?.status ?? 'DRAFT').toUpperCase();
+        final canConfirmDraft = draft == null || draftStatus == 'DRAFT';
+        if (canConfirmDraft) {
+          return _StickyActionSpec(
+            primaryLabel: 'Lanjutkan Perbaikan',
+            primaryIcon: PhosphorIconsRegular.arrowClockwise,
+            onPrimary: () => onAction(OrderStatusActionType.rebookSurveyFree),
+            secondaryLabel: (order.isSurveyPaid || order.refundAmountIdr != null)
+                ? 'Cek Saldo S-Pay'
+                : 'Detail Ringkasan',
+            secondaryIcon: (order.isSurveyPaid || order.refundAmountIdr != null)
+                ? PhosphorIconsRegular.wallet
+                : PhosphorIconsRegular.fileText,
+            onSecondary: () => onAction(
+              (order.isSurveyPaid || order.refundAmountIdr != null)
+                  ? OrderStatusActionType.viewSpayRefund
+                  : OrderStatusActionType.openSummary,
+            ),
+          );
+        }
+        return _cancelledFallbackSpec(order);
 
       case ServiceOrderSubStatus.cancelledBeforeOtw:
       case ServiceOrderSubStatus.cancelledDiagnosisUnpaid:
@@ -165,7 +171,9 @@ class ServiceOrderStickyBar extends StatelessWidget {
       case ServiceOrderSubStatus.cancelledRemoteTimeout:
       case ServiceOrderSubStatus.cancelledOperationalFailure:
       case ServiceOrderSubStatus.cancelledProviderRejected:
-        if (order.followUpDraft != null) {
+        final draft = order.followUpDraft;
+        final draftStatus = (draft?.status ?? 'DRAFT').toUpperCase();
+        if (draft != null && draftStatus == 'DRAFT') {
           return _StickyActionSpec(
             primaryLabel: 'Lanjutkan Perbaikan',
             primaryIcon: PhosphorIconsRegular.arrowClockwise,
@@ -185,26 +193,7 @@ class ServiceOrderStickyBar extends StatelessWidget {
             ),
           );
         }
-        if (order.isSurveyPaid ||
-            order.refundAmountIdr != null ||
-            order.providerDecisionStatus == 'REJECTED') {
-          return _StickyActionSpec(
-            primaryLabel: 'Cek Saldo S-Pay',
-            primaryIcon: PhosphorIconsRegular.wallet,
-            onPrimary: () => onAction(OrderStatusActionType.viewSpayRefund),
-            secondaryLabel: 'Detail Ringkasan',
-            secondaryIcon: PhosphorIconsRegular.fileText,
-            onSecondary: () => onAction(OrderStatusActionType.openSummary),
-          );
-        }
-        return _StickyActionSpec(
-          primaryLabel: 'Detail Ringkasan',
-          primaryIcon: PhosphorIconsRegular.fileText,
-          onPrimary: () => onAction(OrderStatusActionType.openSummary),
-          secondaryLabel: onChatProvider != null ? 'Chat Provider' : null,
-          secondaryIcon: PhosphorIconsRegular.storefront,
-          onSecondary: onChatProvider,
-        );
+        return _cancelledFallbackSpec(order);
 
       case ServiceOrderSubStatus.diagnosing:
       case ServiceOrderSubStatus.priceApproved:
@@ -222,6 +211,29 @@ class ServiceOrderStickyBar extends StatelessWidget {
               () => onAction(OrderStatusActionType.openHistory),
         );
     }
+  }
+
+  _StickyActionSpec _cancelledFallbackSpec(ServiceOrderModel order) {
+    if (order.isSurveyPaid ||
+        order.refundAmountIdr != null ||
+        order.providerDecisionStatus == 'REJECTED') {
+      return _StickyActionSpec(
+        primaryLabel: 'Cek Saldo S-Pay',
+        primaryIcon: PhosphorIconsRegular.wallet,
+        onPrimary: () => onAction(OrderStatusActionType.viewSpayRefund),
+        secondaryLabel: 'Detail Ringkasan',
+        secondaryIcon: PhosphorIconsRegular.fileText,
+        onSecondary: () => onAction(OrderStatusActionType.openSummary),
+      );
+    }
+    return _StickyActionSpec(
+      primaryLabel: 'Detail Ringkasan',
+      primaryIcon: PhosphorIconsRegular.fileText,
+      onPrimary: () => onAction(OrderStatusActionType.openSummary),
+      secondaryLabel: onChatProvider != null ? 'Chat Provider' : null,
+      secondaryIcon: PhosphorIconsRegular.storefront,
+      onSecondary: onChatProvider,
+    );
   }
 }
 

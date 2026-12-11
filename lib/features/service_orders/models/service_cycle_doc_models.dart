@@ -67,6 +67,7 @@ class WorkerFollowUpDraftModel {
     this.diagnosisPreviouslyPaid = true,
     this.draftId,
     this.status,
+    this.activatedOrderId,
     this.eligibilityReason,
     this.recommendedDate,
     this.recommendedSlot,
@@ -86,6 +87,7 @@ class WorkerFollowUpDraftModel {
   final bool diagnosisPreviouslyPaid;
   final String? draftId;
   final String? status;
+  final String? activatedOrderId;
   final String? eligibilityReason;
   final String? recommendedDate;
   final String? recommendedSlot;

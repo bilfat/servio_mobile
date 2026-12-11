@@ -8,6 +8,7 @@ import 'package:servio_mobile/core/network/api_client.dart';
 import 'package:servio_mobile/core/network/token_storage.dart';
 import 'package:servio_mobile/features/auth/models/app_user.dart';
 import 'package:servio_mobile/features/auth/services/auth_api_service.dart';
+import 'package:servio_mobile/features/service_orders/models/service_order_enums.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_api_service.dart';
 import 'package:servio_mobile/features/service_orders/services/order_jasa_json_mappers.dart';
 import 'package:servio_mobile/features/worker_portal/models/worker_portal_enums.dart';
@@ -937,6 +938,42 @@ void main() {
 
       expect(sentBody['clear_avatar'], isTrue);
       expect(updated.avatarUrl, isNull);
+    });
+
+    test('mapFollowUpDraft parses activated_order_id and missing visit GPS defaults to 0.0', () {
+      final raw = _workerTaskFixture();
+      final orderMap = raw['order'] as Map<String, dynamic>;
+      (raw['visit'] as Map<String, dynamic>)['last_worker_lat'] = null;
+      (raw['visit'] as Map<String, dynamic>)['last_worker_lng'] = null;
+      (orderMap['follow_up_draft'] as Map<String, dynamic>)['status'] = 'ACTIVATED';
+      (orderMap['follow_up_draft'] as Map<String, dynamic>)['activated_order_id'] = 'ord-fu-909';
+
+      final taskModel = mapWorkerTask(raw);
+      expect(taskModel.trackingLat, 0.0);
+      expect(taskModel.trackingLng, 0.0);
+      expect(taskModel.followUpDraft?.status, 'ACTIVATED');
+      expect(taskModel.followUpDraft?.activatedOrderId, 'ord-fu-909');
+
+      final customerOrder = mapServiceOrder(<String, dynamic>{
+        'id': 'ord-cust-no-gps',
+        'order_no': 'JSA-NO-GPS',
+        'status': 'WORKER_ON_THE_WAY',
+        'visit': <String, dynamic>{
+          'status': 'ON_THE_WAY',
+          'last_worker_lat': null,
+          'last_worker_lng': null,
+        },
+      });
+      expect(customerOrder.trackingLat, 0.0);
+      expect(customerOrder.trackingLng, 0.0);
+      expect(
+        parseServiceSubStatus('CONSENT_APPROVED'),
+        ServiceOrderSubStatus.priceApproved,
+      );
+      expect(
+        parseServiceSubStatus('DIAGNOSIS_APPROVED'),
+        ServiceOrderSubStatus.priceApproved,
+      );
     });
   });
 }
